@@ -1,0 +1,6 @@
+build/
+*.o
+openra.log
+tests/traces/bin/
+tests/traces/csharp/obj/
+tests/traces/csharp/bin/

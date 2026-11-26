@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- Integer-math parity fixture (WAngle/WVec/ISqrt): C# side of the shared
+		     expected file. Additive harness per AGENTS.md; not part of the game. -->
+		<AssemblyName>OpenRA.MathFixture</AssemblyName>
+		<RootNamespace>OpenRA.MathFixture</RootNamespace>
+		<NoWarn>$(NoWarn);SA0001</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\..\OpenRA.Game\OpenRA.Game.csproj" />
+	</ItemGroup>
+
+</Project>

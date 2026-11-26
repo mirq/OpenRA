@@ -1,0 +1,530 @@
+# Agent action log — OpenRA WarpOS port
+
+Every action taken by agents on this port, in order, **including changes outside this
+repository**. Append new sessions at the bottom; don't rewrite history. The "Revert"
+column says how to undo anything outside the repo. How to *use* the environment is in
+`docs/porting-test-environment.md`.
+
+## Session 1 — 2026-11-22 (M0 + M1)
+
+### A. Reading and discovery (no changes)
+
+1. Read `AGENTS.md`, `PORTING-WARPOS.md`, `docs/porting-sdl-to-warpos.md`, `PORTING-TESTS.md`.
+   Current milestone was M0, and `native/` did not exist yet.
+2. Toolchain search:
+   - no `ppc-amigaos-gcc` on PATH
+   - `/home/mirek/ppc-amigaos-gcc` is the adtools source tree
+   - docker `amigadev/crosstools:ppc-amigaos` has gcc 11.5 and **no MOS2WOS**, so it was rejected
+3. At the user's direction, read `/home/mirek/civctp2` (`Makefile.warpos`,
+   `ctp2_code/os/amiga/warpos/Makefile.wos.gcc.common`). The working toolchain is there:
+   gcc 8.4.0 at `~/ppc-amigaos-gcc/native-build/root-cross/bin` and MOS2WOS at
+   `~/Downloads/gg/ppc-warpos`.
+
+### B. Changes outside the repository
+
+| # | Change | Why | Revert |
+|---|---|---|---|
+| B1 | Installed .NET SDK 10.0.404 into `~/.dotnet10` (script `dot.net/v1/dotnet-install.sh`, downloaded to `/tmp/opencode`) | the tree targets net10.0; system SDK 8.0.134 can't build it | `rm -rf ~/.dotnet10` |
+| B2 | Created `/home/mirek/Amiberry/share/Dev/OpenRA/` (= `Dev:OpenRA` in the emulator) | deploy target | delete the folder |
+| B3 | Extracted `fpse_wos_beta3b` from `~/Downloads/fpse10-lite_warpos_3b.lha` into `Dev:OpenRA` | known-good WarpOS control binary | delete the file |
+| B4 | `~/Amiberry/ROMs/ralphschmidt-cyberstorm-ppc-4471.rom` (0 bytes, broken download) renamed to `…4471.rom.empty-broken-download`; the valid `…4471-v1.8.rom` (131072 B) copied to `…4471.rom` | `Best_warpos_a4000.uae` loads that name; with 0 bytes the PPC board couldn't work | `mv …4471.rom.empty-broken-download …4471.rom` (would break WarpOS again) |
+| B5 | `~/Amiberry/Configurations/Best_warpos_a4000.uae`: `cachesize=0` → `cachesize=16384`. Backup at `Best_warpos_a4000.uae.bak-20261122` | with the JIT off every WarpOS program hung in RunPPC | restore the `.bak` file |
+| B6 | amiga-mcp emulator restarted 3× (`amiga_emulator_restart`). After the last one it didn't come back, so it was started by hand: `DISPLAY=:0 nohup …amiberry -G --config …Best_warpos_a4000.uae &` | clear hung PPC tasks; apply B4/B5 | none needed |
+| B7 | Started Xephyr `:7` + Amiberry with civctp2's `build/amiberry-xephyr.uae` (via `civctp2/build/xephyr/run.sh`) | proven WarpOS config, used to find B5 | stopped in session 1b, see C below |
+| B8 | Created `civctp2/build/xephyr/xin2.py` (xin.py + `<`) | type `<RC>` | **removed** in session 1b; replaced by `native/tools/emu/xin.py` |
+| B9 | Scratch builds in `/tmp/opencode` (ret7*, wos_hello*, hello_cpp, stub dumps, `elf2warpos_c`) and test binaries/scripts in `Dev:OpenRA` | bisecting the startup failure | `/tmp` is temporary; `Dev:OpenRA` was cleaned in 1b, keeping the controls |
+
+The civctp2 tree was not modified (`git status` there shows only the user's own untracked files).
+
+### C. Repository changes (all new, under `native/`, `docs/`, plan files)
+
+1. **M0 scaffold:** `native/` with `engine/log.*` (buffered logger),
+   `platform/{platform.h,input.h,platform_frame.*,platform_sdl.cpp,platform_wos.cpp,input_sdl.*,input_wos.*}`,
+   `main.cpp`, `Makefile.linux`, `Makefile.wos` (rewritten on the civctp2 pattern: flags,
+   gthr-default.h patch, libstdc++ ungrouping, ET_REL validation),
+   `platform/warpos-etrel.ld`, `tests/toolchain_filebuf_check.cpp`,
+   `tools/deploy/deploy.sh`.
+2. **Converter:** first vendored the python `elf2warpos.py`/`simulate_load.py`/`stub.s`
+   from `~/WiiSXRX_2022/tools/elf2warpos`. **Replaced** by civctp2's C converter
+   (`native/tools/elf2warpos/`) after the python stub was proven broken on CSPPC (RC 21
+   in its OpenLibrary; see `native/tools/VENDORED.md`). The python files were deleted.
+3. **M1:** `engine/random.*` (MT19937 port of `OpenRA.Game/Support/MersenneTwister.cs`),
+   `engine/trace.*` (ORT1 big-endian trace), `engine/sim.*` (scripted tick driver +
+   `SimTick` placeholder), fixed-tick loop in `main.cpp`, C# expected-value generator
+   `native/tests/traces/csharp/` (additive, references OpenRA.Game, changes no C#),
+   `compare_traces.py`, `expected/mt_seed42_1000.bin` (generated from C#).
+4. **Diagnostic modes** in `main.cpp`: `--smoke`, `--dos-test`. Amiga proto includes sit at
+   file scope: inside a namespace they made `DOSBase` an anonymous-namespace symbol, and
+   the link failed.
+5. Plan/test docs updated: M0 `[x]`, M1 `[x]` (Linux + emulated), §8 converter lesson,
+   §9 resolved toolchain + emulator clock issue, §10 status; PORTING-TESTS M0 baseline
+   recorded, M1 per-runner status.
+
+### D. Results (evidence is in the session transcript)
+
+- C# baseline: 509 pass / 0 fail / 2 skipped (`PngConstructor_*`).
+- Linux: 0 warnings. `--ticks 150` gives 150 frames + 75 ticks, 0 late, 2.98 s. M1 trace
+  byte-identical ×2 and against C#.
+- WarpOS build: ET_REL contract passes; `sizeof(std::filebuf)` = 172 with the patched
+  header (matches the library).
+- WarpOS emulated (CSPPC): M1 trace byte-identical to C# on two runs, plus a third via the
+  amiga-mcp bridge. `--ticks 150` exits clean.
+
+### E. Debugging path (so nobody repeats it)
+
+Everything WarpOS hung → the CSPPC ROM was 0 bytes (B4), and that alone didn't fix it →
+JIT off (B5); the civctp2 Xephyr config worked → our binaries returned to the Shell but
+did nothing, and even `int main(){return 7;}` gave **RC 20** → a stub replaced with
+`moveq #42,d0; rts` gave "bad loadfile hunk" (a separate failure, ignored) → an instrumented
+stub returned **RC 21** = its own OpenLibrary failed → the user's `hello.wos` ran and its
+stub was civctp2's 1008-byte one, not the vendored 992-byte one → converting with the C
+tool worked (`hello wos` printed) → the parity trace was identical.
+
+## Session 1b — 2026-11-22 (test environment made reproducible)
+
+At the user's request ("establish proper test environment, note every action"):
+
+1. Added **`native/tools/emu/`**:
+   - `openra-wos.uae`: copy of civctp2's `amiberry-xephyr.uae`, serial moved to 1237
+   - `xin.py`: civctp2's XTEST typer + `< ! ( ) , +`, display from `EMU_DISPLAY`
+   - `emu.sh`: start/stop/status/shot/shell/type/deploy; kills only rig instances
+   - `wos_parity.sh`: build → deploy → `execute` script → poll `done.flag` → compare → report
+2. Added **`native/tests/run_host_tests.sh`**: check-files, both builds, Linux parity, optional C# baseline.
+3. Stopped the civctp2-config Xephyr instance (B7) and started the rig with its own config.
+   **The rig instance and Xephyr `:7` were left running** for the next agent
+   (`emu.sh stop` ends them). The amiga-mcp `:0` instance was not touched.
+4. `native/.gitignore` now ignores `tests/traces/bin/` and `tests/traces/csharp/{obj,bin}/`.
+5. Fixed stale references to the removed python converter (`Makefile.wos`, `warpos-etrel.ld`,
+   `native/README.md`, plan §2 layout). `docs/porting-sdl-to-warpos.md` (the binding manual)
+   was **left unchanged** at this point; updated in session 1c at the user's request.
+6. Removed `civctp2/build/xephyr/xin2.py` (B8). Cleaned `Dev:OpenRA` down to the controls
+   (`fpse_wos_beta3b`, `wos_hello_c`) plus the latest parity outputs.
+7. Wrote `docs/porting-test-environment.md` and this log; `AGENTS.md` points to both.
+8. Verified from cold: `run_host_tests.sh --csharp` passed all 5 gates, and
+   `wos_parity.sh` (fresh emulator boot) gave **wos-emulated PASS** with the trace
+   byte-identical to C#.
+
+### Open items handed to the next agent
+
+- Board network path + hardware facts (plan §9). Every board column is NOT RUN.
+- `GetSysTimePPC` is constant under emulation (plan §9). Consider the civctp2 waker task
+  (porting notes item 4).
+- `--sim` ignores CTRL-C; a hung run can only be cleared by restarting the emulator.
+- Next milestone work: M2 (RTG screen; needs the board for measurements) or M3 PackBuilder (host-only, unblocked).
+
+## Session 1c — 2026-11-22 (manual updated)
+
+At the user's request ("please update docs"), `docs/porting-sdl-to-warpos.md` was brought
+in line with what was measured. Repository-only change; nothing outside the repo touched.
+
+- §Making a runnable program: the C converter (civctp2's `elf2warpos.c`, 1008-byte stub
+  with the `STK!` footer) is the recommended one. The old 992-byte python stub's failure on
+  CyberStorm PPC is recorded (RC 21 inside its OpenLibrary → "failed returncode 20").
+  Stub job 1 now covers boards without `MEMF_PPC` memory (run in place).
+  `simulate_load` is noted to skip hunk 0, so a converter is accepted only after a
+  converted `return 7` program returns 7.
+- §Testing: the three emulator settings WarpOS needs in Amiberry (JIT, a real CSPPC ROM,
+  board type), the known-good-program-first rule, and the emulator's clock/stdout limits,
+  with a pointer to `docs/porting-test-environment.md`.
+- §Checklist: the converter line has the run-in-place, current-stub and `return 7` checks.
+
+The manual and the port's docs (plan §8, `native/tools/VENDORED.md`,
+`docs/porting-test-environment.md`) no longer disagree.
+
+## Session 2 — 2026-11-22 (first M2 RTG slice)
+
+- Consulted the civctp2 WarpOS screen and IDCMP paths and checked MOS2WOS headers.
+  The read-only explorer failed to start (expired provider key); no subagent edits.
+- Added the WarpOS 8-bit RTG screen/window lifecycle, validated `OPENRA_MODE`
+  and LUT8 size ladder, palette-on-change and full-row bitmap-lock path.
+  `WritePixelArray(RECTFMT_LUT8)` preserves palette indices on the fallback;
+  `uaegfx.card` uses it directly so redirected PPC writes reach the display.
+  No calls are made inside the lock apart from the row copy itself.
+- Added signal-gated IDCMP RAWKEY handling with cache-coherent `CopyMem`,
+  corrected Escape/Return/Space rawkey values, retained input state across
+  frames, and made screen creation failure exit nonzero. `--sim` stays headless.
+- Changed the log timestamp prefix from `%llu` to `%lu`. Short WarpOS runs now
+  show advancing timestamps; the older frozen-clock diagnosis was not supported.
+- Host gates passed (both builds, ET_REL, Linux trace, NUnit 509/0/2).
+  MCP ran `--sim 1000 --seed 42 --trace t_wos_m2.bin` on the new binary:
+  `cmp` against C# succeeded (5,084 events). Real board: NOT RUN.
+- Xephyr: saw all eight color bars and the moving marker at 640×480 mode
+  `0x50031000`; screenshot `/tmp/opencode/openra-m2-final.png`.
+  `--ticks 10` returned to the Shell and logged `done: 10 frames (0 late),
+  5 sim ticks (0 late)`. Longer visual runs did not reliably return; Escape
+  injection did not confirm a clean exit. No RTG timing or hardware claims.
+- Outside repo: restarted only the nested `:7` rig after a stalled run,
+  deployed the new `openra_native` over the old test copy in `Dev:OpenRA`,
+  and created `t_wos_m2.bin` there. The guest updated `openra.log`; diagnostic
+  screenshots were written under `/tmp/opencode/openra-m2-*.png`.
+  Remove disposable outputs to undo; redeploy a prior build to restore the old
+  binary or delete these disposable outputs to restore the old
+  test binary. No ROM, emulator config, or civctp2 files changed this session.
+
+## Session 7 — 2026-11-23 (M3 pack pipeline slice)
+
+- Created `PackBuilder/` (C# console, references OpenRA.Game per plan §6).
+  `PackBuilder fixture OUT.pack OUT.dump` writes the M3 synthetic OPAK v1
+  fixture (big-endian: meta canaries 0xCAFEBABE/0x1234/0x5678, 256-entry
+  palette, 16×16 and 3×2 tiles with index-0 pixels, 300×200 u16 map) plus the
+  expected text dump. Generated `native/tests/packs/fixture.pack` and
+  `fixture-expected.dump` (committed).
+- Added the native loader `native/engine/pack.*` (endian-safe decoders, 64 KB
+  `setvbuf`, hard rejects: bad magic / unknown version / truncated directory
+  or payload) and `openra_native --packtest --pack F --dump OUT`.
+- Verified: Linux `--packtest` dump identical to the C# dump; corrupted packs
+  (truncated, bad magic, bad version) rejected with nonzero exit; emulated
+  WarpOS `--packtest` dump identical via amiga-mcp.
+- Fixed two self-inflicted issues found by the tests themselves: the C# writer
+  double-counted payload lengths (offsets off — caught by the C++ canary
+  check), and `PackFile::Open/Close` collided with the Amiga DOS macros
+  `Open`/`Close` on WarpOS (renamed `Load`/`CloseFile`).
+- Moved the waker out of the screen path: headless file I/O stalls too (the
+  first `--packtest` via MCP stalled until the waker started in that mode).
+  The waker now starts in every WarpOS run and logs `wos: waker task started`.
+  Fixed brace structure broken during that refactor.
+- Outside repo: deployed `openra_native` and `fixture.pack` to `Dev:OpenRA`;
+  guest writes there: `pack_wos.dump`, `pack_done.flag`. Disposable; delete to
+  revert. No emulator config, ROM, or civctp2 changes. Board: NOT RUN.
+
+## Session 6 — 2026-11-23 (M2 stall fixed: waker task)
+
+- Root-caused the intermittent RTG stall: without a ready PPC task, Amiberry's
+  PPC naps and the emulated clock stops advancing — frames stop presenting,
+  the 2-second log flush never fires (0-byte `openra.log`), and `--ticks` is
+  never reached. That is the documented Amiberry PPC-nap problem
+  (porting notes item 4), not an engine bug.
+- Fixed by porting civctp2's waker: a PPC task at pri −100, NICE 20 that
+  `WaitTime(0, 2000)`s in a loop and touches nothing but two volatile flags.
+  Started at `InitScreen`, stopped in `Shutdown` (bounded ~1 s wait).
+- Emulator verification (stock `openra-wos.uae`, driver copy, no probe):
+  - three consecutive `--ticks 251` runs all returned (`waker_runs.flag` written);
+  - unattended `--ticks 3000`: 59.98 s wall, **3000 frames / 1500 sim ticks, 0 late**,
+    stats lines every 250 frames;
+  - second 3,000-frame run: 60.00 s, 1 late frame, 0 late sim ticks;
+  - keyboard exit: Escape → `quit requested by input`, 327 frames, Shell prompt;
+  - sim fixture on the waker build via MCP: byte-identical to C# (5,084 events).
+- The waker runs in the RTG path only; headless `--sim` is unchanged. The
+  frozen-clock diagnosis from session 1 was wrong in part: the clock does
+  advance when the PPC is kept awake; the nap was the cause all along.
+- Outside repo: started and stopped the nested `:7` rig; guest runs rewrote
+  `Dev:OpenRA/openra.log`, `t_wos_waker.bin`, `waker_runs.flag`, `run3.scr`
+  (disposable). No config, ROM, or civctp2 changes. MCP untouched.
+
+## Session 3 — 2026-11-22 (M2 mode selection and diagnostics)
+
+- Added the opt-in ASL screen-mode requester, saved accepted modes via
+  `SetVar(..., GVF_SAVE_VAR)` after successful screen/window open, and added
+  the one-line `PROGDIR:openra.mode` fallback. All sources use the same
+  LUT8/size validator. Did not request a mode interactively or write ENVARC
+  during testing.
+- For the direct bitmap path, allocated a bounded row shadow and computed
+  changed rows before locking. Updated the shadow after unlock and invalidated
+  it on a failed lock path. Added frame diagnostics every 250 frames.
+- `native/tests/run_host_tests.sh --csharp` passed host gates (including both
+  builds and NUnit 509 passed / 0 failed / 2 skipped). Linux dummy display ran
+  `--ticks 251` and logged both `stats: frame 250` and `done: 251 frames`.
+  MCP ran the latest WarpOS build's 1,000-tick fixture; both comparator and
+  `cmp` passed (5,084 events). Real hardware: NOT RUN.
+- On Xephyr, `--ticks 251` again showed visible RTG bars but did not produce
+  a final log before stopping the stalled rig. The screenshot is
+  `/tmp/opencode/openra-m2-stage2-result.png`. The emulator uses the driver-copy
+  path; this result does not test the direct bitmap lock, the ASL selection,
+  or refresh/flip timing.
+- Outside repo: restarted, deployed to, and then stopped only the nested
+  `:7` test rig; the separate MCP instance remained running. Replaced the
+  test binary and refreshed `t_wos_m2.bin` and `openra.log` in `Dev:OpenRA`.
+  Redeploy a prior build or delete these disposable outputs to revert.
+  No emulator configuration, ROM or reference-project changes. The requested
+  read-only explorer did not start (expired provider key).
+
+## Session 4 — 2026-11-22 (M2 frame-stall probe)
+
+- Added `OPENRA_FRAME_PROBE=1`, an opt-in WarpOS-only stage trace in
+  `PROGDIR:openra-frame-probe.log`. Probes bracket input, palette and driver
+  copy calls, log flushing, pacing, and shutdown. The bitmap lock and unlock
+  are bracketed together: no diagnostic I/O while locked.
+- The stock `ppc_cpu_idle=3` Xephyr run of `--ticks 251` reached frame 21:
+
+  ```
+  20 WritePixelArray return
+  20 LogFlushIfDue enter
+  20 LogFlushIfDue return
+  21 frame clock enter
+  21 SetSignal enter
+  21 SetSignal return
+  21 DrawTestPattern enter
+  21 WritePixelArray enter
+  ```
+
+  No return marker or final log followed. The next suspect is the uaegfx
+  driver-copy call or its PPC-to-68k handoff, but probe flushing itself
+  adds a DOS call, so this is not a root cause.
+- Retried with probing off and `ppc_cpu_idle=0` in a disposable copy of the
+  config. Color bars rendered, but the run again failed to emit the
+  251-frame completion line within the observation window. No sustained
+  render, keyboard exit, or real-board sign-off claimed.
+- Both builds, Linux RNG parity, and the C# baseline passed (`509/0/2`).
+  No simulation changes. The read-only explorer failed (expired provider key).
+- Outside repo: started and stopped only the nested `:7` rig, replaced the
+  test binary in `Dev:OpenRA` (revert by redeploying the prior build), and
+  wrote the test logs there. `/tmp/opencode/openra-probe-idle3.log` and
+  `openra-idle0-251.png` preserve evidence; the first temp config under
+  `/tmp/opencode/openra-idle0/` was not visible inside Flatpak, so the
+  working test copy was under ignored `native/build/emu-idle0/`. No tracked
+  emulator config, ROM, or reference-project changes. MCP remained running.
+
+## Session 5 — 2026-11-22 (tracing-off RTG A/B)
+
+- Added `OPENRA_RTG_COPY=driver|direct` for explicit path selection without
+  changing the default. Forced direct logs an unavailable LUT8 lock and
+  does not fall back. The read-only explorer failed to start (expired key).
+- Host checks passed: Linux/WarpOS builds, ET_REL, SDL exclusions, Linux
+  RNG parity. No simulation changes.
+- Cold-boot direct test, `OPENRA_FRAME_PROBE=0`, `OPENRA_RTG_COPY=direct`,
+  `openra_native --ticks 251`: the log confirmed `640x480, bitmap lock
+  (no fallback)`, logged frame 250, and ended with `done: 251 frames
+  (0 late), 125 sim ticks (0 late)`. A screenshot confirmed the Shell prompt
+  returned. Full-screen progression **failed**: differencing two RTG
+  captures showed updates only at `(57, 830, 228, 840)` in the 1100×860
+  Xephyr image. The bottom marker moved from x=58 to x=226; the rest
+  retained the column at x=42. This is consistent with uaegfx not picking
+  up all PPC writes.
+- Restarted the same stock rig, then ran the same deployed build and 251-frame
+  command with tracing off and `OPENRA_RTG_COPY=driver`. Both the completion
+  log and Shell prompt were observed. The two captures differed at
+  `(58, 72, 230, 840)`: the marker moved across the full displayed height.
+  A second driver run from the same Shell did not finish within the 20-second
+  observation window, showed the bars, and left a zero-byte log. Intermittent
+  hangs are not fixed. No hardware timing or sign-off claimed.
+- Outside repo: deployed the new test binary to `Dev:OpenRA` (restore by
+  redeploying the prior copy); guest runs overwrote `openra.log`. Test
+  captures and log copies are under `/tmp/opencode/openra-ab-*`. Started,
+  restarted, and stopped the nested `:7` rig only; `SetEnv` switches were
+  RAM-only and went away when it stopped. MCP remained running; no config,
+  ROM or reference-project edits.
+
+## Session 8 — 2026-11-23 (M3 renderer slice)
+
+- Extended the fixture (7 entries: tile0, tile1, tileodd, map, screen) and added
+  `native/engine/render.*` plus `openra_native --rendertest --pack F --out BIN`.
+  PackBuilder also writes `native/tests/packs/render-expected.bin` (RDR1 header, palette,
+  framebuffer).
+- Bugs found by the tests: C# expected render ignored the 4-byte tile header (fixed in
+  PackBuilder); screen payload is 38 bytes, not 36 (all three sides corrected);
+  `LoadTileFromPack` read only a header but `ReadEntry` demands exact length; payload read
+  indices after adding tile1; loader accepted truncated packs (now checks extents at
+  `Load`). `ReadEntry` now prints why a read failed.
+- Added host gate 6 (render parity) to `tests/run_host_tests.sh`; gates are 1-7 now, all
+  PASS with `--csharp` (NUnit 509/0/2).
+- Emulated WarpOS (amiga-mcp instance): `--packtest` dump and `--rendertest` bytes
+  identical to expected (sha256 0d96046c…). Board: NOT RUN.
+- Outside repo: deployed `openra_native` and `fixture.pack` to `Dev:OpenRA`; guest wrote
+  `pack_wos.dump`, `render_wos.bin` there (disposable). The Xephyr `:7` rig was not
+  running this time; no emulator config, ROM or civctp2 changes.
+
+## Session 9 — 2026-11-23 (M4 math slice)
+
+- Added `native/engine/wmath.*` (WAngle, ISqrt, WVec subset; tables generated from
+  `OpenRA.Game/WAngle.cs` into `wangle_tables.inc`), `engine/mathfixture.*`, mode
+  `openra_native --mathtest --out FILE`, and the C# generator `native/tests/math/csharp/`
+  producing `math-expected.txt` (17,379 lines). Host gate 7 added (gates now 1-8).
+- Linux matched C# on the first run. Emulated WarpOS first mismatched in the `isqrt` block:
+  WarpOS newlib `%llu` bug (see test-environment §8b), not a math error. Fixed by manual
+  formatting; also removed `%llu/%zu` from `pack.cpp` and the `--smoke` clock print.
+- Result: Linux and emulated WarpOS output byte-identical to C# (sha256 e624c49c…).
+  Board NOT RUN.
+- Outside repo: the amiga-mcp instance had a stale `openra_native` render loop (~92 min)
+  from an earlier run, blocking new runs; cleared with `Break 1 C` / `Break 7 C`. Deployed
+  new `openra_native`; guest wrote `math_wos.txt` in `Dev:OpenRA` (disposable). No config,
+  ROM or civctp2 changes.
+
+## Session 10 — 2026-11-23 (M4 math slice 2)
+
+- Ported `WDist`, `WPos`, `CVec`, `CPos`, rectangular `CenterOfCell`/`CellContaining` into
+  `engine/wmath.*`; extended both fixture sides (+399 lines → 17,778). Linux identical to C#.
+- Emulated WarpOS first appeared to fail: the guest produced the OLD 17,379-line output even
+  though the new binary was on disk (stale executable served after overwrite — see
+  test-environment §8b). Re-deployed as `Dev:OpenRA/on_math2`: output byte-identical to C#
+  (sha256 81bef324…). Board NOT RUN.
+- Outside repo: `Dev:OpenRA` gained `on_math2`, `math_wos.txt`, `math_wos2.txt` (disposable).
+
+## Session 11 — 2026-11-23 (M4 PriorityQueue)
+
+- Ported `OpenRA.Game/Primitives/PriorityQueue.cs` to `native/engine/prioqueue.*` (priority-only
+  comparer so equal priorities show the heap's own order). Fixture extended with 4 seeded
+  add/pop/peek/drain scenarios (shared 31-bit LCG on both sides): 37,312 lines total.
+- Linux and emulated WarpOS output byte-identical to C# (sha256 09981190…). Board NOT RUN.
+- Deploy note: copying a new binary to `Dev:OpenRA` needs a few seconds before the guest sees
+  it ("Unknown command" until then); a fresh name per build avoided the stale-binary trap.
+- Outside repo: `Dev:OpenRA` gained `on_math3`, `math_wos3.txt` (disposable).
+
+## Session 12 — 2026-11-23 (M4 A* PathSearch)
+- Added `native/tests/path/csharp` (additive harness driving the real C# `PathSearch`), C++ port
+  `engine/pathsearch.*`, `engine/pathfixture.*`, `--pathtest`, host gate 8. 1,801 lines identical
+  on Linux and emulated WarpOS (board NOT RUN).
+- WarpOS trap: `std::vector` pulls `__throw_length_error` -> `_ITM_RU1` undefined at elf2warpos;
+  fixed by defining it (abort) in pathsearch.cpp. Also: an old binary silently ignores unknown
+  flags and starts the normal run — always rebuild BOTH makefiles before deploying.
+- Outside repo: `Dev:OpenRA` gained on_path1/2/3, path_wos3.txt (disposable).
+
+## Session 13 — 2026-11-23 (M4 dense path graph)
+- `native/tests/dense/csharp` drives the real internal `GridPathGraph` (reflection-injected
+  uninitialised World/Map/ActorMap/Locomotor, no actors); C++ `engine/densegraph.*`,
+  `engine/densefixture.*`, `--densetest`, host gate 9 (NUnit now gate 10).
+- 2,322 trace lines (2 open-ground + 40 seeded cost maps, lane bias on/off): identical to C# on
+  Linux and emulated WarpOS (sha256 prefix of the guest file recorded in the run output). Board NOT RUN.
+- Outside repo: `Dev:OpenRA` gained `on_dense1`, `dense_wos.txt` (disposable).
+
+## Session 14 — 2026-11-23 (M4 movement step)
+- Added `engine/movestep.*`, `engine/movefixture.*`, `--movetest`, `native/tests/move/csharp`, host
+  gate 10 (NUnit now 11). 12,178 lines identical to C# on Linux and emulated WarpOS; path and
+  dense fixtures re-verified on WarpOS with the same binary. Board NOT RUN.
+- Caveat recorded: the C# move fixture transcribes the MovePart.Tick orchestration (private class);
+  only the arithmetic primitives are the genuine C#. Replace with a live-Actor harness when actors land.
+- WarpOS link: `engine/nothrow.cpp` now defines all `std::__throw_*` (abort) so libstdc++'s
+  functexcept.o (needs `_ITM_*`) is never pulled in; removed the one-off stub from pathsearch.cpp.
+- Outside repo: `Dev:OpenRA` gained `on_move1/2`, `move_wos.txt`, `path_wos4.txt`, `dense_wos4.txt` (disposable).
+
+## Session 15 — 2026-11-23 (M4 actor blocking decision)
+- Added `engine/blocking.*`, `engine/blockfixture.*`, `--blocktest`, `native/tests/block/csharp`, host
+  gate 11 (NUnit now 12). Real C# `Locomotor.MovementCostToEnterCell` driven via reflection
+  (uninitialised Locomotor/World/Map/Actor/Player; injected `blockingCache`). 2,050 rows identical
+  on Linux and emulated WarpOS. Board NOT RUN.
+- My first fixture had cell (2,2) at cost 0 (reachable); the "terrain-unreachable" row was a harness
+  mistake, fixed in the C# generator (expected values still come only from C#).
+- Outside repo: `Dev:OpenRA` gained `on_block1`, `block_wos.txt` (disposable).
+
+## Session 16 — 2026-11-23 (M4 actor map / occupancy)
+- Added `engine/actormap.*`, `engine/occfixture.*`, `--occtest`, `native/tests/occ/csharp`, host gate 12
+  (NUnit now 13). `CanMoveFreelyInto` gained the `ignoreActorGiven` guard (blocking fixture still identical).
+  3,366 rows identical to C# on Linux and emulated WarpOS. Board NOT RUN.
+- Trap: the Makefiles do not track header dependencies; after changing a header used by several
+  objects, delete the stale `.o` files (here `block*.o`) or the link fails with undefined references.
+- Outside repo: `Dev:OpenRA` gained `on_occ1`, `occ_wos.txt`, `block_wos2.txt` (disposable).
+
+## Session 17 — 2026-11-23 (M4 Move activity: arcs, turn-in-place)
+- Added `engine/moveact.*`, `engine/actfixture.*`, `--acttest`, `native/tests/act/csharp`, host gate 13
+  (NUnit now 14). 26,152 lines identical to C# on Linux and emulated WarpOS. Board NOT RUN.
+- Correction to Session 14: the earlier `movestep` model used one centre-to-centre leg. The real
+  chain is first half (centre -> midpoint) + second half (midpoint -> centre) with carry-over;
+  `moveact` is the faithful version. `movestep` stays as a primitives test (TickFacing etc.).
+- Assumption recorded: WorldTick is incremented before actors tick (first tick = 1) and
+  `lastMovePartCompletedTick` starts at 0, so speed applies on the first tick.
+- Transcribed scheduling again (C# classes private); arithmetic primitives are the genuine C#.
+- Outside repo: `Dev:OpenRA` gained `on_act1`, `act_wos.txt` (disposable).
+
+## Session 18 — 2026-11-23 (M3 renderer slice 2)
+- Added `DrawTileMap`, `BlitSprite`, `BuildPlayerLut`, `DrawText` to `engine/render.*`, `--spritetest`,
+  `native/tests/sprite/csharp` (writes `palette.bin` using the REAL `PlayerColorRemap` + the expected
+  frames from a naive per-pixel reference), host gate 14 (NUnit now 15). 40 frames identical on
+  Linux and emulated WarpOS. Board NOT RUN, no real assets, no performance claims (manual: measure on board).
+- Design decision: 8-bit screen => one global palette; player colours are pre-baked banks of 16
+  slots (host-side float maths), sprites redirect their remap range into the bank via a LUT.
+- Outside repo: `Dev:OpenRA` gained `on_spr1`, `sprite_palette.bin`, `sprite_wos.bin` (disposable).
+
+## Session 19 — 2026-11-23 (real Dune 2000 content, first real-map render)
+- User supplied `/home/mirek/Downloads/DUNE2000.iso` (English CD). Treated as untrusted data:
+  extracted with `7z` into its own new dir; nothing executed from it.
+- Outside-repo changes (revert by deleting): `/home/mirek/d2k-extract/` (full ISO tree, 703 MB),
+  `/home/mirek/d2k-content/base/` (1,161 files unpacked from SETUP.Z with `PackBuilder/extract`),
+  `/home/mirek/d2k-out/` (a01a.pack, a01a.render, PNG previews, linux output),
+  `Dev:OpenRA`: `on_d2k1`, `a01a.pack`, `a01a_wos.bin`. The content is copyrighted: never commit it.
+- Added `PackBuilder/extract` (additive; reuses upstream `Blast`), `PackBuilder/D2kMap.cs`
+  (`d2kmap` command; PackBuilder now also references OpenRA.Mods.D2k and excludes `extract/**`),
+  engine `TerrainMap` + `--d2krender`, pack type `D2KM`, host gate 15 (runs only when
+  `$D2K_OUT` has a pack; NUnit now 16).
+- Verification: all 260 files of the upstream d2k installer list present; PALETTE.BIN 768 B;
+  R8 and R16 frame counts agree (800 x 32x32 in BLOXBASE); real-map frames identical to the
+  C# expected on Linux and emulated WarpOS (sha256 a6a679ba…), PNG inspected: correct terrain.
+- Findings: terrain templates may omit `Id` (FieldLoader default 0) and `Frames`; tileset
+  `Images` name the true-colour `.R16` while the indexed twin is `.R8`.
+- Board still NOT RUN. Pack is 143 KB for one 28x24 map; real play also needs sprites (units,
+  buildings), rules and sounds converted next.
+
+## Session 20 — 2026-11-23 (real unit/building sprites)
+- Added `PackBuilder/D2kSprites.cs` (`d2ksprites`), pack types `SPR8`/`SLAY`, `SpriteSet` +
+  `--d2ksprites`, host gate 16 (NUnit now 17; gates 15/16 report NOT RUN without a pack in $D2K_OUT).
+- 33 real frames (quad x32 facings, one conyard.atreides frame) identical to the C# expected on Linux
+  and emulated WarpOS (sha256 prefix recorded in the run output). PNG inspected: sprites are correct.
+- Palette-budget measurement (python scan of the real R8 files): terrain union 131/256 indices,
+  sprites+terrain 250/256, remap ramp 240..255 -> no room for extra player banks (see plan).
+- Outside repo: `/home/mirek/d2k-out/spr.*`; `Dev:OpenRA`: `on_spr2`, `spr.pack`, `spr_wos.bin`.
+- Board NOT RUN.
+
+## Session 21 — 2026-11-23 (FAILED attempt: palette reduction + player banks; rolled back)
+- Attempted the M5 palette design (128-slot weighted median cut + 8x16 per-player banks) as a
+  `PackBuilder scene` command over real content. Did NOT converge: the upstream `ImmutablePalette`
+  ctor deterministically aborts the runtime when called from this new tool while the IDENTICAL call
+  in `d2kmap` works (no diagnosis in the time budget), and my rewrites under pressure started
+  producing unverified/broken code — stopped there deliberately.
+- Rolled back completely: `PackBuilder/Scene.cs` deleted, dispatch removed; `d2ksprites` output
+  re-checked byte-identical; full host gate suite PASS; `git diff --check` clean.
+- Lesson recorded: never push through with unverified rewrites; land the palette work in small
+  verified pieces (next attempt: root-cause the ctor abort first, or do the reduction in the
+  existing python tooling with upstream colour maths reimplemented there).
+- The M5 player-colour design decision (reduction vs fewer players vs 16-bit) remains OPEN.
+
+## Session 22 — 2026-11-24 (M5 palette: root cause + scene landed)
+- Root-caused yesterday's mystery enough to work around: the abort (bogus single-frame
+  IndexOutOfRangeException that `catch (Exception)` cannot catch, point moves with code layout)
+  happens ONLY inside the big PackBuilder binary; the identical calls work from a minimal program
+  against the same OpenRA.Game.dll (native gdb backtrace: CLR abort path). NOT diagnosed further;
+  NOT upstream's code. Workaround: palette computation lives in its own small project
+  `PackBuilder/palette` (like extract/), which works reliably.
+- Second trap: PackBuilder.csproj's `**/*.cs` glob (Directory.Build.props) compiles sibling dirs —
+  palette/Program.cs was being compiled INTO OpenRA.PackBuilder.dll. Fixed with explicit
+  `Compile Remove` for palette/**, obj/** (and extract/** already removed).
+- Palette quality: first median cut was bad (mean 42, max 307); switched to Ward-style weighted
+  greedy merging + fixed a wrong-mean-slot bug: mean 0.19, max 67/255 (excellent).
+- Landed: `d2kpalette` tool (palette + 256-byte index map), `d2kmap ... banks` (real terrain +
+  8 quads in 8 bank colours + conyard frame, remapped through the map), pack types SLA2,
+  `SpriteSet` v2 + `BuildPlayerLutRange`, `--d2kscene`, host gate 17 (NUnit now 18).
+- Verification: scene identical to C# on Linux and emulated WarpOS; PNG inspected (terrain intact,
+  8 visibly different player colours); plain d2kmap pack byte-identical after the refactor
+  (LoadTerrain extraction); d2ksprites/d2krender still identical. Board NOT RUN.
+- Outside repo: `/home/mirek/d2k-out/scene.*`, `banks.palette`; `Dev:OpenRA`: on_scn1, scene.pack,
+  scene.palette(.map), scene_wos.bin.
+
+## Session 23 — 2026-11-26 (M4 slice 10: blocked-path Move branches)
+- Added the blocked-path branches of `Move.PopPath` to the engine (`MoveWorldCtx`,
+  `MoveCanEnter`, `MoveEvalPath`, `PopPathCtx`, `MoveTickCtx`, `UnblockDestination` in
+  `engine/moveact.*`), fixture `native/tests/blockedmove/` (C# generator + native
+  `engine/blockedfixture.cpp`, `--blockmovetest`), host gate 18 (NUnit is now gate 19).
+- 10 scenarios, 540 trace lines: reach-around, walk-blocked, avoid-fight, no-nudge, nudge,
+  dest-fight, unblock, wait-blocked, wait-unblock, wait-repath (a blocker leaves at tick 33 so the
+  repath after the wait succeeds). Identical to the C# generator on Linux and emulated WarpOS
+  (sha256 830059c7…). `--acttest` re-run from the same WarpOS binary: still identical. Board NOT RUN.
+- Makefiles now track header dependencies (`-MMD -MP`, `-include *.d`); closes the stale-object
+  trap from Session 16. Full rebuild of both targets done; all other fixtures unchanged.
+- Fixed in the engine: the repath graph was stateless (Get/Set no-ops), i.e. any repath would
+  have looped forever. Found by review after a busy loop under an ASAN harness and a segfault.
+- Transcription errors found by re-reading Move.cs (they were on BOTH sides, so parity could not
+  catch them): the next cell is removed from the path only on the success return; `nearEnough`
+  was ignored; the nudge test uses the default `BlockedByActor.All`. Also fixed on both sides:
+  the same-tick run of a freshly queued child, the starting facing, arc support in this fixture.
+- Fidelity limits recorded in the plan and PORTING-TESTS.md: the Move scheduling is still a
+  transcription (real private classes never executed against the port); full 8-neighbour graph
+  instead of the dense graph's directed-neighbour pruning; `CellIsEvacuating`, temporary blockers,
+  `ignoreActor`, sub-cells, backward moves and terrain orientation are not modelled.
+- Docs: `PORTING-WARPOS.md` (slice 10, M4 port checkbox -> [~], status line), `PORTING-TESTS.md`
+  (fixture table + status), `docs/porting-test-environment.md` (new §8c host-side traps).
+- Outside repo: `Dev:OpenRA` gained `on_bm1`, `blockedmove_wos.txt`, `act_wos2.txt` (disposable).
+  A temporary ASAN harness under `native/build/asan` was removed.
+
+## Session 24 — 2026-11-26 (commit + handoff document)
+- Added `next_steps.md`: where the port stands per milestone, the exact build / test / converter
+  commands, the important notes (upstream policy, game content outside the repo, board NOT RUN,
+  fidelity limits, palette design, traps) and the ordered next steps.
+- `PORTING-WARPOS.md`: replaced a stale status bullet (it still said the Dune 2000 content was
+  not installed) and added a pointer to `next_steps.md`.
+- Re-validated every command quoted in `next_steps.md` by running it into a scratch directory:
+  all outputs byte-identical to the earlier ones (packs, renders, palette + index map), and the
+  CD extraction reproduces `~/d2k-content/base` exactly. Scratch copy deleted.
+- Committed the whole port tree (native/, PackBuilder/, docs/, PORTING-*.md, next_steps.md and
+  the AGENTS.md working rules) as one commit on `bleed` on top of 4cc9a9f629. Checked before
+  committing: no build outputs, no binaries, no secrets and no game-derived files in the set
+  (124 files, ~4 MB); the only tracked upstream file that differs is AGENTS.md, which replaces
+  upstream's "no autonomous participation" policy (original in 9636b63eae) with the rules of this
+  private port — flagged to the user.
+- Outside repo: nothing added this session.

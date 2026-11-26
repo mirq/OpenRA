@@ -1,0 +1,241 @@
+# OpenRA native engine -- WarpOS cross build.
+#
+#   make -f Makefile.wos                 -> build/wos/openra_native (hunk exe)
+#
+# Toolchain patterns taken from the working civctp2 build
+# (/home/mirek/civctp2/Makefile.warpos + ctp2_code/os/amiga/warpos/
+# Makefile.wos.gcc.common, itself "from MiniGL WOS"): ppc-amigaos-gcc 8.4
+# (adtools) targeting AmigaOS 4, whose PPC SysV codegen + ELF binutils suit
+# MOS2WOS when the OS defaults are replaced; MOS2WOS SDK overlay supplies
+# newlib, startupwos.o and the proto inline stubs. The link is a relocatable
+# ELF (ld -r, ET_REL) converted by tools/elf2warpos/ (C; manual §Making a
+# runnable program). The manual (docs/porting-sdl-to-warpos.md) is binding.
+#
+# C++ rules (manual §C++): no exceptions (.eh_frame needs R_PPC_REL32 which
+# the converter refuses), objcopy -R .group on every object and on a copy of
+# libstdc++.a, the SDK's bits/gthr-default.h patched to the library's 60-byte
+# mutex and put first on the include path.
+
+# ---- Toolchain (civctp2 Makefile.wos.gcc.common paths) ----
+WOS_TOOLCHAIN_BIN ?= /home/mirek/ppc-amigaos-gcc/native-build/root-cross/bin
+MOS2WOS_ROOT      ?= /home/mirek/Downloads/gg
+WOS_SDK_ROOT      ?= $(MOS2WOS_ROOT)/ppc-warpos
+WOS_CROSS         := $(WOS_TOOLCHAIN_BIN)/ppc-amigaos-
+CXX               := $(WOS_CROSS)g++
+LD                := $(WOS_CROSS)ld
+OBJCOPY           := $(WOS_CROSS)objcopy
+NM                := $(WOS_CROSS)nm
+READELF           := $(WOS_CROSS)readelf
+
+BUILD     := build/wos
+# Host converter: the C elf2warpos (civctp2's proven implementation -- see
+# tools/elf2warpos/ and VENDORED.md). Built with the host's cc; its 68k stub
+# is kept assembled in stub.inc (make elf2warpos-stub remakes it; needs the
+# m68k tools at /opt/amiga).
+HOSTCC    ?= cc
+ELF2WARPOS := build/host/elf2warpos
+M68K_PREFIX ?= /opt/amiga/bin/m68k-amigaos-
+E2W_DIR   := tools/elf2warpos
+# The python twin (elf2warpos.py) was REMOVED: its embedded 992-byte stub is
+# an older Sonnet-era variant whose OpenLibrary fails on CyberStorm PPC WarpOS
+# (measured 2026-11-22: RC 21 in the stub's own OpenLibrary path). The C
+# tool's 1008-byte stub works. See tools/VENDORED.md.
+
+CPU ?= 603e   # manual §Toolchain: runs on every WarpOS board
+
+# ---- Flags ----
+# MOS2WOS CPPFLAGS (civctp2 common): -nostdinc + the SDK's include set, OS4
+# macros undefined, WarpOS macros defined.
+WOS_CPPFLAGS := -nostdinc \
+                -U__AMIGAOS4__ -U__AMIGAOS4 -UAMIGAOS4 \
+                -U__amigaos4__ -U__amigaos4 -Uamigaos4 -U__NEWLIB__ \
+                -D__PPC__ -DWARPUP -DNEWLIB \
+                -isystem $(WOS_SDK_ROOT)/newlib/include \
+                -isystem $(WOS_SDK_ROOT)/newlib/include/c++ \
+                -isystem $(WOS_SDK_ROOT)/os-includeppc \
+                -isystem $(WOS_SDK_ROOT)/include \
+                -isystem $(WOS_SDK_ROOT)/include/sdl \
+                -isystem $(WOS_SDK_ROOT)/netinclude \
+                -isystem $(WOS_SDK_ROOT)/gcc-include
+
+# The SDK's SDL 1.2 headers must leave the include path (manual §Toolchain):
+# a stray #include <SDL.h> must fail, not compile against SDL 1.2.
+WOS_CPPFLAGS_NOSDL := $(subst -isystem $(WOS_SDK_ROOT)/include/sdl,,$(WOS_CPPFLAGS))
+
+# Arch flags (civctp2 common; each prevents a measured failure):
+# -mcall-sysv: PPC SysV codegen; -maix-struct-return: the SDK's libraries
+# return structs through a hidden pointer, also small ones (a mismatch read
+# `this` from r4 = fault at address 5 on a Sonnet); -mbig-endian; -mmultiple;
+# no PIC/PIE/stack protector (hunk exe); no unwind tables (no exceptions);
+# -fno-jump-tables: switch tables would produce untranslatable relocations.
+WOS_ARCH_CFLAGS := -mcpu=$(CPU) -mcall-sysv -maix-struct-return -mbig-endian \
+                   -mmultiple -fno-pic -fno-pie -fno-stack-protector \
+                   -fno-asynchronous-unwind-tables -fno-unwind-tables \
+                   -fno-jump-tables
+
+# Manual §Toolchain additions: -fsigned-char (char is unsigned on PPC),
+# -fno-common (the ET_REL check refuses COMMON symbols, GCC 8 default!),
+# -msdata=none -G0 (no small-data relocations), -Uamiga -Uamigaos (the
+# compiler predefines `amiga`), no exceptions/RTTI (plan §4), no strict
+# aliasing (ported code type-puns).
+WOS_BASE_CFLAGS := -fsigned-char -fno-common -msdata=none -G0 \
+                   -Uamiga -Uamigaos \
+                   -fno-exceptions -fno-rtti -fno-strict-aliasing
+
+# Capability macro ONLY (manual §Structuring): portable build, never SDL.
+DEFS := -DOPENRA_PORTABLE_BUILD=1
+
+OPT_FLAGS ?= -O2
+CXXFLAGS  ?= $(WOS_ARCH_CFLAGS) $(WOS_BASE_CFLAGS) $(OPT_FLAGS) $(DEFS) \
+             -std=c++11 -Wall -Wextra -Wno-unused-parameter \
+             -fno-threadsafe-statics -fno-use-cxa-atexit
+
+# ---- Include order: gthr fix, then build-stamp, then the SDK ----
+# The SDK's bits/gthr-default.h declares a 64-byte mutex where its prebuilt
+# libstdc++.a has 60 bytes (manual §C++ fix #4): a patched copy is generated
+# into $(GTHR_DIR) and comes FIRST on the include path.
+GTHR_DIR    := $(BUILD)/include
+GTHR_HEADER := $(GTHR_DIR)/bits/gthr-default.h
+GTHR_SOURCE := $(WOS_SDK_ROOT)/newlib/include/c++/bits/gthr-default.h
+INCLUDES    := -I$(GTHR_DIR) -I$(BUILD)/gen $(WOS_CPPFLAGS_NOSDL)
+
+# ---- Sources ----
+# Portable sources ONLY; SDL-only files are excluded BY NAME, and the list is
+# checked below so a renamed file cannot silently start compiling
+# (manual §Structuring). Keep in sync with Makefile.linux.
+SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp engine/pack.cpp engine/render.cpp engine/wmath.cpp engine/mathfixture.cpp engine/prioqueue.cpp engine/nothrow.cpp engine/pathsearch.cpp engine/pathfixture.cpp engine/densegraph.cpp engine/densefixture.cpp engine/movestep.cpp engine/movefixture.cpp engine/blocking.cpp engine/blockfixture.cpp engine/actormap.cpp engine/occfixture.cpp engine/moveact.cpp engine/actfixture.cpp engine/blockedfixture.cpp platform/platform_frame.cpp
+SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
+SRC_WOS      := platform/platform_wos.cpp platform/input_wos.cpp
+SRC_MAIN     := main.cpp
+
+$(foreach f,$(SRC_SDL),$(if $(wildcard $(f)),,\
+  $(error SDL-only file '$(f)' no longer exists -- a renamed file must not \
+  silently start compiling; update Makefile.wos exclusions (manual §Structuring))))
+
+OBJS := $(patsubst %.cpp,$(BUILD)/%.o,$(SRC_PORTABLE) $(SRC_WOS) $(SRC_MAIN))
+WARPELF   := $(BUILD)/openra_native.warpelf
+DEBUG_ELF := $(BUILD)/openra_native.debug.elf
+TARGET    := $(BUILD)/openra_native
+
+STAMP := $(shell git -C .. describe --always --dirty 2>/dev/null || echo unknown)
+STAMP_FILE := $(BUILD)/gen/build_stamp.h
+
+UNGROUP := $(OBJCOPY) -R .group
+
+# libstdc++ loses its COMDAT groups too (manual §C++ fix #2), from a copy --
+# the SDK original stays untouched.
+LIBSTDCXX_UNGROUPED := $(BUILD)/libstdc++_ungrouped.a
+
+# ET_REL contract (civctp2 common's WOS_VALIDATE_ETREL): no undefined
+# symbols, _start at .text+0, no COMMON symbols, only the four relocation
+# classes the converter accepts. Run on every final link so a toolchain
+# change cannot silently produce bad input.
+define WOS_VALIDATE_ETREL
+	@test -z "$$($(NM) --undefined-only $(1))" || \
+		{ echo "Unexpected undefined symbols:"; $(NM) --undefined-only $(1); exit 1; }
+	@$(NM) --defined-only --format=posix $(1) | \
+		awk '$$1 == "_start" && $$2 == "T" && $$3 == "00000000" { found = 1 } END { exit found ? 0 : 1 }' || \
+		{ echo "_start is not defined at .text+0 in $(1)"; exit 1; }
+	@bad=$$($(NM) --format=posix $(1) | awk '$$2 == "C" { print $$1 }'); \
+		test -z "$$bad" || { echo "Unexpected COMMON symbols: $$bad"; exit 1; }
+	@bad=$$($(READELF) --relocs --wide $(1) | \
+		awk '$$3 ~ /^R_PPC_/ && $$3 !~ /^R_PPC_(ADDR32|ADDR16_LO|ADDR16_HA|REL24)$$/ { print $$3 }' | sort -u); \
+		test -z "$$bad" || { echo "Unsupported WarpOS relocations: $$bad"; exit 1; }
+endef
+
+WOS_ETREL_LDSCRIPT := platform/warpos-etrel.ld
+WOS_STARTFILE      := $(WOS_SDK_ROOT)/lib/startupwos.o
+WOS_ENDFILE        := $(WOS_SDK_ROOT)/lib/end.o
+WOS_LIBRARY_DIRS   := -L$(WOS_SDK_ROOT)/newlib/lib -L$(WOS_SDK_ROOT)/lib
+# civctp2 common: libamigawos supplies alib helpers (CreatePort/DeletePort).
+WOS_RUNTIME_LIBS   := --start-group -lamigawos -lgccwos -lm \
+                      -lglosswos -lcwos -lglosswos -lgccwos --end-group
+
+.PHONY: all check-tools check-files toolchain-check elf2warpos-stub deploy clean
+
+all: check-tools $(ELF2WARPOS) $(TARGET) toolchain-check
+
+check-tools:
+	@test -x "$(CXX)" || { echo "missing compiler $(CXX)"; exit 1; }
+	@test -f "$(WOS_STARTFILE)" || { echo "missing $(WOS_STARTFILE)"; exit 1; }
+
+$(ELF2WARPOS): $(E2W_DIR)/elf2warpos.c $(E2W_DIR)/stub.inc
+	@mkdir -p $(dir $@)
+	@echo "  HOSTCC $@"
+	@$(HOSTCC) -O2 -Wall -std=c99 -o $@ $<
+
+# Remake the stub's assembled form (only when stub.s changes; needs m68k as/objcopy).
+elf2warpos-stub:
+	@mkdir -p build/host
+	$(M68K_PREFIX)as -m68020 --register-prefix-optional $(E2W_DIR)/stub.s -o build/host/stub.o
+	$(M68K_PREFIX)objcopy -O binary -j .text build/host/stub.o build/host/stub.bin
+	@{ echo "/* Generated from stub.s by Makefile.wos (target elf2warpos-stub): do not edit. */"; \
+	   od -An -v -tx1 build/host/stub.bin | sed -e 's/^ *//' -e 's/\([0-9a-f][0-9a-f]\)/0x\1,/g' -e 's/^/  /' -e 's/, *$$/,/'; } \
+	   > $(E2W_DIR)/stub.inc
+
+check-files:
+	@for f in $(SRC_SDL); do \
+	   test -f "$$f" || { echo "FAIL: SDL-only file '$$f' missing -- update exclusions"; exit 1; }; \
+	 done; echo "check-files: all $(words $(SRC_SDL)) SDL-only files present and excluded"
+
+$(STAMP_FILE): FORCE
+	@mkdir -p $(dir $@)
+	@printf '#define OPENRA_BUILD_STAMP "%s"\n' '$(STAMP)' > $@.tmp
+	@if ! cmp -s $@.tmp $@; then mv $@.tmp $@; else rm -f $@.tmp; fi
+
+FORCE:
+
+$(GTHR_HEADER): $(GTHR_SOURCE)
+	@mkdir -p $(dir $@)
+	@sed -e 's/{ {{ 0 }}, 0 }/{ {{ 0 }} }/' -e '/^[[:space:]]*int incond;/d' $< > $@
+	@! grep -q incond $@ || { echo "gthr-default.h: could not remove incond"; exit 1; }
+
+# C++ objects lose their COMDAT .group sections (manual §C++ fix #2).
+$(BUILD)/%.o: %.cpp $(STAMP_FILE) $(GTHR_HEADER)
+	@mkdir -p $(dir $@)
+	@echo "  CXX $<"
+	@$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+	@$(UNGROUP) $@
+
+$(LIBSTDCXX_UNGROUPED): $(WOS_SDK_ROOT)/lib/libstdc++.a
+	@mkdir -p $(dir $@)
+	@echo "  UNGROUP $@"
+	@$(UNGROUP) $< $@
+
+# ET_REL link, startupwos.o FIRST (manual §Toolchain: the loader jumps to the
+# first code hunk). The debug copy stays for addr2line; the converter gets a
+# --strip-debug copy, never without symbols.
+$(DEBUG_ELF): $(OBJS) $(LIBSTDCXX_UNGROUPED) $(WOS_ETREL_LDSCRIPT) $(WOS_STARTFILE)
+	@echo "  LD  $@"
+	@$(LD) -r -EB -d -x -T $(WOS_ETREL_LDSCRIPT) $(WOS_LIBRARY_DIRS) -o $@ \
+		$(WOS_STARTFILE) $(OBJS) $(LIBSTDCXX_UNGROUPED) $(WOS_RUNTIME_LIBS) $(WOS_ENDFILE)
+
+$(WARPELF): $(DEBUG_ELF)
+	@$(OBJCOPY) --strip-debug $< $@
+	$(call WOS_VALIDATE_ETREL,$@)
+
+$(TARGET): $(WARPELF) $(ELF2WARPOS)
+	@echo "  E2W $@"
+	@$(ELF2WARPOS) --stack 1048576 $< $@
+	@echo "  OK  $@ (WarpOS hunk executable; deploy with tools/deploy/deploy.sh)"
+
+# One-time toolchain smoke test (manual §C++ fix #4): compile
+# tests/toolchain_filebuf_check.cpp and print sizeof(std::filebuf); the
+# library side (its filebuf ctor clears a 60-byte mutex) is compared once the
+# numbers are recorded -- DOSBox's SDK showed 176 (headers) vs 172 (library).
+TOOLCHAIN_CHECK_SRC := tests/toolchain_filebuf_check.cpp
+toolchain-check: $(BUILD)/toolchain_filebuf_check.o
+	@echo "toolchain-check: sizeof(std::filebuf) recorded; compare with the library per manual §C++"
+
+$(BUILD)/toolchain_filebuf_check.o: $(TOOLCHAIN_CHECK_SRC) $(GTHR_HEADER)
+	@mkdir -p $(dir $@)
+	@$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+	@$(UNGROUP) $@
+
+# Deploy: manual §Testing -- Break, copy, CRC, SetEnv, Run. Needs the board's
+# network path (plan §9 open question); the script refuses to guess.
+deploy: $(TARGET)
+	tools/deploy/deploy.sh $(TARGET)
+
+clean:
+	rm -rf $(BUILD) build/host

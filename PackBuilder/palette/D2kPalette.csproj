@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- Host-side M5 palette helper: 128-slot weighted median cut + 8x16 per-player colour banks.
+		     A separate small project because the same OpenRA.Game calls abort when run inside the
+		     main PackBuilder binary (see docs/porting-agent-log.md Session 21/22). -->
+		<AssemblyName>OpenRA.D2kPalette</AssemblyName>
+		<RootNamespace>OpenRA.D2kPalette</RootNamespace>
+		<NoWarn>$(NoWarn);SA0001</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\OpenRA.Game\OpenRA.Game.csproj" />
+		<ProjectReference Include="..\..\OpenRA.Mods.D2k\OpenRA.Mods.D2k.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Remove="obj/**" />
+	</ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+OPAK version 1 entries 7
+META name=meta size=20 magic32=0xCAFEBABE u16a=4660 u16b=22136 text=OPAK-fixture
+PAL8 name=palette size=768 entry1=7,14,34 entry200=120,41,173 entry255=249,244,232
+TIL8 name=tile0 size=260 w=16 h=16 zeros=1 px(3,5)=8 px(15,15)=30
+TIL8 name=tile1 size=260 w=16 h=16 zeros=1 px(3,5)=34 px(15,15)=120
+TIL8 name=tileodd size=10 w=3 h=2 zeros=1 px(2,1)=21
+MAPX name=map size=120004 w=300 h=200 zeros=20000 px(0,0)=0 px(299,199)=1 px(150,100)=2
+SCRN name=screen size=38 view=64x48 tile=16x16 grid=4x3 tiles=2

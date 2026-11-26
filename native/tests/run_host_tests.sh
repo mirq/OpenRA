@@ -1,0 +1,131 @@
+#!/bin/sh
+# native/tests/run_host_tests.sh -- every host-side gate in one command.
+#
+#   native/tests/run_host_tests.sh [--csharp]
+#
+#  1. Makefile.wos check-files (SDL exclusion by name)
+#  2. Linux build, warning count must be 0
+#  3. WarpOS build (ET_REL contract is checked inside the makefile)
+#  4. M1 RNG fixture on Linux: two runs byte-identical + equal to the C# expected file
+#  5. --csharp: the upstream NUnit baseline (509 pass / 0 fail / 2 skipped expected)
+#
+# Never regenerates expected files (PORTING-TESTS.md rule 1). The emulated
+# WarpOS run is separate: native/tools/emu/wos_parity.sh.
+
+set -u
+NATIVE=$(cd "$(dirname "$0")/.." && pwd)
+cd "$NATIVE" || exit 1
+EXPECTED=tests/traces/expected/mt_seed42_1000.bin
+fail=0
+step() { printf '%-44s' "$1"; }
+ok() { echo "PASS${1:+ ($1)}"; }
+bad() { echo "FAIL${1:+ ($1)}"; fail=1; }
+
+step "1 check-files (SDL exclusion)"
+make -s -f Makefile.wos check-files >/dev/null 2>&1 && ok || bad
+
+step "2 Linux build, 0 warnings"
+w=$(make -f Makefile.linux 2>&1 | grep -cE 'warning|error')
+[ -x build/linux/openra_native ] && [ "$w" = 0 ] && ok || bad "$w warnings/errors"
+
+step "3 WarpOS build + ET_REL check"
+make -f Makefile.wos >/tmp/openra-wos-build.log 2>&1 && ok || bad "see /tmp/openra-wos-build.log"
+
+step "4 M1 RNG parity, Linux"
+rm -f build/linux/t1.bin build/linux/t2.bin
+( cd build/linux && SDL_VIDEODRIVER=dummy ./openra_native --sim 1000 --seed 42 --trace t1.bin \
+  && SDL_VIDEODRIVER=dummy ./openra_native --sim 1000 --seed 42 --trace t2.bin ) >/dev/null 2>&1
+if cmp -s build/linux/t1.bin build/linux/t2.bin && cmp -s build/linux/t1.bin "$EXPECTED"; then ok "byte-identical x2 + vs C#"
+else bad; python3 tests/traces/compare_traces.py "$EXPECTED" build/linux/t1.bin; fi
+
+step "5 M3 pack loader, Linux"
+pt() { ( cd build/linux && ./openra_native --packtest --pack "$1" --dump /tmp/opencode/pack-dump.out >/dev/null 2>&1 ); }
+rm -rf /tmp/opencode/pk && mkdir -p /tmp/opencode/pk
+P="$NATIVE/tests/packs/fixture.pack"
+head -c $(( $(stat -c%s "$P") - 20 )) "$P" > /tmp/opencode/pk/truncated.pack
+cp "$P" /tmp/opencode/pk/badmagic.pack
+printf 'XPAK' | dd of=/tmp/opencode/pk/badmagic.pack bs=1 seek=0 count=4 conv=notrunc 2>/dev/null
+cp "$P" /tmp/opencode/pk/badver.pack
+printf '\377' | dd of=/tmp/opencode/pk/badver.pack bs=1 seek=7 count=1 conv=notrunc 2>/dev/null
+t=0
+pt /tmp/opencode/pk/truncated.pack && { echo "truncated accepted"; t=1; }
+pt /tmp/opencode/pk/badmagic.pack && { echo "badmagic accepted"; t=1; }
+pt /tmp/opencode/pk/badver.pack && { echo "badver accepted"; t=1; }
+if pt "$P" && cmp -s /tmp/opencode/pack-dump.out tests/packs/fixture-expected.dump && [ "$t" = 0 ]; then ok "fixture + dump identical; truncated/badmagic/badver rejected"
+else bad "valid-load or rejection failed"; fi
+
+step "6 M3 render parity, Linux"
+( cd build/linux && ./openra_native --rendertest --pack "$NATIVE/tests/packs/fixture.pack" --out /tmp/opencode/render.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/render.out tests/packs/render-expected.bin && ok "framebuffer+palette identical to C#" || bad
+
+step "7 M4 integer math parity, Linux"
+( cd build/linux && ./openra_native --mathtest --out /tmp/opencode/math.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/math.out tests/math/math-expected.txt && ok "$(wc -l < tests/math/math-expected.txt) results identical to C#" || bad
+
+step "8 M4 A* (PathSearch) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --pathtest --out /tmp/opencode/path.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/path.out tests/path/path-expected.txt && ok "$(wc -l < tests/path/path-expected.txt) trace lines identical to C#" || bad
+
+step "9 M4 dense graph (GridPathGraph) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --densetest --out /tmp/opencode/dense.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/dense.out tests/dense/dense-expected.txt && ok "$(wc -l < tests/dense/dense-expected.txt) trace lines identical to C#" || bad
+
+step "10 M4 movement (MoveStepper) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --movetest --out /tmp/opencode/move.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/move.out tests/move/move-expected.txt && ok "$(wc -l < tests/move/move-expected.txt) trace lines identical to C#" || bad
+
+step "11 M4 actor blocking (CanMoveFreelyInto) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --blocktest --out /tmp/opencode/block.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/block.out tests/block/block-expected.txt && ok "$(wc -l < tests/block/block-expected.txt) table rows identical to C#" || bad
+
+step "12 M4 actor map / occupancy (UpdateCellBlocking + IsBlockedBy) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --occtest --out /tmp/opencode/occ.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/occ.out tests/occ/occ-expected.txt && ok "$(wc -l < tests/occ/occ-expected.txt) rows identical to C#" || bad
+
+step "13 M4 Move activity (arcs, turn-in-place, chaining) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --acttest --out /tmp/opencode/act.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/act.out tests/act/act-expected.txt && ok "$(wc -l < tests/act/act-expected.txt) trace lines identical to C#" || bad
+
+step "14 M3 renderer (scroll, player-colour sprites, glyphs) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --spritetest --palette ../../tests/sprite/palette.bin --out /tmp/opencode/sprite.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/sprite.out tests/sprite/sprite-expected.bin && ok "40 frames ($(wc -c < tests/sprite/sprite-expected.bin) bytes) identical to C# reference" || bad
+
+# Real Dune 2000 content is never in the repo: this gate runs only when a pack built from the
+# user's own copy exists (PackBuilder d2kmap ... -> $D2K_OUT/a01a.pack + a01a.render).
+D2K_OUT="${D2K_OUT:-$HOME/d2k-out}"
+step "15 M3 real D2k map render, Linux"
+if [ -f "$D2K_OUT/a01a.pack" ] && [ -f "$D2K_OUT/a01a.render" ]; then
+	( cd build/linux && timeout 60 ./openra_native --d2krender --pack "$D2K_OUT/a01a.pack" --out /tmp/opencode/d2k.out >/dev/null 2>&1 )
+	cmp -s /tmp/opencode/d2k.out "$D2K_OUT/a01a.render" && ok "2 views of real atreides-01a terrain identical to C# (upstream R8 decode)" || bad
+else
+	echo "15 M3 real D2k map render, Linux             NOT RUN (no pack in $D2K_OUT)"
+fi
+
+step "16 M3 real D2k unit/building sprites, Linux"
+if [ -f "$D2K_OUT/spr.pack" ] && [ -f "$D2K_OUT/spr.render" ]; then
+	( cd build/linux && timeout 60 ./openra_native --d2ksprites --pack "$D2K_OUT/spr.pack" --out /tmp/opencode/spr.out >/dev/null 2>&1 )
+	cmp -s /tmp/opencode/spr.out "$D2K_OUT/spr.render" && ok "33 real sprite frames identical to C# (upstream R8 decode)" || bad
+else
+	echo "16 M3 real D2k unit/building sprites, Linux  NOT RUN (no pack in $D2K_OUT)"
+fi
+
+step "17 M5 scene (reduced palette + player banks) parity, Linux"
+if [ -f "$D2K_OUT/scene.pack" ] && [ -f "$D2K_OUT/scene.render" ]; then
+	( cd build/linux && timeout 60 ./openra_native --d2kscene --pack "$D2K_OUT/scene.pack" --out /tmp/opencode/scene.out >/dev/null 2>&1 )
+	cmp -s /tmp/opencode/scene.out "$D2K_OUT/scene.render" && ok "terrain + 8 player-coloured quads identical to C#" || bad
+else
+	echo "17 M5 scene parity, Linux                     NOT RUN (no pack in $D2K_OUT)"
+fi
+
+step "18 M4 blocked-path Move (wait / repath / unblock) parity, Linux"
+( cd build/linux && timeout 60 ./openra_native --blockmovetest --out /tmp/opencode/blockedmove.out >/dev/null 2>&1 )
+cmp -s /tmp/opencode/blockedmove.out tests/blockedmove/blockedmove-expected.txt && ok "$(wc -l < tests/blockedmove/blockedmove-expected.txt) trace lines identical to C# (10 scenarios)" || bad
+
+if [ "${1:-}" = "--csharp" ]; then
+	step "19 C# NUnit baseline"
+	out=$(DOTNET_ROOT=$HOME/.dotnet10 PATH=$HOME/.dotnet10:$PATH dotnet test ../OpenRA.Test/OpenRA.Test.csproj 2>&1 | grep -E 'Passed!|Failed!')
+	echo "$out" | grep -q 'Failed:     0, Passed:   509' && ok "$out" || bad "$out"
+fi
+
+echo "build stamp: $(git -C .. describe --always --dirty)"
+exit $fail

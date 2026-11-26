@@ -1,0 +1,3366 @@
+cache empty crushes=0 flag=0 imm=--- crush=012
+enter empty crushes=0 check=0 ign=0 = free
+enter empty crushes=0 check=0 ign=1 = free
+enter empty crushes=0 check=1 ign=0 = free
+enter empty crushes=0 check=1 ign=1 = free
+enter empty crushes=0 check=2 ign=0 = free
+enter empty crushes=0 check=2 ign=1 = free
+enter empty crushes=0 check=3 ign=0 = free
+enter empty crushes=0 check=3 ign=1 = free
+cache s000 crushes=0 flag=5 imm=--2 crush=---
+enter s000 crushes=0 check=0 ign=0 = free
+enter s000 crushes=0 check=0 ign=1 = free
+enter s000 crushes=0 check=1 ign=0 = free
+enter s000 crushes=0 check=1 ign=1 = free
+enter s000 crushes=0 check=2 ign=0 = free
+enter s000 crushes=0 check=2 ign=1 = free
+enter s000 crushes=0 check=3 ign=0 = blocked
+enter s000 crushes=0 check=3 ign=1 = free
+cache s001 crushes=0 flag=13 imm=--2 crush=012
+enter s001 crushes=0 check=0 ign=0 = free
+enter s001 crushes=0 check=0 ign=1 = free
+enter s001 crushes=0 check=1 ign=0 = free
+enter s001 crushes=0 check=1 ign=1 = free
+enter s001 crushes=0 check=2 ign=0 = free
+enter s001 crushes=0 check=2 ign=1 = free
+enter s001 crushes=0 check=3 ign=0 = free
+enter s001 crushes=0 check=3 ign=1 = free
+cache s002 crushes=0 flag=13 imm=--2 crush=--2
+enter s002 crushes=0 check=0 ign=0 = free
+enter s002 crushes=0 check=0 ign=1 = free
+enter s002 crushes=0 check=1 ign=0 = free
+enter s002 crushes=0 check=1 ign=1 = free
+enter s002 crushes=0 check=2 ign=0 = free
+enter s002 crushes=0 check=2 ign=1 = free
+enter s002 crushes=0 check=3 ign=0 = blocked
+enter s002 crushes=0 check=3 ign=1 = free
+cache s010 crushes=0 flag=5 imm=--2 crush=---
+enter s010 crushes=0 check=0 ign=0 = free
+enter s010 crushes=0 check=0 ign=1 = free
+enter s010 crushes=0 check=1 ign=0 = free
+enter s010 crushes=0 check=1 ign=1 = free
+enter s010 crushes=0 check=2 ign=0 = free
+enter s010 crushes=0 check=2 ign=1 = free
+enter s010 crushes=0 check=3 ign=0 = blocked
+enter s010 crushes=0 check=3 ign=1 = free
+cache s011 crushes=0 flag=13 imm=--2 crush=012
+enter s011 crushes=0 check=0 ign=0 = free
+enter s011 crushes=0 check=0 ign=1 = free
+enter s011 crushes=0 check=1 ign=0 = free
+enter s011 crushes=0 check=1 ign=1 = free
+enter s011 crushes=0 check=2 ign=0 = free
+enter s011 crushes=0 check=2 ign=1 = free
+enter s011 crushes=0 check=3 ign=0 = free
+enter s011 crushes=0 check=3 ign=1 = free
+cache s012 crushes=0 flag=13 imm=--2 crush=--2
+enter s012 crushes=0 check=0 ign=0 = free
+enter s012 crushes=0 check=0 ign=1 = free
+enter s012 crushes=0 check=1 ign=0 = free
+enter s012 crushes=0 check=1 ign=1 = free
+enter s012 crushes=0 check=2 ign=0 = free
+enter s012 crushes=0 check=2 ign=1 = free
+enter s012 crushes=0 check=3 ign=0 = blocked
+enter s012 crushes=0 check=3 ign=1 = free
+cache s020 crushes=0 flag=5 imm=01- crush=---
+enter s020 crushes=0 check=0 ign=0 = free
+enter s020 crushes=0 check=0 ign=1 = free
+enter s020 crushes=0 check=1 ign=0 = free
+enter s020 crushes=0 check=1 ign=1 = free
+enter s020 crushes=0 check=2 ign=0 = free
+enter s020 crushes=0 check=2 ign=1 = free
+enter s020 crushes=0 check=3 ign=0 = blocked
+enter s020 crushes=0 check=3 ign=1 = free
+cache s021 crushes=0 flag=13 imm=01- crush=012
+enter s021 crushes=0 check=0 ign=0 = free
+enter s021 crushes=0 check=0 ign=1 = free
+enter s021 crushes=0 check=1 ign=0 = free
+enter s021 crushes=0 check=1 ign=1 = free
+enter s021 crushes=0 check=2 ign=0 = free
+enter s021 crushes=0 check=2 ign=1 = free
+enter s021 crushes=0 check=3 ign=0 = free
+enter s021 crushes=0 check=3 ign=1 = free
+cache s022 crushes=0 flag=13 imm=01- crush=--2
+enter s022 crushes=0 check=0 ign=0 = free
+enter s022 crushes=0 check=0 ign=1 = free
+enter s022 crushes=0 check=1 ign=0 = free
+enter s022 crushes=0 check=1 ign=1 = free
+enter s022 crushes=0 check=2 ign=0 = free
+enter s022 crushes=0 check=2 ign=1 = free
+enter s022 crushes=0 check=3 ign=0 = blocked
+enter s022 crushes=0 check=3 ign=1 = free
+cache s100 crushes=0 flag=6 imm=--2 crush=---
+enter s100 crushes=0 check=0 ign=0 = free
+enter s100 crushes=0 check=0 ign=1 = free
+enter s100 crushes=0 check=1 ign=0 = free
+enter s100 crushes=0 check=1 ign=1 = free
+enter s100 crushes=0 check=2 ign=0 = blocked
+enter s100 crushes=0 check=2 ign=1 = free
+enter s100 crushes=0 check=3 ign=0 = blocked
+enter s100 crushes=0 check=3 ign=1 = free
+cache s101 crushes=0 flag=14 imm=--2 crush=012
+enter s101 crushes=0 check=0 ign=0 = free
+enter s101 crushes=0 check=0 ign=1 = free
+enter s101 crushes=0 check=1 ign=0 = free
+enter s101 crushes=0 check=1 ign=1 = free
+enter s101 crushes=0 check=2 ign=0 = free
+enter s101 crushes=0 check=2 ign=1 = free
+enter s101 crushes=0 check=3 ign=0 = free
+enter s101 crushes=0 check=3 ign=1 = free
+cache s102 crushes=0 flag=14 imm=--2 crush=--2
+enter s102 crushes=0 check=0 ign=0 = free
+enter s102 crushes=0 check=0 ign=1 = free
+enter s102 crushes=0 check=1 ign=0 = free
+enter s102 crushes=0 check=1 ign=1 = free
+enter s102 crushes=0 check=2 ign=0 = blocked
+enter s102 crushes=0 check=2 ign=1 = free
+enter s102 crushes=0 check=3 ign=0 = blocked
+enter s102 crushes=0 check=3 ign=1 = free
+cache s110 crushes=0 flag=6 imm=--2 crush=---
+enter s110 crushes=0 check=0 ign=0 = free
+enter s110 crushes=0 check=0 ign=1 = free
+enter s110 crushes=0 check=1 ign=0 = free
+enter s110 crushes=0 check=1 ign=1 = free
+enter s110 crushes=0 check=2 ign=0 = blocked
+enter s110 crushes=0 check=2 ign=1 = free
+enter s110 crushes=0 check=3 ign=0 = blocked
+enter s110 crushes=0 check=3 ign=1 = free
+cache s111 crushes=0 flag=14 imm=--2 crush=012
+enter s111 crushes=0 check=0 ign=0 = free
+enter s111 crushes=0 check=0 ign=1 = free
+enter s111 crushes=0 check=1 ign=0 = free
+enter s111 crushes=0 check=1 ign=1 = free
+enter s111 crushes=0 check=2 ign=0 = free
+enter s111 crushes=0 check=2 ign=1 = free
+enter s111 crushes=0 check=3 ign=0 = free
+enter s111 crushes=0 check=3 ign=1 = free
+cache s112 crushes=0 flag=14 imm=--2 crush=--2
+enter s112 crushes=0 check=0 ign=0 = free
+enter s112 crushes=0 check=0 ign=1 = free
+enter s112 crushes=0 check=1 ign=0 = free
+enter s112 crushes=0 check=1 ign=1 = free
+enter s112 crushes=0 check=2 ign=0 = blocked
+enter s112 crushes=0 check=2 ign=1 = free
+enter s112 crushes=0 check=3 ign=0 = blocked
+enter s112 crushes=0 check=3 ign=1 = free
+cache s120 crushes=0 flag=6 imm=01- crush=---
+enter s120 crushes=0 check=0 ign=0 = free
+enter s120 crushes=0 check=0 ign=1 = free
+enter s120 crushes=0 check=1 ign=0 = blocked
+enter s120 crushes=0 check=1 ign=1 = free
+enter s120 crushes=0 check=2 ign=0 = blocked
+enter s120 crushes=0 check=2 ign=1 = free
+enter s120 crushes=0 check=3 ign=0 = blocked
+enter s120 crushes=0 check=3 ign=1 = free
+cache s121 crushes=0 flag=14 imm=01- crush=012
+enter s121 crushes=0 check=0 ign=0 = free
+enter s121 crushes=0 check=0 ign=1 = free
+enter s121 crushes=0 check=1 ign=0 = free
+enter s121 crushes=0 check=1 ign=1 = free
+enter s121 crushes=0 check=2 ign=0 = free
+enter s121 crushes=0 check=2 ign=1 = free
+enter s121 crushes=0 check=3 ign=0 = free
+enter s121 crushes=0 check=3 ign=1 = free
+cache s122 crushes=0 flag=14 imm=01- crush=--2
+enter s122 crushes=0 check=0 ign=0 = free
+enter s122 crushes=0 check=0 ign=1 = free
+enter s122 crushes=0 check=1 ign=0 = blocked
+enter s122 crushes=0 check=1 ign=1 = free
+enter s122 crushes=0 check=2 ign=0 = blocked
+enter s122 crushes=0 check=2 ign=1 = free
+enter s122 crushes=0 check=3 ign=0 = blocked
+enter s122 crushes=0 check=3 ign=1 = free
+cache s200 crushes=0 flag=2 imm=012 crush=---
+enter s200 crushes=0 check=0 ign=0 = free
+enter s200 crushes=0 check=0 ign=1 = free
+enter s200 crushes=0 check=1 ign=0 = blocked
+enter s200 crushes=0 check=1 ign=1 = free
+enter s200 crushes=0 check=2 ign=0 = blocked
+enter s200 crushes=0 check=2 ign=1 = free
+enter s200 crushes=0 check=3 ign=0 = blocked
+enter s200 crushes=0 check=3 ign=1 = free
+cache s201 crushes=0 flag=10 imm=012 crush=012
+enter s201 crushes=0 check=0 ign=0 = free
+enter s201 crushes=0 check=0 ign=1 = free
+enter s201 crushes=0 check=1 ign=0 = free
+enter s201 crushes=0 check=1 ign=1 = free
+enter s201 crushes=0 check=2 ign=0 = free
+enter s201 crushes=0 check=2 ign=1 = free
+enter s201 crushes=0 check=3 ign=0 = free
+enter s201 crushes=0 check=3 ign=1 = free
+cache s202 crushes=0 flag=10 imm=012 crush=--2
+enter s202 crushes=0 check=0 ign=0 = free
+enter s202 crushes=0 check=0 ign=1 = free
+enter s202 crushes=0 check=1 ign=0 = blocked
+enter s202 crushes=0 check=1 ign=1 = free
+enter s202 crushes=0 check=2 ign=0 = blocked
+enter s202 crushes=0 check=2 ign=1 = free
+enter s202 crushes=0 check=3 ign=0 = blocked
+enter s202 crushes=0 check=3 ign=1 = free
+cache s210 crushes=0 flag=2 imm=012 crush=---
+enter s210 crushes=0 check=0 ign=0 = free
+enter s210 crushes=0 check=0 ign=1 = free
+enter s210 crushes=0 check=1 ign=0 = blocked
+enter s210 crushes=0 check=1 ign=1 = free
+enter s210 crushes=0 check=2 ign=0 = blocked
+enter s210 crushes=0 check=2 ign=1 = free
+enter s210 crushes=0 check=3 ign=0 = blocked
+enter s210 crushes=0 check=3 ign=1 = free
+cache s211 crushes=0 flag=10 imm=012 crush=012
+enter s211 crushes=0 check=0 ign=0 = free
+enter s211 crushes=0 check=0 ign=1 = free
+enter s211 crushes=0 check=1 ign=0 = free
+enter s211 crushes=0 check=1 ign=1 = free
+enter s211 crushes=0 check=2 ign=0 = free
+enter s211 crushes=0 check=2 ign=1 = free
+enter s211 crushes=0 check=3 ign=0 = free
+enter s211 crushes=0 check=3 ign=1 = free
+cache s212 crushes=0 flag=10 imm=012 crush=--2
+enter s212 crushes=0 check=0 ign=0 = free
+enter s212 crushes=0 check=0 ign=1 = free
+enter s212 crushes=0 check=1 ign=0 = blocked
+enter s212 crushes=0 check=1 ign=1 = free
+enter s212 crushes=0 check=2 ign=0 = blocked
+enter s212 crushes=0 check=2 ign=1 = free
+enter s212 crushes=0 check=3 ign=0 = blocked
+enter s212 crushes=0 check=3 ign=1 = free
+cache s220 crushes=0 flag=2 imm=012 crush=---
+enter s220 crushes=0 check=0 ign=0 = free
+enter s220 crushes=0 check=0 ign=1 = free
+enter s220 crushes=0 check=1 ign=0 = blocked
+enter s220 crushes=0 check=1 ign=1 = free
+enter s220 crushes=0 check=2 ign=0 = blocked
+enter s220 crushes=0 check=2 ign=1 = free
+enter s220 crushes=0 check=3 ign=0 = blocked
+enter s220 crushes=0 check=3 ign=1 = free
+cache s221 crushes=0 flag=10 imm=012 crush=012
+enter s221 crushes=0 check=0 ign=0 = free
+enter s221 crushes=0 check=0 ign=1 = free
+enter s221 crushes=0 check=1 ign=0 = free
+enter s221 crushes=0 check=1 ign=1 = free
+enter s221 crushes=0 check=2 ign=0 = free
+enter s221 crushes=0 check=2 ign=1 = free
+enter s221 crushes=0 check=3 ign=0 = free
+enter s221 crushes=0 check=3 ign=1 = free
+cache s222 crushes=0 flag=10 imm=012 crush=--2
+enter s222 crushes=0 check=0 ign=0 = free
+enter s222 crushes=0 check=0 ign=1 = free
+enter s222 crushes=0 check=1 ign=0 = blocked
+enter s222 crushes=0 check=1 ign=1 = free
+enter s222 crushes=0 check=2 ign=0 = blocked
+enter s222 crushes=0 check=2 ign=1 = free
+enter s222 crushes=0 check=3 ign=0 = blocked
+enter s222 crushes=0 check=3 ign=1 = free
+cache s300 crushes=0 flag=2 imm=012 crush=---
+enter s300 crushes=0 check=0 ign=0 = free
+enter s300 crushes=0 check=0 ign=1 = free
+enter s300 crushes=0 check=1 ign=0 = blocked
+enter s300 crushes=0 check=1 ign=1 = free
+enter s300 crushes=0 check=2 ign=0 = blocked
+enter s300 crushes=0 check=2 ign=1 = free
+enter s300 crushes=0 check=3 ign=0 = blocked
+enter s300 crushes=0 check=3 ign=1 = free
+cache s301 crushes=0 flag=10 imm=012 crush=012
+enter s301 crushes=0 check=0 ign=0 = free
+enter s301 crushes=0 check=0 ign=1 = free
+enter s301 crushes=0 check=1 ign=0 = free
+enter s301 crushes=0 check=1 ign=1 = free
+enter s301 crushes=0 check=2 ign=0 = free
+enter s301 crushes=0 check=2 ign=1 = free
+enter s301 crushes=0 check=3 ign=0 = free
+enter s301 crushes=0 check=3 ign=1 = free
+cache s302 crushes=0 flag=10 imm=012 crush=--2
+enter s302 crushes=0 check=0 ign=0 = free
+enter s302 crushes=0 check=0 ign=1 = free
+enter s302 crushes=0 check=1 ign=0 = blocked
+enter s302 crushes=0 check=1 ign=1 = free
+enter s302 crushes=0 check=2 ign=0 = blocked
+enter s302 crushes=0 check=2 ign=1 = free
+enter s302 crushes=0 check=3 ign=0 = blocked
+enter s302 crushes=0 check=3 ign=1 = free
+cache s310 crushes=0 flag=2 imm=012 crush=---
+enter s310 crushes=0 check=0 ign=0 = free
+enter s310 crushes=0 check=0 ign=1 = free
+enter s310 crushes=0 check=1 ign=0 = blocked
+enter s310 crushes=0 check=1 ign=1 = free
+enter s310 crushes=0 check=2 ign=0 = blocked
+enter s310 crushes=0 check=2 ign=1 = free
+enter s310 crushes=0 check=3 ign=0 = blocked
+enter s310 crushes=0 check=3 ign=1 = free
+cache s311 crushes=0 flag=10 imm=012 crush=012
+enter s311 crushes=0 check=0 ign=0 = free
+enter s311 crushes=0 check=0 ign=1 = free
+enter s311 crushes=0 check=1 ign=0 = free
+enter s311 crushes=0 check=1 ign=1 = free
+enter s311 crushes=0 check=2 ign=0 = free
+enter s311 crushes=0 check=2 ign=1 = free
+enter s311 crushes=0 check=3 ign=0 = free
+enter s311 crushes=0 check=3 ign=1 = free
+cache s312 crushes=0 flag=10 imm=012 crush=--2
+enter s312 crushes=0 check=0 ign=0 = free
+enter s312 crushes=0 check=0 ign=1 = free
+enter s312 crushes=0 check=1 ign=0 = blocked
+enter s312 crushes=0 check=1 ign=1 = free
+enter s312 crushes=0 check=2 ign=0 = blocked
+enter s312 crushes=0 check=2 ign=1 = free
+enter s312 crushes=0 check=3 ign=0 = blocked
+enter s312 crushes=0 check=3 ign=1 = free
+cache s320 crushes=0 flag=2 imm=012 crush=---
+enter s320 crushes=0 check=0 ign=0 = free
+enter s320 crushes=0 check=0 ign=1 = free
+enter s320 crushes=0 check=1 ign=0 = blocked
+enter s320 crushes=0 check=1 ign=1 = free
+enter s320 crushes=0 check=2 ign=0 = blocked
+enter s320 crushes=0 check=2 ign=1 = free
+enter s320 crushes=0 check=3 ign=0 = blocked
+enter s320 crushes=0 check=3 ign=1 = free
+cache s321 crushes=0 flag=10 imm=012 crush=012
+enter s321 crushes=0 check=0 ign=0 = free
+enter s321 crushes=0 check=0 ign=1 = free
+enter s321 crushes=0 check=1 ign=0 = free
+enter s321 crushes=0 check=1 ign=1 = free
+enter s321 crushes=0 check=2 ign=0 = free
+enter s321 crushes=0 check=2 ign=1 = free
+enter s321 crushes=0 check=3 ign=0 = free
+enter s321 crushes=0 check=3 ign=1 = free
+cache s322 crushes=0 flag=10 imm=012 crush=--2
+enter s322 crushes=0 check=0 ign=0 = free
+enter s322 crushes=0 check=0 ign=1 = free
+enter s322 crushes=0 check=1 ign=0 = blocked
+enter s322 crushes=0 check=1 ign=1 = free
+enter s322 crushes=0 check=2 ign=0 = blocked
+enter s322 crushes=0 check=2 ign=1 = free
+enter s322 crushes=0 check=3 ign=0 = blocked
+enter s322 crushes=0 check=3 ign=1 = free
+cache empty crushes=1 flag=0 imm=--- crush=012
+enter empty crushes=1 check=0 ign=0 = free
+enter empty crushes=1 check=0 ign=1 = free
+enter empty crushes=1 check=1 ign=0 = free
+enter empty crushes=1 check=1 ign=1 = free
+enter empty crushes=1 check=2 ign=0 = free
+enter empty crushes=1 check=2 ign=1 = free
+enter empty crushes=1 check=3 ign=0 = free
+enter empty crushes=1 check=3 ign=1 = free
+cache s000 crushes=1 flag=5 imm=--2 crush=---
+enter s000 crushes=1 check=0 ign=0 = free
+enter s000 crushes=1 check=0 ign=1 = free
+enter s000 crushes=1 check=1 ign=0 = free
+enter s000 crushes=1 check=1 ign=1 = free
+enter s000 crushes=1 check=2 ign=0 = free
+enter s000 crushes=1 check=2 ign=1 = free
+enter s000 crushes=1 check=3 ign=0 = blocked
+enter s000 crushes=1 check=3 ign=1 = free
+cache s001 crushes=1 flag=13 imm=--2 crush=012
+enter s001 crushes=1 check=0 ign=0 = free
+enter s001 crushes=1 check=0 ign=1 = free
+enter s001 crushes=1 check=1 ign=0 = free
+enter s001 crushes=1 check=1 ign=1 = free
+enter s001 crushes=1 check=2 ign=0 = free
+enter s001 crushes=1 check=2 ign=1 = free
+enter s001 crushes=1 check=3 ign=0 = free
+enter s001 crushes=1 check=3 ign=1 = free
+cache s002 crushes=1 flag=13 imm=--2 crush=--2
+enter s002 crushes=1 check=0 ign=0 = free
+enter s002 crushes=1 check=0 ign=1 = free
+enter s002 crushes=1 check=1 ign=0 = free
+enter s002 crushes=1 check=1 ign=1 = free
+enter s002 crushes=1 check=2 ign=0 = free
+enter s002 crushes=1 check=2 ign=1 = free
+enter s002 crushes=1 check=3 ign=0 = blocked
+enter s002 crushes=1 check=3 ign=1 = free
+cache s010 crushes=1 flag=5 imm=--2 crush=---
+enter s010 crushes=1 check=0 ign=0 = free
+enter s010 crushes=1 check=0 ign=1 = free
+enter s010 crushes=1 check=1 ign=0 = free
+enter s010 crushes=1 check=1 ign=1 = free
+enter s010 crushes=1 check=2 ign=0 = free
+enter s010 crushes=1 check=2 ign=1 = free
+enter s010 crushes=1 check=3 ign=0 = blocked
+enter s010 crushes=1 check=3 ign=1 = free
+cache s011 crushes=1 flag=13 imm=--2 crush=012
+enter s011 crushes=1 check=0 ign=0 = free
+enter s011 crushes=1 check=0 ign=1 = free
+enter s011 crushes=1 check=1 ign=0 = free
+enter s011 crushes=1 check=1 ign=1 = free
+enter s011 crushes=1 check=2 ign=0 = free
+enter s011 crushes=1 check=2 ign=1 = free
+enter s011 crushes=1 check=3 ign=0 = free
+enter s011 crushes=1 check=3 ign=1 = free
+cache s012 crushes=1 flag=13 imm=--2 crush=--2
+enter s012 crushes=1 check=0 ign=0 = free
+enter s012 crushes=1 check=0 ign=1 = free
+enter s012 crushes=1 check=1 ign=0 = free
+enter s012 crushes=1 check=1 ign=1 = free
+enter s012 crushes=1 check=2 ign=0 = free
+enter s012 crushes=1 check=2 ign=1 = free
+enter s012 crushes=1 check=3 ign=0 = blocked
+enter s012 crushes=1 check=3 ign=1 = free
+cache s020 crushes=1 flag=5 imm=01- crush=---
+enter s020 crushes=1 check=0 ign=0 = free
+enter s020 crushes=1 check=0 ign=1 = free
+enter s020 crushes=1 check=1 ign=0 = free
+enter s020 crushes=1 check=1 ign=1 = free
+enter s020 crushes=1 check=2 ign=0 = free
+enter s020 crushes=1 check=2 ign=1 = free
+enter s020 crushes=1 check=3 ign=0 = blocked
+enter s020 crushes=1 check=3 ign=1 = free
+cache s021 crushes=1 flag=13 imm=01- crush=012
+enter s021 crushes=1 check=0 ign=0 = free
+enter s021 crushes=1 check=0 ign=1 = free
+enter s021 crushes=1 check=1 ign=0 = free
+enter s021 crushes=1 check=1 ign=1 = free
+enter s021 crushes=1 check=2 ign=0 = free
+enter s021 crushes=1 check=2 ign=1 = free
+enter s021 crushes=1 check=3 ign=0 = free
+enter s021 crushes=1 check=3 ign=1 = free
+cache s022 crushes=1 flag=13 imm=01- crush=--2
+enter s022 crushes=1 check=0 ign=0 = free
+enter s022 crushes=1 check=0 ign=1 = free
+enter s022 crushes=1 check=1 ign=0 = free
+enter s022 crushes=1 check=1 ign=1 = free
+enter s022 crushes=1 check=2 ign=0 = free
+enter s022 crushes=1 check=2 ign=1 = free
+enter s022 crushes=1 check=3 ign=0 = blocked
+enter s022 crushes=1 check=3 ign=1 = free
+cache s100 crushes=1 flag=6 imm=--2 crush=---
+enter s100 crushes=1 check=0 ign=0 = free
+enter s100 crushes=1 check=0 ign=1 = free
+enter s100 crushes=1 check=1 ign=0 = free
+enter s100 crushes=1 check=1 ign=1 = free
+enter s100 crushes=1 check=2 ign=0 = blocked
+enter s100 crushes=1 check=2 ign=1 = free
+enter s100 crushes=1 check=3 ign=0 = blocked
+enter s100 crushes=1 check=3 ign=1 = free
+cache s101 crushes=1 flag=14 imm=--2 crush=012
+enter s101 crushes=1 check=0 ign=0 = free
+enter s101 crushes=1 check=0 ign=1 = free
+enter s101 crushes=1 check=1 ign=0 = free
+enter s101 crushes=1 check=1 ign=1 = free
+enter s101 crushes=1 check=2 ign=0 = free
+enter s101 crushes=1 check=2 ign=1 = free
+enter s101 crushes=1 check=3 ign=0 = free
+enter s101 crushes=1 check=3 ign=1 = free
+cache s102 crushes=1 flag=14 imm=--2 crush=--2
+enter s102 crushes=1 check=0 ign=0 = free
+enter s102 crushes=1 check=0 ign=1 = free
+enter s102 crushes=1 check=1 ign=0 = free
+enter s102 crushes=1 check=1 ign=1 = free
+enter s102 crushes=1 check=2 ign=0 = blocked
+enter s102 crushes=1 check=2 ign=1 = free
+enter s102 crushes=1 check=3 ign=0 = blocked
+enter s102 crushes=1 check=3 ign=1 = free
+cache s110 crushes=1 flag=6 imm=--2 crush=---
+enter s110 crushes=1 check=0 ign=0 = free
+enter s110 crushes=1 check=0 ign=1 = free
+enter s110 crushes=1 check=1 ign=0 = free
+enter s110 crushes=1 check=1 ign=1 = free
+enter s110 crushes=1 check=2 ign=0 = blocked
+enter s110 crushes=1 check=2 ign=1 = free
+enter s110 crushes=1 check=3 ign=0 = blocked
+enter s110 crushes=1 check=3 ign=1 = free
+cache s111 crushes=1 flag=14 imm=--2 crush=012
+enter s111 crushes=1 check=0 ign=0 = free
+enter s111 crushes=1 check=0 ign=1 = free
+enter s111 crushes=1 check=1 ign=0 = free
+enter s111 crushes=1 check=1 ign=1 = free
+enter s111 crushes=1 check=2 ign=0 = free
+enter s111 crushes=1 check=2 ign=1 = free
+enter s111 crushes=1 check=3 ign=0 = free
+enter s111 crushes=1 check=3 ign=1 = free
+cache s112 crushes=1 flag=14 imm=--2 crush=--2
+enter s112 crushes=1 check=0 ign=0 = free
+enter s112 crushes=1 check=0 ign=1 = free
+enter s112 crushes=1 check=1 ign=0 = free
+enter s112 crushes=1 check=1 ign=1 = free
+enter s112 crushes=1 check=2 ign=0 = blocked
+enter s112 crushes=1 check=2 ign=1 = free
+enter s112 crushes=1 check=3 ign=0 = blocked
+enter s112 crushes=1 check=3 ign=1 = free
+cache s120 crushes=1 flag=6 imm=01- crush=---
+enter s120 crushes=1 check=0 ign=0 = free
+enter s120 crushes=1 check=0 ign=1 = free
+enter s120 crushes=1 check=1 ign=0 = blocked
+enter s120 crushes=1 check=1 ign=1 = free
+enter s120 crushes=1 check=2 ign=0 = blocked
+enter s120 crushes=1 check=2 ign=1 = free
+enter s120 crushes=1 check=3 ign=0 = blocked
+enter s120 crushes=1 check=3 ign=1 = free
+cache s121 crushes=1 flag=14 imm=01- crush=012
+enter s121 crushes=1 check=0 ign=0 = free
+enter s121 crushes=1 check=0 ign=1 = free
+enter s121 crushes=1 check=1 ign=0 = free
+enter s121 crushes=1 check=1 ign=1 = free
+enter s121 crushes=1 check=2 ign=0 = free
+enter s121 crushes=1 check=2 ign=1 = free
+enter s121 crushes=1 check=3 ign=0 = free
+enter s121 crushes=1 check=3 ign=1 = free
+cache s122 crushes=1 flag=14 imm=01- crush=--2
+enter s122 crushes=1 check=0 ign=0 = free
+enter s122 crushes=1 check=0 ign=1 = free
+enter s122 crushes=1 check=1 ign=0 = blocked
+enter s122 crushes=1 check=1 ign=1 = free
+enter s122 crushes=1 check=2 ign=0 = blocked
+enter s122 crushes=1 check=2 ign=1 = free
+enter s122 crushes=1 check=3 ign=0 = blocked
+enter s122 crushes=1 check=3 ign=1 = free
+cache s200 crushes=1 flag=2 imm=012 crush=---
+enter s200 crushes=1 check=0 ign=0 = free
+enter s200 crushes=1 check=0 ign=1 = free
+enter s200 crushes=1 check=1 ign=0 = blocked
+enter s200 crushes=1 check=1 ign=1 = free
+enter s200 crushes=1 check=2 ign=0 = blocked
+enter s200 crushes=1 check=2 ign=1 = free
+enter s200 crushes=1 check=3 ign=0 = blocked
+enter s200 crushes=1 check=3 ign=1 = free
+cache s201 crushes=1 flag=10 imm=012 crush=012
+enter s201 crushes=1 check=0 ign=0 = free
+enter s201 crushes=1 check=0 ign=1 = free
+enter s201 crushes=1 check=1 ign=0 = free
+enter s201 crushes=1 check=1 ign=1 = free
+enter s201 crushes=1 check=2 ign=0 = free
+enter s201 crushes=1 check=2 ign=1 = free
+enter s201 crushes=1 check=3 ign=0 = free
+enter s201 crushes=1 check=3 ign=1 = free
+cache s202 crushes=1 flag=10 imm=012 crush=--2
+enter s202 crushes=1 check=0 ign=0 = free
+enter s202 crushes=1 check=0 ign=1 = free
+enter s202 crushes=1 check=1 ign=0 = blocked
+enter s202 crushes=1 check=1 ign=1 = free
+enter s202 crushes=1 check=2 ign=0 = blocked
+enter s202 crushes=1 check=2 ign=1 = free
+enter s202 crushes=1 check=3 ign=0 = blocked
+enter s202 crushes=1 check=3 ign=1 = free
+cache s210 crushes=1 flag=2 imm=012 crush=---
+enter s210 crushes=1 check=0 ign=0 = free
+enter s210 crushes=1 check=0 ign=1 = free
+enter s210 crushes=1 check=1 ign=0 = blocked
+enter s210 crushes=1 check=1 ign=1 = free
+enter s210 crushes=1 check=2 ign=0 = blocked
+enter s210 crushes=1 check=2 ign=1 = free
+enter s210 crushes=1 check=3 ign=0 = blocked
+enter s210 crushes=1 check=3 ign=1 = free
+cache s211 crushes=1 flag=10 imm=012 crush=012
+enter s211 crushes=1 check=0 ign=0 = free
+enter s211 crushes=1 check=0 ign=1 = free
+enter s211 crushes=1 check=1 ign=0 = free
+enter s211 crushes=1 check=1 ign=1 = free
+enter s211 crushes=1 check=2 ign=0 = free
+enter s211 crushes=1 check=2 ign=1 = free
+enter s211 crushes=1 check=3 ign=0 = free
+enter s211 crushes=1 check=3 ign=1 = free
+cache s212 crushes=1 flag=10 imm=012 crush=--2
+enter s212 crushes=1 check=0 ign=0 = free
+enter s212 crushes=1 check=0 ign=1 = free
+enter s212 crushes=1 check=1 ign=0 = blocked
+enter s212 crushes=1 check=1 ign=1 = free
+enter s212 crushes=1 check=2 ign=0 = blocked
+enter s212 crushes=1 check=2 ign=1 = free
+enter s212 crushes=1 check=3 ign=0 = blocked
+enter s212 crushes=1 check=3 ign=1 = free
+cache s220 crushes=1 flag=2 imm=012 crush=---
+enter s220 crushes=1 check=0 ign=0 = free
+enter s220 crushes=1 check=0 ign=1 = free
+enter s220 crushes=1 check=1 ign=0 = blocked
+enter s220 crushes=1 check=1 ign=1 = free
+enter s220 crushes=1 check=2 ign=0 = blocked
+enter s220 crushes=1 check=2 ign=1 = free
+enter s220 crushes=1 check=3 ign=0 = blocked
+enter s220 crushes=1 check=3 ign=1 = free
+cache s221 crushes=1 flag=10 imm=012 crush=012
+enter s221 crushes=1 check=0 ign=0 = free
+enter s221 crushes=1 check=0 ign=1 = free
+enter s221 crushes=1 check=1 ign=0 = free
+enter s221 crushes=1 check=1 ign=1 = free
+enter s221 crushes=1 check=2 ign=0 = free
+enter s221 crushes=1 check=2 ign=1 = free
+enter s221 crushes=1 check=3 ign=0 = free
+enter s221 crushes=1 check=3 ign=1 = free
+cache s222 crushes=1 flag=10 imm=012 crush=--2
+enter s222 crushes=1 check=0 ign=0 = free
+enter s222 crushes=1 check=0 ign=1 = free
+enter s222 crushes=1 check=1 ign=0 = blocked
+enter s222 crushes=1 check=1 ign=1 = free
+enter s222 crushes=1 check=2 ign=0 = blocked
+enter s222 crushes=1 check=2 ign=1 = free
+enter s222 crushes=1 check=3 ign=0 = blocked
+enter s222 crushes=1 check=3 ign=1 = free
+cache s300 crushes=1 flag=2 imm=012 crush=---
+enter s300 crushes=1 check=0 ign=0 = free
+enter s300 crushes=1 check=0 ign=1 = free
+enter s300 crushes=1 check=1 ign=0 = blocked
+enter s300 crushes=1 check=1 ign=1 = free
+enter s300 crushes=1 check=2 ign=0 = blocked
+enter s300 crushes=1 check=2 ign=1 = free
+enter s300 crushes=1 check=3 ign=0 = blocked
+enter s300 crushes=1 check=3 ign=1 = free
+cache s301 crushes=1 flag=10 imm=012 crush=012
+enter s301 crushes=1 check=0 ign=0 = free
+enter s301 crushes=1 check=0 ign=1 = free
+enter s301 crushes=1 check=1 ign=0 = free
+enter s301 crushes=1 check=1 ign=1 = free
+enter s301 crushes=1 check=2 ign=0 = free
+enter s301 crushes=1 check=2 ign=1 = free
+enter s301 crushes=1 check=3 ign=0 = free
+enter s301 crushes=1 check=3 ign=1 = free
+cache s302 crushes=1 flag=10 imm=012 crush=--2
+enter s302 crushes=1 check=0 ign=0 = free
+enter s302 crushes=1 check=0 ign=1 = free
+enter s302 crushes=1 check=1 ign=0 = blocked
+enter s302 crushes=1 check=1 ign=1 = free
+enter s302 crushes=1 check=2 ign=0 = blocked
+enter s302 crushes=1 check=2 ign=1 = free
+enter s302 crushes=1 check=3 ign=0 = blocked
+enter s302 crushes=1 check=3 ign=1 = free
+cache s310 crushes=1 flag=2 imm=012 crush=---
+enter s310 crushes=1 check=0 ign=0 = free
+enter s310 crushes=1 check=0 ign=1 = free
+enter s310 crushes=1 check=1 ign=0 = blocked
+enter s310 crushes=1 check=1 ign=1 = free
+enter s310 crushes=1 check=2 ign=0 = blocked
+enter s310 crushes=1 check=2 ign=1 = free
+enter s310 crushes=1 check=3 ign=0 = blocked
+enter s310 crushes=1 check=3 ign=1 = free
+cache s311 crushes=1 flag=10 imm=012 crush=012
+enter s311 crushes=1 check=0 ign=0 = free
+enter s311 crushes=1 check=0 ign=1 = free
+enter s311 crushes=1 check=1 ign=0 = free
+enter s311 crushes=1 check=1 ign=1 = free
+enter s311 crushes=1 check=2 ign=0 = free
+enter s311 crushes=1 check=2 ign=1 = free
+enter s311 crushes=1 check=3 ign=0 = free
+enter s311 crushes=1 check=3 ign=1 = free
+cache s312 crushes=1 flag=10 imm=012 crush=--2
+enter s312 crushes=1 check=0 ign=0 = free
+enter s312 crushes=1 check=0 ign=1 = free
+enter s312 crushes=1 check=1 ign=0 = blocked
+enter s312 crushes=1 check=1 ign=1 = free
+enter s312 crushes=1 check=2 ign=0 = blocked
+enter s312 crushes=1 check=2 ign=1 = free
+enter s312 crushes=1 check=3 ign=0 = blocked
+enter s312 crushes=1 check=3 ign=1 = free
+cache s320 crushes=1 flag=2 imm=012 crush=---
+enter s320 crushes=1 check=0 ign=0 = free
+enter s320 crushes=1 check=0 ign=1 = free
+enter s320 crushes=1 check=1 ign=0 = blocked
+enter s320 crushes=1 check=1 ign=1 = free
+enter s320 crushes=1 check=2 ign=0 = blocked
+enter s320 crushes=1 check=2 ign=1 = free
+enter s320 crushes=1 check=3 ign=0 = blocked
+enter s320 crushes=1 check=3 ign=1 = free
+cache s321 crushes=1 flag=10 imm=012 crush=012
+enter s321 crushes=1 check=0 ign=0 = free
+enter s321 crushes=1 check=0 ign=1 = free
+enter s321 crushes=1 check=1 ign=0 = free
+enter s321 crushes=1 check=1 ign=1 = free
+enter s321 crushes=1 check=2 ign=0 = free
+enter s321 crushes=1 check=2 ign=1 = free
+enter s321 crushes=1 check=3 ign=0 = free
+enter s321 crushes=1 check=3 ign=1 = free
+cache s322 crushes=1 flag=10 imm=012 crush=--2
+enter s322 crushes=1 check=0 ign=0 = free
+enter s322 crushes=1 check=0 ign=1 = free
+enter s322 crushes=1 check=1 ign=0 = blocked
+enter s322 crushes=1 check=1 ign=1 = free
+enter s322 crushes=1 check=2 ign=0 = blocked
+enter s322 crushes=1 check=2 ign=1 = free
+enter s322 crushes=1 check=3 ign=0 = blocked
+enter s322 crushes=1 check=3 ign=1 = free
+cache r0_021_101_020 crushes=1 flag=15 imm=012 crush=---
+enter r0_021_101_020 crushes=1 check=0 ign=0 = free
+enter r0_021_101_020 crushes=1 check=0 ign=1 = free
+enter r0_021_101_020 crushes=1 check=1 ign=0 = free
+enter r0_021_101_020 crushes=1 check=1 ign=1 = free
+enter r0_021_101_020 crushes=1 check=2 ign=0 = free
+enter r0_021_101_020 crushes=1 check=2 ign=1 = free
+enter r0_021_101_020 crushes=1 check=3 ign=0 = blocked
+enter r0_021_101_020 crushes=1 check=3 ign=1 = blocked
+cache r1_001_202_311 crushes=0 flag=15 imm=012 crush=--2
+enter r1_001_202_311 crushes=0 check=0 ign=0 = free
+enter r1_001_202_311 crushes=0 check=0 ign=1 = free
+enter r1_001_202_311 crushes=0 check=1 ign=0 = blocked
+enter r1_001_202_311 crushes=0 check=1 ign=1 = blocked
+enter r1_001_202_311 crushes=0 check=2 ign=0 = blocked
+enter r1_001_202_311 crushes=0 check=2 ign=1 = blocked
+enter r1_001_202_311 crushes=0 check=3 ign=0 = blocked
+enter r1_001_202_311 crushes=0 check=3 ign=1 = blocked
+cache r2_211_122 crushes=1 flag=14 imm=012 crush=--2
+enter r2_211_122 crushes=1 check=0 ign=0 = free
+enter r2_211_122 crushes=1 check=0 ign=1 = free
+enter r2_211_122 crushes=1 check=1 ign=0 = blocked
+enter r2_211_122 crushes=1 check=1 ign=1 = blocked
+enter r2_211_122 crushes=1 check=2 ign=0 = blocked
+enter r2_211_122 crushes=1 check=2 ign=1 = blocked
+enter r2_211_122 crushes=1 check=3 ign=0 = blocked
+enter r2_211_122 crushes=1 check=3 ign=1 = blocked
+cache r3_301_220_001_022 crushes=0 flag=15 imm=012 crush=---
+enter r3_301_220_001_022 crushes=0 check=0 ign=0 = free
+enter r3_301_220_001_022 crushes=0 check=0 ign=1 = free
+enter r3_301_220_001_022 crushes=0 check=1 ign=0 = blocked
+enter r3_301_220_001_022 crushes=0 check=1 ign=1 = blocked
+enter r3_301_220_001_022 crushes=0 check=2 ign=0 = blocked
+enter r3_301_220_001_022 crushes=0 check=2 ign=1 = blocked
+enter r3_301_220_001_022 crushes=0 check=3 ign=0 = blocked
+enter r3_301_220_001_022 crushes=0 check=3 ign=1 = blocked
+cache r4_301_312_122_110 crushes=1 flag=14 imm=012 crush=---
+enter r4_301_312_122_110 crushes=1 check=0 ign=0 = free
+enter r4_301_312_122_110 crushes=1 check=0 ign=1 = free
+enter r4_301_312_122_110 crushes=1 check=1 ign=0 = blocked
+enter r4_301_312_122_110 crushes=1 check=1 ign=1 = blocked
+enter r4_301_312_122_110 crushes=1 check=2 ign=0 = blocked
+enter r4_301_312_122_110 crushes=1 check=2 ign=1 = blocked
+enter r4_301_312_122_110 crushes=1 check=3 ign=0 = blocked
+enter r4_301_312_122_110 crushes=1 check=3 ign=1 = blocked
+cache r5_220_022_002_010 crushes=0 flag=15 imm=012 crush=---
+enter r5_220_022_002_010 crushes=0 check=0 ign=0 = free
+enter r5_220_022_002_010 crushes=0 check=0 ign=1 = free
+enter r5_220_022_002_010 crushes=0 check=1 ign=0 = blocked
+enter r5_220_022_002_010 crushes=0 check=1 ign=1 = free
+enter r5_220_022_002_010 crushes=0 check=2 ign=0 = blocked
+enter r5_220_022_002_010 crushes=0 check=2 ign=1 = free
+enter r5_220_022_002_010 crushes=0 check=3 ign=0 = blocked
+enter r5_220_022_002_010 crushes=0 check=3 ign=1 = blocked
+cache r6_321_220 crushes=1 flag=10 imm=012 crush=---
+enter r6_321_220 crushes=1 check=0 ign=0 = free
+enter r6_321_220 crushes=1 check=0 ign=1 = free
+enter r6_321_220 crushes=1 check=1 ign=0 = blocked
+enter r6_321_220 crushes=1 check=1 ign=1 = blocked
+enter r6_321_220 crushes=1 check=2 ign=0 = blocked
+enter r6_321_220 crushes=1 check=2 ign=1 = blocked
+enter r6_321_220 crushes=1 check=3 ign=0 = blocked
+enter r6_321_220 crushes=1 check=3 ign=1 = blocked
+cache r7_302_321_302_122 crushes=0 flag=14 imm=012 crush=--2
+enter r7_302_321_302_122 crushes=0 check=0 ign=0 = free
+enter r7_302_321_302_122 crushes=0 check=0 ign=1 = free
+enter r7_302_321_302_122 crushes=0 check=1 ign=0 = blocked
+enter r7_302_321_302_122 crushes=0 check=1 ign=1 = blocked
+enter r7_302_321_302_122 crushes=0 check=2 ign=0 = blocked
+enter r7_302_321_302_122 crushes=0 check=2 ign=1 = blocked
+enter r7_302_321_302_122 crushes=0 check=3 ign=0 = blocked
+enter r7_302_321_302_122 crushes=0 check=3 ign=1 = blocked
+cache r8_100_221_201_221 crushes=1 flag=14 imm=012 crush=---
+enter r8_100_221_201_221 crushes=1 check=0 ign=0 = free
+enter r8_100_221_201_221 crushes=1 check=0 ign=1 = free
+enter r8_100_221_201_221 crushes=1 check=1 ign=0 = free
+enter r8_100_221_201_221 crushes=1 check=1 ign=1 = free
+enter r8_100_221_201_221 crushes=1 check=2 ign=0 = blocked
+enter r8_100_221_201_221 crushes=1 check=2 ign=1 = free
+enter r8_100_221_201_221 crushes=1 check=3 ign=0 = blocked
+enter r8_100_221_201_221 crushes=1 check=3 ign=1 = free
+cache r9_320_301_101 crushes=0 flag=14 imm=012 crush=---
+enter r9_320_301_101 crushes=0 check=0 ign=0 = free
+enter r9_320_301_101 crushes=0 check=0 ign=1 = free
+enter r9_320_301_101 crushes=0 check=1 ign=0 = blocked
+enter r9_320_301_101 crushes=0 check=1 ign=1 = blocked
+enter r9_320_301_101 crushes=0 check=2 ign=0 = blocked
+enter r9_320_301_101 crushes=0 check=2 ign=1 = blocked
+enter r9_320_301_101 crushes=0 check=3 ign=0 = blocked
+enter r9_320_301_101 crushes=0 check=3 ign=1 = blocked
+cache r10_212_310_202 crushes=1 flag=10 imm=012 crush=---
+enter r10_212_310_202 crushes=1 check=0 ign=0 = free
+enter r10_212_310_202 crushes=1 check=0 ign=1 = free
+enter r10_212_310_202 crushes=1 check=1 ign=0 = blocked
+enter r10_212_310_202 crushes=1 check=1 ign=1 = blocked
+enter r10_212_310_202 crushes=1 check=2 ign=0 = blocked
+enter r10_212_310_202 crushes=1 check=2 ign=1 = blocked
+enter r10_212_310_202 crushes=1 check=3 ign=0 = blocked
+enter r10_212_310_202 crushes=1 check=3 ign=1 = blocked
+cache r11_222_112 crushes=0 flag=14 imm=012 crush=--2
+enter r11_222_112 crushes=0 check=0 ign=0 = free
+enter r11_222_112 crushes=0 check=0 ign=1 = free
+enter r11_222_112 crushes=0 check=1 ign=0 = blocked
+enter r11_222_112 crushes=0 check=1 ign=1 = free
+enter r11_222_112 crushes=0 check=2 ign=0 = blocked
+enter r11_222_112 crushes=0 check=2 ign=1 = blocked
+enter r11_222_112 crushes=0 check=3 ign=0 = blocked
+enter r11_222_112 crushes=0 check=3 ign=1 = blocked
+cache r12_101_202_200 crushes=1 flag=14 imm=012 crush=---
+enter r12_101_202_200 crushes=1 check=0 ign=0 = free
+enter r12_101_202_200 crushes=1 check=0 ign=1 = free
+enter r12_101_202_200 crushes=1 check=1 ign=0 = blocked
+enter r12_101_202_200 crushes=1 check=1 ign=1 = blocked
+enter r12_101_202_200 crushes=1 check=2 ign=0 = blocked
+enter r12_101_202_200 crushes=1 check=2 ign=1 = blocked
+enter r12_101_202_200 crushes=1 check=3 ign=0 = blocked
+enter r12_101_202_200 crushes=1 check=3 ign=1 = blocked
+cache r13_321_221_001 crushes=0 flag=15 imm=012 crush=012
+enter r13_321_221_001 crushes=0 check=0 ign=0 = free
+enter r13_321_221_001 crushes=0 check=0 ign=1 = free
+enter r13_321_221_001 crushes=0 check=1 ign=0 = free
+enter r13_321_221_001 crushes=0 check=1 ign=1 = free
+enter r13_321_221_001 crushes=0 check=2 ign=0 = free
+enter r13_321_221_001 crushes=0 check=2 ign=1 = free
+enter r13_321_221_001 crushes=0 check=3 ign=0 = free
+enter r13_321_221_001 crushes=0 check=3 ign=1 = free
+cache r14_220_102 crushes=1 flag=14 imm=012 crush=---
+enter r14_220_102 crushes=1 check=0 ign=0 = free
+enter r14_220_102 crushes=1 check=0 ign=1 = free
+enter r14_220_102 crushes=1 check=1 ign=0 = blocked
+enter r14_220_102 crushes=1 check=1 ign=1 = free
+enter r14_220_102 crushes=1 check=2 ign=0 = blocked
+enter r14_220_102 crushes=1 check=2 ign=1 = blocked
+enter r14_220_102 crushes=1 check=3 ign=0 = blocked
+enter r14_220_102 crushes=1 check=3 ign=1 = blocked
+cache r15_220_121_020_021 crushes=0 flag=15 imm=012 crush=---
+enter r15_220_121_020_021 crushes=0 check=0 ign=0 = free
+enter r15_220_121_020_021 crushes=0 check=0 ign=1 = free
+enter r15_220_121_020_021 crushes=0 check=1 ign=0 = blocked
+enter r15_220_121_020_021 crushes=0 check=1 ign=1 = blocked
+enter r15_220_121_020_021 crushes=0 check=2 ign=0 = blocked
+enter r15_220_121_020_021 crushes=0 check=2 ign=1 = blocked
+enter r15_220_121_020_021 crushes=0 check=3 ign=0 = blocked
+enter r15_220_121_020_021 crushes=0 check=3 ign=1 = blocked
+cache r16_300_100_112_322 crushes=1 flag=14 imm=012 crush=---
+enter r16_300_100_112_322 crushes=1 check=0 ign=0 = free
+enter r16_300_100_112_322 crushes=1 check=0 ign=1 = free
+enter r16_300_100_112_322 crushes=1 check=1 ign=0 = blocked
+enter r16_300_100_112_322 crushes=1 check=1 ign=1 = blocked
+enter r16_300_100_112_322 crushes=1 check=2 ign=0 = blocked
+enter r16_300_100_112_322 crushes=1 check=2 ign=1 = blocked
+enter r16_300_100_112_322 crushes=1 check=3 ign=0 = blocked
+enter r16_300_100_112_322 crushes=1 check=3 ign=1 = blocked
+cache r17_002_110 crushes=0 flag=15 imm=--2 crush=---
+enter r17_002_110 crushes=0 check=0 ign=0 = free
+enter r17_002_110 crushes=0 check=0 ign=1 = free
+enter r17_002_110 crushes=0 check=1 ign=0 = free
+enter r17_002_110 crushes=0 check=1 ign=1 = free
+enter r17_002_110 crushes=0 check=2 ign=0 = blocked
+enter r17_002_110 crushes=0 check=2 ign=1 = blocked
+enter r17_002_110 crushes=0 check=3 ign=0 = blocked
+enter r17_002_110 crushes=0 check=3 ign=1 = blocked
+cache r18_210_022 crushes=1 flag=15 imm=012 crush=---
+enter r18_210_022 crushes=1 check=0 ign=0 = free
+enter r18_210_022 crushes=1 check=0 ign=1 = free
+enter r18_210_022 crushes=1 check=1 ign=0 = blocked
+enter r18_210_022 crushes=1 check=1 ign=1 = free
+enter r18_210_022 crushes=1 check=2 ign=0 = blocked
+enter r18_210_022 crushes=1 check=2 ign=1 = free
+enter r18_210_022 crushes=1 check=3 ign=0 = blocked
+enter r18_210_022 crushes=1 check=3 ign=1 = blocked
+cache r19_201_102 crushes=0 flag=14 imm=012 crush=--2
+enter r19_201_102 crushes=0 check=0 ign=0 = free
+enter r19_201_102 crushes=0 check=0 ign=1 = free
+enter r19_201_102 crushes=0 check=1 ign=0 = blocked
+enter r19_201_102 crushes=0 check=1 ign=1 = free
+enter r19_201_102 crushes=0 check=2 ign=0 = blocked
+enter r19_201_102 crushes=0 check=2 ign=1 = blocked
+enter r19_201_102 crushes=0 check=3 ign=0 = blocked
+enter r19_201_102 crushes=0 check=3 ign=1 = blocked
+cache r20_220_022 crushes=1 flag=15 imm=012 crush=---
+enter r20_220_022 crushes=1 check=0 ign=0 = free
+enter r20_220_022 crushes=1 check=0 ign=1 = free
+enter r20_220_022 crushes=1 check=1 ign=0 = blocked
+enter r20_220_022 crushes=1 check=1 ign=1 = free
+enter r20_220_022 crushes=1 check=2 ign=0 = blocked
+enter r20_220_022 crushes=1 check=2 ign=1 = free
+enter r20_220_022 crushes=1 check=3 ign=0 = blocked
+enter r20_220_022 crushes=1 check=3 ign=1 = blocked
+cache r21_221_312 crushes=0 flag=10 imm=012 crush=--2
+enter r21_221_312 crushes=0 check=0 ign=0 = free
+enter r21_221_312 crushes=0 check=0 ign=1 = free
+enter r21_221_312 crushes=0 check=1 ign=0 = blocked
+enter r21_221_312 crushes=0 check=1 ign=1 = blocked
+enter r21_221_312 crushes=0 check=2 ign=0 = blocked
+enter r21_221_312 crushes=0 check=2 ign=1 = blocked
+enter r21_221_312 crushes=0 check=3 ign=0 = blocked
+enter r21_221_312 crushes=0 check=3 ign=1 = blocked
+cache r22_302_222_022 crushes=1 flag=15 imm=012 crush=--2
+enter r22_302_222_022 crushes=1 check=0 ign=0 = free
+enter r22_302_222_022 crushes=1 check=0 ign=1 = free
+enter r22_302_222_022 crushes=1 check=1 ign=0 = blocked
+enter r22_302_222_022 crushes=1 check=1 ign=1 = blocked
+enter r22_302_222_022 crushes=1 check=2 ign=0 = blocked
+enter r22_302_222_022 crushes=1 check=2 ign=1 = blocked
+enter r22_302_222_022 crushes=1 check=3 ign=0 = blocked
+enter r22_302_222_022 crushes=1 check=3 ign=1 = blocked
+cache r23_211_302 crushes=0 flag=10 imm=012 crush=--2
+enter r23_211_302 crushes=0 check=0 ign=0 = free
+enter r23_211_302 crushes=0 check=0 ign=1 = free
+enter r23_211_302 crushes=0 check=1 ign=0 = blocked
+enter r23_211_302 crushes=0 check=1 ign=1 = blocked
+enter r23_211_302 crushes=0 check=2 ign=0 = blocked
+enter r23_211_302 crushes=0 check=2 ign=1 = blocked
+enter r23_211_302 crushes=0 check=3 ign=0 = blocked
+enter r23_211_302 crushes=0 check=3 ign=1 = blocked
+cache r24_022_200_211_021 crushes=1 flag=15 imm=012 crush=---
+enter r24_022_200_211_021 crushes=1 check=0 ign=0 = free
+enter r24_022_200_211_021 crushes=1 check=0 ign=1 = free
+enter r24_022_200_211_021 crushes=1 check=1 ign=0 = blocked
+enter r24_022_200_211_021 crushes=1 check=1 ign=1 = blocked
+enter r24_022_200_211_021 crushes=1 check=2 ign=0 = blocked
+enter r24_022_200_211_021 crushes=1 check=2 ign=1 = blocked
+enter r24_022_200_211_021 crushes=1 check=3 ign=0 = blocked
+enter r24_022_200_211_021 crushes=1 check=3 ign=1 = blocked
+cache r25_222_111_221_002 crushes=0 flag=15 imm=012 crush=--2
+enter r25_222_111_221_002 crushes=0 check=0 ign=0 = free
+enter r25_222_111_221_002 crushes=0 check=0 ign=1 = free
+enter r25_222_111_221_002 crushes=0 check=1 ign=0 = blocked
+enter r25_222_111_221_002 crushes=0 check=1 ign=1 = blocked
+enter r25_222_111_221_002 crushes=0 check=2 ign=0 = blocked
+enter r25_222_111_221_002 crushes=0 check=2 ign=1 = blocked
+enter r25_222_111_221_002 crushes=0 check=3 ign=0 = blocked
+enter r25_222_111_221_002 crushes=0 check=3 ign=1 = blocked
+cache r26_120_010 crushes=1 flag=7 imm=012 crush=---
+enter r26_120_010 crushes=1 check=0 ign=0 = free
+enter r26_120_010 crushes=1 check=0 ign=1 = free
+enter r26_120_010 crushes=1 check=1 ign=0 = blocked
+enter r26_120_010 crushes=1 check=1 ign=1 = free
+enter r26_120_010 crushes=1 check=2 ign=0 = blocked
+enter r26_120_010 crushes=1 check=2 ign=1 = free
+enter r26_120_010 crushes=1 check=3 ign=0 = blocked
+enter r26_120_010 crushes=1 check=3 ign=1 = blocked
+cache r27_122_100_221_220 crushes=0 flag=14 imm=012 crush=---
+enter r27_122_100_221_220 crushes=0 check=0 ign=0 = free
+enter r27_122_100_221_220 crushes=0 check=0 ign=1 = free
+enter r27_122_100_221_220 crushes=0 check=1 ign=0 = blocked
+enter r27_122_100_221_220 crushes=0 check=1 ign=1 = blocked
+enter r27_122_100_221_220 crushes=0 check=2 ign=0 = blocked
+enter r27_122_100_221_220 crushes=0 check=2 ign=1 = blocked
+enter r27_122_100_221_220 crushes=0 check=3 ign=0 = blocked
+enter r27_122_100_221_220 crushes=0 check=3 ign=1 = blocked
+cache r28_102_200_220 crushes=1 flag=14 imm=012 crush=---
+enter r28_102_200_220 crushes=1 check=0 ign=0 = free
+enter r28_102_200_220 crushes=1 check=0 ign=1 = free
+enter r28_102_200_220 crushes=1 check=1 ign=0 = blocked
+enter r28_102_200_220 crushes=1 check=1 ign=1 = blocked
+enter r28_102_200_220 crushes=1 check=2 ign=0 = blocked
+enter r28_102_200_220 crushes=1 check=2 ign=1 = blocked
+enter r28_102_200_220 crushes=1 check=3 ign=0 = blocked
+enter r28_102_200_220 crushes=1 check=3 ign=1 = blocked
+cache r29_311_122_100 crushes=0 flag=14 imm=012 crush=---
+enter r29_311_122_100 crushes=0 check=0 ign=0 = free
+enter r29_311_122_100 crushes=0 check=0 ign=1 = free
+enter r29_311_122_100 crushes=0 check=1 ign=0 = blocked
+enter r29_311_122_100 crushes=0 check=1 ign=1 = blocked
+enter r29_311_122_100 crushes=0 check=2 ign=0 = blocked
+enter r29_311_122_100 crushes=0 check=2 ign=1 = blocked
+enter r29_311_122_100 crushes=0 check=3 ign=0 = blocked
+enter r29_311_122_100 crushes=0 check=3 ign=1 = blocked
+cache r30_021_201_301 crushes=1 flag=15 imm=012 crush=012
+enter r30_021_201_301 crushes=1 check=0 ign=0 = free
+enter r30_021_201_301 crushes=1 check=0 ign=1 = free
+enter r30_021_201_301 crushes=1 check=1 ign=0 = free
+enter r30_021_201_301 crushes=1 check=1 ign=1 = free
+enter r30_021_201_301 crushes=1 check=2 ign=0 = free
+enter r30_021_201_301 crushes=1 check=2 ign=1 = free
+enter r30_021_201_301 crushes=1 check=3 ign=0 = free
+enter r30_021_201_301 crushes=1 check=3 ign=1 = free
+cache r31_320_211_302 crushes=0 flag=10 imm=012 crush=---
+enter r31_320_211_302 crushes=0 check=0 ign=0 = free
+enter r31_320_211_302 crushes=0 check=0 ign=1 = free
+enter r31_320_211_302 crushes=0 check=1 ign=0 = blocked
+enter r31_320_211_302 crushes=0 check=1 ign=1 = blocked
+enter r31_320_211_302 crushes=0 check=2 ign=0 = blocked
+enter r31_320_211_302 crushes=0 check=2 ign=1 = blocked
+enter r31_320_211_302 crushes=0 check=3 ign=0 = blocked
+enter r31_320_211_302 crushes=0 check=3 ign=1 = blocked
+cache r32_311_210_122_310 crushes=1 flag=14 imm=012 crush=---
+enter r32_311_210_122_310 crushes=1 check=0 ign=0 = free
+enter r32_311_210_122_310 crushes=1 check=0 ign=1 = free
+enter r32_311_210_122_310 crushes=1 check=1 ign=0 = blocked
+enter r32_311_210_122_310 crushes=1 check=1 ign=1 = blocked
+enter r32_311_210_122_310 crushes=1 check=2 ign=0 = blocked
+enter r32_311_210_122_310 crushes=1 check=2 ign=1 = blocked
+enter r32_311_210_122_310 crushes=1 check=3 ign=0 = blocked
+enter r32_311_210_122_310 crushes=1 check=3 ign=1 = blocked
+cache r33_310_110_110_001 crushes=0 flag=15 imm=012 crush=---
+enter r33_310_110_110_001 crushes=0 check=0 ign=0 = free
+enter r33_310_110_110_001 crushes=0 check=0 ign=1 = free
+enter r33_310_110_110_001 crushes=0 check=1 ign=0 = blocked
+enter r33_310_110_110_001 crushes=0 check=1 ign=1 = free
+enter r33_310_110_110_001 crushes=0 check=2 ign=0 = blocked
+enter r33_310_110_110_001 crushes=0 check=2 ign=1 = blocked
+enter r33_310_110_110_001 crushes=0 check=3 ign=0 = blocked
+enter r33_310_110_110_001 crushes=0 check=3 ign=1 = blocked
+cache r34_202_022 crushes=1 flag=15 imm=012 crush=--2
+enter r34_202_022 crushes=1 check=0 ign=0 = free
+enter r34_202_022 crushes=1 check=0 ign=1 = free
+enter r34_202_022 crushes=1 check=1 ign=0 = blocked
+enter r34_202_022 crushes=1 check=1 ign=1 = free
+enter r34_202_022 crushes=1 check=2 ign=0 = blocked
+enter r34_202_022 crushes=1 check=2 ign=1 = free
+enter r34_202_022 crushes=1 check=3 ign=0 = blocked
+enter r34_202_022 crushes=1 check=3 ign=1 = blocked
+cache r35_211_310_222_310 crushes=0 flag=10 imm=012 crush=---
+enter r35_211_310_222_310 crushes=0 check=0 ign=0 = free
+enter r35_211_310_222_310 crushes=0 check=0 ign=1 = free
+enter r35_211_310_222_310 crushes=0 check=1 ign=0 = blocked
+enter r35_211_310_222_310 crushes=0 check=1 ign=1 = blocked
+enter r35_211_310_222_310 crushes=0 check=2 ign=0 = blocked
+enter r35_211_310_222_310 crushes=0 check=2 ign=1 = blocked
+enter r35_211_310_222_310 crushes=0 check=3 ign=0 = blocked
+enter r35_211_310_222_310 crushes=0 check=3 ign=1 = blocked
+cache r36_001_112_022 crushes=1 flag=15 imm=012 crush=--2
+enter r36_001_112_022 crushes=1 check=0 ign=0 = free
+enter r36_001_112_022 crushes=1 check=0 ign=1 = free
+enter r36_001_112_022 crushes=1 check=1 ign=0 = free
+enter r36_001_112_022 crushes=1 check=1 ign=1 = free
+enter r36_001_112_022 crushes=1 check=2 ign=0 = blocked
+enter r36_001_112_022 crushes=1 check=2 ign=1 = blocked
+enter r36_001_112_022 crushes=1 check=3 ign=0 = blocked
+enter r36_001_112_022 crushes=1 check=3 ign=1 = blocked
+cache r37_122_220_102 crushes=0 flag=14 imm=012 crush=---
+enter r37_122_220_102 crushes=0 check=0 ign=0 = free
+enter r37_122_220_102 crushes=0 check=0 ign=1 = free
+enter r37_122_220_102 crushes=0 check=1 ign=0 = blocked
+enter r37_122_220_102 crushes=0 check=1 ign=1 = blocked
+enter r37_122_220_102 crushes=0 check=2 ign=0 = blocked
+enter r37_122_220_102 crushes=0 check=2 ign=1 = blocked
+enter r37_122_220_102 crushes=0 check=3 ign=0 = blocked
+enter r37_122_220_102 crushes=0 check=3 ign=1 = blocked
+cache r38_021_302_120_211 crushes=1 flag=15 imm=012 crush=---
+enter r38_021_302_120_211 crushes=1 check=0 ign=0 = free
+enter r38_021_302_120_211 crushes=1 check=0 ign=1 = free
+enter r38_021_302_120_211 crushes=1 check=1 ign=0 = blocked
+enter r38_021_302_120_211 crushes=1 check=1 ign=1 = blocked
+enter r38_021_302_120_211 crushes=1 check=2 ign=0 = blocked
+enter r38_021_302_120_211 crushes=1 check=2 ign=1 = blocked
+enter r38_021_302_120_211 crushes=1 check=3 ign=0 = blocked
+enter r38_021_302_120_211 crushes=1 check=3 ign=1 = blocked
+cache r39_102_310 crushes=0 flag=14 imm=012 crush=---
+enter r39_102_310 crushes=0 check=0 ign=0 = free
+enter r39_102_310 crushes=0 check=0 ign=1 = free
+enter r39_102_310 crushes=0 check=1 ign=0 = blocked
+enter r39_102_310 crushes=0 check=1 ign=1 = blocked
+enter r39_102_310 crushes=0 check=2 ign=0 = blocked
+enter r39_102_310 crushes=0 check=2 ign=1 = blocked
+enter r39_102_310 crushes=0 check=3 ign=0 = blocked
+enter r39_102_310 crushes=0 check=3 ign=1 = blocked
+cache r40_211_121 crushes=1 flag=14 imm=012 crush=012
+enter r40_211_121 crushes=1 check=0 ign=0 = free
+enter r40_211_121 crushes=1 check=0 ign=1 = free
+enter r40_211_121 crushes=1 check=1 ign=0 = free
+enter r40_211_121 crushes=1 check=1 ign=1 = free
+enter r40_211_121 crushes=1 check=2 ign=0 = free
+enter r40_211_121 crushes=1 check=2 ign=1 = free
+enter r40_211_121 crushes=1 check=3 ign=0 = free
+enter r40_211_121 crushes=1 check=3 ign=1 = free
+cache r41_020_322 crushes=0 flag=15 imm=012 crush=---
+enter r41_020_322 crushes=0 check=0 ign=0 = free
+enter r41_020_322 crushes=0 check=0 ign=1 = free
+enter r41_020_322 crushes=0 check=1 ign=0 = blocked
+enter r41_020_322 crushes=0 check=1 ign=1 = blocked
+enter r41_020_322 crushes=0 check=2 ign=0 = blocked
+enter r41_020_322 crushes=0 check=2 ign=1 = blocked
+enter r41_020_322 crushes=0 check=3 ign=0 = blocked
+enter r41_020_322 crushes=0 check=3 ign=1 = blocked
+cache r42_311_121_122_101 crushes=1 flag=14 imm=012 crush=--2
+enter r42_311_121_122_101 crushes=1 check=0 ign=0 = free
+enter r42_311_121_122_101 crushes=1 check=0 ign=1 = free
+enter r42_311_121_122_101 crushes=1 check=1 ign=0 = blocked
+enter r42_311_121_122_101 crushes=1 check=1 ign=1 = blocked
+enter r42_311_121_122_101 crushes=1 check=2 ign=0 = blocked
+enter r42_311_121_122_101 crushes=1 check=2 ign=1 = blocked
+enter r42_311_121_122_101 crushes=1 check=3 ign=0 = blocked
+enter r42_311_121_122_101 crushes=1 check=3 ign=1 = blocked
+cache r43_100_020 crushes=0 flag=7 imm=012 crush=---
+enter r43_100_020 crushes=0 check=0 ign=0 = free
+enter r43_100_020 crushes=0 check=0 ign=1 = free
+enter r43_100_020 crushes=0 check=1 ign=0 = blocked
+enter r43_100_020 crushes=0 check=1 ign=1 = free
+enter r43_100_020 crushes=0 check=2 ign=0 = blocked
+enter r43_100_020 crushes=0 check=2 ign=1 = free
+enter r43_100_020 crushes=0 check=3 ign=0 = blocked
+enter r43_100_020 crushes=0 check=3 ign=1 = blocked
+cache r44_022_101_220 crushes=1 flag=15 imm=012 crush=---
+enter r44_022_101_220 crushes=1 check=0 ign=0 = free
+enter r44_022_101_220 crushes=1 check=0 ign=1 = free
+enter r44_022_101_220 crushes=1 check=1 ign=0 = blocked
+enter r44_022_101_220 crushes=1 check=1 ign=1 = blocked
+enter r44_022_101_220 crushes=1 check=2 ign=0 = blocked
+enter r44_022_101_220 crushes=1 check=2 ign=1 = blocked
+enter r44_022_101_220 crushes=1 check=3 ign=0 = blocked
+enter r44_022_101_220 crushes=1 check=3 ign=1 = blocked
+cache r45_211_301 crushes=0 flag=10 imm=012 crush=012
+enter r45_211_301 crushes=0 check=0 ign=0 = free
+enter r45_211_301 crushes=0 check=0 ign=1 = free
+enter r45_211_301 crushes=0 check=1 ign=0 = free
+enter r45_211_301 crushes=0 check=1 ign=1 = free
+enter r45_211_301 crushes=0 check=2 ign=0 = free
+enter r45_211_301 crushes=0 check=2 ign=1 = free
+enter r45_211_301 crushes=0 check=3 ign=0 = free
+enter r45_211_301 crushes=0 check=3 ign=1 = free
+cache r46_122_202 crushes=1 flag=14 imm=012 crush=--2
+enter r46_122_202 crushes=1 check=0 ign=0 = free
+enter r46_122_202 crushes=1 check=0 ign=1 = free
+enter r46_122_202 crushes=1 check=1 ign=0 = blocked
+enter r46_122_202 crushes=1 check=1 ign=1 = blocked
+enter r46_122_202 crushes=1 check=2 ign=0 = blocked
+enter r46_122_202 crushes=1 check=2 ign=1 = blocked
+enter r46_122_202 crushes=1 check=3 ign=0 = blocked
+enter r46_122_202 crushes=1 check=3 ign=1 = blocked
+cache r47_122_212_321 crushes=0 flag=14 imm=012 crush=--2
+enter r47_122_212_321 crushes=0 check=0 ign=0 = free
+enter r47_122_212_321 crushes=0 check=0 ign=1 = free
+enter r47_122_212_321 crushes=0 check=1 ign=0 = blocked
+enter r47_122_212_321 crushes=0 check=1 ign=1 = blocked
+enter r47_122_212_321 crushes=0 check=2 ign=0 = blocked
+enter r47_122_212_321 crushes=0 check=2 ign=1 = blocked
+enter r47_122_212_321 crushes=0 check=3 ign=0 = blocked
+enter r47_122_212_321 crushes=0 check=3 ign=1 = blocked
+cache r48_101_112_321 crushes=1 flag=14 imm=012 crush=--2
+enter r48_101_112_321 crushes=1 check=0 ign=0 = free
+enter r48_101_112_321 crushes=1 check=0 ign=1 = free
+enter r48_101_112_321 crushes=1 check=1 ign=0 = free
+enter r48_101_112_321 crushes=1 check=1 ign=1 = free
+enter r48_101_112_321 crushes=1 check=2 ign=0 = blocked
+enter r48_101_112_321 crushes=1 check=2 ign=1 = blocked
+enter r48_101_112_321 crushes=1 check=3 ign=0 = blocked
+enter r48_101_112_321 crushes=1 check=3 ign=1 = blocked
+cache r49_300_311_320_101 crushes=0 flag=14 imm=012 crush=---
+enter r49_300_311_320_101 crushes=0 check=0 ign=0 = free
+enter r49_300_311_320_101 crushes=0 check=0 ign=1 = free
+enter r49_300_311_320_101 crushes=0 check=1 ign=0 = blocked
+enter r49_300_311_320_101 crushes=0 check=1 ign=1 = blocked
+enter r49_300_311_320_101 crushes=0 check=2 ign=0 = blocked
+enter r49_300_311_320_101 crushes=0 check=2 ign=1 = blocked
+enter r49_300_311_320_101 crushes=0 check=3 ign=0 = blocked
+enter r49_300_311_320_101 crushes=0 check=3 ign=1 = blocked
+cache r50_220_300_110 crushes=1 flag=6 imm=012 crush=---
+enter r50_220_300_110 crushes=1 check=0 ign=0 = free
+enter r50_220_300_110 crushes=1 check=0 ign=1 = free
+enter r50_220_300_110 crushes=1 check=1 ign=0 = blocked
+enter r50_220_300_110 crushes=1 check=1 ign=1 = blocked
+enter r50_220_300_110 crushes=1 check=2 ign=0 = blocked
+enter r50_220_300_110 crushes=1 check=2 ign=1 = blocked
+enter r50_220_300_110 crushes=1 check=3 ign=0 = blocked
+enter r50_220_300_110 crushes=1 check=3 ign=1 = blocked
+cache r51_321_022_111_002 crushes=0 flag=15 imm=012 crush=--2
+enter r51_321_022_111_002 crushes=0 check=0 ign=0 = free
+enter r51_321_022_111_002 crushes=0 check=0 ign=1 = free
+enter r51_321_022_111_002 crushes=0 check=1 ign=0 = blocked
+enter r51_321_022_111_002 crushes=0 check=1 ign=1 = free
+enter r51_321_022_111_002 crushes=0 check=2 ign=0 = blocked
+enter r51_321_022_111_002 crushes=0 check=2 ign=1 = blocked
+enter r51_321_022_111_002 crushes=0 check=3 ign=0 = blocked
+enter r51_321_022_111_002 crushes=0 check=3 ign=1 = blocked
+cache r52_012_010_011_101 crushes=1 flag=15 imm=--2 crush=---
+enter r52_012_010_011_101 crushes=1 check=0 ign=0 = free
+enter r52_012_010_011_101 crushes=1 check=0 ign=1 = free
+enter r52_012_010_011_101 crushes=1 check=1 ign=0 = free
+enter r52_012_010_011_101 crushes=1 check=1 ign=1 = free
+enter r52_012_010_011_101 crushes=1 check=2 ign=0 = free
+enter r52_012_010_011_101 crushes=1 check=2 ign=1 = free
+enter r52_012_010_011_101 crushes=1 check=3 ign=0 = blocked
+enter r52_012_010_011_101 crushes=1 check=3 ign=1 = blocked
+cache r53_211_020_102_100 crushes=0 flag=15 imm=012 crush=---
+enter r53_211_020_102_100 crushes=0 check=0 ign=0 = free
+enter r53_211_020_102_100 crushes=0 check=0 ign=1 = free
+enter r53_211_020_102_100 crushes=0 check=1 ign=0 = blocked
+enter r53_211_020_102_100 crushes=0 check=1 ign=1 = free
+enter r53_211_020_102_100 crushes=0 check=2 ign=0 = blocked
+enter r53_211_020_102_100 crushes=0 check=2 ign=1 = blocked
+enter r53_211_020_102_100 crushes=0 check=3 ign=0 = blocked
+enter r53_211_020_102_100 crushes=0 check=3 ign=1 = blocked
+cache r54_211_011_002_100 crushes=1 flag=15 imm=012 crush=---
+enter r54_211_011_002_100 crushes=1 check=0 ign=0 = free
+enter r54_211_011_002_100 crushes=1 check=0 ign=1 = free
+enter r54_211_011_002_100 crushes=1 check=1 ign=0 = free
+enter r54_211_011_002_100 crushes=1 check=1 ign=1 = free
+enter r54_211_011_002_100 crushes=1 check=2 ign=0 = blocked
+enter r54_211_011_002_100 crushes=1 check=2 ign=1 = blocked
+enter r54_211_011_002_100 crushes=1 check=3 ign=0 = blocked
+enter r54_211_011_002_100 crushes=1 check=3 ign=1 = blocked
+cache r55_120_212 crushes=0 flag=14 imm=012 crush=---
+enter r55_120_212 crushes=0 check=0 ign=0 = free
+enter r55_120_212 crushes=0 check=0 ign=1 = free
+enter r55_120_212 crushes=0 check=1 ign=0 = blocked
+enter r55_120_212 crushes=0 check=1 ign=1 = blocked
+enter r55_120_212 crushes=0 check=2 ign=0 = blocked
+enter r55_120_212 crushes=0 check=2 ign=1 = blocked
+enter r55_120_212 crushes=0 check=3 ign=0 = blocked
+enter r55_120_212 crushes=0 check=3 ign=1 = blocked
+cache r56_200_102 crushes=1 flag=14 imm=012 crush=---
+enter r56_200_102 crushes=1 check=0 ign=0 = free
+enter r56_200_102 crushes=1 check=0 ign=1 = free
+enter r56_200_102 crushes=1 check=1 ign=0 = blocked
+enter r56_200_102 crushes=1 check=1 ign=1 = free
+enter r56_200_102 crushes=1 check=2 ign=0 = blocked
+enter r56_200_102 crushes=1 check=2 ign=1 = blocked
+enter r56_200_102 crushes=1 check=3 ign=0 = blocked
+enter r56_200_102 crushes=1 check=3 ign=1 = blocked
+cache r57_211_212 crushes=0 flag=10 imm=012 crush=--2
+enter r57_211_212 crushes=0 check=0 ign=0 = free
+enter r57_211_212 crushes=0 check=0 ign=1 = free
+enter r57_211_212 crushes=0 check=1 ign=0 = blocked
+enter r57_211_212 crushes=0 check=1 ign=1 = blocked
+enter r57_211_212 crushes=0 check=2 ign=0 = blocked
+enter r57_211_212 crushes=0 check=2 ign=1 = blocked
+enter r57_211_212 crushes=0 check=3 ign=0 = blocked
+enter r57_211_212 crushes=0 check=3 ign=1 = blocked
+cache r58_010_121 crushes=1 flag=15 imm=012 crush=---
+enter r58_010_121 crushes=1 check=0 ign=0 = free
+enter r58_010_121 crushes=1 check=0 ign=1 = free
+enter r58_010_121 crushes=1 check=1 ign=0 = free
+enter r58_010_121 crushes=1 check=1 ign=1 = free
+enter r58_010_121 crushes=1 check=2 ign=0 = free
+enter r58_010_121 crushes=1 check=2 ign=1 = free
+enter r58_010_121 crushes=1 check=3 ign=0 = blocked
+enter r58_010_121 crushes=1 check=3 ign=1 = free
+cache r59_321_212 crushes=0 flag=10 imm=012 crush=--2
+enter r59_321_212 crushes=0 check=0 ign=0 = free
+enter r59_321_212 crushes=0 check=0 ign=1 = free
+enter r59_321_212 crushes=0 check=1 ign=0 = blocked
+enter r59_321_212 crushes=0 check=1 ign=1 = blocked
+enter r59_321_212 crushes=0 check=2 ign=0 = blocked
+enter r59_321_212 crushes=0 check=2 ign=1 = blocked
+enter r59_321_212 crushes=0 check=3 ign=0 = blocked
+enter r59_321_212 crushes=0 check=3 ign=1 = blocked
+cache r60_102_301_010_311 crushes=1 flag=15 imm=012 crush=---
+enter r60_102_301_010_311 crushes=1 check=0 ign=0 = free
+enter r60_102_301_010_311 crushes=1 check=0 ign=1 = free
+enter r60_102_301_010_311 crushes=1 check=1 ign=0 = free
+enter r60_102_301_010_311 crushes=1 check=1 ign=1 = free
+enter r60_102_301_010_311 crushes=1 check=2 ign=0 = blocked
+enter r60_102_301_010_311 crushes=1 check=2 ign=1 = free
+enter r60_102_301_010_311 crushes=1 check=3 ign=0 = blocked
+enter r60_102_301_010_311 crushes=1 check=3 ign=1 = blocked
+cache r61_002_001_100_021 crushes=0 flag=15 imm=012 crush=---
+enter r61_002_001_100_021 crushes=0 check=0 ign=0 = free
+enter r61_002_001_100_021 crushes=0 check=0 ign=1 = free
+enter r61_002_001_100_021 crushes=0 check=1 ign=0 = free
+enter r61_002_001_100_021 crushes=0 check=1 ign=1 = free
+enter r61_002_001_100_021 crushes=0 check=2 ign=0 = blocked
+enter r61_002_001_100_021 crushes=0 check=2 ign=1 = blocked
+enter r61_002_001_100_021 crushes=0 check=3 ign=0 = blocked
+enter r61_002_001_100_021 crushes=0 check=3 ign=1 = blocked
+cache r62_311_021_001_321 crushes=1 flag=15 imm=012 crush=012
+enter r62_311_021_001_321 crushes=1 check=0 ign=0 = free
+enter r62_311_021_001_321 crushes=1 check=0 ign=1 = free
+enter r62_311_021_001_321 crushes=1 check=1 ign=0 = free
+enter r62_311_021_001_321 crushes=1 check=1 ign=1 = free
+enter r62_311_021_001_321 crushes=1 check=2 ign=0 = free
+enter r62_311_021_001_321 crushes=1 check=2 ign=1 = free
+enter r62_311_021_001_321 crushes=1 check=3 ign=0 = free
+enter r62_311_021_001_321 crushes=1 check=3 ign=1 = free
+cache r63_221_221 crushes=0 flag=10 imm=012 crush=012
+enter r63_221_221 crushes=0 check=0 ign=0 = free
+enter r63_221_221 crushes=0 check=0 ign=1 = free
+enter r63_221_221 crushes=0 check=1 ign=0 = free
+enter r63_221_221 crushes=0 check=1 ign=1 = free
+enter r63_221_221 crushes=0 check=2 ign=0 = free
+enter r63_221_221 crushes=0 check=2 ign=1 = free
+enter r63_221_221 crushes=0 check=3 ign=0 = free
+enter r63_221_221 crushes=0 check=3 ign=1 = free
+cache r64_222_012_201 crushes=1 flag=15 imm=012 crush=--2
+enter r64_222_012_201 crushes=1 check=0 ign=0 = free
+enter r64_222_012_201 crushes=1 check=0 ign=1 = free
+enter r64_222_012_201 crushes=1 check=1 ign=0 = blocked
+enter r64_222_012_201 crushes=1 check=1 ign=1 = free
+enter r64_222_012_201 crushes=1 check=2 ign=0 = blocked
+enter r64_222_012_201 crushes=1 check=2 ign=1 = free
+enter r64_222_012_201 crushes=1 check=3 ign=0 = blocked
+enter r64_222_012_201 crushes=1 check=3 ign=1 = blocked
+cache r65_120_311_020_211 crushes=0 flag=15 imm=012 crush=---
+enter r65_120_311_020_211 crushes=0 check=0 ign=0 = free
+enter r65_120_311_020_211 crushes=0 check=0 ign=1 = free
+enter r65_120_311_020_211 crushes=0 check=1 ign=0 = blocked
+enter r65_120_311_020_211 crushes=0 check=1 ign=1 = blocked
+enter r65_120_311_020_211 crushes=0 check=2 ign=0 = blocked
+enter r65_120_311_020_211 crushes=0 check=2 ign=1 = blocked
+enter r65_120_311_020_211 crushes=0 check=3 ign=0 = blocked
+enter r65_120_311_020_211 crushes=0 check=3 ign=1 = blocked
+cache r66_201_322 crushes=1 flag=10 imm=012 crush=--2
+enter r66_201_322 crushes=1 check=0 ign=0 = free
+enter r66_201_322 crushes=1 check=0 ign=1 = free
+enter r66_201_322 crushes=1 check=1 ign=0 = blocked
+enter r66_201_322 crushes=1 check=1 ign=1 = blocked
+enter r66_201_322 crushes=1 check=2 ign=0 = blocked
+enter r66_201_322 crushes=1 check=2 ign=1 = blocked
+enter r66_201_322 crushes=1 check=3 ign=0 = blocked
+enter r66_201_322 crushes=1 check=3 ign=1 = blocked
+cache r67_010_110 crushes=0 flag=7 imm=--2 crush=---
+enter r67_010_110 crushes=0 check=0 ign=0 = free
+enter r67_010_110 crushes=0 check=0 ign=1 = free
+enter r67_010_110 crushes=0 check=1 ign=0 = free
+enter r67_010_110 crushes=0 check=1 ign=1 = free
+enter r67_010_110 crushes=0 check=2 ign=0 = blocked
+enter r67_010_110 crushes=0 check=2 ign=1 = blocked
+enter r67_010_110 crushes=0 check=3 ign=0 = blocked
+enter r67_010_110 crushes=0 check=3 ign=1 = blocked
+cache r68_201_302_320_100 crushes=1 flag=14 imm=012 crush=---
+enter r68_201_302_320_100 crushes=1 check=0 ign=0 = free
+enter r68_201_302_320_100 crushes=1 check=0 ign=1 = free
+enter r68_201_302_320_100 crushes=1 check=1 ign=0 = blocked
+enter r68_201_302_320_100 crushes=1 check=1 ign=1 = blocked
+enter r68_201_302_320_100 crushes=1 check=2 ign=0 = blocked
+enter r68_201_302_320_100 crushes=1 check=2 ign=1 = blocked
+enter r68_201_302_320_100 crushes=1 check=3 ign=0 = blocked
+enter r68_201_302_320_100 crushes=1 check=3 ign=1 = blocked
+cache r69_120_020_311_020 crushes=0 flag=15 imm=012 crush=---
+enter r69_120_020_311_020 crushes=0 check=0 ign=0 = free
+enter r69_120_020_311_020 crushes=0 check=0 ign=1 = free
+enter r69_120_020_311_020 crushes=0 check=1 ign=0 = blocked
+enter r69_120_020_311_020 crushes=0 check=1 ign=1 = blocked
+enter r69_120_020_311_020 crushes=0 check=2 ign=0 = blocked
+enter r69_120_020_311_020 crushes=0 check=2 ign=1 = blocked
+enter r69_120_020_311_020 crushes=0 check=3 ign=0 = blocked
+enter r69_120_020_311_020 crushes=0 check=3 ign=1 = blocked
+cache r70_300_120 crushes=1 flag=6 imm=012 crush=---
+enter r70_300_120 crushes=1 check=0 ign=0 = free
+enter r70_300_120 crushes=1 check=0 ign=1 = free
+enter r70_300_120 crushes=1 check=1 ign=0 = blocked
+enter r70_300_120 crushes=1 check=1 ign=1 = blocked
+enter r70_300_120 crushes=1 check=2 ign=0 = blocked
+enter r70_300_120 crushes=1 check=2 ign=1 = blocked
+enter r70_300_120 crushes=1 check=3 ign=0 = blocked
+enter r70_300_120 crushes=1 check=3 ign=1 = blocked
+cache r71_012_012_100 crushes=0 flag=15 imm=--2 crush=---
+enter r71_012_012_100 crushes=0 check=0 ign=0 = free
+enter r71_012_012_100 crushes=0 check=0 ign=1 = free
+enter r71_012_012_100 crushes=0 check=1 ign=0 = free
+enter r71_012_012_100 crushes=0 check=1 ign=1 = free
+enter r71_012_012_100 crushes=0 check=2 ign=0 = blocked
+enter r71_012_012_100 crushes=0 check=2 ign=1 = blocked
+enter r71_012_012_100 crushes=0 check=3 ign=0 = blocked
+enter r71_012_012_100 crushes=0 check=3 ign=1 = blocked
+cache r72_022_111 crushes=1 flag=15 imm=012 crush=--2
+enter r72_022_111 crushes=1 check=0 ign=0 = free
+enter r72_022_111 crushes=1 check=0 ign=1 = free
+enter r72_022_111 crushes=1 check=1 ign=0 = free
+enter r72_022_111 crushes=1 check=1 ign=1 = free
+enter r72_022_111 crushes=1 check=2 ign=0 = free
+enter r72_022_111 crushes=1 check=2 ign=1 = free
+enter r72_022_111 crushes=1 check=3 ign=0 = blocked
+enter r72_022_111 crushes=1 check=3 ign=1 = free
+cache r73_100_021_011_201 crushes=0 flag=15 imm=012 crush=---
+enter r73_100_021_011_201 crushes=0 check=0 ign=0 = free
+enter r73_100_021_011_201 crushes=0 check=0 ign=1 = free
+enter r73_100_021_011_201 crushes=0 check=1 ign=0 = blocked
+enter r73_100_021_011_201 crushes=0 check=1 ign=1 = blocked
+enter r73_100_021_011_201 crushes=0 check=2 ign=0 = blocked
+enter r73_100_021_011_201 crushes=0 check=2 ign=1 = blocked
+enter r73_100_021_011_201 crushes=0 check=3 ign=0 = blocked
+enter r73_100_021_011_201 crushes=0 check=3 ign=1 = blocked
+cache r74_210_220 crushes=1 flag=2 imm=012 crush=---
+enter r74_210_220 crushes=1 check=0 ign=0 = free
+enter r74_210_220 crushes=1 check=0 ign=1 = free
+enter r74_210_220 crushes=1 check=1 ign=0 = blocked
+enter r74_210_220 crushes=1 check=1 ign=1 = blocked
+enter r74_210_220 crushes=1 check=2 ign=0 = blocked
+enter r74_210_220 crushes=1 check=2 ign=1 = blocked
+enter r74_210_220 crushes=1 check=3 ign=0 = blocked
+enter r74_210_220 crushes=1 check=3 ign=1 = blocked
+cache r75_221_312_111_201 crushes=0 flag=14 imm=012 crush=--2
+enter r75_221_312_111_201 crushes=0 check=0 ign=0 = free
+enter r75_221_312_111_201 crushes=0 check=0 ign=1 = free
+enter r75_221_312_111_201 crushes=0 check=1 ign=0 = blocked
+enter r75_221_312_111_201 crushes=0 check=1 ign=1 = blocked
+enter r75_221_312_111_201 crushes=0 check=2 ign=0 = blocked
+enter r75_221_312_111_201 crushes=0 check=2 ign=1 = blocked
+enter r75_221_312_111_201 crushes=0 check=3 ign=0 = blocked
+enter r75_221_312_111_201 crushes=0 check=3 ign=1 = blocked
+cache r76_322_201 crushes=1 flag=10 imm=012 crush=--2
+enter r76_322_201 crushes=1 check=0 ign=0 = free
+enter r76_322_201 crushes=1 check=0 ign=1 = free
+enter r76_322_201 crushes=1 check=1 ign=0 = blocked
+enter r76_322_201 crushes=1 check=1 ign=1 = free
+enter r76_322_201 crushes=1 check=2 ign=0 = blocked
+enter r76_322_201 crushes=1 check=2 ign=1 = free
+enter r76_322_201 crushes=1 check=3 ign=0 = blocked
+enter r76_322_201 crushes=1 check=3 ign=1 = free
+cache r77_100_310_300_311 crushes=0 flag=14 imm=012 crush=---
+enter r77_100_310_300_311 crushes=0 check=0 ign=0 = free
+enter r77_100_310_300_311 crushes=0 check=0 ign=1 = free
+enter r77_100_310_300_311 crushes=0 check=1 ign=0 = blocked
+enter r77_100_310_300_311 crushes=0 check=1 ign=1 = blocked
+enter r77_100_310_300_311 crushes=0 check=2 ign=0 = blocked
+enter r77_100_310_300_311 crushes=0 check=2 ign=1 = blocked
+enter r77_100_310_300_311 crushes=0 check=3 ign=0 = blocked
+enter r77_100_310_300_311 crushes=0 check=3 ign=1 = blocked
+cache r78_021_100_221_110 crushes=1 flag=15 imm=012 crush=---
+enter r78_021_100_221_110 crushes=1 check=0 ign=0 = free
+enter r78_021_100_221_110 crushes=1 check=0 ign=1 = free
+enter r78_021_100_221_110 crushes=1 check=1 ign=0 = free
+enter r78_021_100_221_110 crushes=1 check=1 ign=1 = free
+enter r78_021_100_221_110 crushes=1 check=2 ign=0 = blocked
+enter r78_021_100_221_110 crushes=1 check=2 ign=1 = blocked
+enter r78_021_100_221_110 crushes=1 check=3 ign=0 = blocked
+enter r78_021_100_221_110 crushes=1 check=3 ign=1 = blocked
+cache r79_202_302_110 crushes=0 flag=14 imm=012 crush=---
+enter r79_202_302_110 crushes=0 check=0 ign=0 = free
+enter r79_202_302_110 crushes=0 check=0 ign=1 = free
+enter r79_202_302_110 crushes=0 check=1 ign=0 = blocked
+enter r79_202_302_110 crushes=0 check=1 ign=1 = blocked
+enter r79_202_302_110 crushes=0 check=2 ign=0 = blocked
+enter r79_202_302_110 crushes=0 check=2 ign=1 = blocked
+enter r79_202_302_110 crushes=0 check=3 ign=0 = blocked
+enter r79_202_302_110 crushes=0 check=3 ign=1 = blocked
+cache r80_320_321_301 crushes=1 flag=10 imm=012 crush=---
+enter r80_320_321_301 crushes=1 check=0 ign=0 = free
+enter r80_320_321_301 crushes=1 check=0 ign=1 = free
+enter r80_320_321_301 crushes=1 check=1 ign=0 = blocked
+enter r80_320_321_301 crushes=1 check=1 ign=1 = free
+enter r80_320_321_301 crushes=1 check=2 ign=0 = blocked
+enter r80_320_321_301 crushes=1 check=2 ign=1 = free
+enter r80_320_321_301 crushes=1 check=3 ign=0 = blocked
+enter r80_320_321_301 crushes=1 check=3 ign=1 = free
+cache r81_121_322_122 crushes=0 flag=14 imm=012 crush=--2
+enter r81_121_322_122 crushes=0 check=0 ign=0 = free
+enter r81_121_322_122 crushes=0 check=0 ign=1 = free
+enter r81_121_322_122 crushes=0 check=1 ign=0 = blocked
+enter r81_121_322_122 crushes=0 check=1 ign=1 = blocked
+enter r81_121_322_122 crushes=0 check=2 ign=0 = blocked
+enter r81_121_322_122 crushes=0 check=2 ign=1 = blocked
+enter r81_121_322_122 crushes=0 check=3 ign=0 = blocked
+enter r81_121_322_122 crushes=0 check=3 ign=1 = blocked
+cache r82_301_122_112 crushes=1 flag=14 imm=012 crush=--2
+enter r82_301_122_112 crushes=1 check=0 ign=0 = free
+enter r82_301_122_112 crushes=1 check=0 ign=1 = free
+enter r82_301_122_112 crushes=1 check=1 ign=0 = blocked
+enter r82_301_122_112 crushes=1 check=1 ign=1 = blocked
+enter r82_301_122_112 crushes=1 check=2 ign=0 = blocked
+enter r82_301_122_112 crushes=1 check=2 ign=1 = blocked
+enter r82_301_122_112 crushes=1 check=3 ign=0 = blocked
+enter r82_301_122_112 crushes=1 check=3 ign=1 = blocked
+cache r83_100_312_010_210 crushes=0 flag=15 imm=012 crush=---
+enter r83_100_312_010_210 crushes=0 check=0 ign=0 = free
+enter r83_100_312_010_210 crushes=0 check=0 ign=1 = free
+enter r83_100_312_010_210 crushes=0 check=1 ign=0 = blocked
+enter r83_100_312_010_210 crushes=0 check=1 ign=1 = blocked
+enter r83_100_312_010_210 crushes=0 check=2 ign=0 = blocked
+enter r83_100_312_010_210 crushes=0 check=2 ign=1 = blocked
+enter r83_100_312_010_210 crushes=0 check=3 ign=0 = blocked
+enter r83_100_312_010_210 crushes=0 check=3 ign=1 = blocked
+cache r84_112_021_001_212 crushes=1 flag=15 imm=012 crush=--2
+enter r84_112_021_001_212 crushes=1 check=0 ign=0 = free
+enter r84_112_021_001_212 crushes=1 check=0 ign=1 = free
+enter r84_112_021_001_212 crushes=1 check=1 ign=0 = blocked
+enter r84_112_021_001_212 crushes=1 check=1 ign=1 = blocked
+enter r84_112_021_001_212 crushes=1 check=2 ign=0 = blocked
+enter r84_112_021_001_212 crushes=1 check=2 ign=1 = blocked
+enter r84_112_021_001_212 crushes=1 check=3 ign=0 = blocked
+enter r84_112_021_001_212 crushes=1 check=3 ign=1 = blocked
+cache r85_222_221_002 crushes=0 flag=15 imm=012 crush=--2
+enter r85_222_221_002 crushes=0 check=0 ign=0 = free
+enter r85_222_221_002 crushes=0 check=0 ign=1 = free
+enter r85_222_221_002 crushes=0 check=1 ign=0 = blocked
+enter r85_222_221_002 crushes=0 check=1 ign=1 = blocked
+enter r85_222_221_002 crushes=0 check=2 ign=0 = blocked
+enter r85_222_221_002 crushes=0 check=2 ign=1 = blocked
+enter r85_222_221_002 crushes=0 check=3 ign=0 = blocked
+enter r85_222_221_002 crushes=0 check=3 ign=1 = blocked
+cache r86_022_311_301 crushes=1 flag=15 imm=012 crush=--2
+enter r86_022_311_301 crushes=1 check=0 ign=0 = free
+enter r86_022_311_301 crushes=1 check=0 ign=1 = free
+enter r86_022_311_301 crushes=1 check=1 ign=0 = free
+enter r86_022_311_301 crushes=1 check=1 ign=1 = free
+enter r86_022_311_301 crushes=1 check=2 ign=0 = free
+enter r86_022_311_301 crushes=1 check=2 ign=1 = free
+enter r86_022_311_301 crushes=1 check=3 ign=0 = blocked
+enter r86_022_311_301 crushes=1 check=3 ign=1 = free
+cache r87_312_311 crushes=0 flag=10 imm=012 crush=--2
+enter r87_312_311 crushes=0 check=0 ign=0 = free
+enter r87_312_311 crushes=0 check=0 ign=1 = free
+enter r87_312_311 crushes=0 check=1 ign=0 = blocked
+enter r87_312_311 crushes=0 check=1 ign=1 = blocked
+enter r87_312_311 crushes=0 check=2 ign=0 = blocked
+enter r87_312_311 crushes=0 check=2 ign=1 = blocked
+enter r87_312_311 crushes=0 check=3 ign=0 = blocked
+enter r87_312_311 crushes=0 check=3 ign=1 = blocked
+cache r88_300_100_111_322 crushes=1 flag=14 imm=012 crush=---
+enter r88_300_100_111_322 crushes=1 check=0 ign=0 = free
+enter r88_300_100_111_322 crushes=1 check=0 ign=1 = free
+enter r88_300_100_111_322 crushes=1 check=1 ign=0 = blocked
+enter r88_300_100_111_322 crushes=1 check=1 ign=1 = blocked
+enter r88_300_100_111_322 crushes=1 check=2 ign=0 = blocked
+enter r88_300_100_111_322 crushes=1 check=2 ign=1 = blocked
+enter r88_300_100_111_322 crushes=1 check=3 ign=0 = blocked
+enter r88_300_100_111_322 crushes=1 check=3 ign=1 = blocked
+cache r89_322_120 crushes=0 flag=14 imm=012 crush=---
+enter r89_322_120 crushes=0 check=0 ign=0 = free
+enter r89_322_120 crushes=0 check=0 ign=1 = free
+enter r89_322_120 crushes=0 check=1 ign=0 = blocked
+enter r89_322_120 crushes=0 check=1 ign=1 = blocked
+enter r89_322_120 crushes=0 check=2 ign=0 = blocked
+enter r89_322_120 crushes=0 check=2 ign=1 = blocked
+enter r89_322_120 crushes=0 check=3 ign=0 = blocked
+enter r89_322_120 crushes=0 check=3 ign=1 = blocked
+cache r90_010_220_311_100 crushes=1 flag=15 imm=012 crush=---
+enter r90_010_220_311_100 crushes=1 check=0 ign=0 = free
+enter r90_010_220_311_100 crushes=1 check=0 ign=1 = free
+enter r90_010_220_311_100 crushes=1 check=1 ign=0 = blocked
+enter r90_010_220_311_100 crushes=1 check=1 ign=1 = blocked
+enter r90_010_220_311_100 crushes=1 check=2 ign=0 = blocked
+enter r90_010_220_311_100 crushes=1 check=2 ign=1 = blocked
+enter r90_010_220_311_100 crushes=1 check=3 ign=0 = blocked
+enter r90_010_220_311_100 crushes=1 check=3 ign=1 = blocked
+cache r91_110_221_202_110 crushes=0 flag=14 imm=012 crush=---
+enter r91_110_221_202_110 crushes=0 check=0 ign=0 = free
+enter r91_110_221_202_110 crushes=0 check=0 ign=1 = free
+enter r91_110_221_202_110 crushes=0 check=1 ign=0 = blocked
+enter r91_110_221_202_110 crushes=0 check=1 ign=1 = blocked
+enter r91_110_221_202_110 crushes=0 check=2 ign=0 = blocked
+enter r91_110_221_202_110 crushes=0 check=2 ign=1 = blocked
+enter r91_110_221_202_110 crushes=0 check=3 ign=0 = blocked
+enter r91_110_221_202_110 crushes=0 check=3 ign=1 = blocked
+cache r92_111_312_310 crushes=1 flag=14 imm=012 crush=---
+enter r92_111_312_310 crushes=1 check=0 ign=0 = free
+enter r92_111_312_310 crushes=1 check=0 ign=1 = free
+enter r92_111_312_310 crushes=1 check=1 ign=0 = blocked
+enter r92_111_312_310 crushes=1 check=1 ign=1 = blocked
+enter r92_111_312_310 crushes=1 check=2 ign=0 = blocked
+enter r92_111_312_310 crushes=1 check=2 ign=1 = blocked
+enter r92_111_312_310 crushes=1 check=3 ign=0 = blocked
+enter r92_111_312_310 crushes=1 check=3 ign=1 = blocked
+cache r93_010_322_202_021 crushes=0 flag=15 imm=012 crush=---
+enter r93_010_322_202_021 crushes=0 check=0 ign=0 = free
+enter r93_010_322_202_021 crushes=0 check=0 ign=1 = free
+enter r93_010_322_202_021 crushes=0 check=1 ign=0 = blocked
+enter r93_010_322_202_021 crushes=0 check=1 ign=1 = blocked
+enter r93_010_322_202_021 crushes=0 check=2 ign=0 = blocked
+enter r93_010_322_202_021 crushes=0 check=2 ign=1 = blocked
+enter r93_010_322_202_021 crushes=0 check=3 ign=0 = blocked
+enter r93_010_322_202_021 crushes=0 check=3 ign=1 = blocked
+cache r94_312_010_300_301 crushes=1 flag=15 imm=012 crush=---
+enter r94_312_010_300_301 crushes=1 check=0 ign=0 = free
+enter r94_312_010_300_301 crushes=1 check=0 ign=1 = free
+enter r94_312_010_300_301 crushes=1 check=1 ign=0 = blocked
+enter r94_312_010_300_301 crushes=1 check=1 ign=1 = blocked
+enter r94_312_010_300_301 crushes=1 check=2 ign=0 = blocked
+enter r94_312_010_300_301 crushes=1 check=2 ign=1 = blocked
+enter r94_312_010_300_301 crushes=1 check=3 ign=0 = blocked
+enter r94_312_010_300_301 crushes=1 check=3 ign=1 = blocked
+cache r95_202_320 crushes=0 flag=10 imm=012 crush=---
+enter r95_202_320 crushes=0 check=0 ign=0 = free
+enter r95_202_320 crushes=0 check=0 ign=1 = free
+enter r95_202_320 crushes=0 check=1 ign=0 = blocked
+enter r95_202_320 crushes=0 check=1 ign=1 = blocked
+enter r95_202_320 crushes=0 check=2 ign=0 = blocked
+enter r95_202_320 crushes=0 check=2 ign=1 = blocked
+enter r95_202_320 crushes=0 check=3 ign=0 = blocked
+enter r95_202_320 crushes=0 check=3 ign=1 = blocked
+cache r96_120_300_022_201 crushes=1 flag=15 imm=012 crush=---
+enter r96_120_300_022_201 crushes=1 check=0 ign=0 = free
+enter r96_120_300_022_201 crushes=1 check=0 ign=1 = free
+enter r96_120_300_022_201 crushes=1 check=1 ign=0 = blocked
+enter r96_120_300_022_201 crushes=1 check=1 ign=1 = blocked
+enter r96_120_300_022_201 crushes=1 check=2 ign=0 = blocked
+enter r96_120_300_022_201 crushes=1 check=2 ign=1 = blocked
+enter r96_120_300_022_201 crushes=1 check=3 ign=0 = blocked
+enter r96_120_300_022_201 crushes=1 check=3 ign=1 = blocked
+cache r97_320_111_311 crushes=0 flag=14 imm=012 crush=---
+enter r97_320_111_311 crushes=0 check=0 ign=0 = free
+enter r97_320_111_311 crushes=0 check=0 ign=1 = free
+enter r97_320_111_311 crushes=0 check=1 ign=0 = blocked
+enter r97_320_111_311 crushes=0 check=1 ign=1 = blocked
+enter r97_320_111_311 crushes=0 check=2 ign=0 = blocked
+enter r97_320_111_311 crushes=0 check=2 ign=1 = blocked
+enter r97_320_111_311 crushes=0 check=3 ign=0 = blocked
+enter r97_320_111_311 crushes=0 check=3 ign=1 = blocked
+cache r98_001_111_122 crushes=1 flag=15 imm=012 crush=--2
+enter r98_001_111_122 crushes=1 check=0 ign=0 = free
+enter r98_001_111_122 crushes=1 check=0 ign=1 = free
+enter r98_001_111_122 crushes=1 check=1 ign=0 = blocked
+enter r98_001_111_122 crushes=1 check=1 ign=1 = blocked
+enter r98_001_111_122 crushes=1 check=2 ign=0 = blocked
+enter r98_001_111_122 crushes=1 check=2 ign=1 = blocked
+enter r98_001_111_122 crushes=1 check=3 ign=0 = blocked
+enter r98_001_111_122 crushes=1 check=3 ign=1 = blocked
+cache r99_322_112_210_221 crushes=0 flag=14 imm=012 crush=---
+enter r99_322_112_210_221 crushes=0 check=0 ign=0 = free
+enter r99_322_112_210_221 crushes=0 check=0 ign=1 = free
+enter r99_322_112_210_221 crushes=0 check=1 ign=0 = blocked
+enter r99_322_112_210_221 crushes=0 check=1 ign=1 = blocked
+enter r99_322_112_210_221 crushes=0 check=2 ign=0 = blocked
+enter r99_322_112_210_221 crushes=0 check=2 ign=1 = blocked
+enter r99_322_112_210_221 crushes=0 check=3 ign=0 = blocked
+enter r99_322_112_210_221 crushes=0 check=3 ign=1 = blocked
+cache r100_321_112_020 crushes=1 flag=15 imm=012 crush=---
+enter r100_321_112_020 crushes=1 check=0 ign=0 = free
+enter r100_321_112_020 crushes=1 check=0 ign=1 = free
+enter r100_321_112_020 crushes=1 check=1 ign=0 = free
+enter r100_321_112_020 crushes=1 check=1 ign=1 = free
+enter r100_321_112_020 crushes=1 check=2 ign=0 = blocked
+enter r100_321_112_020 crushes=1 check=2 ign=1 = blocked
+enter r100_321_112_020 crushes=1 check=3 ign=0 = blocked
+enter r100_321_112_020 crushes=1 check=3 ign=1 = blocked
+cache r101_100_000_022 crushes=0 flag=15 imm=012 crush=---
+enter r101_100_000_022 crushes=0 check=0 ign=0 = free
+enter r101_100_000_022 crushes=0 check=0 ign=1 = free
+enter r101_100_000_022 crushes=0 check=1 ign=0 = free
+enter r101_100_000_022 crushes=0 check=1 ign=1 = free
+enter r101_100_000_022 crushes=0 check=2 ign=0 = blocked
+enter r101_100_000_022 crushes=0 check=2 ign=1 = free
+enter r101_100_000_022 crushes=0 check=3 ign=0 = blocked
+enter r101_100_000_022 crushes=0 check=3 ign=1 = blocked
+cache r102_321_312 crushes=1 flag=10 imm=012 crush=--2
+enter r102_321_312 crushes=1 check=0 ign=0 = free
+enter r102_321_312 crushes=1 check=0 ign=1 = free
+enter r102_321_312 crushes=1 check=1 ign=0 = blocked
+enter r102_321_312 crushes=1 check=1 ign=1 = blocked
+enter r102_321_312 crushes=1 check=2 ign=0 = blocked
+enter r102_321_312 crushes=1 check=2 ign=1 = blocked
+enter r102_321_312 crushes=1 check=3 ign=0 = blocked
+enter r102_321_312 crushes=1 check=3 ign=1 = blocked
+cache r103_201_302_311 crushes=0 flag=10 imm=012 crush=--2
+enter r103_201_302_311 crushes=0 check=0 ign=0 = free
+enter r103_201_302_311 crushes=0 check=0 ign=1 = free
+enter r103_201_302_311 crushes=0 check=1 ign=0 = blocked
+enter r103_201_302_311 crushes=0 check=1 ign=1 = blocked
+enter r103_201_302_311 crushes=0 check=2 ign=0 = blocked
+enter r103_201_302_311 crushes=0 check=2 ign=1 = blocked
+enter r103_201_302_311 crushes=0 check=3 ign=0 = blocked
+enter r103_201_302_311 crushes=0 check=3 ign=1 = blocked
+cache r104_021_210_222 crushes=1 flag=15 imm=012 crush=---
+enter r104_021_210_222 crushes=1 check=0 ign=0 = free
+enter r104_021_210_222 crushes=1 check=0 ign=1 = free
+enter r104_021_210_222 crushes=1 check=1 ign=0 = blocked
+enter r104_021_210_222 crushes=1 check=1 ign=1 = blocked
+enter r104_021_210_222 crushes=1 check=2 ign=0 = blocked
+enter r104_021_210_222 crushes=1 check=2 ign=1 = blocked
+enter r104_021_210_222 crushes=1 check=3 ign=0 = blocked
+enter r104_021_210_222 crushes=1 check=3 ign=1 = blocked
+cache r105_110_310_020 crushes=0 flag=7 imm=012 crush=---
+enter r105_110_310_020 crushes=0 check=0 ign=0 = free
+enter r105_110_310_020 crushes=0 check=0 ign=1 = free
+enter r105_110_310_020 crushes=0 check=1 ign=0 = blocked
+enter r105_110_310_020 crushes=0 check=1 ign=1 = blocked
+enter r105_110_310_020 crushes=0 check=2 ign=0 = blocked
+enter r105_110_310_020 crushes=0 check=2 ign=1 = blocked
+enter r105_110_310_020 crushes=0 check=3 ign=0 = blocked
+enter r105_110_310_020 crushes=0 check=3 ign=1 = blocked
+cache r106_010_310_020 crushes=1 flag=7 imm=012 crush=---
+enter r106_010_310_020 crushes=1 check=0 ign=0 = free
+enter r106_010_310_020 crushes=1 check=0 ign=1 = free
+enter r106_010_310_020 crushes=1 check=1 ign=0 = blocked
+enter r106_010_310_020 crushes=1 check=1 ign=1 = blocked
+enter r106_010_310_020 crushes=1 check=2 ign=0 = blocked
+enter r106_010_310_020 crushes=1 check=2 ign=1 = blocked
+enter r106_010_310_020 crushes=1 check=3 ign=0 = blocked
+enter r106_010_310_020 crushes=1 check=3 ign=1 = blocked
+cache r107_001_302 crushes=0 flag=15 imm=012 crush=--2
+enter r107_001_302 crushes=0 check=0 ign=0 = free
+enter r107_001_302 crushes=0 check=0 ign=1 = free
+enter r107_001_302 crushes=0 check=1 ign=0 = blocked
+enter r107_001_302 crushes=0 check=1 ign=1 = blocked
+enter r107_001_302 crushes=0 check=2 ign=0 = blocked
+enter r107_001_302 crushes=0 check=2 ign=1 = blocked
+enter r107_001_302 crushes=0 check=3 ign=0 = blocked
+enter r107_001_302 crushes=0 check=3 ign=1 = blocked
+cache r108_322_120 crushes=1 flag=14 imm=012 crush=---
+enter r108_322_120 crushes=1 check=0 ign=0 = free
+enter r108_322_120 crushes=1 check=0 ign=1 = free
+enter r108_322_120 crushes=1 check=1 ign=0 = blocked
+enter r108_322_120 crushes=1 check=1 ign=1 = blocked
+enter r108_322_120 crushes=1 check=2 ign=0 = blocked
+enter r108_322_120 crushes=1 check=2 ign=1 = blocked
+enter r108_322_120 crushes=1 check=3 ign=0 = blocked
+enter r108_322_120 crushes=1 check=3 ign=1 = blocked
+cache r109_001_300 crushes=0 flag=15 imm=012 crush=---
+enter r109_001_300 crushes=0 check=0 ign=0 = free
+enter r109_001_300 crushes=0 check=0 ign=1 = free
+enter r109_001_300 crushes=0 check=1 ign=0 = blocked
+enter r109_001_300 crushes=0 check=1 ign=1 = blocked
+enter r109_001_300 crushes=0 check=2 ign=0 = blocked
+enter r109_001_300 crushes=0 check=2 ign=1 = blocked
+enter r109_001_300 crushes=0 check=3 ign=0 = blocked
+enter r109_001_300 crushes=0 check=3 ign=1 = blocked
+cache r110_101_202_112 crushes=1 flag=14 imm=012 crush=--2
+enter r110_101_202_112 crushes=1 check=0 ign=0 = free
+enter r110_101_202_112 crushes=1 check=0 ign=1 = free
+enter r110_101_202_112 crushes=1 check=1 ign=0 = blocked
+enter r110_101_202_112 crushes=1 check=1 ign=1 = blocked
+enter r110_101_202_112 crushes=1 check=2 ign=0 = blocked
+enter r110_101_202_112 crushes=1 check=2 ign=1 = blocked
+enter r110_101_202_112 crushes=1 check=3 ign=0 = blocked
+enter r110_101_202_112 crushes=1 check=3 ign=1 = blocked
+cache r111_222_222_302 crushes=0 flag=10 imm=012 crush=--2
+enter r111_222_222_302 crushes=0 check=0 ign=0 = free
+enter r111_222_222_302 crushes=0 check=0 ign=1 = free
+enter r111_222_222_302 crushes=0 check=1 ign=0 = blocked
+enter r111_222_222_302 crushes=0 check=1 ign=1 = blocked
+enter r111_222_222_302 crushes=0 check=2 ign=0 = blocked
+enter r111_222_222_302 crushes=0 check=2 ign=1 = blocked
+enter r111_222_222_302 crushes=0 check=3 ign=0 = blocked
+enter r111_222_222_302 crushes=0 check=3 ign=1 = blocked
+cache r112_320_102 crushes=1 flag=14 imm=012 crush=---
+enter r112_320_102 crushes=1 check=0 ign=0 = free
+enter r112_320_102 crushes=1 check=0 ign=1 = free
+enter r112_320_102 crushes=1 check=1 ign=0 = blocked
+enter r112_320_102 crushes=1 check=1 ign=1 = free
+enter r112_320_102 crushes=1 check=2 ign=0 = blocked
+enter r112_320_102 crushes=1 check=2 ign=1 = blocked
+enter r112_320_102 crushes=1 check=3 ign=0 = blocked
+enter r112_320_102 crushes=1 check=3 ign=1 = blocked
+cache r113_211_322_220 crushes=0 flag=10 imm=012 crush=---
+enter r113_211_322_220 crushes=0 check=0 ign=0 = free
+enter r113_211_322_220 crushes=0 check=0 ign=1 = free
+enter r113_211_322_220 crushes=0 check=1 ign=0 = blocked
+enter r113_211_322_220 crushes=0 check=1 ign=1 = blocked
+enter r113_211_322_220 crushes=0 check=2 ign=0 = blocked
+enter r113_211_322_220 crushes=0 check=2 ign=1 = blocked
+enter r113_211_322_220 crushes=0 check=3 ign=0 = blocked
+enter r113_211_322_220 crushes=0 check=3 ign=1 = blocked
+cache r114_220_120_002 crushes=1 flag=15 imm=012 crush=---
+enter r114_220_120_002 crushes=1 check=0 ign=0 = free
+enter r114_220_120_002 crushes=1 check=0 ign=1 = free
+enter r114_220_120_002 crushes=1 check=1 ign=0 = blocked
+enter r114_220_120_002 crushes=1 check=1 ign=1 = blocked
+enter r114_220_120_002 crushes=1 check=2 ign=0 = blocked
+enter r114_220_120_002 crushes=1 check=2 ign=1 = blocked
+enter r114_220_120_002 crushes=1 check=3 ign=0 = blocked
+enter r114_220_120_002 crushes=1 check=3 ign=1 = blocked
+cache r115_210_220_322 crushes=0 flag=10 imm=012 crush=---
+enter r115_210_220_322 crushes=0 check=0 ign=0 = free
+enter r115_210_220_322 crushes=0 check=0 ign=1 = free
+enter r115_210_220_322 crushes=0 check=1 ign=0 = blocked
+enter r115_210_220_322 crushes=0 check=1 ign=1 = blocked
+enter r115_210_220_322 crushes=0 check=2 ign=0 = blocked
+enter r115_210_220_322 crushes=0 check=2 ign=1 = blocked
+enter r115_210_220_322 crushes=0 check=3 ign=0 = blocked
+enter r115_210_220_322 crushes=0 check=3 ign=1 = blocked
+cache r116_220_021 crushes=1 flag=15 imm=012 crush=---
+enter r116_220_021 crushes=1 check=0 ign=0 = free
+enter r116_220_021 crushes=1 check=0 ign=1 = free
+enter r116_220_021 crushes=1 check=1 ign=0 = blocked
+enter r116_220_021 crushes=1 check=1 ign=1 = free
+enter r116_220_021 crushes=1 check=2 ign=0 = blocked
+enter r116_220_021 crushes=1 check=2 ign=1 = free
+enter r116_220_021 crushes=1 check=3 ign=0 = blocked
+enter r116_220_021 crushes=1 check=3 ign=1 = free
+cache r117_221_100 crushes=0 flag=14 imm=012 crush=---
+enter r117_221_100 crushes=0 check=0 ign=0 = free
+enter r117_221_100 crushes=0 check=0 ign=1 = free
+enter r117_221_100 crushes=0 check=1 ign=0 = blocked
+enter r117_221_100 crushes=0 check=1 ign=1 = free
+enter r117_221_100 crushes=0 check=2 ign=0 = blocked
+enter r117_221_100 crushes=0 check=2 ign=1 = blocked
+enter r117_221_100 crushes=0 check=3 ign=0 = blocked
+enter r117_221_100 crushes=0 check=3 ign=1 = blocked
+cache r118_200_102 crushes=1 flag=14 imm=012 crush=---
+enter r118_200_102 crushes=1 check=0 ign=0 = free
+enter r118_200_102 crushes=1 check=0 ign=1 = free
+enter r118_200_102 crushes=1 check=1 ign=0 = blocked
+enter r118_200_102 crushes=1 check=1 ign=1 = free
+enter r118_200_102 crushes=1 check=2 ign=0 = blocked
+enter r118_200_102 crushes=1 check=2 ign=1 = blocked
+enter r118_200_102 crushes=1 check=3 ign=0 = blocked
+enter r118_200_102 crushes=1 check=3 ign=1 = blocked
+cache r119_320_102_310_122 crushes=0 flag=14 imm=012 crush=---
+enter r119_320_102_310_122 crushes=0 check=0 ign=0 = free
+enter r119_320_102_310_122 crushes=0 check=0 ign=1 = free
+enter r119_320_102_310_122 crushes=0 check=1 ign=0 = blocked
+enter r119_320_102_310_122 crushes=0 check=1 ign=1 = blocked
+enter r119_320_102_310_122 crushes=0 check=2 ign=0 = blocked
+enter r119_320_102_310_122 crushes=0 check=2 ign=1 = blocked
+enter r119_320_102_310_122 crushes=0 check=3 ign=0 = blocked
+enter r119_320_102_310_122 crushes=0 check=3 ign=1 = blocked
+cache r120_201_212 crushes=1 flag=10 imm=012 crush=--2
+enter r120_201_212 crushes=1 check=0 ign=0 = free
+enter r120_201_212 crushes=1 check=0 ign=1 = free
+enter r120_201_212 crushes=1 check=1 ign=0 = blocked
+enter r120_201_212 crushes=1 check=1 ign=1 = blocked
+enter r120_201_212 crushes=1 check=2 ign=0 = blocked
+enter r120_201_212 crushes=1 check=2 ign=1 = blocked
+enter r120_201_212 crushes=1 check=3 ign=0 = blocked
+enter r120_201_212 crushes=1 check=3 ign=1 = blocked
+cache r121_310_011 crushes=0 flag=15 imm=012 crush=---
+enter r121_310_011 crushes=0 check=0 ign=0 = free
+enter r121_310_011 crushes=0 check=0 ign=1 = free
+enter r121_310_011 crushes=0 check=1 ign=0 = blocked
+enter r121_310_011 crushes=0 check=1 ign=1 = free
+enter r121_310_011 crushes=0 check=2 ign=0 = blocked
+enter r121_310_011 crushes=0 check=2 ign=1 = free
+enter r121_310_011 crushes=0 check=3 ign=0 = blocked
+enter r121_310_011 crushes=0 check=3 ign=1 = blocked
+cache r122_302_222_220_112 crushes=1 flag=14 imm=012 crush=---
+enter r122_302_222_220_112 crushes=1 check=0 ign=0 = free
+enter r122_302_222_220_112 crushes=1 check=0 ign=1 = free
+enter r122_302_222_220_112 crushes=1 check=1 ign=0 = blocked
+enter r122_302_222_220_112 crushes=1 check=1 ign=1 = blocked
+enter r122_302_222_220_112 crushes=1 check=2 ign=0 = blocked
+enter r122_302_222_220_112 crushes=1 check=2 ign=1 = blocked
+enter r122_302_222_220_112 crushes=1 check=3 ign=0 = blocked
+enter r122_302_222_220_112 crushes=1 check=3 ign=1 = blocked
+cache r123_210_020_120 crushes=0 flag=7 imm=012 crush=---
+enter r123_210_020_120 crushes=0 check=0 ign=0 = free
+enter r123_210_020_120 crushes=0 check=0 ign=1 = free
+enter r123_210_020_120 crushes=0 check=1 ign=0 = blocked
+enter r123_210_020_120 crushes=0 check=1 ign=1 = blocked
+enter r123_210_020_120 crushes=0 check=2 ign=0 = blocked
+enter r123_210_020_120 crushes=0 check=2 ign=1 = blocked
+enter r123_210_020_120 crushes=0 check=3 ign=0 = blocked
+enter r123_210_020_120 crushes=0 check=3 ign=1 = blocked
+cache r124_322_101_300 crushes=1 flag=14 imm=012 crush=---
+enter r124_322_101_300 crushes=1 check=0 ign=0 = free
+enter r124_322_101_300 crushes=1 check=0 ign=1 = free
+enter r124_322_101_300 crushes=1 check=1 ign=0 = blocked
+enter r124_322_101_300 crushes=1 check=1 ign=1 = blocked
+enter r124_322_101_300 crushes=1 check=2 ign=0 = blocked
+enter r124_322_101_300 crushes=1 check=2 ign=1 = blocked
+enter r124_322_101_300 crushes=1 check=3 ign=0 = blocked
+enter r124_322_101_300 crushes=1 check=3 ign=1 = blocked
+cache r125_000_211_122 crushes=0 flag=15 imm=012 crush=---
+enter r125_000_211_122 crushes=0 check=0 ign=0 = free
+enter r125_000_211_122 crushes=0 check=0 ign=1 = free
+enter r125_000_211_122 crushes=0 check=1 ign=0 = blocked
+enter r125_000_211_122 crushes=0 check=1 ign=1 = blocked
+enter r125_000_211_122 crushes=0 check=2 ign=0 = blocked
+enter r125_000_211_122 crushes=0 check=2 ign=1 = blocked
+enter r125_000_211_122 crushes=0 check=3 ign=0 = blocked
+enter r125_000_211_122 crushes=0 check=3 ign=1 = blocked
+cache r126_011_010_011_100 crushes=1 flag=15 imm=--2 crush=---
+enter r126_011_010_011_100 crushes=1 check=0 ign=0 = free
+enter r126_011_010_011_100 crushes=1 check=0 ign=1 = free
+enter r126_011_010_011_100 crushes=1 check=1 ign=0 = free
+enter r126_011_010_011_100 crushes=1 check=1 ign=1 = free
+enter r126_011_010_011_100 crushes=1 check=2 ign=0 = blocked
+enter r126_011_010_011_100 crushes=1 check=2 ign=1 = blocked
+enter r126_011_010_011_100 crushes=1 check=3 ign=0 = blocked
+enter r126_011_010_011_100 crushes=1 check=3 ign=1 = blocked
+cache r127_100_120 crushes=0 flag=6 imm=012 crush=---
+enter r127_100_120 crushes=0 check=0 ign=0 = free
+enter r127_100_120 crushes=0 check=0 ign=1 = free
+enter r127_100_120 crushes=0 check=1 ign=0 = blocked
+enter r127_100_120 crushes=0 check=1 ign=1 = blocked
+enter r127_100_120 crushes=0 check=2 ign=0 = blocked
+enter r127_100_120 crushes=0 check=2 ign=1 = blocked
+enter r127_100_120 crushes=0 check=3 ign=0 = blocked
+enter r127_100_120 crushes=0 check=3 ign=1 = blocked
+cache r128_221_011_321 crushes=1 flag=15 imm=012 crush=012
+enter r128_221_011_321 crushes=1 check=0 ign=0 = free
+enter r128_221_011_321 crushes=1 check=0 ign=1 = free
+enter r128_221_011_321 crushes=1 check=1 ign=0 = free
+enter r128_221_011_321 crushes=1 check=1 ign=1 = free
+enter r128_221_011_321 crushes=1 check=2 ign=0 = free
+enter r128_221_011_321 crushes=1 check=2 ign=1 = free
+enter r128_221_011_321 crushes=1 check=3 ign=0 = free
+enter r128_221_011_321 crushes=1 check=3 ign=1 = free
+cache r129_001_301_301_111 crushes=0 flag=15 imm=012 crush=012
+enter r129_001_301_301_111 crushes=0 check=0 ign=0 = free
+enter r129_001_301_301_111 crushes=0 check=0 ign=1 = free
+enter r129_001_301_301_111 crushes=0 check=1 ign=0 = free
+enter r129_001_301_301_111 crushes=0 check=1 ign=1 = free
+enter r129_001_301_301_111 crushes=0 check=2 ign=0 = free
+enter r129_001_301_301_111 crushes=0 check=2 ign=1 = free
+enter r129_001_301_301_111 crushes=0 check=3 ign=0 = free
+enter r129_001_301_301_111 crushes=0 check=3 ign=1 = free
+cache r130_200_101_000_300 crushes=1 flag=15 imm=012 crush=---
+enter r130_200_101_000_300 crushes=1 check=0 ign=0 = free
+enter r130_200_101_000_300 crushes=1 check=0 ign=1 = free
+enter r130_200_101_000_300 crushes=1 check=1 ign=0 = blocked
+enter r130_200_101_000_300 crushes=1 check=1 ign=1 = blocked
+enter r130_200_101_000_300 crushes=1 check=2 ign=0 = blocked
+enter r130_200_101_000_300 crushes=1 check=2 ign=1 = blocked
+enter r130_200_101_000_300 crushes=1 check=3 ign=0 = blocked
+enter r130_200_101_000_300 crushes=1 check=3 ign=1 = blocked
+cache r131_101_310_311 crushes=0 flag=14 imm=012 crush=---
+enter r131_101_310_311 crushes=0 check=0 ign=0 = free
+enter r131_101_310_311 crushes=0 check=0 ign=1 = free
+enter r131_101_310_311 crushes=0 check=1 ign=0 = blocked
+enter r131_101_310_311 crushes=0 check=1 ign=1 = blocked
+enter r131_101_310_311 crushes=0 check=2 ign=0 = blocked
+enter r131_101_310_311 crushes=0 check=2 ign=1 = blocked
+enter r131_101_310_311 crushes=0 check=3 ign=0 = blocked
+enter r131_101_310_311 crushes=0 check=3 ign=1 = blocked
+cache r132_210_212 crushes=1 flag=10 imm=012 crush=---
+enter r132_210_212 crushes=1 check=0 ign=0 = free
+enter r132_210_212 crushes=1 check=0 ign=1 = free
+enter r132_210_212 crushes=1 check=1 ign=0 = blocked
+enter r132_210_212 crushes=1 check=1 ign=1 = blocked
+enter r132_210_212 crushes=1 check=2 ign=0 = blocked
+enter r132_210_212 crushes=1 check=2 ign=1 = blocked
+enter r132_210_212 crushes=1 check=3 ign=0 = blocked
+enter r132_210_212 crushes=1 check=3 ign=1 = blocked
+cache r133_301_021_100_320 crushes=0 flag=15 imm=012 crush=---
+enter r133_301_021_100_320 crushes=0 check=0 ign=0 = free
+enter r133_301_021_100_320 crushes=0 check=0 ign=1 = free
+enter r133_301_021_100_320 crushes=0 check=1 ign=0 = blocked
+enter r133_301_021_100_320 crushes=0 check=1 ign=1 = blocked
+enter r133_301_021_100_320 crushes=0 check=2 ign=0 = blocked
+enter r133_301_021_100_320 crushes=0 check=2 ign=1 = blocked
+enter r133_301_021_100_320 crushes=0 check=3 ign=0 = blocked
+enter r133_301_021_100_320 crushes=0 check=3 ign=1 = blocked
+cache r134_210_210_211_120 crushes=1 flag=14 imm=012 crush=---
+enter r134_210_210_211_120 crushes=1 check=0 ign=0 = free
+enter r134_210_210_211_120 crushes=1 check=0 ign=1 = free
+enter r134_210_210_211_120 crushes=1 check=1 ign=0 = blocked
+enter r134_210_210_211_120 crushes=1 check=1 ign=1 = blocked
+enter r134_210_210_211_120 crushes=1 check=2 ign=0 = blocked
+enter r134_210_210_211_120 crushes=1 check=2 ign=1 = blocked
+enter r134_210_210_211_120 crushes=1 check=3 ign=0 = blocked
+enter r134_210_210_211_120 crushes=1 check=3 ign=1 = blocked
+cache r135_221_221 crushes=0 flag=10 imm=012 crush=012
+enter r135_221_221 crushes=0 check=0 ign=0 = free
+enter r135_221_221 crushes=0 check=0 ign=1 = free
+enter r135_221_221 crushes=0 check=1 ign=0 = free
+enter r135_221_221 crushes=0 check=1 ign=1 = free
+enter r135_221_221 crushes=0 check=2 ign=0 = free
+enter r135_221_221 crushes=0 check=2 ign=1 = free
+enter r135_221_221 crushes=0 check=3 ign=0 = free
+enter r135_221_221 crushes=0 check=3 ign=1 = free
+cache r136_102_021_022_122 crushes=1 flag=15 imm=012 crush=--2
+enter r136_102_021_022_122 crushes=1 check=0 ign=0 = free
+enter r136_102_021_022_122 crushes=1 check=0 ign=1 = free
+enter r136_102_021_022_122 crushes=1 check=1 ign=0 = blocked
+enter r136_102_021_022_122 crushes=1 check=1 ign=1 = blocked
+enter r136_102_021_022_122 crushes=1 check=2 ign=0 = blocked
+enter r136_102_021_022_122 crushes=1 check=2 ign=1 = blocked
+enter r136_102_021_022_122 crushes=1 check=3 ign=0 = blocked
+enter r136_102_021_022_122 crushes=1 check=3 ign=1 = blocked
+cache r137_311_300 crushes=0 flag=10 imm=012 crush=---
+enter r137_311_300 crushes=0 check=0 ign=0 = free
+enter r137_311_300 crushes=0 check=0 ign=1 = free
+enter r137_311_300 crushes=0 check=1 ign=0 = blocked
+enter r137_311_300 crushes=0 check=1 ign=1 = blocked
+enter r137_311_300 crushes=0 check=2 ign=0 = blocked
+enter r137_311_300 crushes=0 check=2 ign=1 = blocked
+enter r137_311_300 crushes=0 check=3 ign=0 = blocked
+enter r137_311_300 crushes=0 check=3 ign=1 = blocked
+cache r138_222_321_010_122 crushes=1 flag=15 imm=012 crush=---
+enter r138_222_321_010_122 crushes=1 check=0 ign=0 = free
+enter r138_222_321_010_122 crushes=1 check=0 ign=1 = free
+enter r138_222_321_010_122 crushes=1 check=1 ign=0 = blocked
+enter r138_222_321_010_122 crushes=1 check=1 ign=1 = blocked
+enter r138_222_321_010_122 crushes=1 check=2 ign=0 = blocked
+enter r138_222_321_010_122 crushes=1 check=2 ign=1 = blocked
+enter r138_222_321_010_122 crushes=1 check=3 ign=0 = blocked
+enter r138_222_321_010_122 crushes=1 check=3 ign=1 = blocked
+cache r139_021_021_112 crushes=0 flag=15 imm=012 crush=--2
+enter r139_021_021_112 crushes=0 check=0 ign=0 = free
+enter r139_021_021_112 crushes=0 check=0 ign=1 = free
+enter r139_021_021_112 crushes=0 check=1 ign=0 = free
+enter r139_021_021_112 crushes=0 check=1 ign=1 = free
+enter r139_021_021_112 crushes=0 check=2 ign=0 = blocked
+enter r139_021_021_112 crushes=0 check=2 ign=1 = blocked
+enter r139_021_021_112 crushes=0 check=3 ign=0 = blocked
+enter r139_021_021_112 crushes=0 check=3 ign=1 = blocked
+cache r140_121_000_112_111 crushes=1 flag=15 imm=012 crush=---
+enter r140_121_000_112_111 crushes=1 check=0 ign=0 = free
+enter r140_121_000_112_111 crushes=1 check=0 ign=1 = free
+enter r140_121_000_112_111 crushes=1 check=1 ign=0 = free
+enter r140_121_000_112_111 crushes=1 check=1 ign=1 = free
+enter r140_121_000_112_111 crushes=1 check=2 ign=0 = blocked
+enter r140_121_000_112_111 crushes=1 check=2 ign=1 = blocked
+enter r140_121_000_112_111 crushes=1 check=3 ign=0 = blocked
+enter r140_121_000_112_111 crushes=1 check=3 ign=1 = blocked
+cache r141_222_122 crushes=0 flag=14 imm=012 crush=--2
+enter r141_222_122 crushes=0 check=0 ign=0 = free
+enter r141_222_122 crushes=0 check=0 ign=1 = free
+enter r141_222_122 crushes=0 check=1 ign=0 = blocked
+enter r141_222_122 crushes=0 check=1 ign=1 = blocked
+enter r141_222_122 crushes=0 check=2 ign=0 = blocked
+enter r141_222_122 crushes=0 check=2 ign=1 = blocked
+enter r141_222_122 crushes=0 check=3 ign=0 = blocked
+enter r141_222_122 crushes=0 check=3 ign=1 = blocked
+cache r142_320_100 crushes=1 flag=6 imm=012 crush=---
+enter r142_320_100 crushes=1 check=0 ign=0 = free
+enter r142_320_100 crushes=1 check=0 ign=1 = free
+enter r142_320_100 crushes=1 check=1 ign=0 = blocked
+enter r142_320_100 crushes=1 check=1 ign=1 = free
+enter r142_320_100 crushes=1 check=2 ign=0 = blocked
+enter r142_320_100 crushes=1 check=2 ign=1 = blocked
+enter r142_320_100 crushes=1 check=3 ign=0 = blocked
+enter r142_320_100 crushes=1 check=3 ign=1 = blocked
+cache r143_121_121_011 crushes=0 flag=15 imm=012 crush=012
+enter r143_121_121_011 crushes=0 check=0 ign=0 = free
+enter r143_121_121_011 crushes=0 check=0 ign=1 = free
+enter r143_121_121_011 crushes=0 check=1 ign=0 = free
+enter r143_121_121_011 crushes=0 check=1 ign=1 = free
+enter r143_121_121_011 crushes=0 check=2 ign=0 = free
+enter r143_121_121_011 crushes=0 check=2 ign=1 = free
+enter r143_121_121_011 crushes=0 check=3 ign=0 = free
+enter r143_121_121_011 crushes=0 check=3 ign=1 = free
+cache r144_222_012_221_000 crushes=1 flag=15 imm=012 crush=---
+enter r144_222_012_221_000 crushes=1 check=0 ign=0 = free
+enter r144_222_012_221_000 crushes=1 check=0 ign=1 = free
+enter r144_222_012_221_000 crushes=1 check=1 ign=0 = blocked
+enter r144_222_012_221_000 crushes=1 check=1 ign=1 = free
+enter r144_222_012_221_000 crushes=1 check=2 ign=0 = blocked
+enter r144_222_012_221_000 crushes=1 check=2 ign=1 = free
+enter r144_222_012_221_000 crushes=1 check=3 ign=0 = blocked
+enter r144_222_012_221_000 crushes=1 check=3 ign=1 = blocked
+cache r145_120_111_300_021 crushes=0 flag=15 imm=012 crush=---
+enter r145_120_111_300_021 crushes=0 check=0 ign=0 = free
+enter r145_120_111_300_021 crushes=0 check=0 ign=1 = free
+enter r145_120_111_300_021 crushes=0 check=1 ign=0 = blocked
+enter r145_120_111_300_021 crushes=0 check=1 ign=1 = blocked
+enter r145_120_111_300_021 crushes=0 check=2 ign=0 = blocked
+enter r145_120_111_300_021 crushes=0 check=2 ign=1 = blocked
+enter r145_120_111_300_021 crushes=0 check=3 ign=0 = blocked
+enter r145_120_111_300_021 crushes=0 check=3 ign=1 = blocked
+cache r146_122_322_312 crushes=1 flag=14 imm=012 crush=--2
+enter r146_122_322_312 crushes=1 check=0 ign=0 = free
+enter r146_122_322_312 crushes=1 check=0 ign=1 = free
+enter r146_122_322_312 crushes=1 check=1 ign=0 = blocked
+enter r146_122_322_312 crushes=1 check=1 ign=1 = blocked
+enter r146_122_322_312 crushes=1 check=2 ign=0 = blocked
+enter r146_122_322_312 crushes=1 check=2 ign=1 = blocked
+enter r146_122_322_312 crushes=1 check=3 ign=0 = blocked
+enter r146_122_322_312 crushes=1 check=3 ign=1 = blocked
+cache r147_021_000 crushes=0 flag=13 imm=012 crush=---
+enter r147_021_000 crushes=0 check=0 ign=0 = free
+enter r147_021_000 crushes=0 check=0 ign=1 = free
+enter r147_021_000 crushes=0 check=1 ign=0 = free
+enter r147_021_000 crushes=0 check=1 ign=1 = free
+enter r147_021_000 crushes=0 check=2 ign=0 = free
+enter r147_021_000 crushes=0 check=2 ign=1 = free
+enter r147_021_000 crushes=0 check=3 ign=0 = blocked
+enter r147_021_000 crushes=0 check=3 ign=1 = blocked
+cache r148_312_002_212_212 crushes=1 flag=15 imm=012 crush=--2
+enter r148_312_002_212_212 crushes=1 check=0 ign=0 = free
+enter r148_312_002_212_212 crushes=1 check=0 ign=1 = free
+enter r148_312_002_212_212 crushes=1 check=1 ign=0 = blocked
+enter r148_312_002_212_212 crushes=1 check=1 ign=1 = blocked
+enter r148_312_002_212_212 crushes=1 check=2 ign=0 = blocked
+enter r148_312_002_212_212 crushes=1 check=2 ign=1 = blocked
+enter r148_312_002_212_212 crushes=1 check=3 ign=0 = blocked
+enter r148_312_002_212_212 crushes=1 check=3 ign=1 = blocked
+cache r149_200_301_321 crushes=0 flag=10 imm=012 crush=---
+enter r149_200_301_321 crushes=0 check=0 ign=0 = free
+enter r149_200_301_321 crushes=0 check=0 ign=1 = free
+enter r149_200_301_321 crushes=0 check=1 ign=0 = blocked
+enter r149_200_301_321 crushes=0 check=1 ign=1 = blocked
+enter r149_200_301_321 crushes=0 check=2 ign=0 = blocked
+enter r149_200_301_321 crushes=0 check=2 ign=1 = blocked
+enter r149_200_301_321 crushes=0 check=3 ign=0 = blocked
+enter r149_200_301_321 crushes=0 check=3 ign=1 = blocked
+cache r150_022_022_310 crushes=1 flag=15 imm=012 crush=---
+enter r150_022_022_310 crushes=1 check=0 ign=0 = free
+enter r150_022_022_310 crushes=1 check=0 ign=1 = free
+enter r150_022_022_310 crushes=1 check=1 ign=0 = blocked
+enter r150_022_022_310 crushes=1 check=1 ign=1 = blocked
+enter r150_022_022_310 crushes=1 check=2 ign=0 = blocked
+enter r150_022_022_310 crushes=1 check=2 ign=1 = blocked
+enter r150_022_022_310 crushes=1 check=3 ign=0 = blocked
+enter r150_022_022_310 crushes=1 check=3 ign=1 = blocked
+cache r151_311_021 crushes=0 flag=15 imm=012 crush=012
+enter r151_311_021 crushes=0 check=0 ign=0 = free
+enter r151_311_021 crushes=0 check=0 ign=1 = free
+enter r151_311_021 crushes=0 check=1 ign=0 = free
+enter r151_311_021 crushes=0 check=1 ign=1 = free
+enter r151_311_021 crushes=0 check=2 ign=0 = free
+enter r151_311_021 crushes=0 check=2 ign=1 = free
+enter r151_311_021 crushes=0 check=3 ign=0 = free
+enter r151_311_021 crushes=0 check=3 ign=1 = free
+cache r152_011_002_212 crushes=1 flag=15 imm=012 crush=--2
+enter r152_011_002_212 crushes=1 check=0 ign=0 = free
+enter r152_011_002_212 crushes=1 check=0 ign=1 = free
+enter r152_011_002_212 crushes=1 check=1 ign=0 = blocked
+enter r152_011_002_212 crushes=1 check=1 ign=1 = blocked
+enter r152_011_002_212 crushes=1 check=2 ign=0 = blocked
+enter r152_011_002_212 crushes=1 check=2 ign=1 = blocked
+enter r152_011_002_212 crushes=1 check=3 ign=0 = blocked
+enter r152_011_002_212 crushes=1 check=3 ign=1 = blocked
+cache r153_322_222_300 crushes=0 flag=10 imm=012 crush=---
+enter r153_322_222_300 crushes=0 check=0 ign=0 = free
+enter r153_322_222_300 crushes=0 check=0 ign=1 = free
+enter r153_322_222_300 crushes=0 check=1 ign=0 = blocked
+enter r153_322_222_300 crushes=0 check=1 ign=1 = blocked
+enter r153_322_222_300 crushes=0 check=2 ign=0 = blocked
+enter r153_322_222_300 crushes=0 check=2 ign=1 = blocked
+enter r153_322_222_300 crushes=0 check=3 ign=0 = blocked
+enter r153_322_222_300 crushes=0 check=3 ign=1 = blocked
+cache r154_211_200_022_111 crushes=1 flag=15 imm=012 crush=---
+enter r154_211_200_022_111 crushes=1 check=0 ign=0 = free
+enter r154_211_200_022_111 crushes=1 check=0 ign=1 = free
+enter r154_211_200_022_111 crushes=1 check=1 ign=0 = blocked
+enter r154_211_200_022_111 crushes=1 check=1 ign=1 = blocked
+enter r154_211_200_022_111 crushes=1 check=2 ign=0 = blocked
+enter r154_211_200_022_111 crushes=1 check=2 ign=1 = blocked
+enter r154_211_200_022_111 crushes=1 check=3 ign=0 = blocked
+enter r154_211_200_022_111 crushes=1 check=3 ign=1 = blocked
+cache r155_012_321_222_202 crushes=0 flag=15 imm=012 crush=--2
+enter r155_012_321_222_202 crushes=0 check=0 ign=0 = free
+enter r155_012_321_222_202 crushes=0 check=0 ign=1 = free
+enter r155_012_321_222_202 crushes=0 check=1 ign=0 = blocked
+enter r155_012_321_222_202 crushes=0 check=1 ign=1 = blocked
+enter r155_012_321_222_202 crushes=0 check=2 ign=0 = blocked
+enter r155_012_321_222_202 crushes=0 check=2 ign=1 = blocked
+enter r155_012_321_222_202 crushes=0 check=3 ign=0 = blocked
+enter r155_012_321_222_202 crushes=0 check=3 ign=1 = blocked
+cache r156_211_221_101 crushes=1 flag=14 imm=012 crush=012
+enter r156_211_221_101 crushes=1 check=0 ign=0 = free
+enter r156_211_221_101 crushes=1 check=0 ign=1 = free
+enter r156_211_221_101 crushes=1 check=1 ign=0 = free
+enter r156_211_221_101 crushes=1 check=1 ign=1 = free
+enter r156_211_221_101 crushes=1 check=2 ign=0 = free
+enter r156_211_221_101 crushes=1 check=2 ign=1 = free
+enter r156_211_221_101 crushes=1 check=3 ign=0 = free
+enter r156_211_221_101 crushes=1 check=3 ign=1 = free
+cache r157_102_302 crushes=0 flag=14 imm=012 crush=--2
+enter r157_102_302 crushes=0 check=0 ign=0 = free
+enter r157_102_302 crushes=0 check=0 ign=1 = free
+enter r157_102_302 crushes=0 check=1 ign=0 = blocked
+enter r157_102_302 crushes=0 check=1 ign=1 = blocked
+enter r157_102_302 crushes=0 check=2 ign=0 = blocked
+enter r157_102_302 crushes=0 check=2 ign=1 = blocked
+enter r157_102_302 crushes=0 check=3 ign=0 = blocked
+enter r157_102_302 crushes=0 check=3 ign=1 = blocked
+cache r158_312_012 crushes=1 flag=15 imm=012 crush=--2
+enter r158_312_012 crushes=1 check=0 ign=0 = free
+enter r158_312_012 crushes=1 check=0 ign=1 = free
+enter r158_312_012 crushes=1 check=1 ign=0 = blocked
+enter r158_312_012 crushes=1 check=1 ign=1 = free
+enter r158_312_012 crushes=1 check=2 ign=0 = blocked
+enter r158_312_012 crushes=1 check=2 ign=1 = free
+enter r158_312_012 crushes=1 check=3 ign=0 = blocked
+enter r158_312_012 crushes=1 check=3 ign=1 = blocked
+cache r159_211_122_122 crushes=0 flag=14 imm=012 crush=--2
+enter r159_211_122_122 crushes=0 check=0 ign=0 = free
+enter r159_211_122_122 crushes=0 check=0 ign=1 = free
+enter r159_211_122_122 crushes=0 check=1 ign=0 = blocked
+enter r159_211_122_122 crushes=0 check=1 ign=1 = blocked
+enter r159_211_122_122 crushes=0 check=2 ign=0 = blocked
+enter r159_211_122_122 crushes=0 check=2 ign=1 = blocked
+enter r159_211_122_122 crushes=0 check=3 ign=0 = blocked
+enter r159_211_122_122 crushes=0 check=3 ign=1 = blocked
+cache r160_021_222_121 crushes=1 flag=15 imm=012 crush=--2
+enter r160_021_222_121 crushes=1 check=0 ign=0 = free
+enter r160_021_222_121 crushes=1 check=0 ign=1 = free
+enter r160_021_222_121 crushes=1 check=1 ign=0 = blocked
+enter r160_021_222_121 crushes=1 check=1 ign=1 = blocked
+enter r160_021_222_121 crushes=1 check=2 ign=0 = blocked
+enter r160_021_222_121 crushes=1 check=2 ign=1 = blocked
+enter r160_021_222_121 crushes=1 check=3 ign=0 = blocked
+enter r160_021_222_121 crushes=1 check=3 ign=1 = blocked
+cache r161_022_021_301_312 crushes=0 flag=15 imm=012 crush=--2
+enter r161_022_021_301_312 crushes=0 check=0 ign=0 = free
+enter r161_022_021_301_312 crushes=0 check=0 ign=1 = free
+enter r161_022_021_301_312 crushes=0 check=1 ign=0 = blocked
+enter r161_022_021_301_312 crushes=0 check=1 ign=1 = blocked
+enter r161_022_021_301_312 crushes=0 check=2 ign=0 = blocked
+enter r161_022_021_301_312 crushes=0 check=2 ign=1 = blocked
+enter r161_022_021_301_312 crushes=0 check=3 ign=0 = blocked
+enter r161_022_021_301_312 crushes=0 check=3 ign=1 = blocked
+cache r162_301_211_220_121 crushes=1 flag=14 imm=012 crush=---
+enter r162_301_211_220_121 crushes=1 check=0 ign=0 = free
+enter r162_301_211_220_121 crushes=1 check=0 ign=1 = free
+enter r162_301_211_220_121 crushes=1 check=1 ign=0 = blocked
+enter r162_301_211_220_121 crushes=1 check=1 ign=1 = blocked
+enter r162_301_211_220_121 crushes=1 check=2 ign=0 = blocked
+enter r162_301_211_220_121 crushes=1 check=2 ign=1 = blocked
+enter r162_301_211_220_121 crushes=1 check=3 ign=0 = blocked
+enter r162_301_211_220_121 crushes=1 check=3 ign=1 = blocked
+cache r163_202_322_020_110 crushes=0 flag=15 imm=012 crush=---
+enter r163_202_322_020_110 crushes=0 check=0 ign=0 = free
+enter r163_202_322_020_110 crushes=0 check=0 ign=1 = free
+enter r163_202_322_020_110 crushes=0 check=1 ign=0 = blocked
+enter r163_202_322_020_110 crushes=0 check=1 ign=1 = blocked
+enter r163_202_322_020_110 crushes=0 check=2 ign=0 = blocked
+enter r163_202_322_020_110 crushes=0 check=2 ign=1 = blocked
+enter r163_202_322_020_110 crushes=0 check=3 ign=0 = blocked
+enter r163_202_322_020_110 crushes=0 check=3 ign=1 = blocked
+cache r164_311_022_320 crushes=1 flag=15 imm=012 crush=---
+enter r164_311_022_320 crushes=1 check=0 ign=0 = free
+enter r164_311_022_320 crushes=1 check=0 ign=1 = free
+enter r164_311_022_320 crushes=1 check=1 ign=0 = blocked
+enter r164_311_022_320 crushes=1 check=1 ign=1 = blocked
+enter r164_311_022_320 crushes=1 check=2 ign=0 = blocked
+enter r164_311_022_320 crushes=1 check=2 ign=1 = blocked
+enter r164_311_022_320 crushes=1 check=3 ign=0 = blocked
+enter r164_311_022_320 crushes=1 check=3 ign=1 = blocked
+cache r165_322_021 crushes=0 flag=15 imm=012 crush=--2
+enter r165_322_021 crushes=0 check=0 ign=0 = free
+enter r165_322_021 crushes=0 check=0 ign=1 = free
+enter r165_322_021 crushes=0 check=1 ign=0 = blocked
+enter r165_322_021 crushes=0 check=1 ign=1 = free
+enter r165_322_021 crushes=0 check=2 ign=0 = blocked
+enter r165_322_021 crushes=0 check=2 ign=1 = free
+enter r165_322_021 crushes=0 check=3 ign=0 = blocked
+enter r165_322_021 crushes=0 check=3 ign=1 = blocked
+cache r166_020_120 crushes=1 flag=7 imm=01- crush=---
+enter r166_020_120 crushes=1 check=0 ign=0 = free
+enter r166_020_120 crushes=1 check=0 ign=1 = free
+enter r166_020_120 crushes=1 check=1 ign=0 = blocked
+enter r166_020_120 crushes=1 check=1 ign=1 = blocked
+enter r166_020_120 crushes=1 check=2 ign=0 = blocked
+enter r166_020_120 crushes=1 check=2 ign=1 = blocked
+enter r166_020_120 crushes=1 check=3 ign=0 = blocked
+enter r166_020_120 crushes=1 check=3 ign=1 = blocked
+cache r167_021_212_011_302 crushes=0 flag=15 imm=012 crush=--2
+enter r167_021_212_011_302 crushes=0 check=0 ign=0 = free
+enter r167_021_212_011_302 crushes=0 check=0 ign=1 = free
+enter r167_021_212_011_302 crushes=0 check=1 ign=0 = blocked
+enter r167_021_212_011_302 crushes=0 check=1 ign=1 = blocked
+enter r167_021_212_011_302 crushes=0 check=2 ign=0 = blocked
+enter r167_021_212_011_302 crushes=0 check=2 ign=1 = blocked
+enter r167_021_212_011_302 crushes=0 check=3 ign=0 = blocked
+enter r167_021_212_011_302 crushes=0 check=3 ign=1 = blocked
+cache r168_000_302_220 crushes=1 flag=15 imm=012 crush=---
+enter r168_000_302_220 crushes=1 check=0 ign=0 = free
+enter r168_000_302_220 crushes=1 check=0 ign=1 = free
+enter r168_000_302_220 crushes=1 check=1 ign=0 = blocked
+enter r168_000_302_220 crushes=1 check=1 ign=1 = blocked
+enter r168_000_302_220 crushes=1 check=2 ign=0 = blocked
+enter r168_000_302_220 crushes=1 check=2 ign=1 = blocked
+enter r168_000_302_220 crushes=1 check=3 ign=0 = blocked
+enter r168_000_302_220 crushes=1 check=3 ign=1 = blocked
+cache r169_321_121_311 crushes=0 flag=14 imm=012 crush=012
+enter r169_321_121_311 crushes=0 check=0 ign=0 = free
+enter r169_321_121_311 crushes=0 check=0 ign=1 = free
+enter r169_321_121_311 crushes=0 check=1 ign=0 = free
+enter r169_321_121_311 crushes=0 check=1 ign=1 = free
+enter r169_321_121_311 crushes=0 check=2 ign=0 = free
+enter r169_321_121_311 crushes=0 check=2 ign=1 = free
+enter r169_321_121_311 crushes=0 check=3 ign=0 = free
+enter r169_321_121_311 crushes=0 check=3 ign=1 = free
+cache r170_021_012_220_311 crushes=1 flag=15 imm=012 crush=---
+enter r170_021_012_220_311 crushes=1 check=0 ign=0 = free
+enter r170_021_012_220_311 crushes=1 check=0 ign=1 = free
+enter r170_021_012_220_311 crushes=1 check=1 ign=0 = blocked
+enter r170_021_012_220_311 crushes=1 check=1 ign=1 = blocked
+enter r170_021_012_220_311 crushes=1 check=2 ign=0 = blocked
+enter r170_021_012_220_311 crushes=1 check=2 ign=1 = blocked
+enter r170_021_012_220_311 crushes=1 check=3 ign=0 = blocked
+enter r170_021_012_220_311 crushes=1 check=3 ign=1 = blocked
+cache r171_002_201 crushes=0 flag=15 imm=012 crush=--2
+enter r171_002_201 crushes=0 check=0 ign=0 = free
+enter r171_002_201 crushes=0 check=0 ign=1 = free
+enter r171_002_201 crushes=0 check=1 ign=0 = blocked
+enter r171_002_201 crushes=0 check=1 ign=1 = blocked
+enter r171_002_201 crushes=0 check=2 ign=0 = blocked
+enter r171_002_201 crushes=0 check=2 ign=1 = blocked
+enter r171_002_201 crushes=0 check=3 ign=0 = blocked
+enter r171_002_201 crushes=0 check=3 ign=1 = blocked
+cache r172_021_301_321 crushes=1 flag=15 imm=012 crush=012
+enter r172_021_301_321 crushes=1 check=0 ign=0 = free
+enter r172_021_301_321 crushes=1 check=0 ign=1 = free
+enter r172_021_301_321 crushes=1 check=1 ign=0 = free
+enter r172_021_301_321 crushes=1 check=1 ign=1 = free
+enter r172_021_301_321 crushes=1 check=2 ign=0 = free
+enter r172_021_301_321 crushes=1 check=2 ign=1 = free
+enter r172_021_301_321 crushes=1 check=3 ign=0 = free
+enter r172_021_301_321 crushes=1 check=3 ign=1 = free
+cache r173_201_301_112_102 crushes=0 flag=14 imm=012 crush=--2
+enter r173_201_301_112_102 crushes=0 check=0 ign=0 = free
+enter r173_201_301_112_102 crushes=0 check=0 ign=1 = free
+enter r173_201_301_112_102 crushes=0 check=1 ign=0 = blocked
+enter r173_201_301_112_102 crushes=0 check=1 ign=1 = blocked
+enter r173_201_301_112_102 crushes=0 check=2 ign=0 = blocked
+enter r173_201_301_112_102 crushes=0 check=2 ign=1 = blocked
+enter r173_201_301_112_102 crushes=0 check=3 ign=0 = blocked
+enter r173_201_301_112_102 crushes=0 check=3 ign=1 = blocked
+cache r174_101_210_201 crushes=1 flag=14 imm=012 crush=---
+enter r174_101_210_201 crushes=1 check=0 ign=0 = free
+enter r174_101_210_201 crushes=1 check=0 ign=1 = free
+enter r174_101_210_201 crushes=1 check=1 ign=0 = blocked
+enter r174_101_210_201 crushes=1 check=1 ign=1 = blocked
+enter r174_101_210_201 crushes=1 check=2 ign=0 = blocked
+enter r174_101_210_201 crushes=1 check=2 ign=1 = blocked
+enter r174_101_210_201 crushes=1 check=3 ign=0 = blocked
+enter r174_101_210_201 crushes=1 check=3 ign=1 = blocked
+cache r175_301_302_202_311 crushes=0 flag=10 imm=012 crush=--2
+enter r175_301_302_202_311 crushes=0 check=0 ign=0 = free
+enter r175_301_302_202_311 crushes=0 check=0 ign=1 = free
+enter r175_301_302_202_311 crushes=0 check=1 ign=0 = blocked
+enter r175_301_302_202_311 crushes=0 check=1 ign=1 = blocked
+enter r175_301_302_202_311 crushes=0 check=2 ign=0 = blocked
+enter r175_301_302_202_311 crushes=0 check=2 ign=1 = blocked
+enter r175_301_302_202_311 crushes=0 check=3 ign=0 = blocked
+enter r175_301_302_202_311 crushes=0 check=3 ign=1 = blocked
+cache r176_321_121 crushes=1 flag=14 imm=012 crush=012
+enter r176_321_121 crushes=1 check=0 ign=0 = free
+enter r176_321_121 crushes=1 check=0 ign=1 = free
+enter r176_321_121 crushes=1 check=1 ign=0 = free
+enter r176_321_121 crushes=1 check=1 ign=1 = free
+enter r176_321_121 crushes=1 check=2 ign=0 = free
+enter r176_321_121 crushes=1 check=2 ign=1 = free
+enter r176_321_121 crushes=1 check=3 ign=0 = free
+enter r176_321_121 crushes=1 check=3 ign=1 = free
+cache r177_322_101_111_302 crushes=0 flag=14 imm=012 crush=--2
+enter r177_322_101_111_302 crushes=0 check=0 ign=0 = free
+enter r177_322_101_111_302 crushes=0 check=0 ign=1 = free
+enter r177_322_101_111_302 crushes=0 check=1 ign=0 = blocked
+enter r177_322_101_111_302 crushes=0 check=1 ign=1 = blocked
+enter r177_322_101_111_302 crushes=0 check=2 ign=0 = blocked
+enter r177_322_101_111_302 crushes=0 check=2 ign=1 = blocked
+enter r177_322_101_111_302 crushes=0 check=3 ign=0 = blocked
+enter r177_322_101_111_302 crushes=0 check=3 ign=1 = blocked
+cache r178_222_102_022 crushes=1 flag=15 imm=012 crush=--2
+enter r178_222_102_022 crushes=1 check=0 ign=0 = free
+enter r178_222_102_022 crushes=1 check=0 ign=1 = free
+enter r178_222_102_022 crushes=1 check=1 ign=0 = blocked
+enter r178_222_102_022 crushes=1 check=1 ign=1 = free
+enter r178_222_102_022 crushes=1 check=2 ign=0 = blocked
+enter r178_222_102_022 crushes=1 check=2 ign=1 = blocked
+enter r178_222_102_022 crushes=1 check=3 ign=0 = blocked
+enter r178_222_102_022 crushes=1 check=3 ign=1 = blocked
+cache r179_321_021_010 crushes=0 flag=15 imm=012 crush=---
+enter r179_321_021_010 crushes=0 check=0 ign=0 = free
+enter r179_321_021_010 crushes=0 check=0 ign=1 = free
+enter r179_321_021_010 crushes=0 check=1 ign=0 = blocked
+enter r179_321_021_010 crushes=0 check=1 ign=1 = free
+enter r179_321_021_010 crushes=0 check=2 ign=0 = blocked
+enter r179_321_021_010 crushes=0 check=2 ign=1 = free
+enter r179_321_021_010 crushes=0 check=3 ign=0 = blocked
+enter r179_321_021_010 crushes=0 check=3 ign=1 = blocked
+cache r180_222_112 crushes=1 flag=14 imm=012 crush=--2
+enter r180_222_112 crushes=1 check=0 ign=0 = free
+enter r180_222_112 crushes=1 check=0 ign=1 = free
+enter r180_222_112 crushes=1 check=1 ign=0 = blocked
+enter r180_222_112 crushes=1 check=1 ign=1 = free
+enter r180_222_112 crushes=1 check=2 ign=0 = blocked
+enter r180_222_112 crushes=1 check=2 ign=1 = blocked
+enter r180_222_112 crushes=1 check=3 ign=0 = blocked
+enter r180_222_112 crushes=1 check=3 ign=1 = blocked
+cache r181_302_100_110_000 crushes=0 flag=15 imm=012 crush=---
+enter r181_302_100_110_000 crushes=0 check=0 ign=0 = free
+enter r181_302_100_110_000 crushes=0 check=0 ign=1 = free
+enter r181_302_100_110_000 crushes=0 check=1 ign=0 = blocked
+enter r181_302_100_110_000 crushes=0 check=1 ign=1 = free
+enter r181_302_100_110_000 crushes=0 check=2 ign=0 = blocked
+enter r181_302_100_110_000 crushes=0 check=2 ign=1 = blocked
+enter r181_302_100_110_000 crushes=0 check=3 ign=0 = blocked
+enter r181_302_100_110_000 crushes=0 check=3 ign=1 = blocked
+cache r182_002_212 crushes=1 flag=15 imm=012 crush=--2
+enter r182_002_212 crushes=1 check=0 ign=0 = free
+enter r182_002_212 crushes=1 check=0 ign=1 = free
+enter r182_002_212 crushes=1 check=1 ign=0 = blocked
+enter r182_002_212 crushes=1 check=1 ign=1 = blocked
+enter r182_002_212 crushes=1 check=2 ign=0 = blocked
+enter r182_002_212 crushes=1 check=2 ign=1 = blocked
+enter r182_002_212 crushes=1 check=3 ign=0 = blocked
+enter r182_002_212 crushes=1 check=3 ign=1 = blocked
+cache r183_201_320 crushes=0 flag=10 imm=012 crush=---
+enter r183_201_320 crushes=0 check=0 ign=0 = free
+enter r183_201_320 crushes=0 check=0 ign=1 = free
+enter r183_201_320 crushes=0 check=1 ign=0 = blocked
+enter r183_201_320 crushes=0 check=1 ign=1 = blocked
+enter r183_201_320 crushes=0 check=2 ign=0 = blocked
+enter r183_201_320 crushes=0 check=2 ign=1 = blocked
+enter r183_201_320 crushes=0 check=3 ign=0 = blocked
+enter r183_201_320 crushes=0 check=3 ign=1 = blocked
+cache r184_101_002 crushes=1 flag=15 imm=--2 crush=--2
+enter r184_101_002 crushes=1 check=0 ign=0 = free
+enter r184_101_002 crushes=1 check=0 ign=1 = free
+enter r184_101_002 crushes=1 check=1 ign=0 = free
+enter r184_101_002 crushes=1 check=1 ign=1 = free
+enter r184_101_002 crushes=1 check=2 ign=0 = free
+enter r184_101_002 crushes=1 check=2 ign=1 = free
+enter r184_101_002 crushes=1 check=3 ign=0 = blocked
+enter r184_101_002 crushes=1 check=3 ign=1 = blocked
+cache r185_021_300_122_002 crushes=0 flag=15 imm=012 crush=---
+enter r185_021_300_122_002 crushes=0 check=0 ign=0 = free
+enter r185_021_300_122_002 crushes=0 check=0 ign=1 = free
+enter r185_021_300_122_002 crushes=0 check=1 ign=0 = blocked
+enter r185_021_300_122_002 crushes=0 check=1 ign=1 = blocked
+enter r185_021_300_122_002 crushes=0 check=2 ign=0 = blocked
+enter r185_021_300_122_002 crushes=0 check=2 ign=1 = blocked
+enter r185_021_300_122_002 crushes=0 check=3 ign=0 = blocked
+enter r185_021_300_122_002 crushes=0 check=3 ign=1 = blocked
+cache r186_311_300_200_201 crushes=1 flag=10 imm=012 crush=---
+enter r186_311_300_200_201 crushes=1 check=0 ign=0 = free
+enter r186_311_300_200_201 crushes=1 check=0 ign=1 = free
+enter r186_311_300_200_201 crushes=1 check=1 ign=0 = blocked
+enter r186_311_300_200_201 crushes=1 check=1 ign=1 = blocked
+enter r186_311_300_200_201 crushes=1 check=2 ign=0 = blocked
+enter r186_311_300_200_201 crushes=1 check=2 ign=1 = blocked
+enter r186_311_300_200_201 crushes=1 check=3 ign=0 = blocked
+enter r186_311_300_200_201 crushes=1 check=3 ign=1 = blocked
+cache r187_211_102_121 crushes=0 flag=14 imm=012 crush=--2
+enter r187_211_102_121 crushes=0 check=0 ign=0 = free
+enter r187_211_102_121 crushes=0 check=0 ign=1 = free
+enter r187_211_102_121 crushes=0 check=1 ign=0 = blocked
+enter r187_211_102_121 crushes=0 check=1 ign=1 = blocked
+enter r187_211_102_121 crushes=0 check=2 ign=0 = blocked
+enter r187_211_102_121 crushes=0 check=2 ign=1 = blocked
+enter r187_211_102_121 crushes=0 check=3 ign=0 = blocked
+enter r187_211_102_121 crushes=0 check=3 ign=1 = blocked
+cache r188_010_120_220 crushes=1 flag=7 imm=012 crush=---
+enter r188_010_120_220 crushes=1 check=0 ign=0 = free
+enter r188_010_120_220 crushes=1 check=0 ign=1 = free
+enter r188_010_120_220 crushes=1 check=1 ign=0 = blocked
+enter r188_010_120_220 crushes=1 check=1 ign=1 = blocked
+enter r188_010_120_220 crushes=1 check=2 ign=0 = blocked
+enter r188_010_120_220 crushes=1 check=2 ign=1 = blocked
+enter r188_010_120_220 crushes=1 check=3 ign=0 = blocked
+enter r188_010_120_220 crushes=1 check=3 ign=1 = blocked
+cache r189_321_212 crushes=0 flag=10 imm=012 crush=--2
+enter r189_321_212 crushes=0 check=0 ign=0 = free
+enter r189_321_212 crushes=0 check=0 ign=1 = free
+enter r189_321_212 crushes=0 check=1 ign=0 = blocked
+enter r189_321_212 crushes=0 check=1 ign=1 = blocked
+enter r189_321_212 crushes=0 check=2 ign=0 = blocked
+enter r189_321_212 crushes=0 check=2 ign=1 = blocked
+enter r189_321_212 crushes=0 check=3 ign=0 = blocked
+enter r189_321_212 crushes=0 check=3 ign=1 = blocked
+cache r190_320_001_320_212 crushes=1 flag=15 imm=012 crush=---
+enter r190_320_001_320_212 crushes=1 check=0 ign=0 = free
+enter r190_320_001_320_212 crushes=1 check=0 ign=1 = free
+enter r190_320_001_320_212 crushes=1 check=1 ign=0 = blocked
+enter r190_320_001_320_212 crushes=1 check=1 ign=1 = blocked
+enter r190_320_001_320_212 crushes=1 check=2 ign=0 = blocked
+enter r190_320_001_320_212 crushes=1 check=2 ign=1 = blocked
+enter r190_320_001_320_212 crushes=1 check=3 ign=0 = blocked
+enter r190_320_001_320_212 crushes=1 check=3 ign=1 = blocked
+cache r191_112_302_001_301 crushes=0 flag=15 imm=012 crush=--2
+enter r191_112_302_001_301 crushes=0 check=0 ign=0 = free
+enter r191_112_302_001_301 crushes=0 check=0 ign=1 = free
+enter r191_112_302_001_301 crushes=0 check=1 ign=0 = blocked
+enter r191_112_302_001_301 crushes=0 check=1 ign=1 = blocked
+enter r191_112_302_001_301 crushes=0 check=2 ign=0 = blocked
+enter r191_112_302_001_301 crushes=0 check=2 ign=1 = blocked
+enter r191_112_302_001_301 crushes=0 check=3 ign=0 = blocked
+enter r191_112_302_001_301 crushes=0 check=3 ign=1 = blocked
+cache r192_100_312_210 crushes=1 flag=14 imm=012 crush=---
+enter r192_100_312_210 crushes=1 check=0 ign=0 = free
+enter r192_100_312_210 crushes=1 check=0 ign=1 = free
+enter r192_100_312_210 crushes=1 check=1 ign=0 = blocked
+enter r192_100_312_210 crushes=1 check=1 ign=1 = blocked
+enter r192_100_312_210 crushes=1 check=2 ign=0 = blocked
+enter r192_100_312_210 crushes=1 check=2 ign=1 = blocked
+enter r192_100_312_210 crushes=1 check=3 ign=0 = blocked
+enter r192_100_312_210 crushes=1 check=3 ign=1 = blocked
+cache r193_321_212_100_120 crushes=0 flag=14 imm=012 crush=---
+enter r193_321_212_100_120 crushes=0 check=0 ign=0 = free
+enter r193_321_212_100_120 crushes=0 check=0 ign=1 = free
+enter r193_321_212_100_120 crushes=0 check=1 ign=0 = blocked
+enter r193_321_212_100_120 crushes=0 check=1 ign=1 = blocked
+enter r193_321_212_100_120 crushes=0 check=2 ign=0 = blocked
+enter r193_321_212_100_120 crushes=0 check=2 ign=1 = blocked
+enter r193_321_212_100_120 crushes=0 check=3 ign=0 = blocked
+enter r193_321_212_100_120 crushes=0 check=3 ign=1 = blocked
+cache r194_010_210 crushes=1 flag=7 imm=012 crush=---
+enter r194_010_210 crushes=1 check=0 ign=0 = free
+enter r194_010_210 crushes=1 check=0 ign=1 = free
+enter r194_010_210 crushes=1 check=1 ign=0 = blocked
+enter r194_010_210 crushes=1 check=1 ign=1 = blocked
+enter r194_010_210 crushes=1 check=2 ign=0 = blocked
+enter r194_010_210 crushes=1 check=2 ign=1 = blocked
+enter r194_010_210 crushes=1 check=3 ign=0 = blocked
+enter r194_010_210 crushes=1 check=3 ign=1 = blocked
+cache r195_320_301 crushes=0 flag=10 imm=012 crush=---
+enter r195_320_301 crushes=0 check=0 ign=0 = free
+enter r195_320_301 crushes=0 check=0 ign=1 = free
+enter r195_320_301 crushes=0 check=1 ign=0 = blocked
+enter r195_320_301 crushes=0 check=1 ign=1 = blocked
+enter r195_320_301 crushes=0 check=2 ign=0 = blocked
+enter r195_320_301 crushes=0 check=2 ign=1 = blocked
+enter r195_320_301 crushes=0 check=3 ign=0 = blocked
+enter r195_320_301 crushes=0 check=3 ign=1 = blocked
+cache r196_021_110_322_101 crushes=1 flag=15 imm=012 crush=---
+enter r196_021_110_322_101 crushes=1 check=0 ign=0 = free
+enter r196_021_110_322_101 crushes=1 check=0 ign=1 = free
+enter r196_021_110_322_101 crushes=1 check=1 ign=0 = blocked
+enter r196_021_110_322_101 crushes=1 check=1 ign=1 = blocked
+enter r196_021_110_322_101 crushes=1 check=2 ign=0 = blocked
+enter r196_021_110_322_101 crushes=1 check=2 ign=1 = blocked
+enter r196_021_110_322_101 crushes=1 check=3 ign=0 = blocked
+enter r196_021_110_322_101 crushes=1 check=3 ign=1 = blocked
+cache r197_321_200 crushes=0 flag=10 imm=012 crush=---
+enter r197_321_200 crushes=0 check=0 ign=0 = free
+enter r197_321_200 crushes=0 check=0 ign=1 = free
+enter r197_321_200 crushes=0 check=1 ign=0 = blocked
+enter r197_321_200 crushes=0 check=1 ign=1 = blocked
+enter r197_321_200 crushes=0 check=2 ign=0 = blocked
+enter r197_321_200 crushes=0 check=2 ign=1 = blocked
+enter r197_321_200 crushes=0 check=3 ign=0 = blocked
+enter r197_321_200 crushes=0 check=3 ign=1 = blocked
+cache r198_321_112_222 crushes=1 flag=14 imm=012 crush=--2
+enter r198_321_112_222 crushes=1 check=0 ign=0 = free
+enter r198_321_112_222 crushes=1 check=0 ign=1 = free
+enter r198_321_112_222 crushes=1 check=1 ign=0 = blocked
+enter r198_321_112_222 crushes=1 check=1 ign=1 = blocked
+enter r198_321_112_222 crushes=1 check=2 ign=0 = blocked
+enter r198_321_112_222 crushes=1 check=2 ign=1 = blocked
+enter r198_321_112_222 crushes=1 check=3 ign=0 = blocked
+enter r198_321_112_222 crushes=1 check=3 ign=1 = blocked
+cache r199_020_210_010 crushes=0 flag=7 imm=012 crush=---
+enter r199_020_210_010 crushes=0 check=0 ign=0 = free
+enter r199_020_210_010 crushes=0 check=0 ign=1 = free
+enter r199_020_210_010 crushes=0 check=1 ign=0 = blocked
+enter r199_020_210_010 crushes=0 check=1 ign=1 = blocked
+enter r199_020_210_010 crushes=0 check=2 ign=0 = blocked
+enter r199_020_210_010 crushes=0 check=2 ign=1 = blocked
+enter r199_020_210_010 crushes=0 check=3 ign=0 = blocked
+enter r199_020_210_010 crushes=0 check=3 ign=1 = blocked
+cache r200_100_310_221_220 crushes=1 flag=14 imm=012 crush=---
+enter r200_100_310_221_220 crushes=1 check=0 ign=0 = free
+enter r200_100_310_221_220 crushes=1 check=0 ign=1 = free
+enter r200_100_310_221_220 crushes=1 check=1 ign=0 = blocked
+enter r200_100_310_221_220 crushes=1 check=1 ign=1 = blocked
+enter r200_100_310_221_220 crushes=1 check=2 ign=0 = blocked
+enter r200_100_310_221_220 crushes=1 check=2 ign=1 = blocked
+enter r200_100_310_221_220 crushes=1 check=3 ign=0 = blocked
+enter r200_100_310_221_220 crushes=1 check=3 ign=1 = blocked
+cache r201_102_100_202_010 crushes=0 flag=15 imm=012 crush=---
+enter r201_102_100_202_010 crushes=0 check=0 ign=0 = free
+enter r201_102_100_202_010 crushes=0 check=0 ign=1 = free
+enter r201_102_100_202_010 crushes=0 check=1 ign=0 = blocked
+enter r201_102_100_202_010 crushes=0 check=1 ign=1 = blocked
+enter r201_102_100_202_010 crushes=0 check=2 ign=0 = blocked
+enter r201_102_100_202_010 crushes=0 check=2 ign=1 = blocked
+enter r201_102_100_202_010 crushes=0 check=3 ign=0 = blocked
+enter r201_102_100_202_010 crushes=0 check=3 ign=1 = blocked
+cache r202_201_010_021 crushes=1 flag=15 imm=012 crush=---
+enter r202_201_010_021 crushes=1 check=0 ign=0 = free
+enter r202_201_010_021 crushes=1 check=0 ign=1 = free
+enter r202_201_010_021 crushes=1 check=1 ign=0 = free
+enter r202_201_010_021 crushes=1 check=1 ign=1 = free
+enter r202_201_010_021 crushes=1 check=2 ign=0 = free
+enter r202_201_010_021 crushes=1 check=2 ign=1 = free
+enter r202_201_010_021 crushes=1 check=3 ign=0 = blocked
+enter r202_201_010_021 crushes=1 check=3 ign=1 = blocked
+cache r203_022_112_011_301 crushes=0 flag=15 imm=012 crush=--2
+enter r203_022_112_011_301 crushes=0 check=0 ign=0 = free
+enter r203_022_112_011_301 crushes=0 check=0 ign=1 = free
+enter r203_022_112_011_301 crushes=0 check=1 ign=0 = blocked
+enter r203_022_112_011_301 crushes=0 check=1 ign=1 = blocked
+enter r203_022_112_011_301 crushes=0 check=2 ign=0 = blocked
+enter r203_022_112_011_301 crushes=0 check=2 ign=1 = blocked
+enter r203_022_112_011_301 crushes=0 check=3 ign=0 = blocked
+enter r203_022_112_011_301 crushes=0 check=3 ign=1 = blocked
+cache r204_220_301 crushes=1 flag=10 imm=012 crush=---
+enter r204_220_301 crushes=1 check=0 ign=0 = free
+enter r204_220_301 crushes=1 check=0 ign=1 = free
+enter r204_220_301 crushes=1 check=1 ign=0 = blocked
+enter r204_220_301 crushes=1 check=1 ign=1 = free
+enter r204_220_301 crushes=1 check=2 ign=0 = blocked
+enter r204_220_301 crushes=1 check=2 ign=1 = free
+enter r204_220_301 crushes=1 check=3 ign=0 = blocked
+enter r204_220_301 crushes=1 check=3 ign=1 = free
+cache r205_202_110 crushes=0 flag=14 imm=012 crush=---
+enter r205_202_110 crushes=0 check=0 ign=0 = free
+enter r205_202_110 crushes=0 check=0 ign=1 = free
+enter r205_202_110 crushes=0 check=1 ign=0 = blocked
+enter r205_202_110 crushes=0 check=1 ign=1 = free
+enter r205_202_110 crushes=0 check=2 ign=0 = blocked
+enter r205_202_110 crushes=0 check=2 ign=1 = blocked
+enter r205_202_110 crushes=0 check=3 ign=0 = blocked
+enter r205_202_110 crushes=0 check=3 ign=1 = blocked
+cache r206_302_221 crushes=1 flag=10 imm=012 crush=--2
+enter r206_302_221 crushes=1 check=0 ign=0 = free
+enter r206_302_221 crushes=1 check=0 ign=1 = free
+enter r206_302_221 crushes=1 check=1 ign=0 = blocked
+enter r206_302_221 crushes=1 check=1 ign=1 = free
+enter r206_302_221 crushes=1 check=2 ign=0 = blocked
+enter r206_302_221 crushes=1 check=2 ign=1 = free
+enter r206_302_221 crushes=1 check=3 ign=0 = blocked
+enter r206_302_221 crushes=1 check=3 ign=1 = free
+cache r207_200_210_302_322 crushes=0 flag=10 imm=012 crush=---
+enter r207_200_210_302_322 crushes=0 check=0 ign=0 = free
+enter r207_200_210_302_322 crushes=0 check=0 ign=1 = free
+enter r207_200_210_302_322 crushes=0 check=1 ign=0 = blocked
+enter r207_200_210_302_322 crushes=0 check=1 ign=1 = blocked
+enter r207_200_210_302_322 crushes=0 check=2 ign=0 = blocked
+enter r207_200_210_302_322 crushes=0 check=2 ign=1 = blocked
+enter r207_200_210_302_322 crushes=0 check=3 ign=0 = blocked
+enter r207_200_210_302_322 crushes=0 check=3 ign=1 = blocked
+cache r208_012_102_200_001 crushes=1 flag=15 imm=012 crush=---
+enter r208_012_102_200_001 crushes=1 check=0 ign=0 = free
+enter r208_012_102_200_001 crushes=1 check=0 ign=1 = free
+enter r208_012_102_200_001 crushes=1 check=1 ign=0 = blocked
+enter r208_012_102_200_001 crushes=1 check=1 ign=1 = blocked
+enter r208_012_102_200_001 crushes=1 check=2 ign=0 = blocked
+enter r208_012_102_200_001 crushes=1 check=2 ign=1 = blocked
+enter r208_012_102_200_001 crushes=1 check=3 ign=0 = blocked
+enter r208_012_102_200_001 crushes=1 check=3 ign=1 = blocked
+cache r209_311_302_322 crushes=0 flag=10 imm=012 crush=--2
+enter r209_311_302_322 crushes=0 check=0 ign=0 = free
+enter r209_311_302_322 crushes=0 check=0 ign=1 = free
+enter r209_311_302_322 crushes=0 check=1 ign=0 = blocked
+enter r209_311_302_322 crushes=0 check=1 ign=1 = blocked
+enter r209_311_302_322 crushes=0 check=2 ign=0 = blocked
+enter r209_311_302_322 crushes=0 check=2 ign=1 = blocked
+enter r209_311_302_322 crushes=0 check=3 ign=0 = blocked
+enter r209_311_302_322 crushes=0 check=3 ign=1 = blocked
+cache r210_021_311_310 crushes=1 flag=15 imm=012 crush=---
+enter r210_021_311_310 crushes=1 check=0 ign=0 = free
+enter r210_021_311_310 crushes=1 check=0 ign=1 = free
+enter r210_021_311_310 crushes=1 check=1 ign=0 = blocked
+enter r210_021_311_310 crushes=1 check=1 ign=1 = blocked
+enter r210_021_311_310 crushes=1 check=2 ign=0 = blocked
+enter r210_021_311_310 crushes=1 check=2 ign=1 = blocked
+enter r210_021_311_310 crushes=1 check=3 ign=0 = blocked
+enter r210_021_311_310 crushes=1 check=3 ign=1 = blocked
+cache r211_201_112_100 crushes=0 flag=14 imm=012 crush=---
+enter r211_201_112_100 crushes=0 check=0 ign=0 = free
+enter r211_201_112_100 crushes=0 check=0 ign=1 = free
+enter r211_201_112_100 crushes=0 check=1 ign=0 = blocked
+enter r211_201_112_100 crushes=0 check=1 ign=1 = free
+enter r211_201_112_100 crushes=0 check=2 ign=0 = blocked
+enter r211_201_112_100 crushes=0 check=2 ign=1 = blocked
+enter r211_201_112_100 crushes=0 check=3 ign=0 = blocked
+enter r211_201_112_100 crushes=0 check=3 ign=1 = blocked
+cache r212_110_012 crushes=1 flag=15 imm=--2 crush=---
+enter r212_110_012 crushes=1 check=0 ign=0 = free
+enter r212_110_012 crushes=1 check=0 ign=1 = free
+enter r212_110_012 crushes=1 check=1 ign=0 = free
+enter r212_110_012 crushes=1 check=1 ign=1 = free
+enter r212_110_012 crushes=1 check=2 ign=0 = blocked
+enter r212_110_012 crushes=1 check=2 ign=1 = free
+enter r212_110_012 crushes=1 check=3 ign=0 = blocked
+enter r212_110_012 crushes=1 check=3 ign=1 = blocked
+cache r213_000_310_001 crushes=0 flag=15 imm=012 crush=---
+enter r213_000_310_001 crushes=0 check=0 ign=0 = free
+enter r213_000_310_001 crushes=0 check=0 ign=1 = free
+enter r213_000_310_001 crushes=0 check=1 ign=0 = blocked
+enter r213_000_310_001 crushes=0 check=1 ign=1 = blocked
+enter r213_000_310_001 crushes=0 check=2 ign=0 = blocked
+enter r213_000_310_001 crushes=0 check=2 ign=1 = blocked
+enter r213_000_310_001 crushes=0 check=3 ign=0 = blocked
+enter r213_000_310_001 crushes=0 check=3 ign=1 = blocked
+cache r214_111_222 crushes=1 flag=14 imm=012 crush=--2
+enter r214_111_222 crushes=1 check=0 ign=0 = free
+enter r214_111_222 crushes=1 check=0 ign=1 = free
+enter r214_111_222 crushes=1 check=1 ign=0 = blocked
+enter r214_111_222 crushes=1 check=1 ign=1 = blocked
+enter r214_111_222 crushes=1 check=2 ign=0 = blocked
+enter r214_111_222 crushes=1 check=2 ign=1 = blocked
+enter r214_111_222 crushes=1 check=3 ign=0 = blocked
+enter r214_111_222 crushes=1 check=3 ign=1 = blocked
+cache r215_111_202_301 crushes=0 flag=14 imm=012 crush=--2
+enter r215_111_202_301 crushes=0 check=0 ign=0 = free
+enter r215_111_202_301 crushes=0 check=0 ign=1 = free
+enter r215_111_202_301 crushes=0 check=1 ign=0 = blocked
+enter r215_111_202_301 crushes=0 check=1 ign=1 = blocked
+enter r215_111_202_301 crushes=0 check=2 ign=0 = blocked
+enter r215_111_202_301 crushes=0 check=2 ign=1 = blocked
+enter r215_111_202_301 crushes=0 check=3 ign=0 = blocked
+enter r215_111_202_301 crushes=0 check=3 ign=1 = blocked
+cache r216_200_100_002 crushes=1 flag=15 imm=012 crush=---
+enter r216_200_100_002 crushes=1 check=0 ign=0 = free
+enter r216_200_100_002 crushes=1 check=0 ign=1 = free
+enter r216_200_100_002 crushes=1 check=1 ign=0 = blocked
+enter r216_200_100_002 crushes=1 check=1 ign=1 = free
+enter r216_200_100_002 crushes=1 check=2 ign=0 = blocked
+enter r216_200_100_002 crushes=1 check=2 ign=1 = blocked
+enter r216_200_100_002 crushes=1 check=3 ign=0 = blocked
+enter r216_200_100_002 crushes=1 check=3 ign=1 = blocked
+cache r217_122_302 crushes=0 flag=14 imm=012 crush=--2
+enter r217_122_302 crushes=0 check=0 ign=0 = free
+enter r217_122_302 crushes=0 check=0 ign=1 = free
+enter r217_122_302 crushes=0 check=1 ign=0 = blocked
+enter r217_122_302 crushes=0 check=1 ign=1 = blocked
+enter r217_122_302 crushes=0 check=2 ign=0 = blocked
+enter r217_122_302 crushes=0 check=2 ign=1 = blocked
+enter r217_122_302 crushes=0 check=3 ign=0 = blocked
+enter r217_122_302 crushes=0 check=3 ign=1 = blocked
+cache r218_211_022_321 crushes=1 flag=15 imm=012 crush=--2
+enter r218_211_022_321 crushes=1 check=0 ign=0 = free
+enter r218_211_022_321 crushes=1 check=0 ign=1 = free
+enter r218_211_022_321 crushes=1 check=1 ign=0 = free
+enter r218_211_022_321 crushes=1 check=1 ign=1 = free
+enter r218_211_022_321 crushes=1 check=2 ign=0 = free
+enter r218_211_022_321 crushes=1 check=2 ign=1 = free
+enter r218_211_022_321 crushes=1 check=3 ign=0 = blocked
+enter r218_211_022_321 crushes=1 check=3 ign=1 = blocked
+cache r219_100_110_000_322 crushes=0 flag=15 imm=012 crush=---
+enter r219_100_110_000_322 crushes=0 check=0 ign=0 = free
+enter r219_100_110_000_322 crushes=0 check=0 ign=1 = free
+enter r219_100_110_000_322 crushes=0 check=1 ign=0 = blocked
+enter r219_100_110_000_322 crushes=0 check=1 ign=1 = blocked
+enter r219_100_110_000_322 crushes=0 check=2 ign=0 = blocked
+enter r219_100_110_000_322 crushes=0 check=2 ign=1 = blocked
+enter r219_100_110_000_322 crushes=0 check=3 ign=0 = blocked
+enter r219_100_110_000_322 crushes=0 check=3 ign=1 = blocked
+cache r220_222_221_212_220 crushes=1 flag=10 imm=012 crush=---
+enter r220_222_221_212_220 crushes=1 check=0 ign=0 = free
+enter r220_222_221_212_220 crushes=1 check=0 ign=1 = free
+enter r220_222_221_212_220 crushes=1 check=1 ign=0 = blocked
+enter r220_222_221_212_220 crushes=1 check=1 ign=1 = blocked
+enter r220_222_221_212_220 crushes=1 check=2 ign=0 = blocked
+enter r220_222_221_212_220 crushes=1 check=2 ign=1 = blocked
+enter r220_222_221_212_220 crushes=1 check=3 ign=0 = blocked
+enter r220_222_221_212_220 crushes=1 check=3 ign=1 = blocked
+cache r221_102_302 crushes=0 flag=14 imm=012 crush=--2
+enter r221_102_302 crushes=0 check=0 ign=0 = free
+enter r221_102_302 crushes=0 check=0 ign=1 = free
+enter r221_102_302 crushes=0 check=1 ign=0 = blocked
+enter r221_102_302 crushes=0 check=1 ign=1 = blocked
+enter r221_102_302 crushes=0 check=2 ign=0 = blocked
+enter r221_102_302 crushes=0 check=2 ign=1 = blocked
+enter r221_102_302 crushes=0 check=3 ign=0 = blocked
+enter r221_102_302 crushes=0 check=3 ign=1 = blocked
+cache r222_222_320 crushes=1 flag=10 imm=012 crush=---
+enter r222_222_320 crushes=1 check=0 ign=0 = free
+enter r222_222_320 crushes=1 check=0 ign=1 = free
+enter r222_222_320 crushes=1 check=1 ign=0 = blocked
+enter r222_222_320 crushes=1 check=1 ign=1 = blocked
+enter r222_222_320 crushes=1 check=2 ign=0 = blocked
+enter r222_222_320 crushes=1 check=2 ign=1 = blocked
+enter r222_222_320 crushes=1 check=3 ign=0 = blocked
+enter r222_222_320 crushes=1 check=3 ign=1 = blocked
+cache r223_310_020_101_222 crushes=0 flag=15 imm=012 crush=---
+enter r223_310_020_101_222 crushes=0 check=0 ign=0 = free
+enter r223_310_020_101_222 crushes=0 check=0 ign=1 = free
+enter r223_310_020_101_222 crushes=0 check=1 ign=0 = blocked
+enter r223_310_020_101_222 crushes=0 check=1 ign=1 = blocked
+enter r223_310_020_101_222 crushes=0 check=2 ign=0 = blocked
+enter r223_310_020_101_222 crushes=0 check=2 ign=1 = blocked
+enter r223_310_020_101_222 crushes=0 check=3 ign=0 = blocked
+enter r223_310_020_101_222 crushes=0 check=3 ign=1 = blocked
+cache r224_000_202 crushes=1 flag=15 imm=012 crush=---
+enter r224_000_202 crushes=1 check=0 ign=0 = free
+enter r224_000_202 crushes=1 check=0 ign=1 = free
+enter r224_000_202 crushes=1 check=1 ign=0 = blocked
+enter r224_000_202 crushes=1 check=1 ign=1 = blocked
+enter r224_000_202 crushes=1 check=2 ign=0 = blocked
+enter r224_000_202 crushes=1 check=2 ign=1 = blocked
+enter r224_000_202 crushes=1 check=3 ign=0 = blocked
+enter r224_000_202 crushes=1 check=3 ign=1 = blocked
+cache r225_000_320_220 crushes=0 flag=7 imm=012 crush=---
+enter r225_000_320_220 crushes=0 check=0 ign=0 = free
+enter r225_000_320_220 crushes=0 check=0 ign=1 = free
+enter r225_000_320_220 crushes=0 check=1 ign=0 = blocked
+enter r225_000_320_220 crushes=0 check=1 ign=1 = blocked
+enter r225_000_320_220 crushes=0 check=2 ign=0 = blocked
+enter r225_000_320_220 crushes=0 check=2 ign=1 = blocked
+enter r225_000_320_220 crushes=0 check=3 ign=0 = blocked
+enter r225_000_320_220 crushes=0 check=3 ign=1 = blocked
+cache r226_020_220_312_010 crushes=1 flag=15 imm=012 crush=---
+enter r226_020_220_312_010 crushes=1 check=0 ign=0 = free
+enter r226_020_220_312_010 crushes=1 check=0 ign=1 = free
+enter r226_020_220_312_010 crushes=1 check=1 ign=0 = blocked
+enter r226_020_220_312_010 crushes=1 check=1 ign=1 = blocked
+enter r226_020_220_312_010 crushes=1 check=2 ign=0 = blocked
+enter r226_020_220_312_010 crushes=1 check=2 ign=1 = blocked
+enter r226_020_220_312_010 crushes=1 check=3 ign=0 = blocked
+enter r226_020_220_312_010 crushes=1 check=3 ign=1 = blocked
+cache r227_222_221 crushes=0 flag=10 imm=012 crush=--2
+enter r227_222_221 crushes=0 check=0 ign=0 = free
+enter r227_222_221 crushes=0 check=0 ign=1 = free
+enter r227_222_221 crushes=0 check=1 ign=0 = blocked
+enter r227_222_221 crushes=0 check=1 ign=1 = blocked
+enter r227_222_221 crushes=0 check=2 ign=0 = blocked
+enter r227_222_221 crushes=0 check=2 ign=1 = blocked
+enter r227_222_221 crushes=0 check=3 ign=0 = blocked
+enter r227_222_221 crushes=0 check=3 ign=1 = blocked
+cache r228_021_221_110 crushes=1 flag=15 imm=012 crush=---
+enter r228_021_221_110 crushes=1 check=0 ign=0 = free
+enter r228_021_221_110 crushes=1 check=0 ign=1 = free
+enter r228_021_221_110 crushes=1 check=1 ign=0 = free
+enter r228_021_221_110 crushes=1 check=1 ign=1 = free
+enter r228_021_221_110 crushes=1 check=2 ign=0 = blocked
+enter r228_021_221_110 crushes=1 check=2 ign=1 = blocked
+enter r228_021_221_110 crushes=1 check=3 ign=0 = blocked
+enter r228_021_221_110 crushes=1 check=3 ign=1 = blocked
+cache r229_101_210 crushes=0 flag=14 imm=012 crush=---
+enter r229_101_210 crushes=0 check=0 ign=0 = free
+enter r229_101_210 crushes=0 check=0 ign=1 = free
+enter r229_101_210 crushes=0 check=1 ign=0 = blocked
+enter r229_101_210 crushes=0 check=1 ign=1 = blocked
+enter r229_101_210 crushes=0 check=2 ign=0 = blocked
+enter r229_101_210 crushes=0 check=2 ign=1 = blocked
+enter r229_101_210 crushes=0 check=3 ign=0 = blocked
+enter r229_101_210 crushes=0 check=3 ign=1 = blocked
+cache r230_111_112_111_110 crushes=1 flag=14 imm=--2 crush=---
+enter r230_111_112_111_110 crushes=1 check=0 ign=0 = free
+enter r230_111_112_111_110 crushes=1 check=0 ign=1 = free
+enter r230_111_112_111_110 crushes=1 check=1 ign=0 = free
+enter r230_111_112_111_110 crushes=1 check=1 ign=1 = free
+enter r230_111_112_111_110 crushes=1 check=2 ign=0 = blocked
+enter r230_111_112_111_110 crushes=1 check=2 ign=1 = blocked
+enter r230_111_112_111_110 crushes=1 check=3 ign=0 = blocked
+enter r230_111_112_111_110 crushes=1 check=3 ign=1 = blocked
+cache r231_022_312_111_220 crushes=0 flag=15 imm=012 crush=---
+enter r231_022_312_111_220 crushes=0 check=0 ign=0 = free
+enter r231_022_312_111_220 crushes=0 check=0 ign=1 = free
+enter r231_022_312_111_220 crushes=0 check=1 ign=0 = blocked
+enter r231_022_312_111_220 crushes=0 check=1 ign=1 = blocked
+enter r231_022_312_111_220 crushes=0 check=2 ign=0 = blocked
+enter r231_022_312_111_220 crushes=0 check=2 ign=1 = blocked
+enter r231_022_312_111_220 crushes=0 check=3 ign=0 = blocked
+enter r231_022_312_111_220 crushes=0 check=3 ign=1 = blocked
+cache r232_321_320 crushes=1 flag=10 imm=012 crush=---
+enter r232_321_320 crushes=1 check=0 ign=0 = free
+enter r232_321_320 crushes=1 check=0 ign=1 = free
+enter r232_321_320 crushes=1 check=1 ign=0 = blocked
+enter r232_321_320 crushes=1 check=1 ign=1 = blocked
+enter r232_321_320 crushes=1 check=2 ign=0 = blocked
+enter r232_321_320 crushes=1 check=2 ign=1 = blocked
+enter r232_321_320 crushes=1 check=3 ign=0 = blocked
+enter r232_321_320 crushes=1 check=3 ign=1 = blocked
+cache r233_100_112_020_222 crushes=0 flag=15 imm=012 crush=---
+enter r233_100_112_020_222 crushes=0 check=0 ign=0 = free
+enter r233_100_112_020_222 crushes=0 check=0 ign=1 = free
+enter r233_100_112_020_222 crushes=0 check=1 ign=0 = blocked
+enter r233_100_112_020_222 crushes=0 check=1 ign=1 = blocked
+enter r233_100_112_020_222 crushes=0 check=2 ign=0 = blocked
+enter r233_100_112_020_222 crushes=0 check=2 ign=1 = blocked
+enter r233_100_112_020_222 crushes=0 check=3 ign=0 = blocked
+enter r233_100_112_020_222 crushes=0 check=3 ign=1 = blocked
+cache r234_300_302_200_301 crushes=1 flag=10 imm=012 crush=---
+enter r234_300_302_200_301 crushes=1 check=0 ign=0 = free
+enter r234_300_302_200_301 crushes=1 check=0 ign=1 = free
+enter r234_300_302_200_301 crushes=1 check=1 ign=0 = blocked
+enter r234_300_302_200_301 crushes=1 check=1 ign=1 = blocked
+enter r234_300_302_200_301 crushes=1 check=2 ign=0 = blocked
+enter r234_300_302_200_301 crushes=1 check=2 ign=1 = blocked
+enter r234_300_302_200_301 crushes=1 check=3 ign=0 = blocked
+enter r234_300_302_200_301 crushes=1 check=3 ign=1 = blocked
+cache r235_321_210 crushes=0 flag=10 imm=012 crush=---
+enter r235_321_210 crushes=0 check=0 ign=0 = free
+enter r235_321_210 crushes=0 check=0 ign=1 = free
+enter r235_321_210 crushes=0 check=1 ign=0 = blocked
+enter r235_321_210 crushes=0 check=1 ign=1 = blocked
+enter r235_321_210 crushes=0 check=2 ign=0 = blocked
+enter r235_321_210 crushes=0 check=2 ign=1 = blocked
+enter r235_321_210 crushes=0 check=3 ign=0 = blocked
+enter r235_321_210 crushes=0 check=3 ign=1 = blocked
+cache r236_221_010 crushes=1 flag=15 imm=012 crush=---
+enter r236_221_010 crushes=1 check=0 ign=0 = free
+enter r236_221_010 crushes=1 check=0 ign=1 = free
+enter r236_221_010 crushes=1 check=1 ign=0 = free
+enter r236_221_010 crushes=1 check=1 ign=1 = free
+enter r236_221_010 crushes=1 check=2 ign=0 = free
+enter r236_221_010 crushes=1 check=2 ign=1 = free
+enter r236_221_010 crushes=1 check=3 ign=0 = blocked
+enter r236_221_010 crushes=1 check=3 ign=1 = blocked
+cache r237_300_211_202 crushes=0 flag=10 imm=012 crush=---
+enter r237_300_211_202 crushes=0 check=0 ign=0 = free
+enter r237_300_211_202 crushes=0 check=0 ign=1 = free
+enter r237_300_211_202 crushes=0 check=1 ign=0 = blocked
+enter r237_300_211_202 crushes=0 check=1 ign=1 = blocked
+enter r237_300_211_202 crushes=0 check=2 ign=0 = blocked
+enter r237_300_211_202 crushes=0 check=2 ign=1 = blocked
+enter r237_300_211_202 crushes=0 check=3 ign=0 = blocked
+enter r237_300_211_202 crushes=0 check=3 ign=1 = blocked
+cache r238_102_010 crushes=1 flag=15 imm=--2 crush=---
+enter r238_102_010 crushes=1 check=0 ign=0 = free
+enter r238_102_010 crushes=1 check=0 ign=1 = free
+enter r238_102_010 crushes=1 check=1 ign=0 = free
+enter r238_102_010 crushes=1 check=1 ign=1 = free
+enter r238_102_010 crushes=1 check=2 ign=0 = blocked
+enter r238_102_010 crushes=1 check=2 ign=1 = free
+enter r238_102_010 crushes=1 check=3 ign=0 = blocked
+enter r238_102_010 crushes=1 check=3 ign=1 = blocked
+cache r239_121_112_211_100 crushes=0 flag=14 imm=012 crush=---
+enter r239_121_112_211_100 crushes=0 check=0 ign=0 = free
+enter r239_121_112_211_100 crushes=0 check=0 ign=1 = free
+enter r239_121_112_211_100 crushes=0 check=1 ign=0 = blocked
+enter r239_121_112_211_100 crushes=0 check=1 ign=1 = blocked
+enter r239_121_112_211_100 crushes=0 check=2 ign=0 = blocked
+enter r239_121_112_211_100 crushes=0 check=2 ign=1 = blocked
+enter r239_121_112_211_100 crushes=0 check=3 ign=0 = blocked
+enter r239_121_112_211_100 crushes=0 check=3 ign=1 = blocked
+cache r240_011_112 crushes=1 flag=15 imm=--2 crush=--2
+enter r240_011_112 crushes=1 check=0 ign=0 = free
+enter r240_011_112 crushes=1 check=0 ign=1 = free
+enter r240_011_112 crushes=1 check=1 ign=0 = free
+enter r240_011_112 crushes=1 check=1 ign=1 = free
+enter r240_011_112 crushes=1 check=2 ign=0 = blocked
+enter r240_011_112 crushes=1 check=2 ign=1 = blocked
+enter r240_011_112 crushes=1 check=3 ign=0 = blocked
+enter r240_011_112 crushes=1 check=3 ign=1 = blocked
+cache r241_222_102 crushes=0 flag=14 imm=012 crush=--2
+enter r241_222_102 crushes=0 check=0 ign=0 = free
+enter r241_222_102 crushes=0 check=0 ign=1 = free
+enter r241_222_102 crushes=0 check=1 ign=0 = blocked
+enter r241_222_102 crushes=0 check=1 ign=1 = free
+enter r241_222_102 crushes=0 check=2 ign=0 = blocked
+enter r241_222_102 crushes=0 check=2 ign=1 = blocked
+enter r241_222_102 crushes=0 check=3 ign=0 = blocked
+enter r241_222_102 crushes=0 check=3 ign=1 = blocked
+cache r242_111_020_301_112 crushes=1 flag=15 imm=012 crush=---
+enter r242_111_020_301_112 crushes=1 check=0 ign=0 = free
+enter r242_111_020_301_112 crushes=1 check=0 ign=1 = free
+enter r242_111_020_301_112 crushes=1 check=1 ign=0 = free
+enter r242_111_020_301_112 crushes=1 check=1 ign=1 = free
+enter r242_111_020_301_112 crushes=1 check=2 ign=0 = blocked
+enter r242_111_020_301_112 crushes=1 check=2 ign=1 = blocked
+enter r242_111_020_301_112 crushes=1 check=3 ign=0 = blocked
+enter r242_111_020_301_112 crushes=1 check=3 ign=1 = blocked
+cache r243_112_212_022_111 crushes=0 flag=15 imm=012 crush=--2
+enter r243_112_212_022_111 crushes=0 check=0 ign=0 = free
+enter r243_112_212_022_111 crushes=0 check=0 ign=1 = free
+enter r243_112_212_022_111 crushes=0 check=1 ign=0 = blocked
+enter r243_112_212_022_111 crushes=0 check=1 ign=1 = blocked
+enter r243_112_212_022_111 crushes=0 check=2 ign=0 = blocked
+enter r243_112_212_022_111 crushes=0 check=2 ign=1 = blocked
+enter r243_112_212_022_111 crushes=0 check=3 ign=0 = blocked
+enter r243_112_212_022_111 crushes=0 check=3 ign=1 = blocked
+cache r244_201_322_021 crushes=1 flag=15 imm=012 crush=--2
+enter r244_201_322_021 crushes=1 check=0 ign=0 = free
+enter r244_201_322_021 crushes=1 check=0 ign=1 = free
+enter r244_201_322_021 crushes=1 check=1 ign=0 = blocked
+enter r244_201_322_021 crushes=1 check=1 ign=1 = blocked
+enter r244_201_322_021 crushes=1 check=2 ign=0 = blocked
+enter r244_201_322_021 crushes=1 check=2 ign=1 = blocked
+enter r244_201_322_021 crushes=1 check=3 ign=0 = blocked
+enter r244_201_322_021 crushes=1 check=3 ign=1 = blocked
+cache r245_121_210 crushes=0 flag=14 imm=012 crush=---
+enter r245_121_210 crushes=0 check=0 ign=0 = free
+enter r245_121_210 crushes=0 check=0 ign=1 = free
+enter r245_121_210 crushes=0 check=1 ign=0 = blocked
+enter r245_121_210 crushes=0 check=1 ign=1 = blocked
+enter r245_121_210 crushes=0 check=2 ign=0 = blocked
+enter r245_121_210 crushes=0 check=2 ign=1 = blocked
+enter r245_121_210 crushes=0 check=3 ign=0 = blocked
+enter r245_121_210 crushes=0 check=3 ign=1 = blocked
+cache r246_301_022_022 crushes=1 flag=15 imm=012 crush=--2
+enter r246_301_022_022 crushes=1 check=0 ign=0 = free
+enter r246_301_022_022 crushes=1 check=0 ign=1 = free
+enter r246_301_022_022 crushes=1 check=1 ign=0 = free
+enter r246_301_022_022 crushes=1 check=1 ign=1 = free
+enter r246_301_022_022 crushes=1 check=2 ign=0 = free
+enter r246_301_022_022 crushes=1 check=2 ign=1 = free
+enter r246_301_022_022 crushes=1 check=3 ign=0 = blocked
+enter r246_301_022_022 crushes=1 check=3 ign=1 = blocked
+cache r247_012_210_121_002 crushes=0 flag=15 imm=012 crush=---
+enter r247_012_210_121_002 crushes=0 check=0 ign=0 = free
+enter r247_012_210_121_002 crushes=0 check=0 ign=1 = free
+enter r247_012_210_121_002 crushes=0 check=1 ign=0 = blocked
+enter r247_012_210_121_002 crushes=0 check=1 ign=1 = blocked
+enter r247_012_210_121_002 crushes=0 check=2 ign=0 = blocked
+enter r247_012_210_121_002 crushes=0 check=2 ign=1 = blocked
+enter r247_012_210_121_002 crushes=0 check=3 ign=0 = blocked
+enter r247_012_210_121_002 crushes=0 check=3 ign=1 = blocked
+cache r248_322_010_212_320 crushes=1 flag=15 imm=012 crush=---
+enter r248_322_010_212_320 crushes=1 check=0 ign=0 = free
+enter r248_322_010_212_320 crushes=1 check=0 ign=1 = free
+enter r248_322_010_212_320 crushes=1 check=1 ign=0 = blocked
+enter r248_322_010_212_320 crushes=1 check=1 ign=1 = blocked
+enter r248_322_010_212_320 crushes=1 check=2 ign=0 = blocked
+enter r248_322_010_212_320 crushes=1 check=2 ign=1 = blocked
+enter r248_322_010_212_320 crushes=1 check=3 ign=0 = blocked
+enter r248_322_010_212_320 crushes=1 check=3 ign=1 = blocked
+cache r249_101_222_300_101 crushes=0 flag=14 imm=012 crush=---
+enter r249_101_222_300_101 crushes=0 check=0 ign=0 = free
+enter r249_101_222_300_101 crushes=0 check=0 ign=1 = free
+enter r249_101_222_300_101 crushes=0 check=1 ign=0 = blocked
+enter r249_101_222_300_101 crushes=0 check=1 ign=1 = blocked
+enter r249_101_222_300_101 crushes=0 check=2 ign=0 = blocked
+enter r249_101_222_300_101 crushes=0 check=2 ign=1 = blocked
+enter r249_101_222_300_101 crushes=0 check=3 ign=0 = blocked
+enter r249_101_222_300_101 crushes=0 check=3 ign=1 = blocked
+cache r250_321_201_110_321 crushes=1 flag=14 imm=012 crush=---
+enter r250_321_201_110_321 crushes=1 check=0 ign=0 = free
+enter r250_321_201_110_321 crushes=1 check=0 ign=1 = free
+enter r250_321_201_110_321 crushes=1 check=1 ign=0 = free
+enter r250_321_201_110_321 crushes=1 check=1 ign=1 = free
+enter r250_321_201_110_321 crushes=1 check=2 ign=0 = blocked
+enter r250_321_201_110_321 crushes=1 check=2 ign=1 = blocked
+enter r250_321_201_110_321 crushes=1 check=3 ign=0 = blocked
+enter r250_321_201_110_321 crushes=1 check=3 ign=1 = blocked
+cache r251_110_210_311_312 crushes=0 flag=14 imm=012 crush=---
+enter r251_110_210_311_312 crushes=0 check=0 ign=0 = free
+enter r251_110_210_311_312 crushes=0 check=0 ign=1 = free
+enter r251_110_210_311_312 crushes=0 check=1 ign=0 = blocked
+enter r251_110_210_311_312 crushes=0 check=1 ign=1 = blocked
+enter r251_110_210_311_312 crushes=0 check=2 ign=0 = blocked
+enter r251_110_210_311_312 crushes=0 check=2 ign=1 = blocked
+enter r251_110_210_311_312 crushes=0 check=3 ign=0 = blocked
+enter r251_110_210_311_312 crushes=0 check=3 ign=1 = blocked
+cache r252_111_302_021_011 crushes=1 flag=15 imm=012 crush=--2
+enter r252_111_302_021_011 crushes=1 check=0 ign=0 = free
+enter r252_111_302_021_011 crushes=1 check=0 ign=1 = free
+enter r252_111_302_021_011 crushes=1 check=1 ign=0 = blocked
+enter r252_111_302_021_011 crushes=1 check=1 ign=1 = blocked
+enter r252_111_302_021_011 crushes=1 check=2 ign=0 = blocked
+enter r252_111_302_021_011 crushes=1 check=2 ign=1 = blocked
+enter r252_111_302_021_011 crushes=1 check=3 ign=0 = blocked
+enter r252_111_302_021_011 crushes=1 check=3 ign=1 = blocked
+cache r253_102_311 crushes=0 flag=14 imm=012 crush=--2
+enter r253_102_311 crushes=0 check=0 ign=0 = free
+enter r253_102_311 crushes=0 check=0 ign=1 = free
+enter r253_102_311 crushes=0 check=1 ign=0 = blocked
+enter r253_102_311 crushes=0 check=1 ign=1 = blocked
+enter r253_102_311 crushes=0 check=2 ign=0 = blocked
+enter r253_102_311 crushes=0 check=2 ign=1 = blocked
+enter r253_102_311 crushes=0 check=3 ign=0 = blocked
+enter r253_102_311 crushes=0 check=3 ign=1 = blocked
+cache r254_011_311 crushes=1 flag=15 imm=012 crush=012
+enter r254_011_311 crushes=1 check=0 ign=0 = free
+enter r254_011_311 crushes=1 check=0 ign=1 = free
+enter r254_011_311 crushes=1 check=1 ign=0 = free
+enter r254_011_311 crushes=1 check=1 ign=1 = free
+enter r254_011_311 crushes=1 check=2 ign=0 = free
+enter r254_011_311 crushes=1 check=2 ign=1 = free
+enter r254_011_311 crushes=1 check=3 ign=0 = free
+enter r254_011_311 crushes=1 check=3 ign=1 = free
+cache r255_001_021_121_110 crushes=0 flag=15 imm=012 crush=---
+enter r255_001_021_121_110 crushes=0 check=0 ign=0 = free
+enter r255_001_021_121_110 crushes=0 check=0 ign=1 = free
+enter r255_001_021_121_110 crushes=0 check=1 ign=0 = blocked
+enter r255_001_021_121_110 crushes=0 check=1 ign=1 = blocked
+enter r255_001_021_121_110 crushes=0 check=2 ign=0 = blocked
+enter r255_001_021_121_110 crushes=0 check=2 ign=1 = blocked
+enter r255_001_021_121_110 crushes=0 check=3 ign=0 = blocked
+enter r255_001_021_121_110 crushes=0 check=3 ign=1 = blocked
+cache r256_021_112_101_022 crushes=1 flag=15 imm=012 crush=--2
+enter r256_021_112_101_022 crushes=1 check=0 ign=0 = free
+enter r256_021_112_101_022 crushes=1 check=0 ign=1 = free
+enter r256_021_112_101_022 crushes=1 check=1 ign=0 = free
+enter r256_021_112_101_022 crushes=1 check=1 ign=1 = free
+enter r256_021_112_101_022 crushes=1 check=2 ign=0 = blocked
+enter r256_021_112_101_022 crushes=1 check=2 ign=1 = blocked
+enter r256_021_112_101_022 crushes=1 check=3 ign=0 = blocked
+enter r256_021_112_101_022 crushes=1 check=3 ign=1 = blocked
+cache r257_011_020_112_110 crushes=0 flag=15 imm=012 crush=---
+enter r257_011_020_112_110 crushes=0 check=0 ign=0 = free
+enter r257_011_020_112_110 crushes=0 check=0 ign=1 = free
+enter r257_011_020_112_110 crushes=0 check=1 ign=0 = free
+enter r257_011_020_112_110 crushes=0 check=1 ign=1 = free
+enter r257_011_020_112_110 crushes=0 check=2 ign=0 = blocked
+enter r257_011_020_112_110 crushes=0 check=2 ign=1 = blocked
+enter r257_011_020_112_110 crushes=0 check=3 ign=0 = blocked
+enter r257_011_020_112_110 crushes=0 check=3 ign=1 = blocked
+cache r258_210_312_001_222 crushes=1 flag=15 imm=012 crush=---
+enter r258_210_312_001_222 crushes=1 check=0 ign=0 = free
+enter r258_210_312_001_222 crushes=1 check=0 ign=1 = free
+enter r258_210_312_001_222 crushes=1 check=1 ign=0 = blocked
+enter r258_210_312_001_222 crushes=1 check=1 ign=1 = blocked
+enter r258_210_312_001_222 crushes=1 check=2 ign=0 = blocked
+enter r258_210_312_001_222 crushes=1 check=2 ign=1 = blocked
+enter r258_210_312_001_222 crushes=1 check=3 ign=0 = blocked
+enter r258_210_312_001_222 crushes=1 check=3 ign=1 = blocked
+cache r259_100_110_122_021 crushes=0 flag=15 imm=012 crush=---
+enter r259_100_110_122_021 crushes=0 check=0 ign=0 = free
+enter r259_100_110_122_021 crushes=0 check=0 ign=1 = free
+enter r259_100_110_122_021 crushes=0 check=1 ign=0 = blocked
+enter r259_100_110_122_021 crushes=0 check=1 ign=1 = blocked
+enter r259_100_110_122_021 crushes=0 check=2 ign=0 = blocked
+enter r259_100_110_122_021 crushes=0 check=2 ign=1 = blocked
+enter r259_100_110_122_021 crushes=0 check=3 ign=0 = blocked
+enter r259_100_110_122_021 crushes=0 check=3 ign=1 = blocked
+cache r260_111_102_121_302 crushes=1 flag=14 imm=012 crush=--2
+enter r260_111_102_121_302 crushes=1 check=0 ign=0 = free
+enter r260_111_102_121_302 crushes=1 check=0 ign=1 = free
+enter r260_111_102_121_302 crushes=1 check=1 ign=0 = blocked
+enter r260_111_102_121_302 crushes=1 check=1 ign=1 = blocked
+enter r260_111_102_121_302 crushes=1 check=2 ign=0 = blocked
+enter r260_111_102_121_302 crushes=1 check=2 ign=1 = blocked
+enter r260_111_102_121_302 crushes=1 check=3 ign=0 = blocked
+enter r260_111_102_121_302 crushes=1 check=3 ign=1 = blocked
+cache r261_312_012 crushes=0 flag=15 imm=012 crush=--2
+enter r261_312_012 crushes=0 check=0 ign=0 = free
+enter r261_312_012 crushes=0 check=0 ign=1 = free
+enter r261_312_012 crushes=0 check=1 ign=0 = blocked
+enter r261_312_012 crushes=0 check=1 ign=1 = free
+enter r261_312_012 crushes=0 check=2 ign=0 = blocked
+enter r261_312_012 crushes=0 check=2 ign=1 = free
+enter r261_312_012 crushes=0 check=3 ign=0 = blocked
+enter r261_312_012 crushes=0 check=3 ign=1 = blocked
+cache r262_211_202_112 crushes=1 flag=14 imm=012 crush=--2
+enter r262_211_202_112 crushes=1 check=0 ign=0 = free
+enter r262_211_202_112 crushes=1 check=0 ign=1 = free
+enter r262_211_202_112 crushes=1 check=1 ign=0 = blocked
+enter r262_211_202_112 crushes=1 check=1 ign=1 = blocked
+enter r262_211_202_112 crushes=1 check=2 ign=0 = blocked
+enter r262_211_202_112 crushes=1 check=2 ign=1 = blocked
+enter r262_211_202_112 crushes=1 check=3 ign=0 = blocked
+enter r262_211_202_112 crushes=1 check=3 ign=1 = blocked
+cache r263_212_301 crushes=0 flag=10 imm=012 crush=--2
+enter r263_212_301 crushes=0 check=0 ign=0 = free
+enter r263_212_301 crushes=0 check=0 ign=1 = free
+enter r263_212_301 crushes=0 check=1 ign=0 = blocked
+enter r263_212_301 crushes=0 check=1 ign=1 = blocked
+enter r263_212_301 crushes=0 check=2 ign=0 = blocked
+enter r263_212_301 crushes=0 check=2 ign=1 = blocked
+enter r263_212_301 crushes=0 check=3 ign=0 = blocked
+enter r263_212_301 crushes=0 check=3 ign=1 = blocked
+cache r264_022_302_310_002 crushes=1 flag=15 imm=012 crush=---
+enter r264_022_302_310_002 crushes=1 check=0 ign=0 = free
+enter r264_022_302_310_002 crushes=1 check=0 ign=1 = free
+enter r264_022_302_310_002 crushes=1 check=1 ign=0 = blocked
+enter r264_022_302_310_002 crushes=1 check=1 ign=1 = blocked
+enter r264_022_302_310_002 crushes=1 check=2 ign=0 = blocked
+enter r264_022_302_310_002 crushes=1 check=2 ign=1 = blocked
+enter r264_022_302_310_002 crushes=1 check=3 ign=0 = blocked
+enter r264_022_302_310_002 crushes=1 check=3 ign=1 = blocked
+cache r265_011_301_021_001 crushes=0 flag=15 imm=012 crush=012
+enter r265_011_301_021_001 crushes=0 check=0 ign=0 = free
+enter r265_011_301_021_001 crushes=0 check=0 ign=1 = free
+enter r265_011_301_021_001 crushes=0 check=1 ign=0 = free
+enter r265_011_301_021_001 crushes=0 check=1 ign=1 = free
+enter r265_011_301_021_001 crushes=0 check=2 ign=0 = free
+enter r265_011_301_021_001 crushes=0 check=2 ign=1 = free
+enter r265_011_301_021_001 crushes=0 check=3 ign=0 = free
+enter r265_011_301_021_001 crushes=0 check=3 ign=1 = free
+cache r266_100_022_222 crushes=1 flag=15 imm=012 crush=---
+enter r266_100_022_222 crushes=1 check=0 ign=0 = free
+enter r266_100_022_222 crushes=1 check=0 ign=1 = free
+enter r266_100_022_222 crushes=1 check=1 ign=0 = blocked
+enter r266_100_022_222 crushes=1 check=1 ign=1 = blocked
+enter r266_100_022_222 crushes=1 check=2 ign=0 = blocked
+enter r266_100_022_222 crushes=1 check=2 ign=1 = blocked
+enter r266_100_022_222 crushes=1 check=3 ign=0 = blocked
+enter r266_100_022_222 crushes=1 check=3 ign=1 = blocked
+cache r267_011_322_200 crushes=0 flag=15 imm=012 crush=---
+enter r267_011_322_200 crushes=0 check=0 ign=0 = free
+enter r267_011_322_200 crushes=0 check=0 ign=1 = free
+enter r267_011_322_200 crushes=0 check=1 ign=0 = blocked
+enter r267_011_322_200 crushes=0 check=1 ign=1 = blocked
+enter r267_011_322_200 crushes=0 check=2 ign=0 = blocked
+enter r267_011_322_200 crushes=0 check=2 ign=1 = blocked
+enter r267_011_322_200 crushes=0 check=3 ign=0 = blocked
+enter r267_011_322_200 crushes=0 check=3 ign=1 = blocked
+cache r268_311_222 crushes=1 flag=10 imm=012 crush=--2
+enter r268_311_222 crushes=1 check=0 ign=0 = free
+enter r268_311_222 crushes=1 check=0 ign=1 = free
+enter r268_311_222 crushes=1 check=1 ign=0 = blocked
+enter r268_311_222 crushes=1 check=1 ign=1 = blocked
+enter r268_311_222 crushes=1 check=2 ign=0 = blocked
+enter r268_311_222 crushes=1 check=2 ign=1 = blocked
+enter r268_311_222 crushes=1 check=3 ign=0 = blocked
+enter r268_311_222 crushes=1 check=3 ign=1 = blocked
+cache r269_322_102_302_322 crushes=0 flag=14 imm=012 crush=--2
+enter r269_322_102_302_322 crushes=0 check=0 ign=0 = free
+enter r269_322_102_302_322 crushes=0 check=0 ign=1 = free
+enter r269_322_102_302_322 crushes=0 check=1 ign=0 = blocked
+enter r269_322_102_302_322 crushes=0 check=1 ign=1 = blocked
+enter r269_322_102_302_322 crushes=0 check=2 ign=0 = blocked
+enter r269_322_102_302_322 crushes=0 check=2 ign=1 = blocked
+enter r269_322_102_302_322 crushes=0 check=3 ign=0 = blocked
+enter r269_322_102_302_322 crushes=0 check=3 ign=1 = blocked
+cache r270_022_220_310_220 crushes=1 flag=15 imm=012 crush=---
+enter r270_022_220_310_220 crushes=1 check=0 ign=0 = free
+enter r270_022_220_310_220 crushes=1 check=0 ign=1 = free
+enter r270_022_220_310_220 crushes=1 check=1 ign=0 = blocked
+enter r270_022_220_310_220 crushes=1 check=1 ign=1 = blocked
+enter r270_022_220_310_220 crushes=1 check=2 ign=0 = blocked
+enter r270_022_220_310_220 crushes=1 check=2 ign=1 = blocked
+enter r270_022_220_310_220 crushes=1 check=3 ign=0 = blocked
+enter r270_022_220_310_220 crushes=1 check=3 ign=1 = blocked
+cache r271_212_212_002_022 crushes=0 flag=15 imm=012 crush=--2
+enter r271_212_212_002_022 crushes=0 check=0 ign=0 = free
+enter r271_212_212_002_022 crushes=0 check=0 ign=1 = free
+enter r271_212_212_002_022 crushes=0 check=1 ign=0 = blocked
+enter r271_212_212_002_022 crushes=0 check=1 ign=1 = blocked
+enter r271_212_212_002_022 crushes=0 check=2 ign=0 = blocked
+enter r271_212_212_002_022 crushes=0 check=2 ign=1 = blocked
+enter r271_212_212_002_022 crushes=0 check=3 ign=0 = blocked
+enter r271_212_212_002_022 crushes=0 check=3 ign=1 = blocked
+cache r272_021_002 crushes=1 flag=13 imm=012 crush=--2
+enter r272_021_002 crushes=1 check=0 ign=0 = free
+enter r272_021_002 crushes=1 check=0 ign=1 = free
+enter r272_021_002 crushes=1 check=1 ign=0 = free
+enter r272_021_002 crushes=1 check=1 ign=1 = free
+enter r272_021_002 crushes=1 check=2 ign=0 = free
+enter r272_021_002 crushes=1 check=2 ign=1 = free
+enter r272_021_002 crushes=1 check=3 ign=0 = blocked
+enter r272_021_002 crushes=1 check=3 ign=1 = blocked
+cache r273_120_122 crushes=0 flag=14 imm=01- crush=---
+enter r273_120_122 crushes=0 check=0 ign=0 = free
+enter r273_120_122 crushes=0 check=0 ign=1 = free
+enter r273_120_122 crushes=0 check=1 ign=0 = blocked
+enter r273_120_122 crushes=0 check=1 ign=1 = blocked
+enter r273_120_122 crushes=0 check=2 ign=0 = blocked
+enter r273_120_122 crushes=0 check=2 ign=1 = blocked
+enter r273_120_122 crushes=0 check=3 ign=0 = blocked
+enter r273_120_122 crushes=0 check=3 ign=1 = blocked
+cache r274_110_201 crushes=1 flag=14 imm=012 crush=---
+enter r274_110_201 crushes=1 check=0 ign=0 = free
+enter r274_110_201 crushes=1 check=0 ign=1 = free
+enter r274_110_201 crushes=1 check=1 ign=0 = free
+enter r274_110_201 crushes=1 check=1 ign=1 = free
+enter r274_110_201 crushes=1 check=2 ign=0 = blocked
+enter r274_110_201 crushes=1 check=2 ign=1 = free
+enter r274_110_201 crushes=1 check=3 ign=0 = blocked
+enter r274_110_201 crushes=1 check=3 ign=1 = free
+cache r275_000_300_311_201 crushes=0 flag=15 imm=012 crush=---
+enter r275_000_300_311_201 crushes=0 check=0 ign=0 = free
+enter r275_000_300_311_201 crushes=0 check=0 ign=1 = free
+enter r275_000_300_311_201 crushes=0 check=1 ign=0 = blocked
+enter r275_000_300_311_201 crushes=0 check=1 ign=1 = blocked
+enter r275_000_300_311_201 crushes=0 check=2 ign=0 = blocked
+enter r275_000_300_311_201 crushes=0 check=2 ign=1 = blocked
+enter r275_000_300_311_201 crushes=0 check=3 ign=0 = blocked
+enter r275_000_300_311_201 crushes=0 check=3 ign=1 = blocked
+cache r276_211_301_122 crushes=1 flag=14 imm=012 crush=--2
+enter r276_211_301_122 crushes=1 check=0 ign=0 = free
+enter r276_211_301_122 crushes=1 check=0 ign=1 = free
+enter r276_211_301_122 crushes=1 check=1 ign=0 = blocked
+enter r276_211_301_122 crushes=1 check=1 ign=1 = blocked
+enter r276_211_301_122 crushes=1 check=2 ign=0 = blocked
+enter r276_211_301_122 crushes=1 check=2 ign=1 = blocked
+enter r276_211_301_122 crushes=1 check=3 ign=0 = blocked
+enter r276_211_301_122 crushes=1 check=3 ign=1 = blocked
+cache r277_320_110 crushes=0 flag=6 imm=012 crush=---
+enter r277_320_110 crushes=0 check=0 ign=0 = free
+enter r277_320_110 crushes=0 check=0 ign=1 = free
+enter r277_320_110 crushes=0 check=1 ign=0 = blocked
+enter r277_320_110 crushes=0 check=1 ign=1 = free
+enter r277_320_110 crushes=0 check=2 ign=0 = blocked
+enter r277_320_110 crushes=0 check=2 ign=1 = blocked
+enter r277_320_110 crushes=0 check=3 ign=0 = blocked
+enter r277_320_110 crushes=0 check=3 ign=1 = blocked
+cache r278_210_102_201 crushes=1 flag=14 imm=012 crush=---
+enter r278_210_102_201 crushes=1 check=0 ign=0 = free
+enter r278_210_102_201 crushes=1 check=0 ign=1 = free
+enter r278_210_102_201 crushes=1 check=1 ign=0 = blocked
+enter r278_210_102_201 crushes=1 check=1 ign=1 = free
+enter r278_210_102_201 crushes=1 check=2 ign=0 = blocked
+enter r278_210_102_201 crushes=1 check=2 ign=1 = blocked
+enter r278_210_102_201 crushes=1 check=3 ign=0 = blocked
+enter r278_210_102_201 crushes=1 check=3 ign=1 = blocked
+cache r279_100_110_302 crushes=0 flag=14 imm=012 crush=---
+enter r279_100_110_302 crushes=0 check=0 ign=0 = free
+enter r279_100_110_302 crushes=0 check=0 ign=1 = free
+enter r279_100_110_302 crushes=0 check=1 ign=0 = blocked
+enter r279_100_110_302 crushes=0 check=1 ign=1 = blocked
+enter r279_100_110_302 crushes=0 check=2 ign=0 = blocked
+enter r279_100_110_302 crushes=0 check=2 ign=1 = blocked
+enter r279_100_110_302 crushes=0 check=3 ign=0 = blocked
+enter r279_100_110_302 crushes=0 check=3 ign=1 = blocked
+cache r280_021_311 crushes=1 flag=15 imm=012 crush=012
+enter r280_021_311 crushes=1 check=0 ign=0 = free
+enter r280_021_311 crushes=1 check=0 ign=1 = free
+enter r280_021_311 crushes=1 check=1 ign=0 = free
+enter r280_021_311 crushes=1 check=1 ign=1 = free
+enter r280_021_311 crushes=1 check=2 ign=0 = free
+enter r280_021_311 crushes=1 check=2 ign=1 = free
+enter r280_021_311 crushes=1 check=3 ign=0 = free
+enter r280_021_311 crushes=1 check=3 ign=1 = free
+cache r281_020_000_301 crushes=0 flag=15 imm=012 crush=---
+enter r281_020_000_301 crushes=0 check=0 ign=0 = free
+enter r281_020_000_301 crushes=0 check=0 ign=1 = free
+enter r281_020_000_301 crushes=0 check=1 ign=0 = blocked
+enter r281_020_000_301 crushes=0 check=1 ign=1 = blocked
+enter r281_020_000_301 crushes=0 check=2 ign=0 = blocked
+enter r281_020_000_301 crushes=0 check=2 ign=1 = blocked
+enter r281_020_000_301 crushes=0 check=3 ign=0 = blocked
+enter r281_020_000_301 crushes=0 check=3 ign=1 = blocked
+cache r282_311_320_012 crushes=1 flag=15 imm=012 crush=---
+enter r282_311_320_012 crushes=1 check=0 ign=0 = free
+enter r282_311_320_012 crushes=1 check=0 ign=1 = free
+enter r282_311_320_012 crushes=1 check=1 ign=0 = blocked
+enter r282_311_320_012 crushes=1 check=1 ign=1 = blocked
+enter r282_311_320_012 crushes=1 check=2 ign=0 = blocked
+enter r282_311_320_012 crushes=1 check=2 ign=1 = blocked
+enter r282_311_320_012 crushes=1 check=3 ign=0 = blocked
+enter r282_311_320_012 crushes=1 check=3 ign=1 = blocked
+cache r283_020_100_202 crushes=0 flag=15 imm=012 crush=---
+enter r283_020_100_202 crushes=0 check=0 ign=0 = free
+enter r283_020_100_202 crushes=0 check=0 ign=1 = free
+enter r283_020_100_202 crushes=0 check=1 ign=0 = blocked
+enter r283_020_100_202 crushes=0 check=1 ign=1 = blocked
+enter r283_020_100_202 crushes=0 check=2 ign=0 = blocked
+enter r283_020_100_202 crushes=0 check=2 ign=1 = blocked
+enter r283_020_100_202 crushes=0 check=3 ign=0 = blocked
+enter r283_020_100_202 crushes=0 check=3 ign=1 = blocked
+cache r284_020_110_012_022 crushes=1 flag=15 imm=012 crush=---
+enter r284_020_110_012_022 crushes=1 check=0 ign=0 = free
+enter r284_020_110_012_022 crushes=1 check=0 ign=1 = free
+enter r284_020_110_012_022 crushes=1 check=1 ign=0 = free
+enter r284_020_110_012_022 crushes=1 check=1 ign=1 = free
+enter r284_020_110_012_022 crushes=1 check=2 ign=0 = blocked
+enter r284_020_110_012_022 crushes=1 check=2 ign=1 = blocked
+enter r284_020_110_012_022 crushes=1 check=3 ign=0 = blocked
+enter r284_020_110_012_022 crushes=1 check=3 ign=1 = blocked
+cache r285_302_102_002_010 crushes=0 flag=15 imm=012 crush=---
+enter r285_302_102_002_010 crushes=0 check=0 ign=0 = free
+enter r285_302_102_002_010 crushes=0 check=0 ign=1 = free
+enter r285_302_102_002_010 crushes=0 check=1 ign=0 = blocked
+enter r285_302_102_002_010 crushes=0 check=1 ign=1 = free
+enter r285_302_102_002_010 crushes=0 check=2 ign=0 = blocked
+enter r285_302_102_002_010 crushes=0 check=2 ign=1 = blocked
+enter r285_302_102_002_010 crushes=0 check=3 ign=0 = blocked
+enter r285_302_102_002_010 crushes=0 check=3 ign=1 = blocked
+cache r286_302_212_202 crushes=1 flag=10 imm=012 crush=--2
+enter r286_302_212_202 crushes=1 check=0 ign=0 = free
+enter r286_302_212_202 crushes=1 check=0 ign=1 = free
+enter r286_302_212_202 crushes=1 check=1 ign=0 = blocked
+enter r286_302_212_202 crushes=1 check=1 ign=1 = blocked
+enter r286_302_212_202 crushes=1 check=2 ign=0 = blocked
+enter r286_302_212_202 crushes=1 check=2 ign=1 = blocked
+enter r286_302_212_202 crushes=1 check=3 ign=0 = blocked
+enter r286_302_212_202 crushes=1 check=3 ign=1 = blocked
+cache r287_201_111_100_000 crushes=0 flag=15 imm=012 crush=---
+enter r287_201_111_100_000 crushes=0 check=0 ign=0 = free
+enter r287_201_111_100_000 crushes=0 check=0 ign=1 = free
+enter r287_201_111_100_000 crushes=0 check=1 ign=0 = blocked
+enter r287_201_111_100_000 crushes=0 check=1 ign=1 = free
+enter r287_201_111_100_000 crushes=0 check=2 ign=0 = blocked
+enter r287_201_111_100_000 crushes=0 check=2 ign=1 = blocked
+enter r287_201_111_100_000 crushes=0 check=3 ign=0 = blocked
+enter r287_201_111_100_000 crushes=0 check=3 ign=1 = blocked
+cache r288_120_201_321 crushes=1 flag=14 imm=012 crush=---
+enter r288_120_201_321 crushes=1 check=0 ign=0 = free
+enter r288_120_201_321 crushes=1 check=0 ign=1 = free
+enter r288_120_201_321 crushes=1 check=1 ign=0 = blocked
+enter r288_120_201_321 crushes=1 check=1 ign=1 = free
+enter r288_120_201_321 crushes=1 check=2 ign=0 = blocked
+enter r288_120_201_321 crushes=1 check=2 ign=1 = free
+enter r288_120_201_321 crushes=1 check=3 ign=0 = blocked
+enter r288_120_201_321 crushes=1 check=3 ign=1 = free
+cache r289_221_210 crushes=0 flag=10 imm=012 crush=---
+enter r289_221_210 crushes=0 check=0 ign=0 = free
+enter r289_221_210 crushes=0 check=0 ign=1 = free
+enter r289_221_210 crushes=0 check=1 ign=0 = blocked
+enter r289_221_210 crushes=0 check=1 ign=1 = blocked
+enter r289_221_210 crushes=0 check=2 ign=0 = blocked
+enter r289_221_210 crushes=0 check=2 ign=1 = blocked
+enter r289_221_210 crushes=0 check=3 ign=0 = blocked
+enter r289_221_210 crushes=0 check=3 ign=1 = blocked
+cache r290_011_310_202_312 crushes=1 flag=15 imm=012 crush=---
+enter r290_011_310_202_312 crushes=1 check=0 ign=0 = free
+enter r290_011_310_202_312 crushes=1 check=0 ign=1 = free
+enter r290_011_310_202_312 crushes=1 check=1 ign=0 = blocked
+enter r290_011_310_202_312 crushes=1 check=1 ign=1 = blocked
+enter r290_011_310_202_312 crushes=1 check=2 ign=0 = blocked
+enter r290_011_310_202_312 crushes=1 check=2 ign=1 = blocked
+enter r290_011_310_202_312 crushes=1 check=3 ign=0 = blocked
+enter r290_011_310_202_312 crushes=1 check=3 ign=1 = blocked
+cache r291_311_020 crushes=0 flag=15 imm=012 crush=---
+enter r291_311_020 crushes=0 check=0 ign=0 = free
+enter r291_311_020 crushes=0 check=0 ign=1 = free
+enter r291_311_020 crushes=0 check=1 ign=0 = blocked
+enter r291_311_020 crushes=0 check=1 ign=1 = free
+enter r291_311_020 crushes=0 check=2 ign=0 = blocked
+enter r291_311_020 crushes=0 check=2 ign=1 = free
+enter r291_311_020 crushes=0 check=3 ign=0 = blocked
+enter r291_311_020 crushes=0 check=3 ign=1 = blocked
+cache r292_310_102_322 crushes=1 flag=14 imm=012 crush=---
+enter r292_310_102_322 crushes=1 check=0 ign=0 = free
+enter r292_310_102_322 crushes=1 check=0 ign=1 = free
+enter r292_310_102_322 crushes=1 check=1 ign=0 = blocked
+enter r292_310_102_322 crushes=1 check=1 ign=1 = blocked
+enter r292_310_102_322 crushes=1 check=2 ign=0 = blocked
+enter r292_310_102_322 crushes=1 check=2 ign=1 = blocked
+enter r292_310_102_322 crushes=1 check=3 ign=0 = blocked
+enter r292_310_102_322 crushes=1 check=3 ign=1 = blocked
+cache r293_321_300_222 crushes=0 flag=10 imm=012 crush=---
+enter r293_321_300_222 crushes=0 check=0 ign=0 = free
+enter r293_321_300_222 crushes=0 check=0 ign=1 = free
+enter r293_321_300_222 crushes=0 check=1 ign=0 = blocked
+enter r293_321_300_222 crushes=0 check=1 ign=1 = blocked
+enter r293_321_300_222 crushes=0 check=2 ign=0 = blocked
+enter r293_321_300_222 crushes=0 check=2 ign=1 = blocked
+enter r293_321_300_222 crushes=0 check=3 ign=0 = blocked
+enter r293_321_300_222 crushes=0 check=3 ign=1 = blocked
+cache r294_010_210_000 crushes=1 flag=7 imm=012 crush=---
+enter r294_010_210_000 crushes=1 check=0 ign=0 = free
+enter r294_010_210_000 crushes=1 check=0 ign=1 = free
+enter r294_010_210_000 crushes=1 check=1 ign=0 = blocked
+enter r294_010_210_000 crushes=1 check=1 ign=1 = blocked
+enter r294_010_210_000 crushes=1 check=2 ign=0 = blocked
+enter r294_010_210_000 crushes=1 check=2 ign=1 = blocked
+enter r294_010_210_000 crushes=1 check=3 ign=0 = blocked
+enter r294_010_210_000 crushes=1 check=3 ign=1 = blocked
+cache r295_302_312_312 crushes=0 flag=10 imm=012 crush=--2
+enter r295_302_312_312 crushes=0 check=0 ign=0 = free
+enter r295_302_312_312 crushes=0 check=0 ign=1 = free
+enter r295_302_312_312 crushes=0 check=1 ign=0 = blocked
+enter r295_302_312_312 crushes=0 check=1 ign=1 = blocked
+enter r295_302_312_312 crushes=0 check=2 ign=0 = blocked
+enter r295_302_312_312 crushes=0 check=2 ign=1 = blocked
+enter r295_302_312_312 crushes=0 check=3 ign=0 = blocked
+enter r295_302_312_312 crushes=0 check=3 ign=1 = blocked
+cache r296_022_100_301 crushes=1 flag=15 imm=012 crush=---
+enter r296_022_100_301 crushes=1 check=0 ign=0 = free
+enter r296_022_100_301 crushes=1 check=0 ign=1 = free
+enter r296_022_100_301 crushes=1 check=1 ign=0 = free
+enter r296_022_100_301 crushes=1 check=1 ign=1 = free
+enter r296_022_100_301 crushes=1 check=2 ign=0 = blocked
+enter r296_022_100_301 crushes=1 check=2 ign=1 = blocked
+enter r296_022_100_301 crushes=1 check=3 ign=0 = blocked
+enter r296_022_100_301 crushes=1 check=3 ign=1 = blocked
+cache r297_320_322_221_221 crushes=0 flag=10 imm=012 crush=---
+enter r297_320_322_221_221 crushes=0 check=0 ign=0 = free
+enter r297_320_322_221_221 crushes=0 check=0 ign=1 = free
+enter r297_320_322_221_221 crushes=0 check=1 ign=0 = blocked
+enter r297_320_322_221_221 crushes=0 check=1 ign=1 = blocked
+enter r297_320_322_221_221 crushes=0 check=2 ign=0 = blocked
+enter r297_320_322_221_221 crushes=0 check=2 ign=1 = blocked
+enter r297_320_322_221_221 crushes=0 check=3 ign=0 = blocked
+enter r297_320_322_221_221 crushes=0 check=3 ign=1 = blocked
+cache r298_101_220_020 crushes=1 flag=15 imm=012 crush=---
+enter r298_101_220_020 crushes=1 check=0 ign=0 = free
+enter r298_101_220_020 crushes=1 check=0 ign=1 = free
+enter r298_101_220_020 crushes=1 check=1 ign=0 = blocked
+enter r298_101_220_020 crushes=1 check=1 ign=1 = blocked
+enter r298_101_220_020 crushes=1 check=2 ign=0 = blocked
+enter r298_101_220_020 crushes=1 check=2 ign=1 = blocked
+enter r298_101_220_020 crushes=1 check=3 ign=0 = blocked
+enter r298_101_220_020 crushes=1 check=3 ign=1 = blocked
+cache r299_210_010_110_120 crushes=0 flag=7 imm=012 crush=---
+enter r299_210_010_110_120 crushes=0 check=0 ign=0 = free
+enter r299_210_010_110_120 crushes=0 check=0 ign=1 = free
+enter r299_210_010_110_120 crushes=0 check=1 ign=0 = blocked
+enter r299_210_010_110_120 crushes=0 check=1 ign=1 = blocked
+enter r299_210_010_110_120 crushes=0 check=2 ign=0 = blocked
+enter r299_210_010_110_120 crushes=0 check=2 ign=1 = blocked
+enter r299_210_010_110_120 crushes=0 check=3 ign=0 = blocked
+enter r299_210_010_110_120 crushes=0 check=3 ign=1 = blocked

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- Host-side: unpacks every file of the Dune 2000 CD's SETUP.Z (PKWare blast archive) with
+		     upstream's own Blast decoder, mirroring ExtractBlastSourceAction. Output must stay
+		     OUTSIDE the repository (copyrighted game data). -->
+		<AssemblyName>OpenRA.D2kExtract</AssemblyName>
+		<RootNamespace>OpenRA.D2kExtract</RootNamespace>
+		<NoWarn>$(NoWarn);SA0001</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\OpenRA.Game\OpenRA.Game.csproj" />
+		<ProjectReference Include="..\..\OpenRA.Mods.Common\OpenRA.Mods.Common.csproj" />
+	</ItemGroup>
+
+</Project>

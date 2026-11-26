@@ -1,0 +1,453 @@
+# OpenRA → Amiga WarpOS port plan (Dune 2000 first)
+
+Status legend: `[ ]` open, `[~]` in progress, `[x]` done. **Agents: update the checkbox and
+the "Current status" line at the end of this file whenever a milestone item is completed.**
+
+Goal: a native C++ engine derived from OpenRA that runs the Dune 2000 gameplay loop on a real
+WarpOS PowerPC board with an RTG graphics card, developed on and against a Linux SDL build of
+the same engine. 68k (68060) is a later, measurement-gated feasibility track, not the first target.
+
+Required reading before any work in this repository's port effort:
+
+- `docs/porting-sdl-to-warpos.md` — the WarpOS porting manual (toolchain flags, ET_REL/hunk
+  conversion, RTG video, pacing, input, AHI audio, files/logging, performance). **Its rules are
+  binding**; this plan only adds OpenRA-specific decisions on top. Where the manual and this
+  plan conflict, the manual wins.
+- `PORTING-TESTS.md` — the cross-tree test plan (C# ↔ Linux C++ ↔ WarpOS C++ parity
+  gates). Its gates are part of each milestone's exit test; a milestone is not closed while
+  a gate is NOT RUN on the board.
+- This file.
+
+## 1. Scope decisions (do not re-litigate without changing this file)
+
+| Decision | Choice | Reason |
+|---|---|---|
+| Rewrite language | C++ (C++11-compatible subset, see §4) | Manual: SDK libstdc++ works with 4 documented fixes |
+| First hardware target | WarpOS PPC + RTG (Sonnet MPC7410 class, Picasso96/cybergraphics) | user decision |
+| First mod | Dune 2000 (`mods/d2k`) | user decision |
+| SDL on Amiga | None. WarpOS gets a hand-written platform layer (manual §Overview) | SDK SDL 1.2 hides the 68k-trip cost |
+| Engine draw format | 8-bit indexed framebuffer + palette (player-colour remap in palette space) | manual §Video: "pick the pixel format the program already draws"; D2k sprites are paletted R8 (`OpenRA.Mods.D2k/SpriteLoaders/R8Loader.cs`) |
+| Threading | None, on Linux too | manual: no threads on WarpOS; fold everything into the main loop |
+| Exceptions/RTTI | `-fno-exceptions`, no RTTI | manual §C++ (eh_frame/REL32 problem) |
+| Game data | Binary "pack" files produced by a host-side pack builder; the Amiga never parses YAML, TTF, mix, oramap, or VQA | manual §Files: every stdio call is a 68k trip; startup time |
+| Endianness | Pack files and any shared binary format are BIG-ENDIAN, read/written through explicit helpers. Never cast bytes to structs | Amiga targets are big-endian; dev hosts are little-endian |
+| Multiplayer | Deferred (§7). Replays (order streams) are in scope early, as the validation tool | no threads; determinism is the foundation either way |
+| Mod compatibility | Only the trait/asset subset shipped in the pack. Unknown required trait or asset = pack-builder error, never a runtime guess | scope control |
+
+## 2. Repository layout (all new; C# tree stays buildable and untouched)
+
+```
+native/
+  Makefile.linux            # host build (gcc/clang, SDL2)
+  Makefile.wos              # cross build (ppc-amigaos-gcc + MOS2WOS flags, manual §Toolchain)
+  engine/                   # portable code: sim, world, renderer (indexed), pack loader, traces
+  platform/
+    platform_frame.{h,cpp}  # shared: finished frame buffer + palette + pacing rate (manual §Structuring)
+    platform_sdl.cpp        # Linux: window/palette/events/clock
+    platform_wos.cpp        # WarpOS: cybergraphics screen, GetSysTimePPC clock, IDCMP events
+    input_sdl.cpp / input_wos.cpp
+    audio_sdl.cpp / audio_wos.cpp   # shared mixer, split at output (manual: split mixers at their output)
+  tools/
+    elf2warpos/             # C converter + 68k stub (civctp2's; the python twin was removed, see VENDORED.md)
+    deploy/                 # Break + copy + CRC + SetEnv + Run script, per manual §Testing
+    emu/                    # emulated WarpOS rig: Amiberry CSPPC in Xephyr, wos_parity.sh
+  tests/
+    run_host_tests.sh       # all host gates in one command
+    traces/                 # C# reference traces + C++ trace outputs + comparison script
+PackBuilder/                # C# console project (see §6) — lives outside native/ because it reuses OpenRA.Game
+docs/porting-sdl-to-warpos.md
+docs/porting-test-environment.md   # how to build and test (host + emulated WarpOS); gotchas
+docs/porting-agent-log.md          # chronological log of every agent action and external change
+PORTING-WARPOS.md           # this file
+AGENTS.md                   # agent rules, points here
+```
+
+Build-gating rules from the manual, enforced in both makefiles:
+
+- Capability macro for everything portable: `OPENRA_PORTABLE_BUILD`. Library macro only around
+  SDL calls: `OPENRA_SDL_BUILD`. WarpOS build defines the first and never the second.
+- SDL-only files are excluded **by name** in `Makefile.wos`, and the makefile **fails** if a
+  listed name no longer exists (a renamed file must not silently start compiling).
+- The SDK's SDL headers are stripped from the WarpOS include path (`$(subst ...)` on the
+  MOS2WOS CPPFLAGS) so a stray `#include <SDL.h>` fails to compile.
+- WarpOS flags (manual §Toolchain): `-mcpu=603e -fsigned-char -fno-common -msdata=none -G0
+  -fno-jump-tables -Uamiga -Uamigaos -fno-exceptions -fno-rtti -fno-strict-aliasing`.
+- Every Amiga OS header inside `#pragma pack(push, 2)` / `pop` (manual §Toolchain).
+- C++ linking (manual §C++): `objcopy -R .group` on every object and on a copy of
+  `libstdc++.a`; link script discards `.eh_frame`/`.gcc_except_table`; ITM stubs that abort;
+  corrected `bits/gthr-default.h` earlier on the include path; one-time
+  `sizeof(std::filebuf)` check against the library's build.
+- Link `startupwos.o` first; keep an unstripped link for `addr2line`; strip debug sections only.
+
+## 3. Engine architecture
+
+- **Single-threaded.** Upstream C# runs logic and render on separate threads
+  (`OpenRA.Game/Game.cs`); the native engine folds both into one loop: run N sim ticks due
+  since the last frame (never more than 2 catch-up ticks per frame), then render one frame.
+  Sim time is counted in ticks, never in wall-clock — presentation slowdown must not change
+  game speed.
+- **Fixed timestep.** D2k default speed = 40 ms/tick = 25 ticks/s (`mods/d2k/mod.yaml`,
+  GameSpeed `default`), and the 80→20 ms ladder becomes a config entry in the pack.
+- **Sim determinism.** No floats in the simulation. OpenRA world coordinates are already
+  integer-based (`OpenRA.Game/WPos.cs`, `WVec.cs`, 1024 subunits); port them as-is. Randomness
+  via a ported Mersenne Twister (C# `OpenRA.Game/Primitives`), seeded from the pack/scenario.
+  Per-tick actor iteration order must be deterministic (stable IDs, sorted containers) — the
+  C# `World.Tick()`/trait-dictionary order in `OpenRA.Game/World.cs` and
+  `OpenRA.Game/TraitDictionary.cs` is the reference for ordering.
+- **Order stream in/out.** Player input becomes orders (`OpenRA.Game/Orders/Order.cs` shape)
+  appended to a stream; the sim consumes only the stream. Offline play writes/reads it
+  immediately; replays and later multiplayer reuse the same path. This mirrors OpenRA's
+  `OrderManager`/`OrderIO` without the network layer.
+- **Renderer.** CPU renderer into an 8-bit indexed framebuffer: clipped blits, transparency
+  index, palette remap by palette-ID ranges baked into sprite data (player colours), terrain
+  baked into a tile cache, shroud/fog as palette-level darkening or overlay indices, glyphs
+  from a baked atlas, software cursor drawn last. No OpenGL, no shaders, no `Sheet`/texture
+  machinery from `OpenRA.Game/Graphics` — those exist to feed GPUs; the manual's frame copy
+  path wants raw bytes instead.
+- **Memory.** All working buffers in PPC-accessible memory (plain newlib malloc under
+  MOS2WOS). Bound the sprite/tile caches (fixed budgets, LRU eviction) instead of growing
+  without limit. Target working set: under 64 MB until measured boards say otherwise.
+
+## 4. C++ subset rules (why: libstdc++ on WarpOS, and the 68k track)
+
+Allowed: classes, inheritance, virtuals (vtables are fine), templates used sparingly,
+`std::vector`/`std::string` where convenient **outside hot allocation paths**, plain structs.
+
+Banned everywhere: exceptions, RTTI, iostream (logging is the buffered logger, manual §Files),
+threads/mutexes, any dependency on `__cxa_*` throwing paths.
+
+Sim core additionally: no heap allocation per tick in steady state (fixed-size pools for
+activities/effects), no virtual-heavy per-cell work, integer math only.
+
+Rationale: exceptions are already impossible on WarpOS (manual), and keeping to this subset
+keeps the eventual 68k build (vbcc/StormC-class compilers) conceivable instead of fantasy.
+
+## 5. Milestones
+
+### M0 — Scaffolding `[~]`
+- [x] Create `native/` tree, both makefiles, capability/library macros, build-stamp logging
+      (`git describe --always --dirty` into log line 1, manual §Testing).
+- [x] `native/tools/elf2warpos` obtained and vendored — **the C converter** (civctp2's
+      `elf2warpos.c` + `stub.inc`, host-built). The python twin initially vendored from
+      `/home/mirek/WiiSXRX_2022/tools/elf2warpos` was **replaced after a measured failure**:
+      its embedded 992-byte stub is a Sonnet-era variant whose OpenLibrary call fails on
+      CyberStorm PPC WarpOS (RC 21), so every python-converted binary died with RC 20
+      before main. `tools/elf2warpos/VENDORED.md` records the details.
+- [~] hello-world passes: Linux build runs (50 Hz, 0 late, log line 1 = build stamp);
+      **WarpOS build converts and runs** — in Amiberry's CyberStorm PPC emulation
+      (`amiberry-xephyr.uae`): the frame loop did 150 frames (0 late) + 75 sim ticks
+      (0 late) in 2.98 s = exactly 50 Hz / 25 ticks/s and exited clean; `openra.log`
+      carries the build stamp first. Auto-exit (`--ticks`) was exercised, but is not a
+      Ctrl-C test; a real-board run remains **pending hardware
+      confirmation** (deploy script ready, board network path still unknown — §9).
+
+Exit test: two binaries, one log format, build stamp in both. *(Both exist and both
+verified running; board sign-off pending hardware access.)*
+
+### M1 — Linux core loop `[~]`
+- [x] `platform_frame` + `platform_sdl`: 8-bit window with SDL palette, fixed-tick loop
+      (render 50 Hz, sim 25 ticks/s via 40 ms `kSimTickPeriodUs`, max 2 catch-up ticks,
+      late tick counting), input into an engine key state, buffered logger,
+      `GetTicks`-equivalent from platform.
+- [x] Determinism harness: seeded MT port (`native/engine/random.{h,cpp}`, trace-compatible
+      with `OpenRA.Game/Support/MersenneTwister.cs`), scripted tick driver
+      (`native/engine/sim.{h,cpp}` — the fixture sequence is documented in both C++ and the
+      C# runner), binary trace dump (`native/engine/trace.{h,cpp}`, ORT1, big-endian,
+      every result recorded). C# expected-value generator: `native/tests/traces/csharp/`
+      (additive harness). Comparator: `native/tests/traces/compare_traces.py`.
+- [x] Exit test: 1000 ticks, seed 42 — **Linux**: two consecutive runs byte-identical and
+      byte-identical to the C# expected file. **WarpOS (emulated PPC, Amiberry
+      CyberStormPPC)**: two consecutive runs byte-identical and byte-identical to the C#
+      expected file (`t.bin`, `t2.bin` = `expected/mt_seed42_1000.bin`).
+      Gate per PORTING-TESTS.md: csharp PASS · linux PASS · wos PASS (emulated) ·
+      **board NOT RUN** — the emulated pass is evidence, not hardware sign-off.
+
+### M2 — WarpOS bring-up (start in parallel with M1) `[~]`
+- [~] Screen mode selection per manual §Video (ASL → env var → config → size ladder; every
+      candidate validated with `IsCyberModeID` + `GetCyberIDAttr` depth/BPIX/size; 8-bit LUT8
+      preferred, 16-bit fallback decided by measurement).
+      Implemented: ASL, validated `OPENRA_MODE`, `PROGDIR:openra.mode`, LUT8 size ladder.
+      Requester selection persists only after screen/window open. Validation on target
+      across the mode sources and 16-bit feasibility remain pending.
+- [~] Frame present path: `LockBitMapTags` row copy (only changed rows; nothing else inside
+      the lock), `WriteLUTPixelArray` fallback, `LoadRGB32` only on palette change.
+      Compares rows to a bounded shadow before locking, and uses
+      `WritePixelArray(RECTFMT_LUT8)` for an
+      indexed destination. The `uaegfx.card` path needs the driver copy so Amiberry can
+      see all the writes. An untraced Xephyr A/B at 251 frames completed on both
+      paths once: driver copy showed full-height motion, direct lock updated only
+      a bottom strip. A driver-copy repeat stalled. Hardware lock path not yet run.
+- [ ] Startup measurement harness (manual §Timing): flip cost (best of 8), refresh fit from
+      100 flips, chosen mode + measurements into the log. Double buffering only if flip ≤ 4 ms.
+      Per-250-frame timing buckets are implemented; startup flip/refresh sampling is not.
+- [~] Input: `IDCMP_RAWKEY` scancode table → engine key state; `SetSignal(0,0)` once per
+      frame; CTRL-C quits. `ReadJoyPort` only for live ports (mouse emulation for play).
+      Initial implementation uses one `SetSignal(0, portSignal)` to snapshot and
+      acknowledge only the window signal before draining; Ctrl-C is not cleared.
+      `CopyMem` for each received event keeps the PPC from reading 68k-owned fields.
+      Emulator keyboard exit verified (Escape logs `quit requested by input`, 2026-11-23);
+      real-board Ctrl-C still needs verification.
+- [~] Deploy script + self-running `OPENRA_AUTO=<n>` mode (skips menus, runs scripted orders).
++     Deploy script and `--ticks`/`OPENRA_AUTO` auto-exit exist; menu skipping arrives with
++      the first menus.
+Exit test: an 8-bit test picture + palette shows at a tear-free measured rate on the board;
+log reports flip cost, refresh, frame breakdown every 250 frames.
+*(2026-11-23: 3,000-frame sustained run in Amiberry — 59.98 s wall, 0 late frames,
+0 late sim ticks, stats every 250 frames; two prior 251-frame runs also exited.
+Emulator only: no flip cost, refresh, or tear-free claim; board run pending.)*
+
+### M3 — Content pipeline + static rendering `[~]`
+- [~] `PackBuilder` (C#, §6): one D2k map + tileset + required sprites/palettes/fonts/sounds
+      → versioned big-endian pack; unsupported trait/asset = hard error listing names.
+      *(2026-11-23: PackBuilder project exists (`PackBuilder/`, references OpenRA.Game) and
+      writes the M3 synthetic parity fixture (OPAK v1, big-endian: meta canaries, 256-entry
+      palette, 16×16 and odd-size tiles with index-0 pixels, 300×200 map). Real D2k assets
+      were supplied by the user on 2026-11-23 (`~/Downloads/DUNE2000.iso`, English CD; all 260
+      files OpenRA's own d2k installer expects were extracted with upstream's `Blast` — see
+      `PackBuilder/extract`) and live OUTSIDE the repo (`~/d2k-content/base`). First real pack:
+      `PackBuilder d2kmap` converts a real map (atreides-01a: 28x24 cells, 134 unique 32x32 tiles,
+      143,586-byte pack) using upstream `R8Loader` + `ImmutablePalette` + `MiniYaml` tileset
+      templates + the `map.bin` layout of `Map.cs`.)*
+- [x] Engine pack loader (endian-safe readers, large-block reads, `setvbuf`, manual §Files).
+      *(2026-11-23: `native/engine/pack.*` — rejects bad magic, unknown version, truncated
+      directory/payload; `--packtest --pack F --dump OUT` verifies the fixture and writes a
+      dump byte-identical to the C# one. WarpOS requires the waker in headless modes too —
+      added 2026-11-23.)*
+- [~] Indexed renderer: terrain tile cache, sprite frames with player-colour remap, viewport
+      scrolling, software cursor, glyph atlas text.
+      *(2026-11-23: first slice — `native/engine/render.*`: palette load, tile load, grid
+      composition of a "screen" entry with transparency index 0. `--rendertest` output
+      (palette + framebuffer) is byte-identical to the C# expected on Linux and emulated
+      WarpOS. Slice 2 (same day): pixel-scrolling opaque tile map, clipped index-0-transparent sprite blit
+      with per-player colour through a 256-entry LUT (player banks of 16 palette slots at 32+16p,
+      computed ON THE HOST by the real `PlayerColorRemap` — no colour maths on the Amiga),
+      8x8 1bpp glyph text; the software cursor is a sprite blit. `--spritetest`: 40 frames
+      (245,760 bytes, remap + text + clipping + negative/overscroll all exercised) identical to the
+      naive C# reference on Linux and emulated WarpOS. Real content: `--d2krender` draws two 640x480 views of the REAL atreides-01a terrain from the
+      pack, byte-identical to the C# expected (upstream R8 decode) on Linux and emulated WarpOS —
+      the first real-asset result. The terrain image is visually correct (seamless Arrakis tiles,
+      checked as a PNG). Real sprites: `PackBuilder d2ksprites` exports 32 facings of the real `quad` and one real
+      `conyard.atreides` frame (upstream `R8Loader`; the R8 twin was checked against the R16 twin the
+      sequences name: 4,841 frames, identical sizes; frames with an embedded palette are a hard
+      error). `--d2ksprites` blits them (index 0 transparent) identical to C# on Linux and emulated
+      WarpOS. NOTE: D2k buildings are assembled from several frames — only one part is shown.
+      RESOLVED (2026-11-24): option (a) landed. `PackBuilder/palette` (separate small tool) reduces
+      the 240 non-ramp colours to 128 slots with Ward-style weighted agglomerative merging
+      (deterministic; quality: weighted mean error 0.19, max 67/255 per channel over the real
+      pixel weights) and appends 8 banks of 16 slots computed by the REAL `PlayerColorRemap` for
+      8 house colours. `d2kmap ... banks` consumes it: real atreides-01a terrain + 8 quads (one
+      per bank) + one conyard frame in one pack; the engine redirects sprite ramp indices
+      240..255 into the actor's bank at blit time (`BuildPlayerLutRange`). `--d2kscene`:
+      terrain + 8 player-coloured quads identical to C# on Linux and emulated WarpOS (PNG
+      inspected). Landmines found on the way (see log Session 21/22): the big-method abort is a
+      PackBuilder-binary-specific miscompile/limitation worked around by the separate tool —
+      NOT upstream (the identical calls work in a minimal program); csproj `**/*.cs` globs pull
+      in sibling project dirs — explicit `Compile Remove` needed.
+      Not yet: tile cache (decode-on-demand
+      under a memory budget — needs real tile sizes), real D2k assets, dirty-rect/copper-free
+      scroll performance on the board.)*
+Exit test: identical map renders identically (pixel-compare script) on Linux SDL and WarpOS;
+scrolling the full map at 50 Hz on the board with frame breakdown in the log.
+
+### M4 — Simulation slice vs C# reference `[ ]`
+Reference files: `OpenRA.Game/World.cs`, `Actor.cs`, `TraitDictionary.cs`,
+`OpenRA.Game/Activities/`, `OpenRA.Mods.Common/Activities/Move.cs`,
+`OpenRA.Mods.Common/Pathfinder/`, `OpenRA.Game/Orders/`.
+- [~] Math primitives (2026-11-23): `native/engine/wmath.*` — `WAngle` (sin/cos/tan,
+      arcsin/arccos/arctan, lerp), `Exts.ISqrt`, `WVec` (lengths, yaw, lerp), bit-exact incl.
+      32-bit wrap; tables generated from `WAngle.cs`. Slice 2 added `WDist`, `WPos`, `CVec`,
+      `CPos` (packed bits, layer, wraparound) and the rectangular-grid `CenterOfCell` /
+      `CellContaining`. 17,778 fixture results identical to C# on Linux and emulated WarpOS
+      (`--mathtest`). Slice 3: `native/engine/prioqueue.*` — exact port of
+      `Primitives/PriorityQueue.cs` (heap layout and tie order, which decide A* route choice);
+      fixture of 4 scenarios / 19,534 add-pop-peek-drain operations incl. all-equal priorities,
+      identical to C# on Linux and emulated WarpOS (37,312 total results). Not yet:
+      `LerpQuadratic` (C# decimal), `Rotate`, isometric grids, actors, occupancy, `Move`. Slice 4: `engine/pathsearch.*` — A* (`PathSearch`, `SparsePathGraph`, default cost
+      estimator) driven in C# by the real `PathSearch.ToTargetCellOverGraph` (`native/tests/path/`);
+      1,801 trace lines (every considered edge + final path; open/rock/wall/40 seeded mazes)
+      identical on Linux and emulated WarpOS. Slice 5: `engine/densegraph.*` — `GridPathGraph`/`DensePathGraph` (directed neighbour
+      pruning, diagonal cost, lane bias, per-cell locomotor costs incl. unreachable); C# side
+      drives the real internal graph via `PathSearch.ToTargetCell` with reflection-built
+      World/Map/Locomotor (`native/tests/dense/`); 2,322 trace lines identical on Linux and
+      emulated WarpOS. Slice 6: `engine/movestep.*` — `Util.TickFacing`/`GetTurnDirection`, `Map.FacingBetween` and a
+      per-tick straight-leg `MovePart` stepper (TurnsWhileMoving, carryover progress across legs in
+      the same tick, no arcs/terrain orientation); `native/tests/move/` (C# runs the real
+      `Util.TickFacing`, `WPos.Lerp`, `WVec.Length/Yaw`; the ~20-line `MovePart.Tick`
+      orchestration is TRANSCRIBED because the class is private and needs a live Actor) — 12,178
+      lines identical on Linux and emulated WarpOS. Slice 7: `engine/blocking.*` — the cache-driven part of `Locomotor.CanMoveFreelyInto`
+      (CellFlag, immovable/crushable owner masks, all four `BlockedByActor` levels, no-actor case);
+      `native/tests/block/` calls the REAL `Locomotor.MovementCostToEnterCell` with an injected
+      blocking cache and real owner `PlayerMask`; 2,050 table rows (806 blocked / 1,071 free / 172
+      "slow" = needs the live actor list) identical on Linux and emulated WarpOS. Slice 8: `engine/actormap.*` — actors with stable IDs (creation order, from 1, never
+      reused), per-cell occupancy (add/remove influence), `UpdateCellBlocking` and the live-actor
+      `IsBlockedBy` path; `native/tests/occ/` drives the REAL private `Locomotor.UpdateCellBlocking`
+      and `MovementCostToEnterCell` over reflection-built fake actors (uninitialised
+      Actor/Player/Mobile, ICrushable doubles, DispatchProxy `IActorMap`); 3,366 rows (1,623 blocked
+      / 1,369 free + cache lines) identical on Linux and emulated WarpOS. Slice 9: `engine/moveact.*` — the full `Move` chain: `Move.Tick` happy path, `Turn`
+      (turn in place), `MoveFirstHalf`/`MoveSecondHalf` over cell midpoints, elliptical arcs for
+      turns (`IsTurn`), carry-over progress and same-tick activity chaining (RunActivity /
+      TickOuter). `native/tests/act/`: the yaw-rotation primitive (`WRot.FromYaw` + `WVec.Rotate`,
+      147 rows) is checked against the REAL C#; the scheduling is TRANSCRIBED (private classes need a
+      live Actor/Mobile), the arithmetic it calls is real C#. 26,152 lines (arcs and turn-in-place
+      both visible in the traces) identical on Linux and emulated WarpOS. Slice 10 (2026-11-26): the
+      blocked-path branches of `Move.PopPath` — notify + wait (`WaitAverage`) on pushable blockers,
+      repath (`Immovable`, then `All`), `UnblockDestination` (SharedRandom pick), avoid-fight and
+      nudge-or-repath near the destination, `CompleteDestinationBlocked` — run over the actor map
+      (`MoveWorldCtx`, `MoveEvalPath` in `engine/moveact.*`). `native/tests/blockedmove/`: 10
+      scenarios incl. multi-actor layouts (allied / enemy movable blockers, immovable walls, a
+      blocker that leaves mid-wait). The blocking, path search, RNG, facing and arc maths there are
+      REAL C#; the `Move.cs` scheduling is TRANSCRIBED and was re-read statement by statement on
+      2026-11-26 (three misreadings that parity could not catch were fixed on both sides: path cell
+      removed only on success, `nearEnough` honoured, nudge test with `BlockedByActor.All`).
+      540 lines identical on Linux and emulated WarpOS. Approximations, identical on both sides:
+      full 8-neighbour graph instead of the dense graph's directed-neighbour pruning (equally
+      priced tie routes may differ from the real pathfinder), `CellIsEvacuating`, temporary
+      blockers, `ignoreActor`, sub-cells, backward moves and terrain orientation not modelled.
+      CAVEAT: the real private `Move` classes have still never been executed against the port.
+      Not yet: backward moves, sub-cells, the `Mobile` trait and its wiring into a ticking world,
+      height discontinuities, customCost, HierarchicalPathFinder.
+- [~] Port: fixed tick, stable actor IDs, cell occupancy, `Move` activity, one locomotor
+      (wheels), pathfinding A*, order-stream consumption.
+      *(2026-11-26: actor IDs, cell occupancy + blocking, A*, dense graph and the `Move`
+      activity incl. its blocked branches exist as parity-verified pieces with fixtures; they are
+      NOT yet assembled into one ticking world with a real order stream. Order-stream consumption
+      not started.)*
+- [ ] C# reference harness: a small utility command that loads the same packed map, issues the
+      same scripted order file, and dumps per-tick traces (positions, activity names, RNG).
+- [ ] Trace comparator in `native/tests/traces/` (tolerance: exact integers only).
+Exit test: the same order file on a route with two equally-good choices produces identical
+tick-by-tick traces in C#, Linux C++, and headless WarpOS C++ (binary copied to the board).
+
+### M5 — Playable D2k slice `[ ]`
+In: selection (single+drag), right-click orders, camera edge/keys, one weapon + warhead +
+health/death, shroud/fog reveal, harvest → refinery → credits → production → placement
+(`Harvester`/`StoresResources` in `OpenRA.Mods.Common/Traits`, `D2kResourceRenderer.cs`,
+`D2kBuilding.cs` for the D2k placement rules), basic HUD (sidebar essentials, credits, icons
+from baked chrome), AHI audio output (manual §Audio: ring + CHANNELINFO hook + dcbf/sync).
+Still out: aircraft, sandworms, starport, superweapons, full skirmish AI, multiplayer, Lua.
+Exit test: on the real board, build 2 unit types, harvest spice, fight one AI-controlled
+scripted opponent squad for 10 minutes at 25 ticks/s with 50 Hz display; `OPENRA_AUTO` mode
+runs the same scenario unattended; log shows budget breakdown and zero late sim ticks.
+
+### M6 — Expansion + 68k feasibility gate `[ ]`
+- [ ] Add one gameplay system at a time, each with a trace/regression scenario before the next:
+      sandworms (`OpenRA.Mods.D2k/Traits/Sandworm.cs`, `AttractsWorms.cs`, `AttackSwallow.cs`,
+      `SpiceBloom.cs`), aircraft + carryalls (`OpenRA.Mods.Common/Traits/CarryableHarvester.cs`),
+      starport delivery, superweapons, then the skirmish AI (port the minimal trait subset of
+      `mods/d2k/rules/ai.yaml`).
+- [ ] **68k gate:** cross-build the M4 headless slice for 68060 and time 1000 ticks on real
+      hardware. If the sim slice alone blows the 40 ms budget, 68k is re-scoped to a reduced
+      variant (fewer actors, slower speed tier, or abandoned) — decision recorded here.
+- [ ] Optional: replace static scripted opponent with real AI; decide about multiplayer (§7).
+
+## 6. PackBuilder (host content pipeline)
+
+A C# console project (like `OpenRA.Utility`) that **references `OpenRA.Game`,
+`OpenRA.Mods.Common` and `OpenRA.Mods.D2k`** so R8 sprites, palettes, tilesets, fonts and
+sound decoding are exactly the reference implementation — no second decoder to drift.
+
+Input: a manifest listing one map (`mods/d2k/maps` or user oramap), required rules files
+(subset of `mods/d2k/rules/*.yaml`), sequences, `campaign`-free palette set
+(`mods/d2k/palettes.yaml`, `mods/d2k/cursors.yaml`, `mods/d2k/chrome*`), `mods/d2k/Dune2k.ttf`,
+and sounds. It resolves traits through the real MiniYaml/FieldLoader stack
+(`OpenRA.Game/MiniYaml.cs`, `FieldLoader.cs`), then:
+
+- Errors on any trait outside the supported list (the list lives in this repo, next to the builder).
+- Bakes: indexed sprite sheets (per-palette family, remap ranges tagged), tileset → tile
+  descriptors + terrain type matrix, map → cell arrays, rules → flat typed key/value records,
+  font → glyph atlas + metrics, sounds → mono 16-bit PCM at the AHI rate (22050 Hz default),
+  cursor set, and the game-speed ladder.
+- Output: big-endian, magic-tagged, versioned pack + a text manifest of what it contained.
+  Any format change bumps the version and the engine refuses stale packs loudly.
+
+Prerequisite: run OpenRA once on Linux with the Dune 2000 content installed
+(`mods/d2k-content` installer) so the original-game files are available locally. Original D2k
+assets are not redistributed with the port; the pack is generated on the user's machine from
+their own copy (same policy as OpenRA itself).
+
+## 7. Deferred, deliberately
+
+Multiplayer/lobby (`OpenRA.Game/Network/`, `OpenRA.Server/`): needs threads today and adds
+protocol parity obligations. The order-stream architecture keeps it possible later; when (if)
+resumed, determinism/sync-hash parity with upstream (`Sync.cs`, `World.SyncHash()`) becomes an
+acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/scripts`,
+`OpenRA.Game/Scripting/`), movies (`Video.cs`, VQA), Discord/Itch/GeoIP services: out.
+
+## 8. Risks & tradeoffs
+
+- **libstdc++ on WarpOS is fragile** (manual §C++): the four fixes are mandatory; the
+  `sizeof(std::filebuf)` check goes into CI-style smoke test of the toolchain.
+- **`-fno-jump-tables`** turns big switches into branch chains: keep switch counts low in hot
+  code; measure, don't assume.
+- **No threads** means no overlapped audio decode/AI: everything is budgeted per frame; the
+  250-frame stats line is the arbiter of where time goes.
+- **Per-frame OS-call budget** (manual §Performance): platform layer must keep the budget to
+  the handful listed in the manual; any new platform call in the loop needs justification in
+  the log/measurement.
+- **Float leakage into the sim** is the likeliest determinism bug; the trace comparator is the
+  guardrail — run it in CI-style on every sim change.
+- **Memory on smaller boards** (Blizzard PPC class): the 64 MB working-set target may not hold
+  with full D2k sprite sets once M6 expands scope; caches are budgeted for that reason.
+- **68k viability is unknown** until the M6 gate measurement; the C++ subset (§4) is the
+  insurance policy, paid as a small ongoing convenience tax.
+- **Converters must be validated by running their output, not by diffing files.**
+  2026-11-22: two elf2warpos implementations produced identical loaded images
+  (simulate_load skips hunk 0), yet one's 68k stub could not open powerpc.library on
+  CyberStorm PPC. Only a run in the emulator exposed it. Same rule for any future tool.
+- **Upstream drift**: this tree is a fork point; the port targets this checkout
+  (`4cc9a9f629`). Rebasing the C# side is out of scope.
+
+## 9. Open questions (blockers marked ⛔ must be answered before the milestone they gate)
+
+- ⛔ (M2) Exact board/card/RAM of the target machine (Sonnet model, RAM size, P96 vs CGx,
+  monitor modes). Needed to interpret measurements; ask the user. Also needed for M0's
+  board leg: the deploy script needs `WOS_BOARD_HOST` + `WOS_BOARD_PATH` (AmigaDOS drawer).
+- ~~(M0/M2) MOS2WOS overlay location~~ **RESOLVED 2026-11-22**: working toolchain confirmed
+  from the civctp2 build (`/home/mirek/civctp2/Makefile.warpos` +
+  `ctp2_code/os/amiga/warpos/Makefile.wos.gcc.common`): cross-gcc at
+  `/home/mirek/ppc-amigaos-gcc/native-build/root-cross/bin` (adtools ppc-amigaos-gcc 8.4.0),
+  MOS2WOS overlay at `/home/mirek/Downloads/gg/ppc-warpos` (startupwos.o, end.o, newlib,
+  libstdc++.a). `native/Makefile.wos` adopts those paths and the proven flags
+  (`-mcall-sysv -maix-struct-return` etc. — see the makefile comments for the measured
+  failures each prevents). WarpOS hello-world builds and converts (see M0 checklist).
+  The 68k track's toolchain (for M6) also exists: bebbo m68k-amigaos-gcc 6.5 at
+  `/opt/amiga` (`Makefile.amiga68k` pattern: `-m68060 -mhard-float -noixemul
+  -fno-peephole2 -fbbb=-`).
+- (M0, ask) ~~The vendored converter tools~~ **RESOLVED 2026-11-22**: the C converter
+  (civctp2's `elf2warpos.c`) is canonical and vendored under `native/tools/elf2warpos/`;
+  the python twin was removed after its stub failed on CyberStorm PPC (see
+  `native/tools/VENDORED.md` and M0 checklist).
+- (M1/M4) Host .NET for C# baseline/parity runs: SDK 10.0.404 installed at
+  `/home/mirek/.dotnet10` (system SDK is 8.0.134, too old for this tree's `net10.0`
+  target). Export `DOTNET_ROOT=/home/mirek/.dotnet10` and prepend to PATH.
+- (M2) Emulator clock: the frozen-clock report was the PPC nap; the waker task
+  (2026-11-23) fixed it and timestamps advance in Amiberry. Longer RTG runs
+  now complete. Real-board timing remains unmeasured.
+- (M3) Does the target AHI setup exist on the board (AHI preferred mode, mixing rate)?
+- (M5) Target RTG resolution: default plan assumes 640×480 8-bit; confirm against the
+  card's mode list. (M0 hello-world already runs 640×480.)
+- (M6) Whether the user actually wants multiplayer after the single-player loop works.
+
+## 10. Current status
+
+-- Last updated: 2026-11-26 (M4 slice 10: blocked-path Move branches parity-verified on
+  Linux + emulated WarpOS; M5 palette + player banks landed on real content; real Dune 2000
+  terrain / sprites render identically. Board sign-offs pending — every board run NOT RUN)
+- Milestones in progress: **M3** (pack loader, indexed renderer, real terrain /
+  sprite-frame / scene packs parity-verified on Linux + emulated WarpOS; remaining: tile cache,
+  whole multi-frame buildings, sounds, and the exit test on the board) and **M4** (math, A*,
+  dense graph, blocking, actor map and `Move` incl. its blocked branches exist as
+  parity-verified pieces; remaining: assembly into one ticking world, order stream, `Mobile`
+  wiring). M2 emulator-complete except ASL-config edge cases; board-only items pending hardware
+  access. M5: palette + player banks landed, playable slice not started. M6 not started.
+- Handoff summary (state, commands, traps, next steps): `next_steps.md`
+- Known blockers: board network path / hardware facts (see §9). Dune 2000 content is NO LONGER
+  a blocker (user supplied the CD image 2026-11-23; extracted outside the repo).
+- Toolchain facts: Linux = gcc 13.3 + SDL2 2.30 (pkg-config). WarpOS = adtools
+  ppc-amigaos-gcc 8.4.0 at `~/ppc-amigaos-gcc/native-build/root-cross/bin` + MOS2WOS at
+  `~/Downloads/gg/ppc-warpos`, `Makefile.wos` defaults wired; ET_REL contract verified;
+  converter = civctp2's C elf2warpos (the python twin's stub fails on CSPPC — see
+  `native/tools/VENDORED.md`); sizeof(std::filebuf)=172 (patched headers) = library.
+  68k (M6) = bebbo gcc 6.5 at `/opt/amiga`. Emulation = Amiberry + CSPPC (JIT required:
+  `cachesize=16384`; board ROM must be the 131072-byte v1.8 file — both fixed in
+  `Best_warpos_a4000.uae`, original backed up as `.bak-20261122`).

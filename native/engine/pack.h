@@ -1,0 +1,79 @@
+// engine/pack.h -- reader for the big-endian "OPAK" pack format (M3).
+//
+// The format is defined by PackBuilder/Program.cs (the pinned C# side):
+//   header: 'O','P','A','K' | u32 version=1 | u32 entryCount
+//   dir:    per entry: u32 nameLen | name | u32 type FourCC | u64 offset | u64 length
+//   data:   payloads at absolute offsets
+//
+// Manual §Files: every stdio read is a 68k trip on WarpOS, so the FILE gets a
+// large stdio buffer and entries are read in one block each. All multi-byte
+// values go through explicit big-endian decoders -- never struct casts.
+// Any violation (bad magic, unknown version, truncated directory or payload)
+// is a hard error: Open returns false and puts a reason in err.
+
+#ifndef OPENRA_NATIVE_ENGINE_PACK_H
+#define OPENRA_NATIVE_ENGINE_PACK_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+namespace openra_port {
+
+// Entry type FourCCs as written by PackBuilder. Plain constants: some older
+// cross-compilers choke on `enum X : uint32_t`.
+#define PACK_TYPE_META 0x4D455441u // 'META'
+#define PACK_TYPE_PAL8 0x50414C38u // 'PAL8'
+#define PACK_TYPE_TIL8 0x54494C38u // 'TIL8'
+#define PACK_TYPE_MAPX 0x4D415058u // 'MAPX'
+#define PACK_TYPE_SCRN 0x5343524Eu // 'SCRN'
+#define PACK_TYPE_D2KM 0x44324B4Du // 'D2KM' (real terrain map, PackBuilder d2kmap)
+#define PACK_TYPE_SPR8 0x53505238u // 'SPR8' (real sprite frame, PackBuilder d2ksprites)
+#define PACK_TYPE_SLAY 0x534C4159u // 'SLAY' (sprite layout, no per-placement player)
+#define PACK_TYPE_SLA2 0x534C4132u // 'SLA2' (sprite layout + u8 player per placement)
+
+class PackFile
+{
+public:
+    ~PackFile();
+
+    // maxEntries bounds the directory (the count is attacker/garbage controlled).
+    bool Load(const char* path, char* err, size_t errLen, uint32_t maxEntries = 64);
+
+    void CloseFile();
+    bool IsOpen() const { return file != NULL; }  // renamed: Open/Close are Amiga DOS macros
+    uint32_t EntryCount() const { return count; }
+
+    // -1 when not found. Does not read the payload.
+    int FindEntry(const char* name) const;
+    uint32_t EntryType(int index) const;
+    uint32_t EntrySize(int index) const;
+    // const-correct payload access (reads via a fresh descriptor on a shared FILE*)
+    bool ReadEntryConst(int index, void* out, size_t buflen) const;
+
+    // Reads the whole payload; buflen must match EntrySize exactly.
+    bool ReadEntry(int index, void* out, size_t buflen);
+
+    static uint32_t ReadU32(const uint8_t* p)
+    {
+        return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | p[3];
+    }
+
+    static uint16_t ReadU16(const uint8_t* p) { return uint16_t((p[0] << 8) | p[1]); }
+
+private:
+    struct Entry
+    {
+        char name[32];
+        uint32_t type;
+        uint64_t offset;
+        uint64_t length;
+    };
+
+    void* file = NULL;   // FILE*, kept void here to keep the header light
+    Entry* entries = NULL;
+    uint32_t count = 0;
+};
+
+} // namespace openra_port
+
+#endif // OPENRA_NATIVE_ENGINE_PACK_H

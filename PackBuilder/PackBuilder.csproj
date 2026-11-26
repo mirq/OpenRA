@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- Host-side content pipeline (plan §6). References the pinned engine so
+		     real D2k decoders (R8, palettes, tilesets) are exactly upstream's.
+		     The M3 synthetic fixture does not need them yet. -->
+		<AssemblyName>OpenRA.PackBuilder</AssemblyName>
+		<RootNamespace>OpenRA.PackBuilder</RootNamespace>
+		<NoWarn>$(NoWarn);SA0001</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Remove="extract/**" />
+		<Compile Remove="palette/**" />
+		<Compile Remove="obj/**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\OpenRA.Game\OpenRA.Game.csproj" />
+		<ProjectReference Include="..\OpenRA.Mods.D2k\OpenRA.Mods.D2k.csproj" />
+	</ItemGroup>
+
+</Project>

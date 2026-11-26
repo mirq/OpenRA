@@ -1,0 +1,1176 @@
+// main.cpp -- M0 hello-world for the OpenRA WarpOS port.
+//
+// Milestone exit test (PORTING-WARPOS.md §5 M0): two binaries, one log
+// format, build stamp in both. The Linux build opens the 8-bit SDL window
+// and shows the test pattern; the WarpOS build runs headless (screen is M2)
+// at the same paced rate, printing the log and quitting on CTRL-C.
+//
+// `--ticks N` (or env OPENRA_AUTO=N) exits after N frames: the seed of the
+// manual's "self-running mode" so board measurements need nobody at the keys.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if defined(OPENRA_PORTABLE_BUILD) && !defined(OPENRA_SDL_BUILD)
+// WarpOS build: raw DOS diagnostics. File scope: proto includes must never
+// land inside a namespace (their DOSBase/SysBase externs must be global).
+#pragma pack(push, 2)
+#include <exec/types.h>
+#include <proto/dos.h>
+#pragma pack(pop)
+#endif
+#include <string.h>
+
+#include "engine/log.h"
+#include "engine/mathfixture.h"
+#include "engine/pathfixture.h"
+#include "engine/densefixture.h"
+#include "engine/movefixture.h"
+#include "engine/blockfixture.h"
+#include "engine/occfixture.h"
+#include "engine/actfixture.h"
+#include "engine/blockedfixture.h"
+#include "engine/pack.h"
+#include "engine/render.h"
+#include "engine/sim.h"
+#include "platform/platform.h"
+#include "platform/platform_frame.h"
+#include "platform/wos_frame_probe.h"
+#include "platform/wos_waker.h"
+#include "build_stamp.h"
+
+using namespace openra_port;
+
+namespace {
+
+Platform* g_platformForLog = NULL;
+uint64_t LogClock() { return g_platformForLog ? g_platformForLog->NowUs() : 0; }
+
+// Backend selection: the makefile links exactly one platform file set.
+Platform* CreatePlatform()
+{
+#if defined(OPENRA_SDL_BUILD)
+    return CreatePlatformSDL();
+#else
+    return CreatePlatformWos();
+#endif
+}
+
+long ParseTicksArg(int argc, char** argv)
+{
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc)
+            return atol(argv[i + 1]);
+    }
+    // Manual §Testing: automated runs via environment switches (SetEnv).
+    const char* env = getenv("OPENRA_AUTO");
+    return env != NULL ? atol(env) : 0;
+}
+
+// Headless determinism mode (M1): RunSimTicks(ticks, seed, trace) -- no
+// screen, no pacing, no input. Exit test: byte-identical traces on repeated
+// runs, and byte-identical to the C# runner's expected file.
+// Headless determinism mode (M1): RunSimTicks(ticks, seed, trace) -- no
+// screen, no pacing, no input. Exit test: byte-identical traces on repeated
+// runs, and byte-identical to the C# runner's expected file.
+//
+// --smoke: staged startup bisect for board bring-up. Each stage prints a
+// marker to stdout BEFORE the next potentially-stuck step, so a hang names
+// its own stage: 0 = libc alive, 1 = platform construct, 2 = fopen/log,
+// 3 = clock, 4 = flush+exit. Run with --smoke <stage-limit>.
+int RunSmokeMode(int limit)
+{
+    printf("smoke0: libc alive\n");
+    fflush(stdout);
+    if (limit <= 0)
+        return 0;
+
+    Platform* platform = CreatePlatform();
+    printf("smoke1: platform %s constructed\n",
+           platform ? platform->BackendName() : "NULL");
+    fflush(stdout);
+    if (platform == NULL || limit <= 1)
+        return 0;
+    g_platformForLog = platform;
+
+    LogInit("openra.log", LogClock);
+    LogLine("build %s", OPENRA_BUILD_STAMP);
+    printf("smoke2: log opened + first line buffered\n");
+    fflush(stdout);
+    if (limit <= 2)
+        return 0;
+
+    const uint64_t now = platform->NowUs();
+    printf("smoke3: clock %lu s\n", (unsigned long)(now / 1000000u)); // no %llu on WarpOS
+    fflush(stdout);
+    if (limit <= 3)
+        return 0;
+
+    LogFlushAtExit();
+    printf("smoke4: log flushed, exiting clean\n");
+    fflush(stdout);
+    platform->Shutdown();
+    delete platform;
+    g_platformForLog = NULL;
+    return 0;
+}
+
+#if defined(OPENRA_SDL_BUILD)
+int RunDosTestMode()
+{
+    // Linux: stdio sanity only.
+    FILE* f = fopen("t_stdio.bin", "w");
+    if (f != NULL)
+    {
+        if (fwrite("stdio-ok", 1, 8, f) == 8 && fclose(f) == 0)
+            return 2;
+    }
+    return 0;
+}
+#else
+// Board diagnostics: file I/O bisect. Return-code bitmask (visible via
+// `echo RC: RC`, since newlib stdout may be serial-routed on WarpOS):
+//   bit0 = dos.library Open/Write/Close on RAM:      (raw DOS path)
+//   bit1 = newlib fopen/fwrite/fclose on RAM:        (stdio path)
+//   bit2 = dos.library Open/Write/Close on CWD       (the drawer we run in)
+//   bit3 = newlib fopen on CWD
+int RunDosTestMode()
+{
+    int rc = 0;
+    // --- raw DOS, RAM: ---
+    {
+        BPTR f = Open((CONST_STRPTR)"RAM:t_dos.bin", MODE_NEWFILE);
+        if (f != 0)
+        {
+            const char* msg = "dos-ok";
+            if (Write(f, (APTR)msg, 6) == 6)
+                rc |= 1;
+            Close(f);
+        }
+    }
+    // --- stdio, RAM: ---
+    {
+        FILE* f = fopen("RAM:t_stdio.bin", "w");
+        if (f != NULL)
+        {
+            if (fwrite("stdio-ok", 1, 8, f) == 8 && fclose(f) == 0)
+                rc |= 2;
+        }
+    }
+    // --- raw DOS, CWD (name is relative: no ./ prefix, manual §Files) ---
+    {
+        BPTR f = Open((CONST_STRPTR)"t_dos_cwd.bin", MODE_NEWFILE);
+        if (f != 0)
+        {
+            const char* msg = "dos-cwd-ok";
+            if (Write(f, (APTR)msg, 10) == 10)
+                rc |= 4;
+            Close(f);
+        }
+    }
+    // --- stdio, CWD ---
+    {
+        FILE* f = fopen("t_stdio_cwd.bin", "w");
+        if (f != NULL)
+        {
+            if (fwrite("stdio-cwd-ok", 1, 12, f) == 12 && fclose(f) == 0)
+                rc |= 8;
+        }
+    }
+    return rc;
+}
+#endif
+
+int RunSimMode(int argc, char** argv)
+{
+    long ticks = 1000;
+    long seed = 42;
+    const char* tracePath = "trace.bin";
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc)
+            ticks = atol(argv[i + 1]);
+        else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc)
+            seed = atol(argv[i + 1]);
+        else if (strcmp(argv[i], "--trace") == 0 && i + 1 < argc)
+            tracePath = argv[i + 1];
+    }
+
+    Platform* platform = CreatePlatform();
+    if (platform == NULL)
+        return 1;
+    g_platformForLog = platform;
+    LogInit("openra.log", LogClock);
+    LogLine("build %s", OPENRA_BUILD_STAMP);
+    LogLine("backend %s, sim mode: ticks %ld, seed %ld, trace '%s'",
+            platform->BackendName(), ticks, seed, tracePath);
+
+    const SimRunResult r = RunSimTicks((int)ticks, (int32_t)seed, tracePath);
+    LogLine("sim: %u ticks, %u RNG calls (RNG TotalCount %u), trace %s",
+            r.ticksRun, r.events, r.totalRngCalls,
+            r.traceOk ? "written" : "FAILED");
+
+    LogFlushAtExit();
+    platform->Shutdown();
+    delete platform;
+    g_platformForLog = NULL;
+    return r.traceOk && r.ticksRun == (uint32_t)ticks ? 0 : 1;
+}
+
+// M3 pack parity: load an OPAK fixture pack, verify every directory field and
+// the known multi-byte values, and write the same text dump the pinned C#
+// PackBuilder produces. Any mismatch -> nonzero exit, no dump written.
+int RunPackTestMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* dumpPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--dump") == 0 && i + 1 < argc)
+            dumpPath = argv[++i];
+    }
+    if (!packPath || !dumpPath)
+    {
+        fprintf(stderr, "usage: --packtest --pack FILE --dump OUT\n");
+        return 2;
+    }
+
+    StartWaker();
+    char err[128];
+    PackFile pack;
+    if (!pack.Load(packPath, err, sizeof(err)))
+    {
+        fprintf(stderr, "packtest: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    // Directory contract.
+    if (pack.EntryCount() != 7)
+    {
+        fprintf(stderr, "packtest: entry count %u != 7\n", pack.EntryCount());
+        return 1;
+    }
+    struct { const char* name; uint32_t type; uint32_t size; } want[] = {
+        { "meta",    PACK_TYPE_META, 20 },
+        { "palette", PACK_TYPE_PAL8, 768 },
+        { "tile0",   PACK_TYPE_TIL8, 260 },
+        { "tile1",   PACK_TYPE_TIL8, 260 },
+        { "tileodd", PACK_TYPE_TIL8, 10 },
+        { "map",     PACK_TYPE_MAPX, 120004 },
+        { "screen",  PACK_TYPE_SCRN, 38 },
+    };
+    int idx[7];
+    for (int i = 0; i < 7; ++i)
+    {
+        idx[i] = pack.FindEntry(want[i].name);
+        if (idx[i] < 0 || pack.EntryType(idx[i]) != want[i].type ||
+            pack.EntrySize(idx[i]) != want[i].size)
+        {
+            fprintf(stderr, "packtest: entry '%s' type/size mismatch\n", want[i].name);
+            return 1;
+        }
+    }
+
+    // meta: the multi-byte canaries.
+    uint8_t meta[20];
+    if (!pack.ReadEntry(idx[0], meta, sizeof(meta)) ||
+        PackFile::ReadU32(meta) != 0xCAFEBABEu ||
+        PackFile::ReadU16(meta + 4) != 0x1234u ||
+        PackFile::ReadU16(meta + 6) != 0x5678u ||
+        memcmp(meta + 8, "OPAK-fixture", 12) != 0)
+    {
+        fprintf(stderr, "packtest: meta payload mismatch\n");
+        return 1;
+    }
+
+    // palette: spot entries.
+    uint8_t pal[768];
+    if (!pack.ReadEntry(idx[1], pal, sizeof(pal)))
+        return 1;
+    auto palOk = [&](int i) {
+        return pal[i * 3] == uint8_t(i * 7 % 256) &&
+               pal[i * 3 + 1] == uint8_t((i * 13 + 1) % 256) &&
+               pal[i * 3 + 2] == uint8_t((i * 29 + 5) % 256);
+    };
+    if (!palOk(0) || !palOk(1) || !palOk(7) || !palOk(200) || !palOk(255))
+    {
+        fprintf(stderr, "packtest: palette mismatch\n");
+        return 1;
+    }
+
+    // tiles: dimensions, spot pixels, transparent (index 0) counts.
+    uint8_t tile0[260], tile1[260], tileodd[10];
+    if (!pack.ReadEntry(idx[2], tile0, sizeof(tile0)) ||
+        !pack.ReadEntry(idx[3], tile1, sizeof(tile1)) ||
+        !pack.ReadEntry(idx[4], tileodd, sizeof(tileodd)))
+        return 1;
+    auto px0 = [&](int x, int y) { return tile0[4 + y * 16 + x]; };
+    auto px1 = [&](int x, int y) { return tile1[4 + y * 16 + x]; };
+    auto pxodd = [&](int x, int y) { return tileodd[4 + y * 3 + x]; };
+    if (px0(3, 5) != 8 || px0(15, 15) != 30 || px1(3, 5) != 34 ||
+        px1(15, 15) != 120 || pxodd(2, 1) != 21)
+    {
+        fprintf(stderr, "packtest: tile pixel mismatch\n");
+        return 1;
+    }
+    int zeros16 = 0, zeros1 = 0, zerosOdd = 0;
+    for (int i = 0; i < 256; ++i) zeros16 += tile0[4 + i] == 0;
+    for (int i = 0; i < 256; ++i) zeros1 += tile1[4 + i] == 0;
+    for (int i = 0; i < 6; ++i) zerosOdd += tileodd[4 + i] == 0;
+
+    // map: 300x200 u16 indices.
+    static uint8_t map[120004];
+    if (!pack.ReadEntry(idx[5], map, sizeof(map)))
+        return 1;
+    auto midx = [&](int x, int y) {
+        return PackFile::ReadU16(map + 4 + 2 * (y * 300 + x));
+    };
+    int zerosMap = 0;
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 300; ++x)
+            zerosMap += midx(x, y) == 0;
+    if (midx(0, 0) != 0 || midx(299, 199) != 1 || midx(150, 100) != 2 || zerosMap != 20000)
+    {
+        fprintf(stderr, "packtest: map mismatch\n");
+        return 1;
+    }
+
+    // Dump, byte-identical to the C# PackBuilder output.
+    FILE* out = fopen(dumpPath, "w");
+    if (!out)
+    {
+        fprintf(stderr, "packtest: cannot write %s\n", dumpPath);
+        return 1;
+    }
+    fprintf(out, "OPAK version 1 entries 7\n");
+    fprintf(out, "META name=meta size=20 magic32=0xCAFEBABE u16a=4660 u16b=22136 text=OPAK-fixture\n");
+    fprintf(out, "PAL8 name=palette size=768 entry1=%u,%u,%u entry200=%u,%u,%u entry255=%u,%u,%u\n",
+            pal[3], pal[4], pal[5],
+            pal[600], pal[601], pal[602],
+            pal[765], pal[766], pal[767]);
+    fprintf(out, "TIL8 name=tile0 size=260 w=16 h=16 zeros=%d px(3,5)=%u px(15,15)=%u\n",
+            zeros16, px0(3, 5), px0(15, 15));
+    fprintf(out, "TIL8 name=tile1 size=260 w=16 h=16 zeros=%d px(3,5)=%u px(15,15)=%u\n",
+            zeros1, px1(3, 5), px1(15, 15));
+    fprintf(out, "TIL8 name=tileodd size=10 w=3 h=2 zeros=%d px(2,1)=%u\n",
+            zerosOdd, pxodd(2, 1));
+    fprintf(out, "MAPX name=map size=120004 w=300 h=200 zeros=%d px(0,0)=%u px(299,199)=%u px(150,100)=%u\n",
+            zerosMap, midx(0, 0), midx(299, 199), midx(150, 100));
+    fprintf(out, "SCRN name=screen size=38 view=64x48 tile=16x16 grid=4x3 tiles=2\n");
+    fclose(out);
+    printf("packtest: OK\n");
+    StopWaker();
+    return 0;
+}
+
+// M3 render parity: load the fixture pack, compose the "screen" definition
+// into the framebuffer through the indexed renderer, and write the
+// framebuffer+palette bytes ('RDR1' header) for cmp against the C# expected.
+int RunRenderTestMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    }
+    if (!packPath || !outPath)
+    {
+        fprintf(stderr, "usage: --rendertest --pack FILE --out BIN\n");
+        return 2;
+    }
+
+    StartWaker();
+    char err[128];
+    PackFile pack;
+    if (!pack.Load(packPath, err, sizeof(err)))
+    {
+        fprintf(stderr, "rendertest: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    FrameBuffer fb;
+    if (!fb.Init(64, 48))
+    {
+        fprintf(stderr, "rendertest: framebuffer failed\n");
+        StopWaker();
+        return 1;
+    }
+    if (!LoadPaletteFromPack(pack, fb, err, sizeof(err)))
+    {
+        fprintf(stderr, "rendertest: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    // The two referenced 16x16 tiles, decoded through the tile loader.
+    uint8_t tiles[2][16 * 16];
+    uint8_t* tilePtrs[2] = { tiles[0], tiles[1] };
+    int tw = 0, th = 0;
+    if (!LoadTileFromPack(pack, "tile0", tiles[0], tw, th, err, sizeof(err)) ||
+        tw != 16 || th != 16 ||
+        !LoadTileFromPack(pack, "tile1", tiles[1], tw, th, err, sizeof(err)) ||
+        tw != 16 || th != 16)
+    {
+        fprintf(stderr, "rendertest: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    if (!RenderScreenFromPack(pack, fb, tilePtrs, err, sizeof(err)))
+    {
+        fprintf(stderr, "rendertest: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    // Dump: 'RDR1' + u16 viewW + u16 viewH + palette (256*3 RGB) + pixels.
+    FILE* out = fopen(outPath, "wb");
+    if (!out)
+    {
+        fprintf(stderr, "rendertest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    fputc('R', out); fputc('D', out); fputc('R', out); fputc('1', out);
+    fputc((fb.width >> 8) & 0xFF, out); fputc(fb.width & 0xFF, out);
+    fputc((fb.height >> 8) & 0xFF, out); fputc(fb.height & 0xFF, out);
+    for (int i = 0; i < kFramePaletteSize; ++i)
+    {
+        fputc((fb.palette[i] >> 16) & 0xFF, out);
+        fputc((fb.palette[i] >> 8) & 0xFF, out);
+        fputc(fb.palette[i] & 0xFF, out);
+    }
+    fwrite(fb.pixels, 1, size_t(fb.width) * fb.height, out);
+    fclose(out);
+
+    printf("rendertest: OK\n");
+    StopWaker();
+    return 0;
+}
+
+// M4 math parity: write the integer WAngle/WVec/ISqrt text for diffing with C#.
+int RunMathTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --mathtest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "mathtest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteMathFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "mathtest: OK\n" : "mathtest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+// M4 A* parity: write the PathSearch trace text for diffing with C#.
+int RunPathTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --pathtest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "pathtest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WritePathFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "pathtest: OK\n" : "pathtest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+// M4 dense-graph parity: write the GridPathGraph trace text for diffing with C#.
+int RunDenseTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --densetest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "densetest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteDenseFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "densetest: OK\n" : "densetest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+// M4 movement parity: write the per-tick MoveStepper trace text for diffing with C#.
+int RunMoveTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --movetest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "movetest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteMoveFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "movetest: OK\n" : "movetest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+// M4 blocking parity: write the CanMoveFreelyInto table text for diffing with C#.
+int RunBlockTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --blocktest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "blocktest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteBlockFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "blocktest: OK\n" : "blocktest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+// M4 occupancy parity: write the cache + IsBlockedBy table text for diffing with C#.
+int RunOccTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --occtest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "occtest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteOccFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "occtest: OK\n" : "occtest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+// M4 Move activity parity: write the per-tick chain trace text for diffing with C#.
+int RunActTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --acttest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "acttest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteActFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "acttest: OK\n" : "acttest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+// M3 slice 2 parity: scrolling tile map + clipped player-colour sprites + glyph text, 40 scenes.
+// Inputs are regenerated from the shared LCG (same order as native/tests/sprite/csharp); the
+// palette comes from the C#-written palette.bin. Output: the concatenated 96x64 frames.
+int RunSpriteTestMode(int argc, char** argv)
+{
+    const char* palPath = NULL;
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--palette") == 0 && i + 1 < argc)
+            palPath = argv[++i];
+        else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    }
+    if (!palPath || !outPath)
+    {
+        fprintf(stderr, "usage: --spritetest --palette FILE --out BIN\n");
+        return 2;
+    }
+
+    StartWaker();
+    uint8_t pal[768];
+    FILE* pf = fopen(palPath, "rb");
+    if (!pf || fread(pal, 1, sizeof(pal), pf) != sizeof(pal))
+    {
+        fprintf(stderr, "spritetest: cannot read palette %s\n", palPath);
+        if (pf)
+            fclose(pf);
+        StopWaker();
+        return 1;
+    }
+    fclose(pf);
+
+    const int W = 96, H = 64, TW = 16, TH = 16, Cols = 12, Rows = 8;
+    FrameBuffer fb;
+    if (!fb.Init(W, H))
+    {
+        StopWaker();
+        return 1;
+    }
+    for (int i = 0; i < 256; ++i)
+        fb.SetPaletteColor(i, (uint32_t(pal[3 * i]) << 16) | (uint32_t(pal[3 * i + 1]) << 8) | pal[3 * i + 2]);
+
+    uint32_t lcg = 1234;
+    #define NEXT() (lcg = (lcg * 1103515245u + 12345u) & 0x7FFFFFFFu, lcg >> 8)
+    static uint8_t tiles[6][TW * TH];
+    const uint8_t* tilePtrs[6];
+    for (int t = 0; t < 6; ++t)
+    {
+        tilePtrs[t] = tiles[t];
+        for (int i = 0; i < TW * TH; ++i)
+            tiles[t][i] = uint8_t(1 + NEXT() % 15);
+        tiles[t][5] = 0;
+    }
+    uint8_t map[Cols * Rows];
+    for (int i = 0; i < Cols * Rows; ++i)
+        map[i] = uint8_t(NEXT() % 6);
+
+    static uint8_t sprites[3][16 * 16];
+    const int spriteW[3] = { 12, 9, 16 };
+    const int spriteH[3] = { 14, 9, 16 };
+    for (int s = 0; s < 3; ++s)
+        for (int i = 0; i < spriteW[s] * spriteH[s]; ++i)
+        {
+            const uint32_t r = NEXT() % 8;
+            sprites[s][i] = r < 2 ? 0 : (r < 6 ? uint8_t(16 + NEXT() % 16) : uint8_t(1 + NEXT() % 15));
+        }
+
+    static uint8_t font[96 * 8];
+    for (int i = 0; i < 96 * 8; ++i)
+        font[i] = uint8_t(NEXT() & 0xFF);
+
+    FILE* of = fopen(outPath, "wb");
+    if (!of)
+    {
+        fprintf(stderr, "spritetest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    for (int sc = 0; sc < 40; ++sc)
+    {
+        fb.Clear(1);
+        const int sx = int(NEXT() % 300) - 60;
+        const int sy = int(NEXT() % 200) - 40;
+        DrawTileMap(fb, tilePtrs, TW, TH, map, Cols, Rows, sx, sy);
+        for (int k = 0; k < 5; ++k)
+        {
+            const int id = int(NEXT() % 3);
+            const int px = int(NEXT() % 140) - 30;
+            const int py = int(NEXT() % 100) - 25;
+            const int player = int(NEXT() % 9);
+            uint8_t lut[256];
+            BuildPlayerLut(player, lut);
+            BlitSprite(fb, sprites[id], spriteW[id], spriteH[id], px, py, lut);
+        }
+        const int len = 3 + int(NEXT() % 7);
+        const int tx = int(NEXT() % 120) - 20;
+        const int ty = int(NEXT() % 80) - 10;
+        const uint8_t colour = uint8_t(200 + NEXT() % 56);
+        uint8_t text[16];
+        for (int c = 0; c < len; ++c)
+            text[c] = uint8_t(32 + NEXT() % 96);
+        DrawText(fb, font, text, len, tx, ty, colour);
+        fwrite(fb.pixels, 1, size_t(W) * H, of);
+    }
+    #undef NEXT
+    const bool closed = fclose(of) == 0;
+    fb.Shutdown();
+    printf(closed ? "spritetest: OK\n" : "spritetest: FAILED\n");
+    StopWaker();
+    return closed ? 0 : 1;
+}
+
+// M3 real-content render: load a PackBuilder `d2kmap` pack (real Dune 2000 terrain) and draw two
+// 640x480 views (scroll 0,0 and centred) through DrawTileMap; writes the raw frames for cmp.
+int RunD2kRenderMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    }
+    if (!packPath || !outPath)
+    {
+        fprintf(stderr, "usage: --d2krender --pack FILE --out BIN\n");
+        return 2;
+    }
+
+    StartWaker();
+    char err[128];
+    PackFile pack;
+    if (!pack.Load(packPath, err, sizeof(err), 512))
+    {
+        fprintf(stderr, "d2krender: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    FrameBuffer fb;
+    TerrainMap tm;
+    if (!fb.Init(640, 480) || !LoadPaletteFromPack(pack, fb, err, sizeof(err)) || !tm.Load(pack, err, sizeof(err)))
+    {
+        fprintf(stderr, "d2krender: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    FILE* of = fopen(outPath, "wb");
+    if (!of)
+    {
+        fprintf(stderr, "d2krender: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    const int worldW = tm.cols * tm.tileW;
+    const int worldH = tm.rows * tm.tileH;
+    const int scrolls[2][2] = { { 0, 0 },
+                                { worldW > 640 ? (worldW - 640) / 2 : 0, worldH > 480 ? (worldH - 480) / 2 : 0 } };
+    for (int v = 0; v < 2; ++v)
+    {
+        fb.Clear(0);
+        DrawTileMap(fb, tm.tilePtrs, tm.tileW, tm.tileH, tm.cells, tm.cols, tm.rows, scrolls[v][0], scrolls[v][1]);
+        fwrite(fb.pixels, 1, size_t(640) * 480, of);
+    }
+    const bool closed = fclose(of) == 0;
+    fb.Shutdown();
+    printf(closed ? "d2krender: OK (%d x %d cells, %d tiles)\n" : "d2krender: FAILED\n", tm.cols, tm.rows, tm.tileCount);
+    StopWaker();
+    return closed ? 0 : 1;
+}
+
+// M3 real sprites: load a PackBuilder `d2ksprites` pack (real Dune 2000 unit + building frames)
+// and draw its layout on a background of index 2; writes the raw 640x480 frame for cmp.
+int RunD2kSpritesMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    }
+    if (!packPath || !outPath)
+    {
+        fprintf(stderr, "usage: --d2ksprites --pack FILE --out BIN\n");
+        return 2;
+    }
+
+    StartWaker();
+    char err[128];
+    PackFile pack;
+    FrameBuffer fb;
+    SpriteSet set;
+    if (!pack.Load(packPath, err, sizeof(err), 512) || !fb.Init(640, 480) ||
+        !LoadPaletteFromPack(pack, fb, err, sizeof(err)) || !set.Load(pack, err, sizeof(err)))
+    {
+        fprintf(stderr, "d2ksprites: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    fb.Clear(2);
+    for (int i = 0; i < set.placeCount; ++i)
+    {
+        const SpriteFrame& f = set.frames[set.placeSprite[i]];
+        BlitSprite(fb, f.pixels, f.w, f.h, set.placeX[i], set.placeY[i], NULL);
+    }
+
+    FILE* of = fopen(outPath, "wb");
+    if (!of)
+    {
+        fprintf(stderr, "d2ksprites: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    fwrite(fb.pixels, 1, size_t(640) * 480, of);
+    const bool closed = fclose(of) == 0;
+    fb.Shutdown();
+    printf(closed ? "d2ksprites: OK (%d frames, %d placements)\n" : "d2ksprites: FAILED\n", set.frameCount, set.placeCount);
+    StopWaker();
+    return closed ? 0 : 1;
+}
+
+// M5 real-content scene: reduced palette + per-player banks. Loads a PackBuilder `d2kmap banks`
+// pack (terrain map + remapped tiles + SPR8 sprites + SLA2 layout), draws the terrain at scroll
+// (100,50), then each placement with its player's colour bank LUT (remap 240..15 slots at 128).
+int RunD2kSceneMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    }
+    if (!packPath || !outPath)
+    {
+        fprintf(stderr, "usage: --d2kscene --pack FILE --out BIN\n");
+        return 2;
+    }
+
+    StartWaker();
+    char err[128];
+    PackFile pack;
+    FrameBuffer fb;
+    TerrainMap tm;
+    SpriteSet set;
+    if (!pack.Load(packPath, err, sizeof(err), 512) || !fb.Init(640, 480) ||
+        !LoadPaletteFromPack(pack, fb, err, sizeof(err)) || !tm.Load(pack, err, sizeof(err)) ||
+        !set.Load(pack, err, sizeof(err)))
+    {
+        fprintf(stderr, "d2kscene: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    DrawTileMap(fb, tm.tilePtrs, tm.tileW, tm.tileH, tm.cells, tm.cols, tm.rows, 100, 50);
+    for (int i = 0; i < set.placeCount; ++i)
+    {
+        const SpriteFrame& f = set.frames[set.placeSprite[i]];
+        uint8_t lut[256];
+        BuildPlayerLutRange(set.placePlayer[i] == 255 ? -1 : set.placePlayer[i], 240, 16, 128, lut);
+        BlitSprite(fb, f.pixels, f.w, f.h, set.placeX[i], set.placeY[i], lut);
+    }
+
+    FILE* of = fopen(outPath, "wb");
+    if (!of)
+    {
+        fprintf(stderr, "d2kscene: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    fwrite(fb.pixels, 1, size_t(640) * 480, of);
+    const bool closed = fclose(of) == 0;
+    fb.Shutdown();
+    printf(closed ? "d2kscene: OK (%d placements)\n" : "d2kscene: FAILED\n", set.placeCount);
+    StopWaker();
+    return closed ? 0 : 1;
+}
+
+// M4 blocked-path parity: write the PopPath wait/repath/unblock trace for diffing with C#.
+int RunBlockedMoveTestMode(int argc, char** argv)
+{
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    if (!outPath)
+    {
+        fprintf(stderr, "usage: --blockmovetest --out FILE\n");
+        return 2;
+    }
+
+    StartWaker();
+    FILE* f = fopen(outPath, "w");
+    if (!f)
+    {
+        fprintf(stderr, "blockmovetest: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(f, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteBlockedFixture(f);
+    const bool closed = fclose(f) == 0;
+    printf(ok && closed ? "blockmovetest: OK\n" : "blockmovetest: FAILED\n");
+    StopWaker();
+    return ok && closed ? 0 : 1;
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    // Board bring-up bisect: --smoke <stage-limit>, --dos-test.
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--smoke") == 0)
+            return RunSmokeMode(i + 1 < argc ? atoi(argv[i + 1]) : 99);
+        if (strcmp(argv[i], "--dos-test") == 0)
+            return RunDosTestMode();
+        if (strcmp(argv[i], "--sim") == 0)
+            return RunSimMode(argc, argv);
+        if (strcmp(argv[i], "--packtest") == 0)
+            return RunPackTestMode(argc, argv);
+        if (strcmp(argv[i], "--blockmovetest") == 0)
+            return RunBlockedMoveTestMode(argc, argv);
+        if (strcmp(argv[i], "--d2kscene") == 0)
+            return RunD2kSceneMode(argc, argv);
+        if (strcmp(argv[i], "--d2ksprites") == 0)
+            return RunD2kSpritesMode(argc, argv);
+        if (strcmp(argv[i], "--d2krender") == 0)
+            return RunD2kRenderMode(argc, argv);
+        if (strcmp(argv[i], "--spritetest") == 0)
+            return RunSpriteTestMode(argc, argv);
+        if (strcmp(argv[i], "--acttest") == 0)
+            return RunActTestMode(argc, argv);
+        if (strcmp(argv[i], "--occtest") == 0)
+            return RunOccTestMode(argc, argv);
+        if (strcmp(argv[i], "--blocktest") == 0)
+            return RunBlockTestMode(argc, argv);
+        if (strcmp(argv[i], "--movetest") == 0)
+            return RunMoveTestMode(argc, argv);
+        if (strcmp(argv[i], "--densetest") == 0)
+            return RunDenseTestMode(argc, argv);
+        if (strcmp(argv[i], "--pathtest") == 0)
+            return RunPathTestMode(argc, argv);
+        if (strcmp(argv[i], "--mathtest") == 0)
+            return RunMathTestMode(argc, argv);
+        if (strcmp(argv[i], "--rendertest") == 0)
+            return RunRenderTestMode(argc, argv);
+    }
+
+    const long tickLimit = ParseTicksArg(argc, argv);
+
+    Platform* platform = CreatePlatform();
+    if (platform == NULL)
+        return 1;
+    g_platformForLog = platform;
+
+    // Log first, stamp first (manual §Testing: build stamp in log line 1).
+    // On WarpOS the path is a bare name -> beside the program (PROGDIR:).
+    LogInit("openra.log", LogClock);
+    LogLine("build %s", OPENRA_BUILD_STAMP);
+    LogLine("backend %s", platform->BackendName());
+
+    // M0 test picture: 640x480 (the M5 default plan resolution, already the
+    // one to sanity-check RTG modes against). Resizes are not an M0 concern.
+    const int kWidth = 640;
+    const int kHeight = 480;
+
+    FrameBuffer fb;
+    if (!fb.Init(kWidth, kHeight))
+    {
+        LogLine("fatal: frame buffer %dx%d failed", kWidth, kHeight);
+        LogFlushAtExit();
+        delete platform;
+        return 1;
+    }
+
+    StartWosFrameProbe();
+    MarkWosFrameProbe("InitScreen enter");
+    if (!platform->InitScreen(kWidth, kHeight, "OpenRA native"))
+    {
+        MarkWosFrameProbe("InitScreen failed");
+        StopWosFrameProbe();
+        LogLine("fatal: could not open screen; use --sim for headless parity");
+        LogFlushAtExit();
+        fb.Shutdown();
+        delete platform;
+        return 1;
+    }
+    MarkWosFrameProbe("InitScreen return");
+    LogLine("loop: render %u Hz, sim %u ticks/s (40 ms), limit %s",
+            (unsigned)kFrameRateHz, (unsigned)(1000000u / kSimTickPeriodUs),
+            tickLimit > 0 ? "set" : "none (quit to exit)");
+
+    // Plan §3: one loop, sim ticks due since last frame (max 2 catch-up),
+    // then one render. Sim time is ticks, never wall-clock: a slow display
+    // must not change game speed.
+    uint64_t nextFrameUs = platform->NowUs();
+    uint64_t nextSimUs = nextFrameUs;
+    const uint64_t startUs = nextFrameUs;
+    uint32_t frame = 0;
+    uint32_t simTicks = 0;
+    uint32_t lateFrames = 0;
+    uint32_t lateSimTicks = 0;
+    uint64_t inputUs = 0, workUs = 0, presentUs = 0, waitTotalUs = 0, slowestUs = 0;
+    uint32_t lastLate = 0, lastSimLate = 0;
+
+    InputState in;
+    in.Reset();
+    for (;;)
+    {
+        SetWosProbeFrame(frame);
+        if (tickLimit > 0 && frame >= (uint32_t)tickLimit)
+        {
+            LogLine("auto: tick limit %ld reached", tickLimit);
+            break;
+        }
+        MarkWosFrameProbe("frame clock enter");
+        const uint64_t frameStart = platform->NowUs();
+        platform->PollEvents(in);
+        if (in.quit)
+        {
+            LogLine("quit requested by input");
+            break;
+        }
+
+        // --- sim: run ticks due since the last frame, never more than 2 ---
+        const uint64_t now = platform->NowUs();
+        inputUs += now - frameStart;
+        int run = 0;
+        while (now >= nextSimUs && run < 2)
+        {
+            SimTick();  // M1: placeholder; the World lands in M4
+            ++simTicks;
+            ++run;
+            nextSimUs += kSimTickPeriodUs;
+        }
+        if (now >= nextSimUs + kSimTickPeriodUs)
+        {
+            // More than a whole tick behind (a long stall): resync and count
+            // the drop, never spiral into catch-up (plan §3).
+            ++lateSimTicks;
+            nextSimUs = now;
+        }
+
+        // --- render one frame ---
+        MarkWosFrameProbe("DrawTestPattern enter");
+        fb.DrawTestPattern(frame);
+        const uint64_t copyStart = platform->NowUs();
+        platform->Present(fb);
+        const uint64_t copyEnd = platform->NowUs();
+        workUs += copyStart - now;
+        presentUs += copyEnd - copyStart;
+        if (copyEnd - frameStart > slowestUs)
+            slowestUs = copyEnd - frameStart;
+        frame++;
+
+        MarkWosFrameProbe("LogFlushIfDue enter");
+        LogFlushIfDue(copyEnd);
+        MarkWosFrameProbe("LogFlushIfDue return");
+
+        // Frame pacing (manual §Timing): spin for short waits, resync when a
+        // full frame late.
+        const uint64_t waitStart = platform->NowUs();
+        const int64_t waitUs = (int64_t)nextFrameUs - (int64_t)waitStart;
+        if (waitUs > 0)
+        {
+            MarkWosFrameProbe("SleepUs enter");
+            platform->SleepUs((uint32_t)waitUs);
+            MarkWosFrameProbe("SleepUs return");
+        }
+        else if (waitUs < -(int64_t)kFramePeriodUs)
+        {
+            ++lateFrames;
+            nextFrameUs = waitStart;
+        }
+        nextFrameUs += kFramePeriodUs;
+        waitTotalUs += platform->NowUs() - waitStart;
+        if (frame % 250 == 0)
+        {
+            LogLine("stats: frame %u avg us input=%lu work=%lu present=%lu wait=%lu "
+                    "slowest active=%lu late frames=%u late sim=%u",
+                    frame, (unsigned long)(inputUs / 250), (unsigned long)(workUs / 250),
+                    (unsigned long)(presentUs / 250), (unsigned long)(waitTotalUs / 250),
+                    (unsigned long)slowestUs, lateFrames - lastLate, lateSimTicks - lastSimLate);
+            inputUs = workUs = presentUs = waitTotalUs = slowestUs = 0;
+            lastLate = lateFrames;
+            lastSimLate = lateSimTicks;
+        }
+    }
+
+    LogLine("done: %u frames (%u late), %u sim ticks (%u late), %.2f s wall",
+            frame, lateFrames, simTicks, lateSimTicks,
+            (double)(platform->NowUs() - startUs) / 1e6);
+    MarkWosFrameProbe("Shutdown enter");
+    platform->Shutdown();
+    MarkWosFrameProbe("Shutdown return");
+    fb.Shutdown();
+    LogFlushAtExit();
+    StopWosFrameProbe();
+    delete platform;
+    return 0;
+}

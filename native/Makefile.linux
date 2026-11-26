@@ -1,0 +1,63 @@
+# OpenRA native engine -- Linux host build (SDL2).
+#
+# Companion: Makefile.wos (WarpOS cross build). The two share the portable
+# sources; only this build defines OPENRA_SDL_BUILD (manual §Structuring).
+# Plan: ../PORTING-WARPOS.md · Manual: ../docs/porting-sdl-to-warpos.md
+
+CXX      ?= g++
+BUILD    := build/linux
+GIT      ?= git
+
+# Two-macro split: portable program + SDL library backend (this build only).
+DEFS     := -DOPENRA_PORTABLE_BUILD=1 -DOPENRA_SDL_BUILD=1
+
+# The C++ subset (plan §4) applies on the host too: no exceptions, no RTTI.
+SDL_CFLAGS := $(shell pkg-config --cflags sdl2 2>/dev/null)
+SDL_LIBS   := $(shell pkg-config --libs sdl2 2>/dev/null || echo -lSDL2)
+CXXFLAGS ?= -std=c++11 -O2 -g -Wall -Wextra -Wno-unused-parameter -MMD -MP $(SDL_CFLAGS) $(DEFS)
+LDLIBS   := $(SDL_LIBS)
+
+# Portable sources (compiled by BOTH makefiles -- keep both lists in sync).
+SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp engine/pack.cpp engine/render.cpp engine/wmath.cpp engine/mathfixture.cpp engine/prioqueue.cpp engine/nothrow.cpp engine/pathsearch.cpp engine/pathfixture.cpp engine/densegraph.cpp engine/densefixture.cpp engine/movestep.cpp engine/movefixture.cpp engine/blocking.cpp engine/blockfixture.cpp engine/actormap.cpp engine/occfixture.cpp engine/moveact.cpp engine/actfixture.cpp engine/blockedfixture.cpp platform/platform_frame.cpp
+# SDL-only sources (excluded BY NAME in Makefile.wos -- keep both lists in sync).
+SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
+SRC_WOS      :=
+SRC_MAIN     := main.cpp
+
+OBJS := $(patsubst %.cpp,$(BUILD)/%.o,$(SRC_PORTABLE) $(SRC_SDL) $(SRC_WOS) $(SRC_MAIN))
+TARGET := $(BUILD)/openra_native
+
+# Build stamp: regenerated only when the string changes, so objects that
+# include it do not rebuild on every make (manual §Testing: stamp in log line 1).
+STAMP := $(shell $(GIT) -C .. describe --always --dirty 2>/dev/null || echo unknown)
+STAMP_FILE := $(BUILD)/gen/build_stamp.h
+
+.PHONY: all run clean stamp
+
+all: $(TARGET) stamp
+
+stamp:
+	@printf 'build stamp: %s\n' '$(STAMP)'
+
+$(STAMP_FILE): FORCE
+	@mkdir -p $(dir $@)
+	@printf '#define OPENRA_BUILD_STAMP "%s"\n' '$(STAMP)' > $@.tmp
+	@if ! cmp -s $@.tmp $@; then mv $@.tmp $@; else rm -f $@.tmp; fi
+
+FORCE:
+
+$(TARGET): $(OBJS)
+	$(CXX) $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS)
+
+$(BUILD)/%.o: %.cpp $(STAMP_FILE)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -I$(BUILD)/gen -c $< -o $@
+
+run: $(TARGET)
+	cd $(BUILD) && ./openra_native $(RUN_ARGS)
+
+clean:
+	rm -rf $(BUILD)
+
+# Header dependency tracking (Session 16/22 trap: stale objects after header edits)
+-include $(OBJS:.o=.d)

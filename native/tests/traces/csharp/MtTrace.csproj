@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- Determinism fixture runner: C# side of the shared RNG trace.
+		     NOT part of the game; additive harness per AGENTS.md. -->
+		<AssemblyName>OpenRA.MtTrace</AssemblyName>
+		<RootNamespace>OpenRA.MtTrace</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\..\OpenRA.Game\OpenRA.Game.csproj" />
+	</ItemGroup>
+
+</Project>

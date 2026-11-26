@@ -1,0 +1,110 @@
+# Amiga WarpOS port — handoff summary and next steps
+
+_Updated 2026-11-26. Start here; the details live in the documents listed at the end._
+
+## What this is
+
+A native C++ port of the OpenRA engine (`native/`) that runs Dune 2000 gameplay on real WarpOS
+PowerPC hardware, plus a host-side content pipeline (`PackBuilder/`) that turns the original
+Dune 2000 files into packs. It is developed against the pinned C# engine in this repository.
+
+## Where things stand
+
+Nothing has ever been run on real hardware. Every result below is verified on Linux and in an
+emulated WarpOS machine (Amiberry with a CyberStorm PPC) only; every board run is **NOT RUN**.
+
+| Milestone | State | Verified |
+|---|---|---|
+| M0 scaffold and toolchains (Linux, WarpOS) | done | Linux, emulated WarpOS |
+| M1 random numbers and trace format | done, byte-identical to C# | both |
+| M2 screen, mode selection, input | complete in the emulator | emulated WarpOS only |
+| M3 content and static rendering | pack loader, indexed renderer, real terrain, real unit and building sprite frames, reduced palette with 8 player colour banks | both |
+| M4 simulation pieces | integer math, priority queue, A*, dense path graph, actor blocking, actor map and occupancy, the `Move` activity with its blocked-path branches | both |
+| M5 playable Dune 2000 slice | only the palette and rendering parts | both |
+| M6 68060 feasibility | not started | — |
+
+Two limits on what "verified" means:
+
+- The M4 movement fixtures compare against a **transcription** of the private C# `Move`
+  classes, written once and mirrored on both sides. The maths they call is real C#, but a
+  misreading would not show up as a mismatch. Three were found by re-reading the source.
+- The renderer fixtures compare against my own naive reference renderer, not OpenRA's.
+
+## Build and test
+
+```sh
+export DOTNET_ROOT=$HOME/.dotnet10 PATH=$HOME/.dotnet10:$PATH   # system SDK 8.0 cannot build net10.0
+make -C native -f Makefile.linux
+make -C native -f Makefile.wos        # needs ppc-amigaos-gcc 8.4 (adtools) + MOS2WOS
+native/tests/run_host_tests.sh --csharp
+```
+
+The gate script is the single source of truth: all 19 gates passed on 2026-11-26.
+
+Gates 15–17 use real game content and report NOT RUN when it is absent. To enable them
+(content stays outside the repository, see the notes):
+
+```sh
+dotnet run --project PackBuilder/extract -- <CD>/SETUP/SETUP.Z ~/d2k-content/base
+dotnet bin/OpenRA.PackBuilder.dll d2kmap  mods/d2k/maps/atreides-01a ~/d2k-content/base ~/d2k-out/a01a.pack  ~/d2k-out/a01a.render
+dotnet bin/OpenRA.PackBuilder.dll d2ksprites ~/d2k-content/base ~/d2k-out/spr.pack ~/d2k-out/spr.render
+dotnet PackBuilder/bin/OpenRA.D2kPalette.dll ~/d2k-content/base ~/d2k-out/scene.palette
+dotnet bin/OpenRA.PackBuilder.dll d2kmap  mods/d2k/maps/atreides-01a ~/d2k-content/base ~/d2k-out/scene.pack ~/d2k-out/scene.render banks
+```
+
+Run these from the repository root (`d2kmap` reads `mods/d2k/tilesets/`). The gate script finds
+the packs in `$D2K_OUT` (default `~/d2k-out`).
+
+## Important notes
+
+- **The upstream C# engine and mods are not modified.** All port code is additive:
+  `native/`, `PackBuilder/`, `docs/`, `PORTING-*.md`. Keep it that way.
+- **`AGENTS.md` is the one upstream file that changed.** Upstream's version is a policy that
+  does not permit autonomous agent participation in the OpenRA project; this tree replaces it
+  with working rules for a private port. The original text is in the history (commit
+  `9636b63eae`). This is a private fork: keep that policy in mind before pushing it anywhere
+  public or proposing changes upstream.
+- **Never commit game content.** The Dune 2000 files are copyrighted and live outside the
+  repository (`~/d2k-extract`, `~/d2k-content/base`, `~/d2k-out`).
+- **The emulator proves correctness, not speed.** No timing or performance claim may be made
+  before a run on the real board.
+- **Player colours on an 8-bit screen:** the real art uses 250 of 256 palette entries, so the
+  base palette is reduced on the host to 128 slots and eight 16-slot player banks are added.
+  Sprites keep their ramp indices 240–255 and the engine redirects them per actor at blit time.
+- **Converter code must stay in small methods.** Calling OpenRA colour maths from a large
+  `PackBuilder` method aborted the .NET runtime in a way that was never diagnosed; the palette
+  tool therefore lives in its own small project (`PackBuilder/palette`).
+- **Testing traps** cost hours more than once. The full list is in
+  `docs/porting-test-environment.md` (§8b WarpOS, §8c host). The ones that bite hardest:
+  - Deploy each WarpOS build under a **new file name** and confirm the output changed.
+    Overwriting a binary can leave the guest running the old copy.
+  - A file just copied into `Dev:` is invisible to the guest for a few seconds
+    ("Unknown command").
+  - An old binary ignores unknown flags and starts a normal run, which looks like a hang.
+    Rebuild **both** makefiles before deploying.
+  - WarpOS `printf` mishandles `%llu` and `%zu`.
+  - A hung guest process blocks later runs: `status`, then `Break <process number> C`.
+
+## Next steps, in order
+
+1. **Get board access** (network path or hardware details). Then run the existing headless
+   fixtures on the board and the M3 exit test (scrolling the map at 50 Hz with a frame-time
+   breakdown in the log).
+2. **Finish M3:** tile cache under a memory budget sized from real tiles; whole buildings (a
+   Dune 2000 building is assembled from several frames; only single frames are converted
+   today); sounds.
+3. **Finish M4:** assemble the verified pieces into one ticking world with real actors and an
+   order stream, wire the `Mobile` trait, and replace the transcribed `Move` scheduling with a
+   harness that runs the real classes.
+4. **M5:** convert rules (traits), then the playable slice: selection, orders, one weapon,
+   harvester loop, HUD, audio.
+5. **M6:** the 68060 build and timing gate.
+
+## Where to read more
+
+- `PORTING-WARPOS.md` — the plan: milestones, scope decisions, open questions.
+- `PORTING-TESTS.md` — every parity gate with its per-runner status.
+- `docs/porting-sdl-to-warpos.md` — the porting manual (binding for anything that runs on the Amiga).
+- `docs/porting-test-environment.md` — how to build, test and drive the emulator.
+- `docs/porting-agent-log.md` — session-by-session log, including every change made outside
+  the repository and how to revert it.
