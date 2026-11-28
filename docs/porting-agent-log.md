@@ -555,3 +555,20 @@ The manual and the port's docs (plan §8, `native/tools/VENDORED.md`,
   policy does not permit autonomous participation. Waiting for the user's fork URL.
 - Outside repo: `Dev:OpenRA` gained `on_live1`, `on_live2`, `scenelive_wos.txt`, `openra.log`
   (disposable).
+
+## Session 26 — 2026-11-28 (published to the fork)
+- User confirmed the fork is their own account (`Mirq`). Checked first, read-only: the fork
+  exists with only `bleed` at 4cc9a9f629 (no `amiga` to collide with); the GitHub CLI is logged
+  in as `mirq`; no secret patterns and no game-derived files in the two commits to be published
+  (the `.aud` / `.r16` files my grep listed are assets upstream OpenRA ships itself).
+- Repository config change (outside the tracked tree, revert with `git remote remove fork`):
+  added remote `fork` = `https://github.com/mirq/OpenRA.git`. `origin` (upstream OpenRA) is
+  untouched and was not pushed to.
+- Pushed `amiga` (1b18641a84) to the fork with `git -c credential.helper='!gh auth git-credential'`
+  (one-off credential helper; nothing persisted). Verified with `git ls-remote`: fork has
+  `amiga` = 1b18641a84 and `bleed` = 4cc9a9f629. Local `amiga` tracks `fork/amiga`. No pull
+  request was opened.
+- `next_steps.md`: new section "Where the code lives" (fork / upstream rule); the AGENTS.md note
+  no longer calls this a private fork, since the branch is now public on the user's fork. The
+  commit author address (the user's configured git identity) is public with it.
+- This entry and the `next_steps.md` change are the commit that follows; nothing else changed.

@@ -30,6 +30,12 @@ Two limits on what "verified" means:
   misreading would not show up as a mismatch. Three were found by re-reading the source.
 - The renderer fixtures compare against my own naive reference renderer, not OpenRA's.
 
+## Where the code lives
+
+The port is published on the `amiga` branch of the fork `github.com/mirq/OpenRA` (git remote
+`fork`; local branch `amiga` tracks it). `origin` is upstream `OpenRA/OpenRA`: never push there
+and open no pull request from this branch — upstream's policy does not allow it.
+
 ## Build and test
 
 ```sh
@@ -71,9 +77,8 @@ drawing, presenting and waiting, the slowest frame, and the number of late frame
   `native/`, `PackBuilder/`, `docs/`, `PORTING-*.md`. Keep it that way.
 - **`AGENTS.md` is the one upstream file that changed.** Upstream's version is a policy that
   does not permit autonomous agent participation in the OpenRA project; this tree replaces it
-  with working rules for a private port. The original text is in the history (commit
-  `9636b63eae`). This is a private fork: keep that policy in mind before pushing it anywhere
-  public or proposing changes upstream.
+  with working rules for this port. The original text is in the history (commit
+  `9636b63eae`). Keep that policy in mind for anything that reaches upstream.
 - **Never commit game content.** The Dune 2000 files are copyrighted and live outside the
   repository (`~/d2k-extract`, `~/d2k-content/base`, `~/d2k-out`).
 - **The emulator proves correctness, not speed.** No timing or performance claim may be made
