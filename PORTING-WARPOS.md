@@ -246,6 +246,18 @@ Emulator only: no flip cost, refresh, or tear-free claim; board run pending.)*
       Not yet: tile cache (decode-on-demand
       under a memory budget — needs real tile sizes), real D2k assets, dirty-rect/copper-free
       scroll performance on the board.)*
+      *(2026-11-28: viewport scrolling with real content runs in the window loop — the exit-test
+      harness. `LiveScene` (`native/engine/livescene.*`) loads the scene pack and draws any frame
+      deterministically (the scroll offset is a pure function of the frame number; a full sweep of
+      atreides-01a takes 2304 frames); `--pack FILE` on the windowed run replaces the test
+      pattern. `--scenelive` renders four frames headlessly and its frame 50 is the static
+      `--d2kscene` view (host gate 19); all four frames identical on Linux and emulated WarpOS
+      (sha256 f94e4832…). Scene placements are WORLD coordinates now (converter and engine). The
+      run log is written beside the program on WarpOS (`PROGDIR:openra.log`; it used to be
+      relative to the shell's current directory and a windowed run's statistics were lost).
+      Emulated WarpOS, window loop, one full sweep: 2500 frames in 50.16 s, 7 late; per frame
+      about 5 ms input, 1.8 ms drawing, 10 ms presenting — EMULATION ONLY (OS calls dominate
+      there); the exit test itself is NOT RUN until the board measurement.)*
 Exit test: identical map renders identically (pixel-compare script) on Linux SDL and WarpOS;
 scrolling the full map at 50 Hz on the board with frame breakdown in the log.
 
@@ -430,9 +442,10 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
--- Last updated: 2026-11-26 (M4 slice 10: blocked-path Move branches parity-verified on
-  Linux + emulated WarpOS; M5 palette + player banks landed on real content; real Dune 2000
-  terrain / sprites render identically. Board sign-offs pending — every board run NOT RUN)
+-- Last updated: 2026-11-28 (M3: the real scene scrolls live in the window loop — exit-test
+  harness ready, frame 50 tied to the parity-checked static view; log location fixed.
+  2026-11-26: M4 slice 10 blocked-path Move branches parity-verified; M5 palette + player banks
+  landed on real content. Board sign-offs pending — every board run NOT RUN)
 - Milestones in progress: **M3** (pack loader, indexed renderer, real terrain /
   sprite-frame / scene packs parity-verified on Linux + emulated WarpOS; remaining: tile cache,
   whole multi-frame buildings, sounds, and the exit test on the board) and **M4** (math, A*,

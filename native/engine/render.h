@@ -83,6 +83,8 @@ struct SpriteSet
     int* placeX;
     int* placeY;
     int* placePlayer;      // SLA2 layouts: bank per placement (255 = no remap); SLAY: all 255
+    // placeX / placeY are the sprite's top-left in WORLD coordinates for SLA2 packs
+    // (PackBuilder `d2kmap ... banks`); the caller applies the scroll offset.
 
     SpriteSet() : frameCount(0), frames(NULL), placeCount(0), placeSprite(NULL), placeX(NULL), placeY(NULL), placePlayer(NULL) {}
     ~SpriteSet();

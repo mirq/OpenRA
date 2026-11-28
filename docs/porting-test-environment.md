@@ -198,6 +198,23 @@ stability pass or as real-board timing.
   build under a fresh name (e.g. `on_<n>`) and run it by full path, or restart the emulator.
   Always confirm new output differs (line count / sha256) before trusting a "pass".
 - Do not print a large `diff` into the transcript; use `cmp -s`, `diff | head`, or sha256.
+- **Where the run log goes (fixed 2026-11-28):** the logger used the bare name `openra.log`,
+  which AmigaDOS resolves against the launching shell's current directory. Scripts that began
+  with `cd Dev:OpenRA` hid this; a windowed run started with a full path wrote its statistics
+  into the bridge shell's directory, invisible on the host. The platform now names the log
+  (`Platform::LogFilePath()`): `PROGDIR:openra.log` on WarpOS, beside the program.
+- **`Run NIL: <program>` through `amiga_dos_command` did not start the program** (no process in
+  `status`, no log). For a windowed run with a screenshot in the middle, call
+  `amiga_run_script` with a short `timeout` (for example 6): it returns "STILL RUNNING" while
+  the program keeps running in the guest; `amiga_screenshot` then captures the 640x480 RTG
+  screen. The first capture can still show the Workbench while the program loads. The run
+  must end by itself (`--ticks N`) or with an Escape key event (`amiga_input_key`, rawkey 45).
+- **Judge screenshots numerically, not by eye.** The downscaled preview suggested sprites were
+  glued to the screen while the map scrolled; matching the capture against the world image
+  showed frame 546 with every sprite exactly at its world position.
+- **Emulator frame times are not board frame times.** In emulated WarpOS a windowed frame costs
+  about 5 ms of input polling and 10 ms of presenting regardless of what is drawn (emulated OS
+  calls); use those numbers only to see whether a change alters the structure of a frame.
 
 ## 8c. Host-side traps found while writing fixtures (2026-11-23..26)
 

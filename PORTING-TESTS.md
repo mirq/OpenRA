@@ -95,7 +95,17 @@ priorities, 19,534 lines): 37,312 total.
 destination occupied with `nearEnough` 0; `UnblockDestination` with and without the wait; and a
 wait followed by a successful `repath All` once a blocker leaves.
 All seven: `csharp PASS (generated) · linux PASS · wos PASS (emulated; blockedmove sha256
-830059c7…) · board NOT RUN`. "Transcribed" means both sides share one reading of private C#
+830059c7…) · board NOT RUN`.
+
+**M3 live scene scroll (2026-11-28), host gate 19:** `--scenelive` renders four frames of the
+scrolling real scene through the window loop's drawing code (frames 0, 50, 1152, 2303). Frame 50
+is byte-identical to the static C# scene frame (the same frame gate 17 compares); all four frames
+are identical between Linux and emulated WarpOS (sha256 f94e4832…). The window loop itself ran
+one full sweep in emulated WarpOS (2500 frames, 50.16 s, 7 late — no performance statement).
+`linux PASS · wos PASS (emulated) · board NOT RUN`.
+The M3 **exit test** (scrolling the map at 50 Hz on the board with the frame breakdown in the
+log) is prepared but not run: `openra_native --pack scene.pack --ticks 2500` writes
+`openra.log` beside the program. "Transcribed" means both sides share one reading of private C#
 classes — parity cannot catch a misreading, only a re-read can (three were found that way).
 - Scenario: one D2k vehicle, one obstacle, two equally short routes around it (ordering
   probe). C# loads the source scenario; C++ loads the converted pack; same seed, same

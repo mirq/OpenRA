@@ -31,6 +31,7 @@
 #include "engine/occfixture.h"
 #include "engine/actfixture.h"
 #include "engine/blockedfixture.h"
+#include "engine/livescene.h"
 #include "engine/pack.h"
 #include "engine/render.h"
 #include "engine/sim.h"
@@ -55,6 +56,16 @@ Platform* CreatePlatform()
 #else
     return CreatePlatformWos();
 #endif
+}
+
+// Scene pack for the window loop: --pack FILE (a PackBuilder `d2kmap ... banks` pack). The
+// loop then scrolls the real scene instead of drawing the test pattern.
+const char* ParsePackArg(int argc, char** argv)
+{
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
+            return argv[i + 1];
+    return NULL;
 }
 
 long ParseTicksArg(int argc, char** argv)
@@ -95,7 +106,7 @@ int RunSmokeMode(int limit)
         return 0;
     g_platformForLog = platform;
 
-    LogInit("openra.log", LogClock);
+    LogInit(platform->LogFilePath(), LogClock);
     LogLine("build %s", OPENRA_BUILD_STAMP);
     printf("smoke2: log opened + first line buffered\n");
     fflush(stdout);
@@ -202,7 +213,7 @@ int RunSimMode(int argc, char** argv)
     if (platform == NULL)
         return 1;
     g_platformForLog = platform;
-    LogInit("openra.log", LogClock);
+    LogInit(platform->LogFilePath(), LogClock);
     LogLine("build %s", OPENRA_BUILD_STAMP);
     LogLine("backend %s, sim mode: ticks %ld, seed %ld, trace '%s'",
             platform->BackendName(), ticks, seed, tracePath);
@@ -891,8 +902,8 @@ int RunD2kSpritesMode(int argc, char** argv)
 }
 
 // M5 real-content scene: reduced palette + per-player banks. Loads a PackBuilder `d2kmap banks`
-// pack (terrain map + remapped tiles + SPR8 sprites + SLA2 layout), draws the terrain at scroll
-// (100,50), then each placement with its player's colour bank LUT (remap 240..15 slots at 128).
+// pack (terrain map + remapped tiles + SPR8 sprites + SLA2 layout) through LiveScene and writes
+// the static view (frame 50 = scroll 100,50) for comparison with the C# expected frame.
 int RunD2kSceneMode(int argc, char** argv)
 {
     const char* packPath = NULL;
@@ -912,27 +923,16 @@ int RunD2kSceneMode(int argc, char** argv)
 
     StartWaker();
     char err[128];
-    PackFile pack;
     FrameBuffer fb;
-    TerrainMap tm;
-    SpriteSet set;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !fb.Init(640, 480) ||
-        !LoadPaletteFromPack(pack, fb, err, sizeof(err)) || !tm.Load(pack, err, sizeof(err)) ||
-        !set.Load(pack, err, sizeof(err)))
+    static LiveScene scene;
+    if (!fb.Init(LiveScene::kViewW, LiveScene::kViewH) || !scene.Load(packPath, fb, err, sizeof(err)))
     {
         fprintf(stderr, "d2kscene: %s\n", err);
         StopWaker();
         return 1;
     }
 
-    DrawTileMap(fb, tm.tilePtrs, tm.tileW, tm.tileH, tm.cells, tm.cols, tm.rows, 100, 50);
-    for (int i = 0; i < set.placeCount; ++i)
-    {
-        const SpriteFrame& f = set.frames[set.placeSprite[i]];
-        uint8_t lut[256];
-        BuildPlayerLutRange(set.placePlayer[i] == 255 ? -1 : set.placePlayer[i], 240, 16, 128, lut);
-        BlitSprite(fb, f.pixels, f.w, f.h, set.placeX[i], set.placeY[i], lut);
-    }
+    scene.DrawFrame(fb, LiveScene::kStaticViewFrame);
 
     FILE* of = fopen(outPath, "wb");
     if (!of)
@@ -941,13 +941,68 @@ int RunD2kSceneMode(int argc, char** argv)
         StopWaker();
         return 1;
     }
-    fwrite(fb.pixels, 1, size_t(640) * 480, of);
+    fwrite(fb.pixels, 1, size_t(LiveScene::kViewW) * LiveScene::kViewH, of);
     const bool closed = fclose(of) == 0;
     fb.Shutdown();
-    printf(closed ? "d2kscene: OK (%d placements)\n" : "d2kscene: FAILED\n", set.placeCount);
+    printf(closed ? "d2kscene: OK (%d placements)\n" : "d2kscene: FAILED\n", scene.PlacementCount());
     StopWaker();
     return closed ? 0 : 1;
 }
+
+// M3 live-scene check (headless): renders four frames of the scrolling scene through the same
+// code the window loop uses -- frame 0 (top-left corner), frame 50 (== `--d2kscene`), one from
+// the middle of the cycle and the last frame before the cycle repeats -- and writes them
+// consecutively (4 x 640x480 bytes).
+int RunSceneLiveMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* outPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+            outPath = argv[++i];
+    }
+    if (!packPath || !outPath)
+    {
+        fprintf(stderr, "usage: --scenelive --pack FILE --out BIN\n");
+        return 2;
+    }
+
+    StartWaker();
+    char err[128];
+    FrameBuffer fb;
+    static LiveScene scene;
+    if (!fb.Init(LiveScene::kViewW, LiveScene::kViewH) || !scene.Load(packPath, fb, err, sizeof(err)))
+    {
+        fprintf(stderr, "scenelive: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+
+    FILE* of = fopen(outPath, "wb");
+    if (!of)
+    {
+        fprintf(stderr, "scenelive: cannot write %s\n", outPath);
+        StopWaker();
+        return 1;
+    }
+    const uint32_t cycle = scene.CycleFrames();
+    const uint32_t frames[4] = { 0, LiveScene::kStaticViewFrame, cycle / 2, cycle - 1 };
+    for (int i = 0; i < 4; ++i)
+    {
+        scene.DrawFrame(fb, frames[i]);
+        fwrite(fb.pixels, 1, size_t(LiveScene::kViewW) * LiveScene::kViewH, of);
+    }
+    const bool closed = fclose(of) == 0;
+    fb.Shutdown();
+    printf(closed ? "scenelive: OK (cycle %lu frames, %d tiles, %d sprites)\n" : "scenelive: FAILED\n",
+           (unsigned long)cycle, scene.TileCount(), scene.SpriteCount());
+    StopWaker();
+    return closed ? 0 : 1;
+}
+
 
 // M4 blocked-path parity: write the PopPath wait/repath/unblock trace for diffing with C#.
 int RunBlockedMoveTestMode(int argc, char** argv)
@@ -995,6 +1050,8 @@ int main(int argc, char** argv)
             return RunPackTestMode(argc, argv);
         if (strcmp(argv[i], "--blockmovetest") == 0)
             return RunBlockedMoveTestMode(argc, argv);
+        if (strcmp(argv[i], "--scenelive") == 0)
+            return RunSceneLiveMode(argc, argv);
         if (strcmp(argv[i], "--d2kscene") == 0)
             return RunD2kSceneMode(argc, argv);
         if (strcmp(argv[i], "--d2ksprites") == 0)
@@ -1022,15 +1079,16 @@ int main(int argc, char** argv)
     }
 
     const long tickLimit = ParseTicksArg(argc, argv);
+    const char* scenePackPath = ParsePackArg(argc, argv);
 
     Platform* platform = CreatePlatform();
     if (platform == NULL)
         return 1;
     g_platformForLog = platform;
 
-    // Log first, stamp first (manual §Testing: build stamp in log line 1).
-    // On WarpOS the path is a bare name -> beside the program (PROGDIR:).
-    LogInit("openra.log", LogClock);
+    // Log first, stamp first (manual §Testing: build stamp in log line 1). The platform
+    // names the log file: beside the program on WarpOS (PROGDIR:), whatever the shell's cwd is.
+    LogInit(platform->LogFilePath(), LogClock);
     LogLine("build %s", OPENRA_BUILD_STAMP);
     LogLine("backend %s", platform->BackendName());
 
@@ -1046,6 +1104,24 @@ int main(int argc, char** argv)
         LogFlushAtExit();
         delete platform;
         return 1;
+    }
+
+    // M3 live scene (optional): real terrain + sprites scrolled by the window loop.
+    static LiveScene liveScene;
+    if (scenePackPath != NULL)
+    {
+        char err[128];
+        if (!liveScene.Load(scenePackPath, fb, err, sizeof(err)))
+        {
+            LogLine("fatal: scene pack %s: %s", scenePackPath, err);
+            LogFlushAtExit();
+            fb.Shutdown();
+            delete platform;
+            return 1;
+        }
+        LogLine("scene: %d x %d px world, %d tiles, %d sprites (%d placements), full sweep %lu frames",
+                liveScene.WorldW(), liveScene.WorldH(), liveScene.TileCount(), liveScene.SpriteCount(),
+                liveScene.PlacementCount(), (unsigned long)liveScene.CycleFrames());
     }
 
     StartWosFrameProbe();
@@ -1117,8 +1193,11 @@ int main(int argc, char** argv)
         }
 
         // --- render one frame ---
-        MarkWosFrameProbe("DrawTestPattern enter");
-        fb.DrawTestPattern(frame);
+        MarkWosFrameProbe("Draw enter");
+        if (liveScene.Loaded())
+            liveScene.DrawFrame(fb, frame);
+        else
+            fb.DrawTestPattern(frame);
         const uint64_t copyStart = platform->NowUs();
         platform->Present(fb);
         const uint64_t copyEnd = platform->NowUs();

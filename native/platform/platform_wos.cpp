@@ -505,6 +505,9 @@ public:
 
     const char* BackendName() const override { return "warpos"; }
 
+    // Beside the program, independent of the launching shell's current directory.
+    const char* LogFilePath() const override { return "PROGDIR:openra.log"; }
+
 private:
     Screen* screen = NULL;
     Window* window = NULL;

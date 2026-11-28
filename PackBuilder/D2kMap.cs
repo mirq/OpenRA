@@ -7,7 +7,7 @@
 //       sprite pixels into the reduced slots (ramp 240..255 kept; the ENGINE redirects them into
 //       the actor's bank at blit time), adds 8 quads (one per bank) + one conyard.atreides frame
 //       as SPR8 "s<N>" + "layout" SLA2 (u16 sprite, i16 x, i16 y, u8 player; 255 = no remap), and
-//       writes the expected render: one 640x480 view, terrain at scroll (100,50) + layout.
+//       writes the expected render: one 640x480 view, the world at scroll (100,50) + layout (placements in WORLD coordinates).
 //
 // Everything that decodes game data is upstream code: ImmutablePalette (PALETTE.BIN), R8Loader
 // (indexed 32x32 terrain frames), MiniYaml (tileset templates), and map.bin read exactly like
@@ -21,8 +21,8 @@
 //   "map"     D2KM  u16 cols, u16 rows, u16 tileW, u16 tileH, u16 tileCount, cols*rows u16 slot
 //   "s<N>"    SPR8  u16 w, u16 h, i16 ox, i16 oy, w*h indexed pixels
 //   "layout"  SLAY  u16 count, count * (u16 sprite, i16 x, i16 y)          [plain d2ksprites]
-//   "layout"  SLA2  u16 count, count * (u16 sprite, i16 x, i16 y, u8 player)  [banks scene]
-// Expected renders: two 640x480 frames (plain: scroll 0,0 and centred; banks: scroll 100,50 + sprites).
+//   "layout"  SLA2  u16 count, count * (u16 sprite, i16 x, i16 y, u8 player)  [banks scene; x, y = top-left of the sprite in WORLD coordinates]
+// Expected renders: two 640x480 frames (plain: scroll 0,0 and centred; banks: the world at scroll 100,50 with the sprites).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -360,7 +360,7 @@ namespace OpenRA.PackBuilder
 
 			WritePack(outPack, entries);
 
-			// expected: terrain at scroll (100,50), then the layout (ramp -> bank redirect)
+			// expected: the world at scroll (100,50): terrain, then the layout (ramp -> bank redirect)
 			var fb = new byte[ViewW * ViewH];
 			DrawTerrain(fb, tiles, cells, bw, bh, 100, 50);
 			foreach (var (sp, x, y, player) in layout)
@@ -371,8 +371,8 @@ namespace OpenRA.PackBuilder
 					for (var xx = 0; xx < w; xx++)
 					{
 						var p2 = pix[yy * w + xx];
-						var dx = x + xx;
-						var dy = y + yy;
+						var dx = x - 100 + xx; // world -> view at scroll (100,50)
+						var dy = y - 50 + yy;
 						if (p2 == 0 || dx < 0 || dy < 0 || dx >= ViewW || dy >= ViewH)
 							continue;
 						if (player != 255 && p2 >= 240)

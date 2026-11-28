@@ -176,6 +176,9 @@ public:
 
     const char* BackendName() const override { return "sdl2"; }
 
+    // Development backend: the working directory the program was started from.
+    const char* LogFilePath() const override { return "openra.log"; }
+
 private:
     SDL_Window* window;
     SDL_Surface* screen8;

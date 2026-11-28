@@ -121,8 +121,19 @@ step "18 M4 blocked-path Move (wait / repath / unblock) parity, Linux"
 ( cd build/linux && timeout 60 ./openra_native --blockmovetest --out /tmp/opencode/blockedmove.out >/dev/null 2>&1 )
 cmp -s /tmp/opencode/blockedmove.out tests/blockedmove/blockedmove-expected.txt && ok "$(wc -l < tests/blockedmove/blockedmove-expected.txt) trace lines identical to C# (10 scenarios)" || bad
 
+# The live scroll path shares LiveScene with the static scene; its frame 50 must be the very
+# frame the static gate compares (scroll 100,50).
+step "19 M3 live scene scroll (frame 50 == static view), Linux"
+if [ -f "$D2K_OUT/scene.pack" ] && [ -f "$D2K_OUT/scene.render" ]; then
+	( cd build/linux && timeout 60 ./openra_native --scenelive --pack "$D2K_OUT/scene.pack" --out /tmp/opencode/scenelive.out >/dev/null 2>&1 )
+	tail -c +307201 /tmp/opencode/scenelive.out | head -c 307200 > /tmp/opencode/scenelive.f50
+	cmp -s /tmp/opencode/scenelive.f50 "$D2K_OUT/scene.render" && ok "frame 50 of the live scroll == static C# expected (4 frames written)" || bad
+else
+	echo "19 M3 live scene scroll, Linux             NOT RUN (no pack in $D2K_OUT)"
+fi
+
 if [ "${1:-}" = "--csharp" ]; then
-	step "19 C# NUnit baseline"
+	step "20 C# NUnit baseline"
 	out=$(DOTNET_ROOT=$HOME/.dotnet10 PATH=$HOME/.dotnet10:$PATH dotnet test ../OpenRA.Test/OpenRA.Test.csproj 2>&1 | grep -E 'Passed!|Failed!')
 	echo "$out" | grep -q 'Failed:     0, Passed:   509' && ok "$out" || bad "$out"
 fi

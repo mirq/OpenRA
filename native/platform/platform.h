@@ -58,6 +58,12 @@ public:
 
     // Backend name for the startup log line ("sdl2" / "warpos").
     virtual const char* BackendName() const = 0;
+
+    // Path of the run log. Manual §Files: config, logs and saves live beside the program
+    // (PROGDIR: on AmigaOS), never relative to the shell's current directory -- a bare
+    // "openra.log" landed in whatever directory the launching shell happened to be in, and
+    // the stats of a windowed run were lost (2026-11-27). The string has static lifetime.
+    virtual const char* LogFilePath() const = 0;
 };
 
 // One backend per file. The makefile picks exactly one.
