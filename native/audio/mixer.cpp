@@ -312,7 +312,7 @@ void WriteLimited(Mixer *mixer, int16_t *output, uint32_t frames)
     const int32_t wanted = peak > LIMITER_CEILING ? (LIMITER_CEILING * LIMITER_UNITY) / peak : LIMITER_UNITY;
     const int32_t start = mixer->limiterGain;
     int32_t end = wanted;
-    uint32_t ramp = frames < RAMP_FRAMES ? frames : RAMP_FRAMES;
+    uint32_t ramp = frames < uint32_t(RAMP_FRAMES) ? frames : uint32_t(RAMP_FRAMES); // casts: -Wextra here only
     if (wanted > start) {
         const int32_t release = ((LIMITER_UNITY - start) >> 3) + 1;
         end = start + release < wanted ? start + release : wanted;
