@@ -262,11 +262,29 @@ namespace OpenRA.PackBuilder
 
 		static int Main(string[] args)
 		{
+			// Upstream code logs to "debug"; an unregistered channel aborts the process from
+			// OpenRA's log thread (the old "large method" abort, see docs). Null = discard.
+			Log.AddChannel("debug", null);
+			try
+			{
+				return Dispatch(args);
+			}
+			finally
+			{
+				Log.Dispose(); // its writer thread would keep the process alive
+			}
+		}
+
+		static int Dispatch(string[] args)
+		{
 			if (args.Length == 4 && args[0] == "d2ksprites")
 				return D2kSprites.Run(args[1], args[2], args[3]);
 
 			if (args.Length == 6 && args[0] == "d2kmap" && args[5] == "banks")
 				return D2kMap.RunBanks(args[1], args[2], args[3], args[4]);
+			if (args.Length == 3 && args[0] == "d2kui")
+				return D2kUi.Run(args[1], args[2]);
+
 			if (args.Length == 6 && args[0] == "d2kmap" && args[5] == "mission")
 				return D2kMap.RunBanks(args[1], args[2], args[3], args[4], mission: true);
 

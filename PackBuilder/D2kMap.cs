@@ -194,6 +194,8 @@ namespace OpenRA.PackBuilder
 			return (slotData.ToArray(), cells, bw, bh);
 		}
 
+		public static void WritePackPublic(string outPack, List<(string Name, uint Type, byte[] Data)> entries) => WritePack(outPack, entries);
+
 		static void WritePack(string outPack, List<(string Name, uint Type, byte[] Data)> entries)
 		{
 			using var o = new FileStream(outPack, FileMode.Create, FileAccess.Write);

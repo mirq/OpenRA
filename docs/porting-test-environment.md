@@ -271,6 +271,22 @@ amiga_run via=a314sh cwd=PI0:openra
 ```
 `send_mouse` moves the real pointer (relative); `send_keys` types into the game window.
 
+The game itself (menus + missions, 2026-11-30) needs `ui.pack` and `<map>.pack` in one directory:
+```sh
+dotnet bin/OpenRA.PackBuilder.dll d2kui ~/d2k-out/mission.palette ~/d2k-out/ui.pack
+# on the Amiga: RAM:ui.pack, RAM:atreides-01a.pack (= mission.pack), then
+Run >NIL: PI0:openra/oraN --data RAM:
+```
+Settings go to `PROGDIR:openra.ini`; on PI0: they are saved but not read back (PPC reads from
+PI0: fail), so test persistence from a real disk. Test aids for unattended runs (both targets):
+`--input FILE` (scripted mouse/keys: `<frame> move X Y`, `<frame> down|up left|right`,
+`<frame> key esc|up|down|left|right|return`) and `--shot N FILE` (palette + pixels of frame N).
+
+Open question: right after a screen change, board screenshots twice showed the top ~45 rows
+from the previous screen for a few seconds (later captures were right). Either the capture tool
+reads stale data or the PPC's writes to the card linger in its data cache; needs a look at the
+real monitor.
+
 Traps on the real board (all found 2026-11-28):
 
 - **A PPC `fopen(..., "rb")` of a file on `PI0:` fails with ENOENT** although the file is there

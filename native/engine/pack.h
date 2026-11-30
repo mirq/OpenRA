@@ -31,6 +31,9 @@ namespace openra_port {
 #define PACK_TYPE_SLAY 0x534C4159u // 'SLAY' (sprite layout, no per-placement player)
 #define PACK_TYPE_SLA2 0x534C4132u // 'SLA2' (sprite layout + u8 player per placement)
 #define PACK_TYPE_CUR8 0x43555238u // 'CUR8' (mouse pointer frames, see cursor.h)
+#define PACK_TYPE_PNL8 0x504E4C38u // 'PNL8' (9-slice UI panel, PackBuilder d2kui)
+#define PACK_TYPE_FNT8 0x464E5438u // 'FNT8' (glyph coverage font)
+#define PACK_TYPE_STRS 0x53545253u // 'STRS' (key = value strings)
 
 class PackFile
 {

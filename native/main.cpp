@@ -33,6 +33,7 @@
 #include "engine/blockedfixture.h"
 #include "engine/camera.h"
 #include "engine/livescene.h"
+#include "game/game.h"
 #include "engine/pack.h"
 #include "engine/render.h"
 #include "engine/sim.h"
@@ -67,6 +68,81 @@ const char* ParsePackArg(int argc, char** argv)
         if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc)
             return argv[i + 1];
     return NULL;
+}
+
+// --data DIR: the game (menus + missions) with ui.pack and <map>.pack from DIR ("RAM:", "packs/").
+const char* ParseDataArg(int argc, char** argv)
+{
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--data") == 0 && i + 1 < argc)
+            return argv[i + 1];
+    return NULL;
+}
+
+// --shot N FILE: write frame N (768-byte palette, then 640x480 indexed pixels) to FILE.
+// --input FILE: scripted input, one event per line, applied after that frame's poll:
+//   <frame> move <x> <y> | <frame> down|up left|right | <frame> key esc|up|down|left|right|return
+// Both are test aids for runs without a person at the machine.
+struct ScriptedInput
+{
+    FILE* file;
+    long nextFrame;
+    char line[96];
+
+    ScriptedInput() : file(NULL), nextFrame(-1) { line[0] = 0; }
+
+    bool OpenScript(const char* path) // not Open: an AmigaDOS macro
+    {
+        file = fopen(path, "r");
+        return file != NULL && Next();
+    }
+
+    bool Next()
+    {
+        nextFrame = -1;
+        while (file && fgets(line, sizeof(line), file))
+            if (sscanf(line, "%ld", &nextFrame) == 1)
+                return true;
+        return false;
+    }
+
+    void Apply(uint32_t frame, InputState& in)
+    {
+        while (nextFrame >= 0 && uint32_t(nextFrame) <= frame)
+        {
+            char what[16] = "", arg[16] = "";
+            int x = 0, y = 0;
+            if (sscanf(line, "%*d %15s %15s", what, arg) >= 1)
+            {
+                if (strcmp(what, "move") == 0 && sscanf(line, "%*d %*s %d %d", &x, &y) == 2)
+                    in.SetMouse(x, y);
+                else if (strcmp(what, "down") == 0 || strcmp(what, "up") == 0)
+                    in.SetButton(strcmp(arg, "right") == 0 ? MOUSE_RIGHT : MOUSE_LEFT, what[0] == 'd');
+                else if (strcmp(what, "key") == 0)
+                {
+                    const KeyCode k = strcmp(arg, "esc") == 0 ? KEY_ESCAPE : strcmp(arg, "up") == 0 ? KEY_UP :
+                                      strcmp(arg, "down") == 0 ? KEY_DOWN : strcmp(arg, "left") == 0 ? KEY_LEFT :
+                                      strcmp(arg, "right") == 0 ? KEY_RIGHT : KEY_RETURN;
+                    in.keyPressed[k] = true;
+                }
+            }
+            Next();
+        }
+    }
+};
+
+bool WriteShot(const char* path, const FrameBuffer& fb)
+{
+    FILE* f = fopen(path, "wb");
+    if (!f)
+        return false;
+    for (int i = 0; i < 256; ++i)
+    {
+        const uint8_t rgb[3] = { uint8_t(fb.palette[i] >> 16), uint8_t(fb.palette[i] >> 8), uint8_t(fb.palette[i]) };
+        fwrite(rgb, 1, 3, f);
+    }
+    fwrite(fb.pixels, 1, size_t(fb.width) * fb.height, f);
+    return fclose(f) == 0;
 }
 
 long ParseTicksArg(int argc, char** argv)
@@ -1081,6 +1157,7 @@ int main(int argc, char** argv)
 
     const long tickLimit = ParseTicksArg(argc, argv);
     const char* scenePackPath = ParsePackArg(argc, argv);
+    const char* dataDir = ParseDataArg(argc, argv);
 
     Platform* platform = CreatePlatform();
     if (platform == NULL)
@@ -1105,6 +1182,27 @@ int main(int argc, char** argv)
         LogFlushAtExit();
         delete platform;
         return 1;
+    }
+
+    // The game: menus and missions from --data DIR. Settings beside the log (PROGDIR: on WarpOS).
+    static Game game;
+    bool gameOn = false;
+    if (dataDir != NULL)
+    {
+        char err[160], ini[160];
+        snprintf(ini, sizeof(ini), "%s", platform->LogFilePath());
+        char* dot = strrchr(ini, '.');
+        if (dot)
+            snprintf(dot, sizeof(ini) - size_t(dot - ini), ".ini");
+        if (!game.Init(dataDir, ini, fb, err, sizeof(err)))
+        {
+            LogLine("fatal: game data %s: %s", dataDir, err);
+            LogFlushAtExit();
+            fb.Shutdown();
+            delete platform;
+            return 1;
+        }
+        gameOn = true;
     }
 
     // M3 live scene (optional): real terrain + sprites scrolled by the window loop.
@@ -1157,6 +1255,19 @@ int main(int argc, char** argv)
 
     InputState in;
     in.Reset();
+    ScriptedInput script;
+    long shotFrame = -1;
+    const char* shotPath = NULL;
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "--input") == 0 && i + 1 < argc && !script.OpenScript(argv[i + 1]))
+            LogLine("warning: no scripted input in %s", argv[i + 1]);
+        if (strcmp(argv[i], "--shot") == 0 && i + 2 < argc)
+        {
+            shotFrame = atol(argv[i + 1]);
+            shotPath = argv[i + 2];
+        }
+    }
     // A pack with cursors (or --keys) gives the player the camera, from the static start view;
     // otherwise the scene sweeps by itself.
     bool keyCamera = false;
@@ -1177,7 +1288,9 @@ int main(int argc, char** argv)
         MarkWosFrameProbe("frame clock enter");
         const uint64_t frameStart = platform->NowUs();
         platform->PollEvents(in);
-        if (in.quit)
+        script.Apply(frame, in);
+        // Outside the game, Escape still ends the test and sweep runs.
+        if (in.quit || (!gameOn && in.keyPressed[KEY_ESCAPE]))
         {
             LogLine("quit requested by input");
             break;
@@ -1204,7 +1317,16 @@ int main(int argc, char** argv)
 
         // --- render one frame ---
         MarkWosFrameProbe("Draw enter");
-        if (liveScene.Loaded() && (keyCamera || liveScene.Cursors().Loaded()))
+        if (gameOn)
+        {
+            if (!game.Frame(in, fb, frame))
+            {
+                LogLine("quit chosen in the menu");
+                break;
+            }
+            in.ClearPresses();
+        }
+        else if (liveScene.Loaded() && (keyCamera || liveScene.Cursors().Loaded()))
         {
             // Interactive: mouse and keys move the view; the pointer is drawn last.
             camera.Update(in, liveScene.WorldW(), liveScene.WorldH(), LiveScene::kViewW, LiveScene::kViewH,
@@ -1218,6 +1340,8 @@ int main(int argc, char** argv)
             liveScene.DrawFrame(fb, frame);
         else
             fb.DrawTestPattern(frame);
+        if (shotPath && long(frame) == shotFrame && !WriteShot(shotPath, fb))
+            LogLine("warning: could not write %s", shotPath);
         const uint64_t copyStart = platform->NowUs();
         platform->Present(fb);
         const uint64_t copyEnd = platform->NowUs();

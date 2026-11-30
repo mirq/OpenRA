@@ -42,8 +42,6 @@ void InputApplyWosRawkey(uint8_t rawkey, bool down, InputState& in)
     in.keyDown[code] = down;
     if (down)
         in.keyPressed[code] = true;
-    if (code == KEY_ESCAPE && down)
-        in.quit = true;
 }
 
 } // namespace openra_port
