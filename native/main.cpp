@@ -1376,7 +1376,10 @@ int main(int argc, char** argv)
         int run = 0;
         while (now >= nextSimUs && run < 2)
         {
-            SimTick();  // M1: placeholder; the World lands in M4
+            if (gameOn)
+                game.SimTick();
+            else
+                SimTick();  // the M1 RNG placeholder of the test modes
             ++simTicks;
             ++run;
             nextSimUs += kSimTickPeriodUs;

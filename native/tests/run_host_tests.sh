@@ -149,6 +149,14 @@ step "22 camera and pointer shape host test"
 g++ -O1 -Wall -I. engine/camera.cpp tests/camera/camera_test.cpp -o /tmp/opencode/camtest >/dev/null 2>&1 \
 	&& /tmp/opencode/camtest >/dev/null 2>&1 && ok "edge, drag, keys, blocked cursor" || bad
 
+step "23 mission pack sprites == OpenRA's source frames"
+if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$HOME/d2k-support/Content/d2k/v3/DATA.R16" ]; then
+	r=$(python3 tests/mission/check_sprites.py "$D2K_OUT/mission.pack" "$D2K_OUT/mission.palette.map" \
+		"$HOME/d2k-support/Content/d2k/v3/DATA.R16" 2>&1) && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no mission pack / support dir)"
+fi
+
 if [ "${1:-}" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
 	# A user-local SDK 10 where the system one is too old.

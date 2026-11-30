@@ -21,6 +21,8 @@ namespace OpenRA.PackBuilder
 		// Bank per player: the mission palette is built with the map's player colours in this order.
 		static readonly string[] BankPlayers = ["Atreides", "Harkonnen", "Ordos"];
 
+		static readonly int[] ChannelByte = [2, 1, 0, 3]; // Red, Green, Blue, Alpha
+
 		// The sprite's pixels (original PALETTE.BIN indices, 0 = transparent) from its sheet channel.
 		public static byte[] Pixels(Sprite s)
 		{
@@ -28,7 +30,7 @@ namespace OpenRA.PackBuilder
 				throw new InvalidDataException("sprite is not indexed (frame with its own palette?)");
 			var data = s.Sheet.GetData();
 			var stride = 4 * s.Sheet.Size.Width;
-			var channel = (int)s.Channel;
+			var channel = ChannelByte[(int)s.Channel]; // sheets are BGRA in memory (Util.ChannelMasks)
 			var b = s.Bounds;
 			var px = new byte[b.Width * b.Height];
 			for (var y = 0; y < b.Height; y++)
@@ -42,12 +44,15 @@ namespace OpenRA.PackBuilder
 		static dynamic Trait(ActorInfo info, params string[] typeNames) =>
 			info.TraitInfos<TraitInfo>().FirstOrDefault(t => typeNames.Contains(t.GetType().Name));
 
-		static string IdleSequence(ActorInfo info)
+		public static string IdleSequence(ActorInfo info)
 		{
 			var infantry = Trait(info, "WithInfantryBodyInfo");
 			if (infantry != null)
 				return (string)infantry.StandSequences[0];
-			var body = Trait(info, "WithSpriteBodyInfo", "WithFacingSpriteBodyInfo");
+			// The unconditional body (Name "body"); others (e.g. "make") are switched on by conditions.
+			var body = info.TraitInfos<TraitInfo>().Cast<dynamic>().FirstOrDefault(t =>
+				(t.GetType().Name == "WithSpriteBodyInfo" || t.GetType().Name == "WithFacingSpriteBodyInfo") &&
+				(string)t.Name == "body");
 			return body == null ? null : (string)body.Sequence;
 		}
 

@@ -9,6 +9,7 @@
 
 #include "../engine/camera.h"
 #include "../engine/livescene.h"
+#include "../engine/simworld.h"
 #include "../platform/input.h"
 #include "../platform/platform_frame.h"
 #include "../ui/ui.h"
@@ -44,6 +45,9 @@ public:
     // One frame: input, then drawing into fb. False once the player chose Quit.
     bool Frame(InputState& in, FrameBuffer& fb, uint32_t frame);
 
+    // One simulation tick (the main loop's 25 Hz clock); only while a mission is being played.
+    void SimTick();
+
 private:
     enum Screen { MAIN, SINGLEPLAYER, MISSIONS, SETTINGS, PLAYING, PAUSE };
     enum { kMaxMissions = 64 };
@@ -67,10 +71,32 @@ private:
     void PauseMenu(InputState& in, FrameBuffer& fb);
     bool StartMission(int index, FrameBuffer& fb);
     void PackPath(int index, char* out, size_t outLen) const;
+    bool LoadImages(const PackFile& pack);
+    void DrawActors(FrameBuffer& fb);
+    void Select(const InputState& in);
+    void OrderMove(const InputState& in);
+    // Screen rectangle of an actor's sprite at the current camera; false if it draws nothing.
+    bool ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) const;
+
+    struct PendingOrder
+    {
+        long tick;        // SimWorld::OrderTick of the tick it was given
+        std::string name; // map actor name (SimWorld::IssueMove)
+        CPos cell;
+    };
 
     Ui ui_;
     LiveScene background_;
     LiveScene* mission_; // the mission being played, NULL in the menus
+    SimWorld* world_;    // its simulation
+    std::vector<std::vector<int> > images_;   // per image: sprite index per facing
+    std::vector<int> actorImage_;             // per world actor (index): image, -1 none
+    std::vector<bool> unitSelected_;          // per world actor (index)
+    std::string localPlayer_;
+    std::vector<PendingOrder> orders_;
+    long simTick_;
+    int pressX_, pressY_;                     // where the left / right button went down
+    int rightX_, rightY_;
     Camera camera_;
     GameSettings settings_;
     Screen screen_;

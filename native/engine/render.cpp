@@ -367,7 +367,14 @@ bool SpriteSet::Load(const PackFile& pack, char* err, size_t errLen)
     }
     free(lb);
 
+    // Every frame the pack has (mission packs carry more than the layout places: actor images).
     frameCount = maxSprite + 1;
+    for (char name[16];; ++frameCount)
+    {
+        snprintf(name, sizeof(name), "s%d", frameCount);
+        if (pack.FindEntry(name) < 0)
+            break;
+    }
     frames = static_cast<SpriteFrame*>(calloc(size_t(frameCount), sizeof(SpriteFrame)));
     for (int s = 0; s < frameCount; ++s)
     {

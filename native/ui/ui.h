@@ -62,6 +62,8 @@ public:
              bool selected, bool enabled = true);
 
     bool Loaded() const { return loaded_; }
+    // A solid palette index for the colour (after SetPalette).
+    uint8_t Colour(UiColour c) const { return shades_[c][3]; }
 
 private:
     struct PanelImage

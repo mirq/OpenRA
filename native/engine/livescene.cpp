@@ -73,11 +73,16 @@ void LiveScene::DrawFrame(FrameBuffer& fb, uint32_t frame)
     DrawAt(fb, sx, sy);
 }
 
-void LiveScene::DrawAt(FrameBuffer& fb, int sx, int sy)
+void LiveScene::DrawTerrainAt(FrameBuffer& fb, int sx, int sy)
 {
     fb.Clear(0); // uncovered pixels (world smaller than the view at this offset)
     DrawTileMap(fb, terrain_.tilePtrs, terrain_.tileW, terrain_.tileH, terrain_.cells, terrain_.cols,
                 terrain_.rows, sx, sy);
+}
+
+void LiveScene::DrawAt(FrameBuffer& fb, int sx, int sy)
+{
+    DrawTerrainAt(fb, sx, sy);
     for (int i = 0; i < sprites_.placeCount; ++i)
     {
         const SpriteFrame& f = sprites_.frames[sprites_.placeSprite[i]];

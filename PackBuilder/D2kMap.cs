@@ -318,6 +318,9 @@ namespace OpenRA.PackBuilder
 			var data = LoadR8(contentDir, "DATA.R8");
 			var sprites = new List<byte[]>();
 			var spriteDims = new List<(int W, int H)>();
+			var spriteOffsets = new List<(int X, int Y)>(); // non-zero only for sprites drawn relative to an actor
+			var imageEntries = new List<(string Name, uint Type, byte[] Data)>();
+			World world = null;
 			var layout = new List<(int Sprite, int X, int Y, int Player)>();
 			ModData modData = null;
 			if (mission)
@@ -326,6 +329,12 @@ namespace OpenRA.PackBuilder
 				{
 					modData = D2kProbe.LoadModData(supportDir);
 					D2kMission.Layout(modData, mapDir, indexMap, sprites, spriteDims, layout);
+					while (spriteOffsets.Count < sprites.Count)
+						spriteOffsets.Add((0, 0));
+					world = WorldHarness.HeadlessWorld.Create(modData, mapDir, noLua: true, out _);
+					var spriteMap = D2kProbe.LoadMap(modData, mapDir);
+					spriteMap.Sequences.LoadSprites();
+					D2kImages.Add(world, spriteMap, indexMap, sprites, spriteDims, spriteOffsets, imageEntries);
 				}
 				catch (Exception e)
 				{
@@ -369,7 +378,8 @@ namespace OpenRA.PackBuilder
 			for (var i = 0; i < sprites.Count; i++)
 			{
 				using var ms = new MemoryStream();
-				Be16(ms, spriteDims[i].W); Be16(ms, spriteDims[i].H); Be16(ms, 0); Be16(ms, 0);
+				var (ox, oy) = i < spriteOffsets.Count ? spriteOffsets[i] : (0, 0);
+				Be16(ms, spriteDims[i].W); Be16(ms, spriteDims[i].H); Be16(ms, ox); Be16(ms, oy);
 				ms.Write(sprites[i], 0, sprites[i].Length);
 				entries.Add(("s" + i, TypeSPR8, ms.ToArray()));
 			}
@@ -399,7 +409,8 @@ namespace OpenRA.PackBuilder
 				try
 				{
 					D2kCursors.Add(entries, contentDir, palette);
-					D2kWorld.Export(modData, mapDir, entries);
+					D2kWorld.Export(world, entries);
+					entries.AddRange(imageEntries);
 				}
 				catch (Exception e)
 				{

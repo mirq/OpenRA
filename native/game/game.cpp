@@ -107,13 +107,14 @@ ScrollSettings GameSettings::Scroll() const
 }
 
 Game::Game()
-    : mission_(NULL), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
+    : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
     dataDir_[0] = settingsPath_[0] = status_[0] = 0;
 }
 
 Game::~Game()
 {
+    delete world_;
     delete mission_;
 }
 
@@ -196,6 +197,20 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         return false;
     }
     ui_.SetPalette(fb);
+    PackFile pack;
+    delete world_;
+    world_ = new SimWorld();
+    if (!pack.Load(path, err, sizeof(err), 512) || !world_->Load(pack, err, sizeof(err)) || !LoadImages(pack))
+    {
+        snprintf(status_, sizeof(status_), "%.90s", err[0] ? err : "actor images unreadable");
+        LogLine("game: mission %s world: %s", path, status_);
+        delete world_;
+        world_ = NULL;
+        return false;
+    }
+    unitSelected_.assign(world_->Actors().size(), false);
+    orders_.clear();
+    simTick_ = 0;
     camera_.x = 100;
     camera_.y = 50;
     status_[0] = 0;
@@ -368,7 +383,246 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
         else
             camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kW, kH, settings_.Scroll());
     }
-    mission_->DrawAt(fb, camera_.x, camera_.y);
+    if (screen_ == PLAYING)
+    {
+        if (in.mousePressed[MOUSE_LEFT])
+        {
+            pressX_ = in.mouseX;
+            pressY_ = in.mouseY;
+        }
+        if (in.mousePressed[MOUSE_RIGHT])
+        {
+            rightX_ = in.mouseX;
+            rightY_ = in.mouseY;
+        }
+        if (in.mouseReleased[MOUSE_LEFT])
+            Select(in);
+        if (in.mouseReleased[MOUSE_RIGHT])
+            OrderMove(in);
+    }
+    mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
+    DrawActors(fb);
+    // The selection box being dragged.
+    if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
+        (abs(in.mouseX - pressX_) > 4 || abs(in.mouseY - pressY_) > 4))
+    {
+        const int x0 = pressX_ < in.mouseX ? pressX_ : in.mouseX, x1 = pressX_ ^ in.mouseX ^ x0;
+        const int y0 = pressY_ < in.mouseY ? pressY_ : in.mouseY, y1 = pressY_ ^ in.mouseY ^ y0;
+        const uint8_t white = ui_.Colour(COLOUR_WHITE);
+        for (int x = x0; x <= x1; ++x)
+            for (int k = 0; k < 2; ++k)
+            {
+                const int y = k ? y1 : y0;
+                if (x >= 0 && x < fb.width && y >= 0 && y < fb.height)
+                    fb.pixels[size_t(y) * fb.width + x] = white;
+            }
+        for (int y = y0; y <= y1; ++y)
+            for (int k = 0; k < 2; ++k)
+            {
+                const int x = k ? x1 : x0;
+                if (x >= 0 && x < fb.width && y >= 0 && y < fb.height)
+                    fb.pixels[size_t(y) * fb.width + x] = white;
+            }
+    }
+}
+
+void Game::SimTick()
+{
+    if (!world_ || screen_ != PLAYING)
+        return; // the pause menu stops the simulation, like OpenRA's single-player pause
+    for (size_t i = 0; i < orders_.size();)
+    {
+        if (orders_[i].tick > simTick_)
+        {
+            ++i;
+            continue;
+        }
+        world_->IssueMove(orders_[i].name.c_str(), orders_[i].cell);
+        orders_.erase(orders_.begin() + long(i));
+    }
+    world_->Tick();
+    ++simTick_;
+}
+
+bool Game::LoadImages(const PackFile& pack)
+{
+    const int idx = pack.FindEntry("actimg");
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_AIM1)
+        return false;
+    std::vector<uint8_t> b(pack.EntrySize(idx));
+    if (b.size() < 3 || !pack.ReadEntryConst(idx, &b[0], b.size()))
+        return false;
+    size_t p = 0;
+    const size_t localLen = b[p++];
+    if (p + localLen + 2 > b.size())
+        return false;
+    localPlayer_.assign(reinterpret_cast<const char*>(&b[p]), localLen);
+    p += localLen;
+    const int count = PackFile::ReadU16(&b[p]);
+    p += 2;
+    images_.clear();
+    std::vector<std::string> imageNames;
+    actorImage_.assign(world_->Actors().size(), -1);
+    for (int i = 0; i < count; ++i)
+    {
+        if (p + 5 > b.size())
+            return false;
+        const uint32_t id = PackFile::ReadU32(&b[p]);
+        const size_t len = b[p + 4];
+        p += 5;
+        if (p + len > b.size())
+            return false;
+        const std::string image(reinterpret_cast<const char*>(&b[p]), len);
+        p += len;
+        size_t n = 0;
+        while (n < imageNames.size() && imageNames[n] != image)
+            ++n;
+        if (n == imageNames.size())
+        {
+            const int e = pack.FindEntry(("img." + image).c_str());
+            if (e < 0 || pack.EntryType(e) != PACK_TYPE_IMG1)
+                return false;
+            std::vector<uint8_t> f(pack.EntrySize(e));
+            if (f.size() < 2 || !pack.ReadEntryConst(e, &f[0], f.size()))
+                return false;
+            const int facings = PackFile::ReadU16(&f[0]);
+            if (facings < 1 || f.size() != 2u + 2u * facings)
+                return false;
+            std::vector<int> sprites;
+            for (int k = 0; k < facings; ++k)
+            {
+                const int s = PackFile::ReadU16(&f[2 + 2 * k]);
+                if (s >= mission_->Sprites().frameCount)
+                    return false;
+                sprites.push_back(s);
+            }
+            imageNames.push_back(image);
+            images_.push_back(sprites);
+        }
+        for (size_t a = 0; a < world_->Actors().size(); ++a)
+            if (world_->Actors()[a].id == id)
+                actorImage_[a] = int(n);
+    }
+    return p == b.size();
+}
+
+bool Game::ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) const
+{
+    const size_t index = size_t(&a - &world_->Actors()[0]);
+    if (actorImage_[index] < 0)
+        return false;
+    const std::vector<int>& facings = images_[size_t(actorImage_[index])];
+    const int n = int(facings.size());
+    // Util.IndexFacing: the sprite whose facing is nearest.
+    const int step = 1024 / n;
+    const int k = a.facing < 0 ? 0 : ((a.facing + step / 2) & 1023) / step;
+    const SpriteFrame& f = mission_->Sprites().frames[facings[size_t(k % n)]];
+    *x = (a.pos.x - world_->BoundsX() * 1024) * 32 / 1024 - camera_.x + f.ox;
+    *y = (a.pos.y - a.pos.z - world_->BoundsY() * 1024) * 32 / 1024 - camera_.y + f.oy;
+    *w = f.w;
+    *h = f.h;
+    return true;
+}
+
+void Game::DrawActors(FrameBuffer& fb)
+{
+    // Back to front by world y, as OpenRA sorts renderables.
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    std::vector<size_t> order;
+    for (size_t i = 0; i < actors.size(); ++i)
+        if (actorImage_[i] >= 0)
+            order.push_back(i);
+    for (size_t i = 1; i < order.size(); ++i)
+        for (size_t j = i; j > 0 && actors[order[j]].pos.y < actors[order[j - 1]].pos.y; --j)
+        {
+            const size_t t = order[j];
+            order[j] = order[j - 1];
+            order[j - 1] = t;
+        }
+    // Player colour banks in the order the mission palette was built (PackBuilder D2kMission).
+    static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
+    const uint8_t white = ui_.Colour(COLOUR_WHITE);
+    for (size_t o = 0; o < order.size(); ++o)
+    {
+        const SimWorld::Actor& a = actors[order[o]];
+        int x, y, w, h;
+        ActorRect(a, &x, &y, &w, &h);
+        const std::vector<int>& facings = images_[size_t(actorImage_[order[o]])];
+        const int step = 1024 / int(facings.size());
+        const int k = a.facing < 0 ? 0 : ((a.facing + step / 2) & 1023) / step;
+        const SpriteFrame& f = mission_->Sprites().frames[facings[size_t(k) % facings.size()]];
+        int bank = -1;
+        for (int b = 0; b < 3; ++b)
+            if (a.owner == kBankPlayers[b])
+                bank = b;
+        uint8_t lut[256];
+        BuildPlayerLutRange(bank, 240, 16, 128, lut);
+        BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+        if (unitSelected_[order[o]])
+        {
+            // Selection brackets: 4 px corners around the sprite.
+            for (int c = 0; c < 4; ++c)
+                for (int d = 0; d < 4; ++d)
+                {
+                    const int px[4] = { x + d, x + w - 1 - d, x + d, x + w - 1 - d };
+                    const int py[4] = { y, y, y + h - 1, y + h - 1 };
+                    const int qx[4] = { x, x + w - 1, x, x + w - 1 };
+                    const int qy[4] = { y + d, y + d, y + h - 1 - d, y + h - 1 - d };
+                    if (px[c] >= 0 && px[c] < fb.width && py[c] >= 0 && py[c] < fb.height)
+                        fb.pixels[size_t(py[c]) * fb.width + px[c]] = white;
+                    if (qx[c] >= 0 && qx[c] < fb.width && qy[c] >= 0 && qy[c] < fb.height)
+                        fb.pixels[size_t(qy[c]) * fb.width + qx[c]] = white;
+                }
+        }
+    }
+}
+
+void Game::Select(const InputState& in)
+{
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    const bool box = abs(in.mouseX - pressX_) > 4 || abs(in.mouseY - pressY_) > 4;
+    const int x0 = pressX_ < in.mouseX ? pressX_ : in.mouseX, x1 = pressX_ ^ in.mouseX ^ x0;
+    const int y0 = pressY_ < in.mouseY ? pressY_ : in.mouseY, y1 = pressY_ ^ in.mouseY ^ y0;
+    // shortcut: hit test on the sprite rectangle, not OpenRA's HitShape / selection bounds.
+    int clicked = -1;
+    for (size_t i = 0; i < actors.size(); ++i)
+    {
+        int x, y, w, h;
+        if (actors[i].owner != localPlayer_ || actors[i].mobileType < 0 || !ActorRect(actors[i], &x, &y, &w, &h))
+            continue;
+        if (!box && in.mouseX >= x && in.mouseX < x + w && in.mouseY >= y && in.mouseY < y + h)
+            clicked = int(i);
+    }
+    for (size_t i = 0; i < actors.size(); ++i)
+    {
+        int x, y, w, h;
+        bool pick = false;
+        if (box && actors[i].owner == localPlayer_ && actors[i].mobileType >= 0 && ActorRect(actors[i], &x, &y, &w, &h))
+        {
+            const int cx = x + w / 2, cy = y + h / 2;
+            pick = cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+        }
+        unitSelected_[i] = box ? pick : int(i) == clicked;
+    }
+}
+
+void Game::OrderMove(const InputState& in)
+{
+    // A right drag pans the view (Camera); only a click is an order.
+    if (abs(in.mouseX - rightX_) > 8 || abs(in.mouseY - rightY_) > 8)
+        return;
+    const int cx = (in.mouseX + camera_.x) / 32 + world_->BoundsX();
+    const int cy = (in.mouseY + camera_.y) / 32 + world_->BoundsY();
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    for (size_t i = 0; i < actors.size(); ++i)
+        if (unitSelected_[i] && !actors[i].name.empty())
+        {
+            PendingOrder o;
+            o.tick = SimWorld::OrderTick(simTick_);
+            o.name = actors[i].name;
+            o.cell = CPos::Make(cx, cy, 0);
+            orders_.push_back(o);
+        }
 }
 
 void Game::PauseMenu(InputState& in, FrameBuffer& fb)

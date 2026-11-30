@@ -47,6 +47,10 @@ public:
     // coordinates) with their player's colour bank.
     void DrawFrame(FrameBuffer& fb, uint32_t frame);
 
+    // Only the terrain (the game draws the actors itself).
+    void DrawTerrainAt(FrameBuffer& fb, int sx, int sy);
+    const SpriteSet& Sprites() const { return sprites_; }
+
     // Mouse pointers carried by the pack (mission packs only).
     const CursorSet& Cursors() const { return cursors_; }
 

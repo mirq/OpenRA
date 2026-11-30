@@ -40,6 +40,9 @@ public:
     void WriteTrace(FILE* f, int tick) const;
 
     int MapWidth() const { return mapW_; }
+    // The map's Bounds origin in cells: world px (x,y) - origin * TileSize is the pack's view space.
+    int BoundsX() const { return boundsX_; }
+    int BoundsY() const { return boundsY_; }
     int MapHeight() const { return mapH_; }
 
     struct Actor
@@ -77,6 +80,7 @@ private:
     void SetCell(Actor& a, CPos cell);
 
     int mapW_, mapH_;
+    int boundsX_, boundsY_;
     std::vector<Locomotor> locomotors_;
     std::vector<MobileType> mobileTypes_;
     std::vector<Actor> actors_;

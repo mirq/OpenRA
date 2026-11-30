@@ -58,7 +58,7 @@ struct Reader
 
 } // namespace
 
-SimWorld::SimWorld() : mapW_(0), mapH_(0), sharedRandom_(0)
+SimWorld::SimWorld() : mapW_(0), mapH_(0), boundsX_(0), boundsY_(0), sharedRandom_(0)
 {
     memset(&world_, 0, sizeof(world_));
 }
@@ -89,8 +89,10 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
     Reader r = { &buf[0], &buf[0] + buf.size(), true };
     mapW_ = r.U16();
     mapH_ = r.U16();
-    for (int i = 0; i < 4; ++i)
-        r.S16(); // bounds: drawing only
+    boundsX_ = r.S16();
+    boundsY_ = r.S16();
+    r.S16(); // bounds width, height: drawing only
+    r.S16();
     const size_t cells = size_t(mapW_) * mapH_;
     if (!r.Need(cells))
     {

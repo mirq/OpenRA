@@ -45,9 +45,8 @@ namespace OpenRA.PackBuilder
 			s.Write(b, 0, b.Length);
 		}
 
-		public static void Export(ModData modData, string mapDir, List<(string Name, uint Type, byte[] Data)> entries)
+		public static void Export(World world, List<(string Name, uint Type, byte[] Data)> entries)
 		{
-			var world = HeadlessWorld.Create(modData, mapDir, noLua: true, out _);
 			var map = world.Map;
 			int w = map.MapSize.Width, h = map.MapSize.Height;
 			using var ms = new MemoryStream();
