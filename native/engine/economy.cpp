@@ -1,0 +1,1432 @@
+// engine/economy.cpp -- plan P6: players, production and base building (SimWorld members).
+// Ported, each function citing its C# source:
+//   OpenRA.Mods.Common/Traits/Player/PlayerResources.cs, Power/Player/PowerManager.cs, Power/Power.cs,
+//   Power/ScalePowerWithHealth.cs, Player/ProductionQueue.cs (+ ProductionItem),
+//   Player/ClassicProductionQueue.cs, Player/TechTree.cs (prerequisites), Player/PlaceBuilding.cs,
+//   Buildings/Building.cs, Buildings/BuildingUtils.cs, OpenRA.Mods.D2k/Traits/Buildings/D2kBuilding.cs,
+//   OpenRA.Mods.D2k/Traits/World/BuildableTerrainLayer.cs, StoresPlayerResources.cs, KillsSelf.cs,
+//   SpawnActorOnDeath.cs, World/ResourceLayer.cs, World/Locomotor.cs (UpdateCellCost).
+// The data comes from PackBuilder's "economy" entry (D2kEconomy.cs, layout documented there).
+#include "simworld.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "log.h"
+
+namespace openra_port {
+
+namespace {
+
+struct EcoReader
+{
+    const uint8_t* p;
+    const uint8_t* end;
+    bool ok;
+
+    bool Need(size_t n)
+    {
+        if (!ok || size_t(end - p) < n)
+            ok = false;
+        return ok;
+    }
+    int U8() { return Need(1) ? *p++ : 0; }
+    int S16()
+    {
+        if (!Need(2))
+            return 0;
+        const int v = int16_t(PackFile::ReadU16(p));
+        p += 2;
+        return v;
+    }
+    int U16()
+    {
+        if (!Need(2))
+            return 0;
+        const int v = PackFile::ReadU16(p);
+        p += 2;
+        return v;
+    }
+    int32_t S32()
+    {
+        if (!Need(4))
+            return 0;
+        const int32_t v = int32_t(PackFile::ReadU32(p));
+        p += 4;
+        return v;
+    }
+    WVec Vec()
+    {
+        const int32_t x = S32(), y = S32(), z = S32();
+        return WVec::Make(x, y, z);
+    }
+    std::string Str()
+    {
+        const int n = U8();
+        if (!Need(size_t(n)))
+            return std::string();
+        std::string s(reinterpret_cast<const char*>(p), size_t(n));
+        p += n;
+        return s;
+    }
+    void Strs(std::vector<std::string>* out)
+    {
+        const int n = U8();
+        for (int i = 0; i < n; ++i)
+            out->push_back(Str());
+    }
+    uint64_t Set()
+    {
+        uint64_t m = 0;
+        const int n = U8();
+        for (int i = 0; i < n; ++i)
+        {
+            const int b = U8();
+            if (b >= 64)
+                ok = false;
+            else
+                m |= uint64_t(1) << b;
+        }
+        return m;
+    }
+};
+
+bool Has(const std::vector<std::string>& list, const std::string& s)
+{
+    for (size_t i = 0; i < list.size(); ++i)
+        if (list[i] == s)
+            return true;
+    return false;
+}
+
+// Util.ApplyPercentageModifiers for one modifier (decimal arithmetic: exact, truncated).
+int ApplyPercent(int number, int percent) { return int(int64_t(number) * percent / 100); }
+
+void ReadEcoInfo(EcoReader& r, EcoInfo& e)
+{
+    r.Strs(&e.provides);
+    r.Strs(&e.produces);
+    e.power = r.S32();
+    e.scalePower = r.U8() != 0;
+    e.storage = r.S32();
+
+    e.isBuilding = r.U8() != 0;
+    e.topLeft = CPos::Make(0, 0, 0);
+    e.centerOffset = WVec::Make(0, 0, 0);
+    e.dimensions = CVec::Make(1, 1);
+    e.allowInvalidPlacement = false;
+    e.terrainTypes = 0;
+    e.requiresArea = false;
+    e.adjacent = 0;
+    e.d2k = false;
+    e.damage = e.damageInterval = e.damageThresholdPercent = 0;
+    e.damageTerrain = 0;
+    e.startOnThreshold = e.concrete = e.concretePickAny = false;
+    e.concreteW = e.concreteH = 0;
+    e.totalTiles = e.safeTiles = e.damageThreshold = e.damageTicks = 0;
+    if (e.isBuilding)
+    {
+        const int tx = r.S16(), ty = r.S16();
+        e.topLeft = CPos::Make(tx, ty, 0);
+        e.centerOffset = r.Vec();
+        const int dx = r.S16(), dy = r.S16();
+        e.dimensions = CVec::Make(dx, dy);
+        const int nt = r.U8();
+        for (int i = 0; i < nt; ++i)
+        {
+            const int x = r.S16(), y = r.S16();
+            e.tiles.push_back(CVec::Make(x, y));
+            e.tileTypes.push_back(char(r.U8()));
+        }
+        const int no = r.U8();
+        for (int i = 0; i < no; ++i)
+        {
+            const int x = r.S16(), y = r.S16();
+            e.occupied.push_back(CVec::Make(x, y));
+        }
+        e.allowInvalidPlacement = r.U8() != 0;
+        e.terrainTypes = r.Set();
+        e.requiresArea = r.U8() != 0;
+        if (e.requiresArea)
+        {
+            e.adjacent = r.U8();
+            r.Strs(&e.areaRequires);
+        }
+        r.Strs(&e.areaGives);
+        e.d2k = r.U8() != 0;
+        if (e.d2k)
+        {
+            e.damage = r.S32();
+            e.damageInterval = r.S32();
+            e.damageTerrain = r.Set();
+            e.damageThresholdPercent = r.S32();
+            e.startOnThreshold = r.U8() != 0;
+            e.concrete = r.U8() != 0;
+            e.concretePickAny = r.U8() != 0;
+            e.concreteW = r.U8();
+            e.concreteH = r.U8();
+            const int n = r.U8();
+            for (int i = 0; i < n; ++i)
+                e.concreteTiles.push_back(r.U8());
+            e.totalTiles = r.S32();
+            e.safeTiles = r.S32();
+            e.damageThreshold = r.S32();
+            e.damageTicks = r.S32();
+        }
+    }
+
+    e.killsSelf = r.U8() != 0;
+    e.ksEnabled = e.ksRemoveInstead = e.spawnOnDeath = false;
+    e.ksLifetime = e.spawnTemplate = e.spawnProbability = 0;
+    e.ksTerrainCondition = false;
+    e.ksTerrain = 0;
+    if (e.killsSelf)
+    {
+        e.ksEnabled = r.U8() != 0;
+        e.ksRemoveInstead = r.U8() != 0;
+        e.ksLifetime = r.S32();
+        e.ksTerrainCondition = r.U8() != 0;
+        if (e.ksTerrainCondition)
+            e.ksTerrain = r.Set();
+        e.spawnOnDeath = r.U8() != 0;
+        if (e.spawnOnDeath)
+        {
+            e.spawnTemplate = r.U8();
+            e.spawnProbability = r.S32();
+        }
+    }
+
+    e.refinery = r.U8() != 0;
+    e.freeActor = false;
+    e.dockAngle = e.dockWait = e.dockMaxQueue = e.faActor = e.faCarrier = e.deliveryRange = 0;
+    e.dockOffset = WVec::Make(0, 0, 0);
+    e.deliveryOffset = e.spawnLocation = CVec::Make(0, 0);
+    if (e.refinery)
+    {
+        e.dockOffset = r.Vec();
+        e.dockAngle = r.S16();
+        e.dockWait = r.S32();
+        e.dockMaxQueue = r.S32();
+        e.freeActor = r.U8() != 0;
+        if (e.freeActor)
+        {
+            e.faActor = r.U8();
+            e.faCarrier = r.U8();
+            const int dx = r.S16(), dy = r.S16();
+            e.deliveryOffset = CVec::Make(dx, dy);
+            e.deliveryRange = r.S32();
+            const int sx = r.S16(), sy = r.S16();
+            e.spawnLocation = CVec::Make(sx, sy);
+        }
+    }
+
+    e.harvester = r.U8() != 0;
+    if (e.harvester)
+    {
+        e.harvCapacity = r.S32();
+        e.baleLoadDelay = r.S32();
+        e.baleUnloadDelay = r.S32();
+        e.baleUnloadAmount = r.S32();
+        e.harvestFacings = r.S32();
+        e.fullyLoadedSpeed = r.S32();
+        e.searchFromProcRadius = r.S32();
+        e.searchFromHarvesterRadius = r.S32();
+        e.waitDuration = r.S32();
+        e.directionPenalty = r.S32();
+        const int ux = r.S16(), uy = r.S16();
+        e.unblockCell = CVec::Make(ux, uy);
+        e.searchForDockDelay = r.S32();
+        e.dockSeqLength = r.S32();
+        e.dockSeqTick = r.S32();
+        e.carryableOffset = r.Vec();
+    }
+
+    e.locomotor = r.S16();
+    e.speed = r.S32();
+    e.turnSpeed = r.S16();
+    e.initialFacing = r.S16();
+
+    e.aircraft = r.U8() != 0;
+    if (e.aircraft)
+    {
+        e.cruiseAltitude = r.S32();
+        e.airSpeed = r.S32();
+        e.airTurnSpeed = r.S16();
+        e.turnDeadzone = r.S16();
+        e.maximumPitch = r.S16();
+        e.altitudeVelocity = r.S32();
+        e.landAltitude = r.S32();
+        e.landRange = r.S32();
+        e.minAirborneAltitude = r.S32();
+        e.vtol = r.U8() != 0;
+        e.canSlide = r.U8() != 0;
+        e.landableTerrain = r.Set();
+        e.beforeUnloadDelay = r.S32();
+        e.carryallOffset = r.Vec();
+        std::vector<std::string> air;
+        r.Strs(&air);
+        e.airTargetTypes = 0;
+        // the names are resolved against the combat name table by LoadEconomy
+        for (size_t i = 0; i < air.size() && i < 32; ++i)
+            e.provides.push_back("\x01" + air[i]);
+    }
+
+    e.bloom = r.U8() != 0;
+    e.bloomLifetimeMin = e.bloomLifetimeMax = 0;
+    if (e.bloom)
+    {
+        e.bloomLifetimeMin = r.S32();
+        e.bloomLifetimeMax = r.S32();
+    }
+}
+
+} // namespace
+
+// ------------------------------------------------------------------ loading
+
+void SimWorld::InitEcoFields(Actor& a)
+{
+    a.eco = -1;
+    a.tmpl = -1;
+    a.buildingTiles.clear();
+    a.powerTracked = false;
+    a.powerAmount = 0;
+    a.d2kTotal = a.d2kSafe = a.d2kThreshold = a.d2kTicks = 0;
+    a.ksEnabled = false;
+    a.ksLifetime = 0;
+    a.airborne = a.cruising = false;
+    a.cargo = -1;
+    a.carrying = false;
+    a.landingCells.clear();
+    a.carrier = -1;
+    a.harvContents = 0;
+    a.unloadTicks = 0;
+    a.reservedHost = a.lastReservedHost = -1;
+    memset(&a.body, 0, sizeof(a.body));
+    a.bodyAfter = NULL;
+    a.bodyAfterKind = 0;
+    a.dockReservations.clear();
+    a.dockedClient = -1;
+    a.bloomTicks = a.bloomGrowTicks = 0;
+}
+
+bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
+{
+    const int idx = pack.FindEntry("economy");
+    std::vector<uint8_t> buf;
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO1)
+    {
+        snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
+        return false;
+    }
+    buf.resize(pack.EntrySize(idx));
+    if (buf.empty() || !pack.ReadEntryConst(idx, &buf[0], buf.size()))
+    {
+        snprintf(err, errLen, "economy entry unreadable");
+        return false;
+    }
+    EcoReader r = { &buf[0], &buf[0] + buf.size(), true };
+    const size_t cells = size_t(mapW_) * mapH_;
+
+    nextActorId_ = uint32_t(r.S32());
+    const int terrainCount = r.U8();
+    for (int i = 0; i < terrainCount; ++i)
+        terrainNames_.push_back(r.Str());
+    if (!r.Need(cells))
+    {
+        snprintf(err, errLen, "economy: terrain truncated");
+        return false;
+    }
+    baseTerrain_.assign(r.p, r.p + cells);
+    r.p += cells;
+    if (r.U8() != int(locomotors_.size()))
+        r.ok = false;
+    locoTerrain_.resize(locomotors_.size());
+    for (size_t l = 0; l < locomotors_.size() && r.ok; ++l)
+        for (int t = 0; t < terrainCount; ++t)
+        {
+            LocoTerrain lt;
+            lt.cost = int16_t(r.S16());
+            lt.speed = r.S32();
+            locoTerrain_[l].push_back(lt);
+        }
+    const int edges = r.U16();
+    for (int i = 0; i < edges; ++i)
+    {
+        const int x = r.S16(), y = r.S16();
+        edgeCells_.push_back(CPos::Make(x, y, 0));
+    }
+
+    resourceName_ = r.Str();
+    resourceValue_ = r.S32();
+    resourceMaxDensity_ = r.U8();
+    resourceTerrain_ = r.U8();
+    resourceAllowed_ = r.Set();
+    if (!r.Need(cells))
+    {
+        snprintf(err, errLen, "economy: resources truncated");
+        return false;
+    }
+    resources_.assign(r.p, r.p + cells);
+    r.p += cells;
+    // Map.CustomTerrain at tick 0: ResourceLayer.CreateResourceCell under every resource, the map
+    // buildings' concrete (D2kBuilding) elsewhere -- wherever the terrain differs from the tile's.
+    customTerrain_.assign(cells, 255);
+    for (size_t c = 0; c < cells; ++c)
+    {
+        if (resources_[c] != 0)
+            customTerrain_[c] = uint8_t(resourceTerrain_);
+        else if (terrain_[c] != baseTerrain_[c])
+            customTerrain_[c] = terrain_[c];
+        const int effective = customTerrain_[c] != 255 ? customTerrain_[c] : baseTerrain_[c];
+        if (effective != terrain_[c])
+        {
+            snprintf(err, errLen, "economy: custom terrain at cell %lu not modelled", (unsigned long)c);
+            return false;
+        }
+    }
+
+    const int playerCount = r.U8();
+    if (playerCount != int(playerNames_.size()))
+        r.ok = false;
+    players_.resize(size_t(playerCount));
+    for (int p = 0; p < playerCount && r.ok; ++p)
+    {
+        EcoPlayer& pl = players_[size_t(p)];
+        pl.cash = r.S32();
+        pl.resources = r.S32();
+        pl.capacity = r.S32();
+        pl.hasPower = r.U8() != 0;
+        pl.powerProvided = r.S32();
+        pl.powerDrained = r.S32();
+        pl.wasLowPower = pl.powerProvided - pl.powerDrained < 0;
+        r.Strs(&pl.prerequisites);
+        pl.hasQueue = r.U8() != 0;
+        pl.queueEnabled = true; // ProductionQueue's constructor: Enabled = IsValidFaction
+        pl.lowPowerModifier = 100;
+        pl.speedUp = false;
+        pl.itemLimit = pl.queueLimit = 0;
+        pl.infiniteBuildLimit = -1;
+        if (!pl.hasQueue)
+            continue;
+        pl.lowPowerModifier = r.S32();
+        pl.speedUp = r.U8() != 0;
+        const int n = r.U8();
+        for (int i = 0; i < n; ++i)
+            pl.speedReduction.push_back(r.S32());
+        pl.itemLimit = r.S32();
+        pl.queueLimit = r.S32();
+        pl.infiniteBuildLimit = r.S32();
+        const int items = r.U8();
+        for (int i = 0; i < items; ++i)
+        {
+            EcoQueueItemInfo it;
+            it.tmpl = r.U8();
+            it.cost = r.S32();
+            it.time = r.S32();
+            it.buildLimit = r.S32();
+            r.Strs(&it.prerequisites);
+            pl.items.push_back(it);
+        }
+        if (pl.infiniteBuildLimit >= 0)
+        {
+            snprintf(err, errLen, "economy: InfiniteBuildLimit not modelled");
+            return false;
+        }
+    }
+
+    const int templates = r.U8();
+    std::vector<EcoInfo> tinfo((size_t(templates)));
+    for (int t = 0; t < templates && r.ok; ++t)
+    {
+        templateNames_.push_back(r.Str());
+        ReadEcoInfo(r, tinfo[size_t(t)]);
+    }
+    if (r.U16() != int(actors_.size()))
+        r.ok = false;
+    ecoInfo_.resize(actors_.size());
+    for (size_t i = 0; i < actors_.size() && r.ok; ++i)
+        ReadEcoInfo(r, ecoInfo_[i]);
+    if (!r.ok || r.p != r.end || templateCombatBase_ + templates != int(combat_.size()))
+    {
+        snprintf(err, errLen, "economy entry inconsistent");
+        return false;
+    }
+    templateEcoBase_ = int(ecoInfo_.size());
+    for (size_t t = 0; t < tinfo.size(); ++t)
+        ecoInfo_.push_back(tinfo[t]);
+
+    // The airborne target types (Aircraft records): names -> the combat name mask.
+    for (size_t i = 0; i < ecoInfo_.size(); ++i)
+    {
+        EcoInfo& e = ecoInfo_[i];
+        std::vector<std::string> keep;
+        for (size_t k = 0; k < e.provides.size(); ++k)
+        {
+            if (e.provides[k].empty() || e.provides[k][0] != '\x01')
+            {
+                keep.push_back(e.provides[k]);
+                continue;
+            }
+            const std::string name = e.provides[k].substr(1);
+            bool found = false;
+            for (size_t n = 0; n < combatNames_.size() && n < 32; ++n)
+                if (combatNames_[n] == name)
+                {
+                    e.airTargetTypes |= uint32_t(1) << n;
+                    found = true;
+                }
+            // A name outside the combat table (no weapon, warhead or priority mentions it) can never
+            // match a mask: it contributes no bit.
+            (void)found;
+        }
+        e.provides = keep;
+    }
+
+    // Mobile templates get their own mobile type.
+    for (int t = 0; t < templates; ++t)
+    {
+        const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + t)];
+        templateMobileType_.push_back(-1);
+        if (e.locomotor < 0)
+            continue;
+        if (e.locomotor >= int(locomotors_.size()))
+        {
+            snprintf(err, errLen, "economy: template %s has an unknown locomotor", templateNames_[size_t(t)].c_str());
+            return false;
+        }
+        MobileType mt;
+        mt.name = templateNames_[size_t(t)];
+        mt.locomotor = e.locomotor;
+        mt.speed = e.speed;
+        mt.turnSpeed = e.turnSpeed;
+        templateMobileType_[size_t(t)] = int(mobileTypes_.size());
+        mobileTypes_.push_back(mt);
+    }
+
+    // The map actors' state: building influence, power, D2kBuilding, KillsSelf.
+    buildingInfluence_.assign(cells, std::vector<int>());
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        Actor& a = actors_[i];
+        const EcoInfo& e = ecoInfo_[i];
+        if (e.isBuilding)
+            for (size_t k = 0; k < e.tiles.size(); ++k)
+            {
+                const CPos c = e.topLeft + e.tiles[k];
+                a.buildingTiles.push_back(c);
+                if (InMap(c))
+                    buildingInfluence_[CellIndex(c)].push_back(int(i));
+            }
+        if (e.power != 0)
+        {
+            a.powerTracked = true;
+            a.powerAmount = e.scalePower ? ApplyPercent(e.power, int(int64_t(100) * a.hp / CombatOf(a).maxHp)) : e.power;
+        }
+        a.d2kTotal = e.totalTiles;
+        a.d2kSafe = e.safeTiles;
+        a.d2kThreshold = e.damageThreshold;
+        a.d2kTicks = e.damageTicks;
+        a.ksEnabled = e.killsSelf && e.ksEnabled;
+        a.ksLifetime = e.ksLifetime;
+        if (e.aircraft || e.harvester || e.refinery || e.bloom)
+        {
+            snprintf(err, errLen, "economy: map actor %lu (%s) of a kind only created at runtime", (unsigned long)a.id,
+                     a.type.c_str());
+            return false;
+        }
+    }
+    tracedResourcesValid_ = false;
+    return true;
+}
+
+// ------------------------------------------------------------------ players
+
+int SimWorld::PlayerIndex(const char* internalName) const
+{
+    for (size_t i = 0; i < playerNames_.size(); ++i)
+        if (playerNames_[i] == internalName)
+            return int(i);
+    return -1;
+}
+
+const char* SimWorld::PlayerName(int player) const
+{
+    return player >= 0 && player < int(playerNames_.size()) ? playerNames_[size_t(player)].c_str() : "";
+}
+
+int SimWorld::PlayerCash(int player) const { return players_[size_t(player)].cash; }
+int SimWorld::PlayerResources(int player) const { return players_[size_t(player)].resources; }
+int SimWorld::PlayerResourceCapacity(int player) const { return players_[size_t(player)].capacity; }
+int SimWorld::PowerProvided(int player) const { return players_[size_t(player)].powerProvided; }
+int SimWorld::PowerDrained(int player) const { return players_[size_t(player)].powerDrained; }
+
+// PlayerResources.TakeCash (spend resources before cash)
+bool SimWorld::TakeCash(int player, int amount)
+{
+    EcoPlayer& p = players_[size_t(player)];
+    if (p.cash + p.resources < amount)
+        return false; // shortcut: the low funds notification is UI only
+    p.resources -= amount;
+    if (p.resources < 0)
+    {
+        p.cash += p.resources;
+        p.resources = 0;
+    }
+    return true;
+}
+
+// PlayerResources.GiveResources (Earned/Spent are statistics only)
+void SimWorld::GiveResources(int player, int amount)
+{
+    EcoPlayer& p = players_[size_t(player)];
+    p.resources += amount;
+    if (p.resources > p.capacity)
+        p.resources = p.capacity;
+}
+
+// PowerManager.PowerState
+int SimWorld::PowerState(int player) const
+{
+    const EcoPlayer& p = players_[size_t(player)];
+    if (p.powerProvided >= p.powerDrained)
+        return 0;
+    if (p.powerProvided > p.powerDrained / 2)
+        return 1;
+    return 2;
+}
+
+// PowerManager.UpdateActor with Power.GetEnabledPower (ScalePowerWithHealth the only modifier).
+void SimWorld::PowerUpdateActor(Actor& a)
+{
+    if (!a.inWorld || a.ownerIndex < 0)
+        return;
+    EcoPlayer& p = players_[size_t(a.ownerIndex)];
+    if (!p.hasPower)
+        return;
+    const EcoInfo& e = EcoOf(a);
+    const int old = a.powerTracked ? a.powerAmount : 0;
+    const int amount = e.scalePower ? ApplyPercent(e.power, int(int64_t(100) * a.hp / CombatOf(a).maxHp)) : e.power;
+    a.powerTracked = true;
+    a.powerAmount = amount;
+    if (amount == old)
+        return;
+    if (old > 0)
+        p.powerProvided -= old;
+    else if (old < 0)
+        p.powerDrained += old;
+    if (amount > 0)
+        p.powerProvided += amount;
+    else if (amount < 0)
+        p.powerDrained -= amount;
+    // UpdatePowerState: INotifyPowerLevelChanged has no listener among the supported actors.
+    p.wasLowPower = p.powerProvided - p.powerDrained < 0;
+}
+
+// PowerManager.RemoveActor
+void SimWorld::PowerRemoveActor(Actor& a)
+{
+    if (!a.powerTracked || a.ownerIndex < 0)
+        return;
+    EcoPlayer& p = players_[size_t(a.ownerIndex)];
+    a.powerTracked = false;
+    if (a.powerAmount > 0)
+        p.powerProvided -= a.powerAmount;
+    else if (a.powerAmount < 0)
+        p.powerDrained += a.powerAmount;
+    a.powerAmount = 0;
+    p.wasLowPower = p.powerProvided - p.powerDrained < 0;
+}
+
+// ------------------------------------------------------------------ tech tree and production
+
+int SimWorld::TemplateIndex(const char* type) const
+{
+    for (size_t i = 0; i < templateNames_.size(); ++i)
+        if (templateNames_[i] == type)
+            return int(i);
+    return -1;
+}
+
+const EcoQueueItemInfo* SimWorld::QueueItemInfo(int player, int tmpl) const
+{
+    const EcoPlayer& p = players_[size_t(player)];
+    for (size_t i = 0; i < p.items.size(); ++i)
+        if (p.items[i].tmpl == tmpl)
+            return &p.items[i];
+    return NULL;
+}
+
+// TechTree.GatherOwnedPrerequisites contains `token`: the player actor's own, or an owned actor's.
+bool SimWorld::HasPrerequisite(int player, const std::string& token) const
+{
+    if (Has(players_[size_t(player)].prerequisites, token))
+        return true;
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& a = actors_[i];
+        if (a.ownerIndex == player && a.inWorld && !a.isDead && Has(EcoOf(a).provides, token))
+            return true;
+    }
+    return false;
+}
+
+// TechTree.Watcher: HasPrerequisites ('!' inverts, '~' only hides) and the build limit.
+// shortcut: evaluated on demand; OpenRA caches it per watcher and updates when actors are added or
+// removed -- the same answer at every point the queue asks.
+bool SimWorld::ItemBuildable(int player, const EcoQueueItemInfo& item) const
+{
+    for (size_t i = 0; i < item.prerequisites.size(); ++i)
+    {
+        std::string t = item.prerequisites[i];
+        std::string s;
+        for (size_t k = 0; k < t.size(); ++k)
+            if (t[k] != '~')
+                s += t[k];
+        const bool negated = !s.empty() && s[0] == '!';
+        std::string name;
+        for (size_t k = 0; k < s.size(); ++k)
+            if (s[k] != '!')
+                name += s[k];
+        if (negated == HasPrerequisite(player, name))
+            return false;
+    }
+    if (item.buildLimit > 0)
+    {
+        int owned = 0;
+        for (size_t i = 0; i < actors_.size(); ++i)
+            if (actors_[i].ownerIndex == player && actors_[i].inWorld && actors_[i].tmpl == item.tmpl)
+                ++owned;
+        if (owned >= item.buildLimit)
+            return false;
+    }
+    return true;
+}
+
+// Production traits (enabled, not paused) of `player` producing `type`.
+int SimWorld::ProducerCount(int player, const char* type) const
+{
+    int n = 0;
+    for (size_t i = 0; i < actors_.size(); ++i)
+        if (actors_[i].ownerIndex == player && actors_[i].inWorld && Has(EcoOf(actors_[i]).produces, type))
+            ++n;
+    return n;
+}
+
+// ClassicProductionQueue.GetBuildTime (ProductionQueue.GetBuildTime is exported as item.time).
+int SimWorld::BuildTime(int player, const EcoQueueItemInfo& item) const
+{
+    const EcoPlayer& p = players_[size_t(player)];
+    int time = item.time;
+    if (p.speedUp && !p.speedReduction.empty())
+    {
+        int count = ProducerCount(player, "Building");
+        const int len = int(p.speedReduction.size());
+        if (count < 1)
+            count = 1;
+        if (count > len)
+            count = len;
+        time = time * p.speedReduction[size_t(count - 1)] / 100;
+    }
+    return time;
+}
+
+void SimWorld::RefundItem(int player, ProductionItem& item)
+{
+    EcoPlayer& p = players_[size_t(player)];
+    if (item.resourcesPaid > 0)
+    {
+        GiveResources(player, item.resourcesPaid); // RefundResources
+        item.remainingCost += item.resourcesPaid;
+    }
+    p.cash += item.totalCost - item.remainingCost; // RefundCash
+}
+
+// ProductionQueue.ProductionItem.Tick
+void SimWorld::ItemTick(int player, ProductionItem& item)
+{
+    EcoPlayer& p = players_[size_t(player)];
+    if (!item.started)
+    {
+        const EcoQueueItemInfo* info = QueueItemInfo(player, item.tmpl);
+        const int time = info ? BuildTime(player, *info) : 0;
+        if (time > 0)
+            item.remainingTime = item.totalTime = time;
+        item.started = true;
+    }
+    if (item.done)
+        return; // OnComplete: the "ready" notification (UI); buildings wait for PlaceBuilding
+    if (item.paused)
+        return;
+    if (p.hasPower && PowerState(player) != 0)
+    {
+        item.slowdown -= 100;
+        if (item.slowdown < 0)
+            item.slowdown = p.lowPowerModifier + item.slowdown;
+        else
+            return;
+    }
+
+    // !PayUpFront
+    const int totalTime = item.totalTime > 1 ? item.totalTime : 1;
+    const int expectedRemainingCost = item.remainingTime == 1 ? 0 : item.totalCost * item.remainingTime / totalTime;
+    const int costThisFrame = item.remainingCost - expectedRemainingCost;
+    if (p.resources > 0 && p.resources <= costThisFrame)
+        item.resourcesPaid += p.resources;
+    else if (p.resources > costThisFrame)
+        item.resourcesPaid += costThisFrame;
+    if (costThisFrame != 0 && !TakeCash(player, costThisFrame))
+    {
+        item.resourcesPaid -= p.resources;
+        return;
+    }
+    item.remainingCost -= costThisFrame;
+    item.remainingTime--;
+    if (item.remainingTime > 0)
+        return;
+    item.done = true;
+}
+
+// ClassicProductionQueue.Tick -> ProductionQueue.TickInner (CancelUnbuildableItems, Queue[0].Tick)
+void SimWorld::QueueTick(int player)
+{
+    EcoPlayer& p = players_[size_t(player)];
+    const bool enabled = ProducerCount(player, "Building") > 0; // no Production trait is ever paused here
+    p.queueEnabled = enabled;
+    if (!enabled)
+    {
+        for (size_t i = 0; i < p.queue.size(); ++i) // ClearQueue
+            RefundItem(player, p.queue[i]);
+        p.queue.clear();
+    }
+
+    // CancelUnbuildableItems (by index in reverse)
+    for (int i = int(p.queue.size()) - 1; i >= 0; --i)
+    {
+        const EcoQueueItemInfo* info = QueueItemInfo(player, p.queue[size_t(i)].tmpl);
+        if (p.queueEnabled && info && ItemBuildable(player, *info))
+            continue;
+        RefundItem(player, p.queue[size_t(i)]);
+        p.queue.erase(p.queue.begin() + i); // EndProduction
+    }
+
+    if (!p.queue.empty() && enabled)
+        ItemTick(player, p.queue[0]);
+}
+
+void SimWorld::PlayerTicks()
+{
+    for (size_t p = 0; p < players_.size(); ++p)
+        if (players_[p].hasQueue)
+            QueueTick(int(p));
+}
+
+// ProductionQueue.ResolveOrder "StartProduction" (BeginProduction with hasPriority = !queued = false)
+bool SimWorld::StartProduction(int player, const char* type, int count)
+{
+    if (player < 0 || player >= int(players_.size()))
+        return false;
+    EcoPlayer& p = players_[size_t(player)];
+    const int tmpl = TemplateIndex(type);
+    const EcoQueueItemInfo* info = tmpl >= 0 ? QueueItemInfo(player, tmpl) : NULL;
+    if (!p.hasQueue || !info)
+        return false;
+    if (!p.queueEnabled || !ItemBuildable(player, *info))
+        return true; // ignored, as OpenRA ignores it
+
+    int fromLimit = 0x7FFFFFFF;
+    int inQueue = 0;
+    for (size_t i = 0; i < p.queue.size(); ++i)
+        if (p.queue[i].tmpl == tmpl)
+            ++inQueue;
+    if (p.queueLimit > 0)
+        fromLimit = p.queueLimit - int(p.queue.size());
+    if (p.itemLimit > 0 && p.itemLimit - inQueue < fromLimit)
+        fromLimit = p.itemLimit - inQueue;
+    if (info->buildLimit > 0)
+    {
+        int owned = 0;
+        for (size_t i = 0; i < actors_.size(); ++i)
+            if (actors_[i].ownerIndex == player && actors_[i].tmpl == tmpl)
+                ++owned;
+        if (info->buildLimit - (inQueue + owned) < fromLimit)
+            fromLimit = info->buildLimit - (inQueue + owned);
+    }
+    if (fromLimit <= 0)
+        return true;
+
+    const int amount = count < fromLimit ? count : fromLimit;
+    for (int n = 0; n < amount; ++n)
+    {
+        ProductionItem item;
+        memset(&item, 0, sizeof(item));
+        item.tmpl = tmpl;
+        item.totalTime = item.remainingTime = 1;
+        item.totalCost = item.remainingCost = info->cost;
+        p.queue.push_back(item);
+    }
+    return true;
+}
+
+bool SimWorld::PlaceBuilding(int player, const char* type, CPos topLeft)
+{
+    const int tmpl = TemplateIndex(type);
+    if (player < 0 || player >= int(players_.size()) || tmpl < 0 || !ecoInfo_[size_t(templateEcoBase_ + tmpl)].isBuilding)
+        return false;
+    FrameTask t;
+    t.kind = FT_PLACE_BUILDING;
+    t.actor = player;
+    t.arg = tmpl;
+    t.cell = topLeft;
+    t.pos = WPos::Make(0, 0, 0);
+    frameTasks_.push_back(t);
+    return true;
+}
+
+int SimWorld::QueueItemCount(int player) const
+{
+    return player >= 0 && player < int(players_.size()) ? int(players_[size_t(player)].queue.size()) : 0;
+}
+
+bool SimWorld::QueueItem(int player, int index, SimQueueItem* out) const
+{
+    if (index < 0 || index >= QueueItemCount(player))
+        return false;
+    const ProductionItem& it = players_[size_t(player)].queue[size_t(index)];
+    out->type = templateNames_[size_t(it.tmpl)].c_str();
+    out->totalTime = it.totalTime;
+    out->remainingTime = it.remainingTime;
+    out->totalCost = it.totalCost;
+    out->remainingCost = it.remainingCost;
+    out->done = it.done;
+    out->paused = it.paused;
+    return true;
+}
+
+void SimWorld::BuildableItems(int player, std::vector<std::string>* out) const
+{
+    out->clear();
+    if (player < 0 || player >= int(players_.size()))
+        return;
+    const EcoPlayer& p = players_[size_t(player)];
+    if (!p.hasQueue || !p.queueEnabled)
+        return;
+    for (size_t i = 0; i < p.items.size(); ++i)
+        if (ItemBuildable(player, p.items[i]))
+            out->push_back(templateNames_[size_t(p.items[i].tmpl)]);
+}
+
+int SimWorld::ItemCost(int player, const char* type) const
+{
+    const int tmpl = TemplateIndex(type);
+    const EcoQueueItemInfo* info = tmpl >= 0 && player >= 0 && player < int(players_.size()) ? QueueItemInfo(player, tmpl) : NULL;
+    return info ? info->cost : -1;
+}
+
+// ------------------------------------------------------------------ placement
+
+bool SimWorld::AnyBuildingAt(CPos cell, int except) const
+{
+    if (!InMap(cell))
+        return false;
+    const std::vector<int>& b = buildingInfluence_[CellIndex(cell)];
+    for (size_t i = 0; i < b.size(); ++i)
+        if (b[i] != except)
+            return true;
+    return false;
+}
+
+// BuildingUtils.CanPlaceBuilding / IsCellBuildable (no Replaceable actors, flat map: no ramps).
+bool SimWorld::CanPlaceBuildingAt(int tmpl, CPos topLeft) const
+{
+    const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    if (e.allowInvalidPlacement)
+        return true;
+    for (size_t k = 0; k < e.tiles.size(); ++k)
+    {
+        const CPos c = topLeft + e.tiles[k];
+        if (!CanStayInCell(c)) // Map.Contains
+            return false;
+        std::vector<uint32_t> ids;
+        std::vector<int> subs;
+        map_.GetInfluenceAt(c, &ids, &subs);
+        if (!ids.empty())
+            return false;
+        if ((e.terrainTypes & (uint64_t(1) << terrain_[CellIndex(c)])) == 0)
+            return false;
+    }
+    return true;
+}
+
+// BuildingInfo.IsCloseEnoughToBase (no RequiresBaseProvider, no ally build radius: PackBuilder).
+bool SimWorld::IsCloseEnoughToBase(int player, int tmpl, CPos topLeft) const
+{
+    const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    if (!e.requiresArea)
+        return true;
+    const int adj = e.adjacent;
+    // Map.Clamp: into [Bounds.Left, Bounds.Right - 1] x [Bounds.Top, Bounds.Bottom - 1]
+    const int minX = bounds_[0], maxX = bounds_[0] + bounds_[2] - 1, minY = bounds_[1], maxY = bounds_[1] + bounds_[3] - 1;
+    int sx = topLeft.X() - adj, sy = topLeft.Y() - adj;
+    int ex = topLeft.X() + e.dimensions.x + adj, ey = topLeft.Y() + e.dimensions.y + adj;
+    sx = sx < minX ? minX : sx > maxX ? maxX : sx;
+    sy = sy < minY ? minY : sy > maxY ? maxY : sy;
+    ex = ex < minX ? minX : ex > maxX ? maxX : ex;
+    ey = ey < minY ? minY : ey > maxY ? maxY : ey;
+    for (int y = sy; y < ey; ++y)
+        for (int x = sx; x < ex; ++x)
+        {
+            const CPos c = CPos::Make(x, y, 0);
+            // ActorMap.GetActorsAt + BuildingInfluence.GetBuildingsAt: only buildings give area here.
+            const std::vector<int>& b = buildingInfluence_[CellIndex(c)];
+            bool candidate = false;
+            for (size_t i = 0; i < b.size() && !candidate; ++i)
+            {
+                const Actor& a = actors_[size_t(b[i])];
+                if (!a.inWorld || a.ownerIndex != player)
+                    continue;
+                const EcoInfo& g = EcoOf(a);
+                for (size_t k = 0; k < g.areaGives.size() && !candidate; ++k)
+                    candidate = Has(e.areaRequires, g.areaGives[k]);
+            }
+            if (!candidate)
+                continue;
+            for (size_t k = 0; k < e.tiles.size(); ++k)
+            {
+                const CPos t = topLeft + e.tiles[k];
+                const int dx = x - t.X(), dy = y - t.Y();
+                if ((dx < 0 ? -dx : dx) <= adj && (dy < 0 ? -dy : dy) <= adj)
+                    return true;
+            }
+        }
+    return false;
+}
+
+bool SimWorld::CanPlaceBuilding(int player, const char* type, CPos topLeft) const
+{
+    const int tmpl = TemplateIndex(type);
+    if (player < 0 || player >= int(players_.size()) || tmpl < 0 || !ecoInfo_[size_t(templateEcoBase_ + tmpl)].isBuilding)
+        return false;
+    return CanPlaceBuildingAt(tmpl, topLeft) && IsCloseEnoughToBase(player, tmpl, topLeft);
+}
+
+// PlaceBuilding.ResolveOrder's frame end task ("PlaceBuilding", no variants, no replacements).
+void SimWorld::DoPlaceBuilding(int player, int tmpl, CPos topLeft)
+{
+    EcoPlayer& p = players_[size_t(player)];
+    const EcoQueueItemInfo* info = QueueItemInfo(player, tmpl);
+    if (!p.hasQueue || !info || !ItemBuildable(player, *info)) // queue.CanBuild
+        return;
+    size_t item = p.queue.size();
+    for (size_t i = 0; i < p.queue.size() && item == p.queue.size(); ++i)
+        if (p.queue[i].done && p.queue[i].tmpl == tmpl)
+            item = i;
+    if (item == p.queue.size())
+        return;
+    if (!CanPlaceBuildingAt(tmpl, topLeft) || !IsCloseEnoughToBase(player, tmpl, topLeft))
+        return;
+
+    // World.CreateActor: the constructor and INotifyCreated (FreeActorWithDelivery delivers), then
+    // World.Add. INotifyBuildingPlaced has no simulation listener here.
+    const int idx = CreateActor(tmpl, player, topLeft, false, WPos::Make(0, 0, 0), -1);
+    const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    if (e.freeActor)
+        DoDelivery(idx);
+    AddToWorld(idx);
+    p.queue.erase(p.queue.begin() + long(item)); // EndProduction
+}
+
+// ------------------------------------------------------------------ actor life cycle
+
+// World.CreateActor(addToWorld: false): the next ActorID, traits constructed from the template.
+int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing)
+{
+    const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    Actor a;
+    a.id = nextActorId_++;
+    a.type = templateNames_[size_t(tmpl)];
+    a.owner = playerNames_[size_t(owner)];
+    a.ownerIndex = owner;
+    a.index = int(actors_.size());
+    a.ctx = NULL;
+    a.inWorld = false;
+    a.current = NULL;
+    InitEcoFields(a);
+    a.tmpl = tmpl;
+    a.eco = templateEcoBase_ + tmpl;
+
+    // The combat record is copied per actor: building positions move with the location, an
+    // aircraft's target types follow its airborne condition.
+    CombatInfo c = combat_[size_t(templateCombatBase_ + tmpl)];
+    const WVec shift = WVec::Make(location.X() * 1024, location.Y() * 1024, 0);
+    if (!e.aircraft && e.locomotor < 0)
+        for (size_t k = 0; k < c.targetablePositions.size(); ++k)
+            c.targetablePositions[k] = WPos::Add(c.targetablePositions[k], shift);
+    combat_.push_back(c);
+    a.info = int(combat_.size()) - 1;
+    a.hp = c.initHp;
+    a.stance = c.initStance;
+
+    a.mobileType = templateMobileType_[size_t(tmpl)];
+    a.facing = -1;
+    a.cell = location;
+    a.subCell = 0;
+    if (e.isBuilding)
+    {
+        a.pos = WPos::Add(CenterOfCell(location), e.centerOffset);
+        for (size_t k = 0; k < e.occupied.size(); ++k)
+        {
+            a.occupied.push_back(location + e.occupied[k]);
+            a.occupiedSubCell.push_back(0);
+        }
+        for (size_t k = 0; k < e.tiles.size(); ++k)
+            a.buildingTiles.push_back(location + e.tiles[k]);
+    }
+    else if (e.aircraft)
+    {
+        a.pos = hasCenter ? center : CenterOfCell(location);
+        a.cell = CellContaining(a.pos);
+        a.facing = facing;
+    }
+    else if (a.mobileType >= 0)
+    {
+        // Mobile's constructor without LocationInit / CenterPositionInit: cell 0,0, position zero.
+        const bool shares = locomotors_[size_t(mobileTypes_[size_t(a.mobileType)].locomotor)].sharesCell;
+        a.cell = CPos::Make(0, 0, 0);
+        a.subCell = shares ? defaultSubCell_ : 0;
+        a.pos = WPos::Make(0, 0, 0);
+        a.facing = e.initialFacing;
+    }
+    else
+    {
+        // Immobile: OccupiedCells = its location
+        a.pos = hasCenter ? center : CenterOfCell(location);
+        a.facing = -1;
+        // shortcut: the spice bloom's cell is not in the native ActorMap (every 01a locomotor crushes
+        // it); model crushing before blooms stand in a unit's way.
+    }
+
+    a.fromCell = a.toCell = a.cell;
+    a.fromSub = a.toSub = a.subCell;
+    a.oldPos = WPos::Make(0, 0, 0);
+    a.oldFacing = a.facing;
+    a.movementTypes = 0;
+    a.turnToMove = false;
+    a.moveResult = MOVE_INPROGRESS;
+    a.isBlocking = false;
+    a.isDead = false;
+    a.disposing = false;
+    a.nextScanTime = 0;
+    a.fireDelay = a.burst = a.ticksSinceLastShot = a.currentBarrel = 0;
+    a.isAiming = a.wasAiming = false;
+    a.remainingDuration = 0;
+    a.isProne = false;
+    a.wibState = 3;
+    a.idleDelay = a.idleSequence = 0;
+    a.wibDirty = a.wasModifying = false;
+    memset(&a.anim, 0, sizeof(a.anim));
+    a.anim.hasTickFunc = true;
+
+    a.ksEnabled = e.killsSelf && e.ksEnabled;
+    a.ksLifetime = e.ksLifetime;
+    if (e.bloom)
+        a.bloomGrowTicks = sharedRandom_.Next(e.bloomLifetimeMin, e.bloomLifetimeMax); // SpiceBloom's constructor
+    if (e.harvester)
+        PlayBodyRepeating(a);
+
+    ::openra_port::Actor blocker;
+    memset(&blocker, 0, sizeof(blocker));
+    blocker.owner = owner;
+    blocker.kind = a.mobileType >= 0 ? MOBILE_STATIONARY : NOT_MOBILE;
+    a.mapSlot = map_.Add(blocker);
+
+    actors_.push_back(a);
+    Actor& added = actors_.back();
+    if (added.mobileType >= 0)
+    {
+        InitCtx(added);
+        const Locomotor& l = locomotors_[size_t(mobileTypes_[size_t(added.mobileType)].locomotor)];
+        added.ctx->hpfNone = l.hpfNone;
+        added.ctx->hpfImmovable = l.hpfImmovable;
+    }
+    const Weapon* w = ActorWeapon(added);
+    if (w)
+        added.burst = w->burst;
+    return added.index;
+}
+
+// World.Add -> INotifyAddedToWorld, in the supported actors' trait order: Building/D2kBuilding,
+// Mobile / Aircraft (ActorMap), StoresPlayerResources, Power, KillsSelf.
+void SimWorld::AddToWorld(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    if (a.inWorld)
+        return;
+    const EcoInfo& e = EcoOf(a);
+    a.inWorld = true;
+    if (e.isBuilding)
+    {
+        for (size_t c = 0; c < a.occupied.size(); ++c)
+            map_.AddInfluence(a.mapSlot, a.occupied[c], 0);
+        for (size_t k = 0; k < a.buildingTiles.size(); ++k)
+            if (InMap(a.buildingTiles[k]))
+                buildingInfluence_[CellIndex(a.buildingTiles[k])].push_back(index);
+        BuildingAddedToWorld(a);
+        RebuildPathFinders();
+    }
+    else if (a.mobileType >= 0)
+        AddInfluence(a);
+    else if (e.aircraft)
+    {
+        const int altitude = a.pos.z;
+        if (altitude >= e.minAirborneAltitude)
+            a.airborne = true;
+        if (altitude == e.cruiseAltitude)
+            a.cruising = true;
+        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(templateCombatBase_ + a.tmpl)].targetTypes;
+    }
+    if (e.storage != 0)
+        players_[size_t(a.ownerIndex)].capacity += e.storage; // StoresPlayerResources.AddedToWorld
+    if (e.power != 0)
+        PowerUpdateActor(a);
+    if (a.ksEnabled && a.ksLifetime == 0)
+        QueueFrameTask(FT_KILL_SELF, index, 0); // KillsSelf.TraitEnabled
+}
+
+// World.Remove -> INotifyRemovedFromWorld (and Actor.Dispose's INotifyActorDisposing).
+void SimWorld::RemoveFromWorld(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    const EcoInfo& e = EcoOf(a);
+    RemoveInfluence(a);
+    for (size_t k = 0; k < a.buildingTiles.size(); ++k)
+        if (InMap(a.buildingTiles[k]))
+        {
+            std::vector<int>& b = buildingInfluence_[CellIndex(a.buildingTiles[k])];
+            for (size_t i = 0; i < b.size(); ++i)
+                if (b[i] == index)
+                {
+                    b.erase(b.begin() + long(i));
+                    break;
+                }
+        }
+    for (size_t c = 0; c < a.landingCells.size(); ++c)
+        map_.RemoveInfluence(a.mapSlot, a.landingCells[c]);
+    a.landingCells.clear();
+    PowerRemoveActor(a);
+    if (e.storage != 0)
+    {
+        EcoPlayer& p = players_[size_t(a.ownerIndex)];
+        p.capacity -= e.storage; // StoresPlayerResources.RemovedFromWorld
+        if (p.resources > p.capacity)
+            p.resources = p.capacity;
+    }
+    while (!a.dockReservations.empty()) // DockHost.UnreserveAll
+    {
+        const int client = a.dockReservations[0];
+        a.dockReservations.erase(a.dockReservations.begin());
+        if (actors_[size_t(client)].reservedHost == index)
+            UnreserveHost(actors_[size_t(client)]);
+    }
+    if (e.harvester)
+        UnreserveHost(a);
+    const bool wasBuilding = e.isBuilding || !a.occupied.empty();
+    a.occupied.clear();
+    a.occupiedSubCell.clear();
+    a.inWorld = false;
+    a.current = NULL;
+    SweepActivities(a);
+    if (wasBuilding && a.mobileType < 0)
+        RebuildPathFinders();
+}
+
+void SimWorld::DisposeActor(Actor& a)
+{
+    if (a.disposing)
+        return;
+    a.disposing = true;
+    QueueFrameTask(FT_REMOVE, a.index, 0);
+}
+
+// D2kBuilding.AddedToWorld: concrete under the footprint, then the damage for building on rock.
+void SimWorld::BuildingAddedToWorld(Actor& a)
+{
+    const EcoInfo& e = EcoOf(a);
+    if (!e.d2k)
+        return;
+    if (e.concrete)
+    {
+        if (!e.concretePickAny)
+        {
+            LogLine("simworld: D2kBuilding with a non-PickAny concrete template (not ported)");
+            abort();
+        }
+        // PickAny: every footprint tile gets a (cosmetic) variant of the same terrain type.
+        for (size_t k = 0; k < a.buildingTiles.size(); ++k)
+        {
+            const CPos c = a.buildingTiles[k];
+            if (!CanStayInCell(c) || customTerrain_[CellIndex(c)] != 255 ||
+                (e.terrainTypes & (uint64_t(1) << terrain_[CellIndex(c)])) == 0)
+                continue;
+            if (AnyBuildingAt(c, a.index))
+                continue;
+            SetCustomTerrain(c, e.concreteTiles[0]); // BuildableTerrainLayer.AddTile
+        }
+    }
+
+    const CombatInfo& c = CombatOf(a);
+    if (c.maxHp < 0)
+        return;
+    a.d2kTotal = a.d2kSafe = 0;
+    for (size_t k = 0; k < a.occupied.size(); ++k)
+    {
+        a.d2kTotal++;
+        if ((e.damageTerrain & (uint64_t(1) << terrain_[CellIndex(a.occupied[k])])) == 0)
+            a.d2kSafe++;
+    }
+    if (a.d2kTotal == 0 || a.d2kTotal == a.d2kSafe)
+        return;
+    a.d2kThreshold = int((int64_t(e.damageThresholdPercent) * c.maxHp +
+                          int64_t(100 - e.damageThresholdPercent) * a.d2kSafe * c.maxHp / a.d2kTotal) / 100);
+    if (!e.startOnThreshold)
+        return;
+    const int delta = a.hp - a.d2kThreshold;
+    if (delta > 0)
+    {
+        // Health.InflictDamage(ignoreModifiers): INotifyDamage -> ScalePowerWithHealth
+        a.hp -= delta;
+        PowerUpdateActor(a);
+    }
+}
+
+// D2kBuilding.Tick
+void SimWorld::BuildingTick(Actor& a)
+{
+    const EcoInfo& e = EcoOf(a);
+    if (a.d2kTotal == a.d2kSafe || a.hp <= a.d2kThreshold || --a.d2kTicks > 0)
+        return;
+    a.hp -= e.damage;
+    if (a.hp < 0)
+        a.hp = 0;
+    PowerUpdateActor(a);
+    if (a.hp == 0)
+    {
+        LogLine("simworld: a building destroyed by terrain damage (not ported)");
+        abort();
+    }
+    a.d2kTicks = e.damageInterval;
+}
+
+// GrantConditionOnTerrain.Tick enabling KillsSelf, then KillsSelf.Tick (their trait order).
+void SimWorld::KillsSelfTick(Actor& a)
+{
+    const EcoInfo& e = EcoOf(a);
+    if (e.ksTerrainCondition && CanStayInCell(a.cell))
+    {
+        const bool wanted = (e.ksTerrain & (uint64_t(1) << terrain_[CellIndex(a.cell)])) != 0;
+        if (wanted && !a.ksEnabled && a.ksLifetime == 0 && a.inWorld)
+            QueueFrameTask(FT_KILL_SELF, a.index, 0); // KillsSelf.TraitEnabled
+        a.ksEnabled = wanted;
+    }
+    if (!a.ksEnabled)
+        return;
+    if (!a.inWorld || a.isDead || !CanStayInCell(a.cell))
+        return;
+    if (a.ksLifetime-- <= 0)
+        QueueFrameTask(FT_KILL_SELF, a.index, 0);
+}
+
+// SpiceBloom.Tick (GrowthTerrainTypes is empty in d2k).
+void SimWorld::BloomTick(Actor& a)
+{
+    if (!CanStayInCell(a.cell))
+        return;
+    a.bloomTicks++;
+    if (a.bloomTicks >= a.bloomGrowTicks)
+    {
+        // shortcut: the bloom's death (SeedResources, BloomExplosion) is not ported.
+        LogLine("simworld: a spice bloom bursts (not ported)");
+        abort();
+    }
+}
+
+// ------------------------------------------------------------------ terrain and resources
+
+// Map.CustomTerrain[cell] = index, and Locomotor.UpdateCellCost for every locomotor.
+void SimWorld::SetCustomTerrain(CPos cell, int index)
+{
+    const size_t c = CellIndex(cell);
+    customTerrain_[c] = uint8_t(index);
+    terrain_[c] = uint8_t(index != 255 ? index : baseTerrain_[c]);
+    for (size_t l = 0; l < locomotors_.size(); ++l)
+    {
+        const LocoTerrain& lt = locoTerrain_[l][terrain_[c]];
+        locomotors_[l].cost[c] = lt.cost;
+        locomotors_[l].speed[c] = uint16_t(lt.speed);
+    }
+}
+
+bool SimWorld::CanHarvestCell(CPos cell) const
+{
+    return InMap(cell) && resources_[CellIndex(cell)] != 0;
+}
+
+// ResourceLayer.RemoveResource(type, cell, 1): the amount removed.
+int SimWorld::RemoveResource(CPos cell)
+{
+    if (!InMap(cell))
+        return 0;
+    const size_t c = CellIndex(cell);
+    if (resources_[c] == 0)
+        return 0;
+    resources_[c]--;
+    if (resources_[c] == 0)
+    {
+        bool changed = false;
+        const int old = terrain_[c];
+        SetCustomTerrain(cell, 255);
+        for (size_t l = 0; l < locomotors_.size(); ++l)
+            if (locoTerrain_[l][size_t(old)].cost != locoTerrain_[l][terrain_[c]].cost)
+                changed = true;
+        if (changed)
+            RebuildPathFinders();
+    }
+    return 1;
+}
+
+// ------------------------------------------------------------------ trace
+
+void SimWorld::WriteEconomyTrace(FILE* f) const
+{
+    for (size_t p = 0; p < players_.size(); ++p)
+    {
+        const EcoPlayer& pl = players_[p];
+        fprintf(f, "P %s %d %d %d %d %d\n", playerNames_[p].c_str(), pl.cash, pl.resources, pl.capacity,
+                pl.hasPower ? pl.powerProvided : -1, pl.hasPower ? pl.powerDrained : -1);
+        for (size_t i = 0; i < pl.queue.size(); ++i)
+        {
+            const ProductionItem& it = pl.queue[i];
+            fprintf(f, "Q %s Building %s %d %d %d %d %d\n", playerNames_[p].c_str(), templateNames_[size_t(it.tmpl)].c_str(),
+                    it.totalTime, it.remainingTime, it.totalCost, it.remainingCost, it.done ? 1 : 0);
+        }
+    }
+    if (!tracedResourcesValid_)
+    {
+        tracedResources_.assign(resources_.size(), 0);
+        tracedResourcesValid_ = true;
+    }
+    for (int y = 0; y < mapH_; ++y)
+        for (int x = 0; x < mapW_; ++x)
+        {
+            const size_t c = size_t(y) * mapW_ + x;
+            if (tracedResources_[c] == resources_[c])
+                continue;
+            tracedResources_[c] = resources_[c];
+            if (resources_[c] != 0)
+                fprintf(f, "R %d %d %s %d\n", x, y, resourceName_.c_str(), resources_[c]);
+            else
+                fprintf(f, "R %d %d - 0\n", x, y);
+        }
+}
+
+} // namespace openra_port

@@ -58,14 +58,18 @@ public:
     WorldPathGraph(const MoveWorldCtx& world, const PathMapInfo& map, BlockedByActor check, bool laneBias,
                    bool inReverse, CPos target)
         : world_(world), map_(map), check_(check), laneBias_(laneBias), inReverse_(inReverse), target_(target),
-          hasGrid_(false), x0_(0), y0_(0), w_(map.width), h_(map.height), infos_(size_t(map.width) * map.height)
+          hasGrid_(false), x0_(0), y0_(0), w_(map.width), h_(map.height), infos_(size_t(map.width) * map.height),
+          custom_(NULL)
     {
     }
+
+    void SetCustomCost(PathCellCallback* custom) { custom_ = custom; }
 
     WorldPathGraph(const MoveWorldCtx& world, const PathMapInfo& map, BlockedByActor check, bool laneBias,
                    bool inReverse, CPos target, int x0, int y0, int x1, int y1)
         : world_(world), map_(map), check_(check), laneBias_(laneBias), inReverse_(inReverse), target_(target),
-          hasGrid_(true), x0_(x0), y0_(y0), w_(x1 - x0), h_(y1 - y0), infos_(size_t(x1 - x0) * (y1 - y0))
+          hasGrid_(true), x0_(x0), y0_(y0), w_(x1 - x0), h_(y1 - y0), infos_(size_t(x1 - x0) * (y1 - y0)),
+          custom_(NULL)
     {
     }
 
@@ -120,6 +124,13 @@ private:
             return kPathCostForInvalidPath;
 
         int32_t cellCost = (dir.x * dir.y != 0) ? int32_t(movementCost) * 46341 / 32768 : movementCost;
+        if (custom_)
+        {
+            const int32_t customCellCost = custom_->CustomCost(dest);
+            if (customCellCost == kPathCostForInvalidPath)
+                return kPathCostForInvalidPath;
+            cellCost += customCellCost;
+        }
         if (laneBias_)
         {
             const int32_t rev = inReverse_ ? 1 : 0;
@@ -141,6 +152,13 @@ private:
     bool hasGrid_;
     int x0_, y0_, w_, h_;
     std::vector<CellInfo> infos_;
+    PathCellCallback* custom_;
+};
+
+class ZeroHeuristic : public IHeuristic
+{
+public:
+    int32_t Estimate(CPos cell, bool knownAccessible) { (void)cell; (void)knownAccessible; return 0; }
 };
 
 // PathSearch.ToTargetCell (graph + heuristic + AddInitialCells), as GetLocalPathSearch builds it.
@@ -841,6 +859,28 @@ std::vector<CPos> FindPathToTargetCell(const MoveWorldCtx& world, CPos source, C
     }
 
     return hpf->FindPath(world, source, target, check, world.heuristicWeight, laneBias);
+}
+
+std::vector<CPos> FindPathToTargetCellByPredicate(const MoveWorldCtx& world, const PathMapInfo& map,
+                                                  const std::vector<CPos>& sources, PathCellCallback* callback,
+                                                  BlockedByActor check, bool laneBias)
+{
+    WorldPathGraph graph(world, map, check, laneBias, false, CPos::Make(0, 0, 0));
+    graph.SetCustomCost(callback);
+    ZeroHeuristic zero;
+    PathSearch search(&graph, &zero, 0, CPos::Make(0, 0, 0));
+    search.SetPredicate(callback);
+    // AddInitialCells: CellAllowsMovement (Map.Contains, custom cost valid), not reversed.
+    for (size_t i = 0; i < sources.size(); ++i)
+    {
+        if (!map.Contains(sources[i]))
+            continue;
+        const int32_t cost = callback->CustomCost(sources[i]);
+        if (cost == kPathCostForInvalidPath)
+            continue;
+        search.AddInitialCell(sources[i], cost);
+    }
+    return search.FindPath();
 }
 
 } // namespace openra_port

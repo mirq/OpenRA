@@ -1,0 +1,10 @@
+# 01a base building (gate 28): concrete, wind trap, refinery (its harvester is delivered by a
+# carryall and starts harvesting), a silo on the concrete; the harvester unloads several times.
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 14 13
+81 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 8 7
+301 @Atreides StartProduction refinery 1
+940 @Atreides PlaceBuilding refinery 5 8
+960 @Atreides StartProduction silo 1
+1140 @Atreides PlaceBuilding silo 14 13

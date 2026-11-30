@@ -40,7 +40,8 @@ namespace openra_port {
 #define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)
 #define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)
 #define PACK_TYPE_PTH1 0x50544831u // 'PTH1' (path finder rules, PackBuilder D2kWorld)
-#define PACK_TYPE_CMB1 0x434D4231u // 'CMB1' (combat rules + state, PackBuilder D2kCombat)
+#define PACK_TYPE_CMB2 0x434D4232u // 'CMB2' (combat rules + state + templates, PackBuilder D2kCombat)
+#define PACK_TYPE_ECO1 0x45434F31u // 'ECO1' (economy and base building, PackBuilder D2kEconomy)
 
 class PackFile
 {

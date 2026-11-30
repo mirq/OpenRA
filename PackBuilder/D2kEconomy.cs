@@ -1,0 +1,577 @@
+// D2kEconomy -- what the native world needs for plan P6 (economy and base building), read from the
+// REAL OpenRA world at tick 0 (resolved traits and infos, never re-parsed YAML): player cash and
+// power, the Building production queue and its items, the tech-tree prerequisites, every actor's
+// building / power / storage state, the resource layer, terrain costs per locomotor (concrete and
+// spice change cell terrain), and "templates" for the actor types the native world may create
+// (the buildings the player can build, the refinery's harvester and its carryall, the spice bloom).
+// Template combat records live in the "combat" entry (D2kCombat, CMB2).
+//
+// Anything the native sim does not model is a hard error, as in D2kCombat.
+//
+// "economy" ECO1, big-endian; str = u8 length + ASCII:
+//   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
+//   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
+//   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
+//   u8 locomotorCount ("world" order); per locomotor and terrain type: i16 cost, i32 speed
+//     (LocomotorInfo.TerrainSpeeds; 0x7FFF / 0 = impassable)
+//   u16 edgeCellCount; per edge cell (Map.AllEdgeCells order) i16 x, y
+//   resource: str type, i32 value (PlayerResources.ResourceValues), u8 MaxDensity,
+//     u8 resource terrain index, u8 n allowed terrain indices; per cell u8 density (0: none)
+//   u8 playerCount ("world" order); per player:
+//     i32 Cash, Resources, ResourceCapacity; u8 has PowerManager; i32 PowerProvided, PowerDrained
+//     u8 n; str prerequisites the player actor itself provides
+//     u8 has a Building queue; if 1: i32 LowPowerModifier; u8 SpeedUp; u8 n; i32 BuildTimeSpeedReduction[n];
+//       i32 ItemLimit, QueueLimit, InfiniteBuildLimit; u8 itemCount; per item (Producible order):
+//       u8 template index, i32 cost (GetProductionCost), i32 time (ProductionQueue.GetBuildTime,
+//       before the ClassicProductionQueue speed-up), i32 BuildLimit, u8 n, str prerequisite[n]
+//   u8 templateCount; per template: str type, then the actor record below
+//   u16 actorCount ("world" actor order); per actor the actor record below
+// Actor record (templates: positions relative to a template created at cell 0,0):
+//   u8 n, str prerequisites provided (ITechTreePrerequisite); u8 n, str Production.Produces (enabled)
+//   i32 Power amount (sum of enabled Power traits, unmodified); u8 ScalePowerWithHealth
+//   i32 StoresPlayerResources capacity (0: none)
+//   u8 Building; if 1: i16 top-left x, y; i32 CenterOffset x, y, z; i16 Dimensions x, y; u8 n, per Tiles() cell i16 dx, dy, u8 type
+//     char; u8 n, per OccupiedTiles() i16 dx, dy; u8 AllowInvalidPlacement; u8 n terrain indices
+//     (TerrainTypes); u8 RequiresBuildableArea; if 1: u8 Adjacent, u8 n, str area types;
+//     u8 n, str GivesBuildableArea types (enabled)
+//     u8 D2kBuilding; if 1: i32 Damage, DamageInterval; u8 n damage terrain indices; i32 DamageThreshold;
+//       u8 StartOnThreshold; u8 concrete (ConcretePrerequisites met or none); u8 PickAny; u8 w, h;
+//       u8 n, u8 terrain index per template tile; then state: i32 totalTiles, safeTiles, damageThreshold, damageTicks
+//   u8 KillsSelf; if 1: u8 enabled, u8 RemoveInstead, i32 lifetime (remaining), u8 enabled by a
+//     GrantConditionOnTerrain; if 1: u8 n terrain indices; u8 has SpawnActorOnDeath,
+//     u8 template index of that actor, i32 SpawnActorOnDeath.Probability
+//   u8 Refinery; if 1: i32 DockOffset x, y, z; i16 DockAngle; i32 DockWait, MaxQueueLength;
+//     u8 FreeActorWithDelivery; if 1: u8 actor template, u8 carrier template, i16 DeliveryOffset x, y,
+//     i32 DeliveryRange, i16 SpawnLocation x, y
+//   u8 Harvester; if 1: i32 Capacity, BaleLoadDelay, BaleUnloadDelay, BaleUnloadAmount, HarvestFacings,
+//     FullyLoadedSpeed, SearchFromProcRadius, SearchFromHarvesterRadius, WaitDuration,
+//     ResourceRefineryDirectionPenalty; i16 UnblockCell x, y; i32 SearchForDockDelay;
+//     i32 dock sequence length, tick; i32 Carryable.LocalOffset x, y, z
+//   mobile type for templates: i16 locomotor index (-1: none); i32 Speed; i16 TurnSpeed, InitialFacing
+//   u8 Aircraft; if 1: i32 CruiseAltitude, Speed; i16 TurnSpeed, TurnDeadzone, MaximumPitch;
+//     i32 AltitudeVelocity, LandAltitude, LandRange, MinAirborneAltitude; u8 VTOL, CanSlide;
+//     u8 n landable terrain indices; i32 Carryall.BeforeUnloadDelay; i32 Carryall.LocalOffset x, y, z;
+//     u8 n, str target types airborne (the CMB2 record has the landed ones)
+//   u8 SpiceBloom; if 1: i32 Lifetime min, max
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Terrain;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.Common.Traits.Render;
+using OpenRA.Mods.D2k.Traits;
+using OpenRA.Mods.D2k.Traits.Buildings;
+using OpenRA.Primitives;
+using OpenRA.Support;
+using OpenRA.Traits;
+
+namespace OpenRA.PackBuilder
+{
+	static class D2kEconomy
+	{
+		public const uint TypeECO1 = 0x45434F31;
+
+		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
+
+		static void Be32(Stream s, int v)
+		{
+			s.WriteByte((byte)(v >> 24)); s.WriteByte((byte)(v >> 16)); s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v);
+		}
+
+		static void Vec(Stream s, WVec v) { Be32(s, v.X); Be32(s, v.Y); Be32(s, v.Z); }
+
+		static void Str(Stream s, string v)
+		{
+			var b = Encoding.ASCII.GetBytes(v);
+			if (b.Length > 255)
+				throw new InvalidDataException("name too long: " + v);
+			s.WriteByte((byte)b.Length);
+			s.Write(b, 0, b.Length);
+		}
+
+		static void Strs(Stream s, IEnumerable<string> v)
+		{
+			var l = v.ToList();
+			s.WriteByte((byte)l.Count);
+			foreach (var x in l)
+				Str(s, x);
+		}
+
+		static T Field<T>(object o, string name) =>
+			(T)o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(o);
+
+		static IEnumerable<object> Traits(Actor a, string typeName) =>
+			a.TraitsImplementing<object>().Where(t => t.GetType().Name == typeName);
+
+		// ITick traits with no simulation effect in the supported rules (render, sound, shroud, UI, debug),
+		// or modelled by the native world (named in the comment of each group).
+		static readonly HashSet<string> KnownTicks =
+		[
+			// no simulation effect here (cosmetic or player-facing only; checked one by one)
+			"RenderSprites", "RevealsShroud", "CaptureManager", "Demolishable", "AmbientSound", "WithDecoration",
+			"FloatingSpriteEmitter", "WithDamageOverlay", "ProductionBar", "WithBuildingRepairDecoration",
+			"RepairableBuilding", "WithIdleOverlay", "WithDockedOverlay", "WithResourceStoragePipsDecoration",
+			"WithResourceLevelSpriteBody", "WithMakeAnimation", "WithCrumbleOverlay", "ExternalCondition",
+			"TemporaryOwnerManager", "WithStoresResourcesPipsDecoration", "WithHarvestOverlay", "WithShadow",
+			"Contrail", "RenderSpritesEditorOnly", "Health", "ChangesHealth", "Refinery", "Carryall", "DockHost",
+			"DockClientManager", "AttractsWorms", "AppearsOnRadar", "HiddenUnderShroud",
+			"WithMoveAnimation",
+
+			// modelled: D2kBuilding (terrain damage), Mobile, Aircraft, KillsSelf (+ the
+			// GrantConditionOnTerrain that enables it), SpiceBloom
+			"D2kBuilding", "Mobile", "Aircraft", "KillsSelf", "GrantConditionOnTerrain", "SpiceBloom",
+		];
+
+		// Health / ChangesHealth: only tick while damaged below StartIfBelow (no healing modelled):
+		// asserted per template below. RepairableBuilding ticks only while repairing (no repair orders).
+		static void CheckTicks(Actor a)
+		{
+			if (Environment.GetEnvironmentVariable("PACKBUILDER_TRAITS") != null)
+				Console.WriteLine($"  traits {a.Info.Name}: tick {string.Join(",", a.TraitsImplementing<ITick>().Select(t => t.GetType().Name))} added {string.Join(",", a.TraitsImplementing<INotifyAddedToWorld>().Select(t => t.GetType().Name))} speed {string.Join(",", a.TraitsImplementing<ISpeedModifier>().Select(t => t.GetType().Name))} idle {string.Join(",", a.TraitsImplementing<INotifyIdle>().Select(t => t.GetType().Name))} becomingIdle {string.Join(",", a.TraitsImplementing<INotifyBecomingIdle>().Select(t => t.GetType().Name))} created {string.Join(",", a.TraitsImplementing<INotifyCreated>().Select(t => t.GetType().Name))}");
+			foreach (var t in a.TraitsImplementing<ITick>())
+				if (!KnownTicks.Contains(t.GetType().Name))
+					throw new InvalidDataException($"{a.Info.Name}: ITick trait {t.GetType().Name} not modelled");
+		}
+
+		static int TerrainIndex(Map map, string type) => map.Rules.TerrainInfo.GetTerrainIndex(type);
+
+		static void TerrainSet(Stream s, Map map, IEnumerable<string> types)
+		{
+			var idx = types.Where(t => map.Rules.TerrainInfo.TerrainTypes.Any(tt => tt.Type == t)).Select(t => TerrainIndex(map, t)).OrderBy(i => i).ToList();
+			s.WriteByte((byte)idx.Count);
+			foreach (var i in idx)
+				s.WriteByte((byte)i);
+		}
+
+		static void WriteActor(Stream s, Actor a, World world, List<string> templateNames, CPos origin)
+		{
+			var map = world.Map;
+			var prereqs = a.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).Where(p => p != null).ToList();
+			Strs(s, prereqs);
+			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled).ToList();
+			if (production.Any(p => p.IsTraitPaused))
+				throw new InvalidDataException($"{a.Info.Name}: paused Production not modelled");
+			Strs(s, production.SelectMany(p => p.Info.Produces).Distinct());
+
+			var powers = a.TraitsImplementing<Power>().Where(p => !p.IsTraitDisabled).ToList();
+			Be32(s, powers.Sum(p => p.Info.Amount));
+			var scale = a.Info.HasTraitInfo<ScalePowerWithHealthInfo>();
+			if (a.TraitsImplementing<IPowerModifier>().Any(m => m.GetType().Name != "ScalePowerWithHealth"))
+				throw new InvalidDataException($"{a.Info.Name}: power modifiers other than ScalePowerWithHealth not modelled");
+			s.WriteByte((byte)(scale ? 1 : 0));
+			Be32(s, a.Info.TraitInfos<StoresPlayerResourcesInfo>().Sum(i => i.Capacity));
+
+			var building = a.TraitOrDefault<Building>();
+			if (building == null)
+				s.WriteByte(0);
+			else
+			{
+				var bi = building.Info;
+				if (bi.RequiresBaseProvider)
+					throw new InvalidDataException($"{a.Info.Name}: RequiresBaseProvider not modelled");
+				s.WriteByte(1);
+				var tl = building.TopLeft;
+				Be16(s, tl.X - origin.X); Be16(s, tl.Y - origin.Y);
+				Vec(s, bi.CenterOffset(world));
+				Be16(s, bi.Dimensions.X); Be16(s, bi.Dimensions.Y);
+				var tiles = new List<(CVec, FootprintCellType)>();
+				foreach (var type in new[] { FootprintCellType.OccupiedPassable, FootprintCellType.Occupied, FootprintCellType.OccupiedUntargetable, FootprintCellType.OccupiedPassableTransitOnly })
+					foreach (var c in bi.FootprintTiles(tl, type))
+						tiles.Add((c - tl, type));
+				s.WriteByte((byte)tiles.Count);
+				foreach (var (d, type) in tiles)
+				{
+					Be16(s, d.X); Be16(s, d.Y); s.WriteByte((byte)(char)type);
+				}
+
+				var occupied = bi.OccupiedTiles(tl).ToList();
+				s.WriteByte((byte)occupied.Count);
+				foreach (var c in occupied)
+				{
+					Be16(s, c.X - tl.X); Be16(s, c.Y - tl.Y);
+				}
+
+				if (bi.TransitOnlyTiles(tl).Any())
+					throw new InvalidDataException($"{a.Info.Name}: transit-only footprint cells not modelled");
+				s.WriteByte((byte)(bi.AllowInvalidPlacement ? 1 : 0));
+				TerrainSet(s, map, bi.TerrainTypes);
+				var rba = a.Info.TraitInfoOrDefault<RequiresBuildableAreaInfo>();
+				s.WriteByte((byte)(rba != null ? 1 : 0));
+				if (rba != null)
+				{
+					s.WriteByte((byte)rba.Adjacent);
+					Strs(s, rba.AreaTypes.OrderBy(x => x, StringComparer.Ordinal));
+				}
+
+				Strs(s, a.TraitsImplementing<GivesBuildableArea>().Where(g => !g.IsTraitDisabled).SelectMany(g => g.AreaTypes).Distinct().OrderBy(x => x, StringComparer.Ordinal));
+
+				if (building is not D2kBuilding d2k)
+					s.WriteByte(0);
+				else
+				{
+					var di = (D2kBuildingInfo)bi;
+					s.WriteByte(1);
+					Be32(s, di.Damage); Be32(s, di.DamageInterval);
+					TerrainSet(s, map, di.DamageTerrainTypes);
+					Be32(s, di.DamageThreshold);
+					s.WriteByte((byte)(di.StartOnThreshold ? 1 : 0));
+					var techTree = a.Owner.PlayerActor.TraitOrDefault<TechTree>();
+					var concrete = di.ConcretePrerequisites.Length == 0 || techTree == null || techTree.HasPrerequisites(di.ConcretePrerequisites);
+					s.WriteByte((byte)(concrete ? 1 : 0));
+					var ti = (ITemplatedTerrainInfo)map.Rules.TerrainInfo;
+					var template = ti.Templates[di.ConcreteTemplate];
+					s.WriteByte((byte)(template.PickAny ? 1 : 0));
+					s.WriteByte((byte)template.Size.X); s.WriteByte((byte)template.Size.Y);
+					s.WriteByte((byte)template.TilesCount);
+					for (var i = 0; i < template.TilesCount; i++)
+						s.WriteByte(map.Rules.TerrainInfo.GetTerrainIndex(new TerrainTile(template.Id, (byte)i)));
+					if (template.PickAny && template.TilesCount > 0)
+					{
+						var t0 = map.Rules.TerrainInfo.GetTerrainIndex(new TerrainTile(template.Id, 0));
+						for (var i = 1; i < template.TilesCount; i++)
+							if (map.Rules.TerrainInfo.GetTerrainIndex(new TerrainTile(template.Id, (byte)i)) != t0)
+								throw new InvalidDataException("PickAny concrete with mixed terrain types (CosmeticRandom picks)");
+					}
+
+					Be32(s, Field<int>(d2k, "totalTiles")); Be32(s, Field<int>(d2k, "safeTiles"));
+					Be32(s, Field<int>(d2k, "damageThreshold")); Be32(s, Field<int>(d2k, "damageTicks"));
+				}
+			}
+
+			// KillsSelf is internal to Mods.Common: reached through reflection.
+			var killsSelf = Traits(a, "KillsSelf").ToList();
+			if (killsSelf.Count > 1)
+				throw new InvalidDataException($"{a.Info.Name}: more than one KillsSelf");
+			if (killsSelf.Count == 0)
+				s.WriteByte(0);
+			else
+			{
+				var ks = killsSelf[0];
+				var kinfo = ks.GetType().GetField("Info").GetValue(ks);
+				s.WriteByte(1);
+				s.WriteByte((byte)((bool)ks.GetType().GetProperty("IsTraitDisabled").GetValue(ks) ? 0 : 1));
+				s.WriteByte((byte)(Field<bool>(kinfo, "RemoveInstead") ? 1 : 0));
+				Be32(s, Field<int>(ks, "lifetime"));
+				if (Field<string>(kinfo, "GrantsCondition") != null)
+					throw new InvalidDataException($"{a.Info.Name}: KillsSelf.GrantsCondition not modelled");
+
+				// Enabled by a GrantConditionOnTerrain (the spice bloom spawn point): its terrain types.
+				var requires = (BooleanExpression)kinfo.GetType().GetField("RequiresCondition").GetValue(kinfo);
+				var neverFires = false;
+				if (requires == null)
+					s.WriteByte(0);
+				else
+				{
+					var gcot = a.Info.TraitInfos<GrantConditionOnTerrainInfo>().FirstOrDefault(g => g.Condition == requires.Expression);
+					var disabled = (bool)ks.GetType().GetProperty("IsTraitDisabled").GetValue(ks);
+					if (gcot != null)
+					{
+						s.WriteByte(1);
+						TerrainSet(s, map, gcot.TerrainTypes);
+					}
+					else if (disabled)
+					{
+						// shortcut: stays disabled (e.g. rock_avalanche: cliff avalanches are not modelled)
+						s.WriteByte(0);
+						neverFires = true;
+					}
+					else
+						throw new InvalidDataException($"{a.Info.Name}: KillsSelf condition {requires.Expression} not modelled");
+				}
+
+				// The actor spawned when KillsSelf fires (one that never fires: nothing to export).
+				var spawn = neverFires ? [] :
+					a.TraitsImplementing<SpawnActorOnDeath>().Where(t => !t.IsTraitDisabled).ToList();
+				if (spawn.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: more than one SpawnActorOnDeath");
+				s.WriteByte((byte)spawn.Count);
+				if (spawn.Count == 1)
+				{
+					var ti = templateNames.IndexOf(spawn[0].Info.Actor);
+					if (ti < 0 || spawn[0].Info.OwnerType != OwnerType.Victim || spawn[0].Info.Offset != CVec.Zero)
+						throw new InvalidDataException($"{a.Info.Name}: SpawnActorOnDeath {spawn[0].Info.Actor} not modelled");
+					s.WriteByte((byte)ti);
+					Be32(s, spawn[0].Info.Probability);
+				}
+			}
+
+			var refinery = a.Info.TraitInfoOrDefault<RefineryInfo>();
+			if (refinery == null)
+				s.WriteByte(0);
+			else
+			{
+				if (!refinery.UseStorage || refinery.DiscardExcessResources || a.TraitsImplementing<IResourceValueModifier>().Any())
+					throw new InvalidDataException($"{a.Info.Name}: Refinery settings not modelled");
+				var docks = a.TraitsImplementing<DockHost>().ToList();
+				if (docks.Count != 1 || docks[0].Info.IsDragRequired || a.TraitOrDefault<WithDockingOverlay>() != null)
+					throw new InvalidDataException($"{a.Info.Name}: dock host not modelled");
+				var dh = docks[0].Info;
+				s.WriteByte(1);
+				Vec(s, dh.DockOffset); Be16(s, dh.DockAngle.Angle); Be32(s, dh.DockWait); Be32(s, dh.MaxQueueLength);
+				var fa = a.Info.TraitInfoOrDefault<FreeActorWithDeliveryInfo>();
+				s.WriteByte((byte)(fa != null ? 1 : 0));
+				if (fa != null)
+				{
+					s.WriteByte((byte)templateNames.IndexOf(fa.Actor));
+					s.WriteByte((byte)templateNames.IndexOf(fa.DeliveringActor.ToLowerInvariant()));
+					Be16(s, fa.DeliveryOffset.X); Be16(s, fa.DeliveryOffset.Y);
+					Be32(s, fa.DeliveryRange.Length);
+					Be16(s, fa.SpawnLocation.X); Be16(s, fa.SpawnLocation.Y);
+				}
+			}
+
+			var harv = a.TraitOrDefault<Harvester>();
+			if (harv == null)
+				s.WriteByte(0);
+			else
+			{
+				var hi = harv.Info;
+				var stores = a.Info.TraitInfos<StoresResourcesInfo>().ToList();
+				if (stores.Count != 1 || hi.QueueFullLoad || !hi.SearchOnCreation || hi.Resources.Length != 1)
+					throw new InvalidDataException($"{a.Info.Name}: Harvester settings not modelled");
+				s.WriteByte(1);
+				Be32(s, stores[0].Capacity); Be32(s, hi.BaleLoadDelay); Be32(s, hi.BaleUnloadDelay); Be32(s, hi.BaleUnloadAmount);
+				Be32(s, hi.HarvestFacings); Be32(s, hi.FullyLoadedSpeed); Be32(s, hi.SearchFromProcRadius);
+				Be32(s, hi.SearchFromHarvesterRadius); Be32(s, hi.WaitDuration); Be32(s, hi.ResourceRefineryDirectionPenalty);
+				Be16(s, hi.UnblockCell.X); Be16(s, hi.UnblockCell.Y);
+				Be32(s, a.Trait<DockClientManager>().Info.SearchForDockDelay);
+				var wda = a.Info.TraitInfoOrDefault<WithDockingAnimationInfo>();
+				var image = Traits(a, "RenderSprites").Cast<dynamic>().First().GetImage(a);
+				var seq = map.Sequences.GetSequence((string)image, wda.DockSequence);
+				Be32(s, seq.Length); Be32(s, seq.Tick);
+				Vec(s, a.Info.TraitInfo<CarryableInfo>().LocalOffset);
+			}
+
+			var mobile = a.TraitOrDefault<Mobile>();
+			var locomotors = world.WorldActor.TraitsImplementing<Locomotor>().ToList();
+			if (mobile == null)
+			{
+				Be16(s, -1); Be32(s, 0); Be16(s, 0); Be16(s, 0);
+			}
+			else
+			{
+				Be16(s, locomotors.FindIndex(l => l.Info.Name == mobile.Info.Locomotor));
+				Be32(s, mobile.Info.Speed);
+				Be16(s, mobile.Info.TurnSpeed.Angle);
+				Be16(s, mobile.Info.InitialFacing.Angle);
+			}
+
+			var aircraft = a.TraitOrDefault<Aircraft>();
+			if (aircraft == null)
+				s.WriteByte(0);
+			else
+			{
+				var ai = aircraft.Info;
+				var carryall = a.TraitOrDefault<Carryall>();
+				if (ai.Repulsable || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || !ai.VTOL || ai.CanHover || ai.TurnToLand || carryall == null)
+					throw new InvalidDataException($"{a.Info.Name}: Aircraft settings not modelled");
+				s.WriteByte(1);
+				Be32(s, ai.CruiseAltitude.Length); Be32(s, ai.Speed);
+				Be16(s, ai.TurnSpeed.Angle); Be16(s, ai.TurnDeadzone.Angle); Be16(s, ai.MaximumPitch.Angle);
+				Be32(s, ai.AltitudeVelocity.Length); Be32(s, ai.LandAltitude.Length); Be32(s, ai.LandRange.Length);
+				Be32(s, ai.MinAirborneAltitude);
+				s.WriteByte((byte)(ai.VTOL ? 1 : 0)); s.WriteByte((byte)(ai.CanSlide ? 1 : 0));
+				TerrainSet(s, map, ai.LandableTerrainTypes);
+				Be32(s, carryall.Info.BeforeUnloadDelay);
+				Vec(s, carryall.Info.LocalOffset);
+				// The Targetable enabled by exactly the airborne condition (the record's are the landed ones).
+				var air = a.Info.TraitInfos<TargetableInfo>()
+					.Where(t => t.RequiresCondition != null && t.RequiresCondition.Expression == ai.AirborneCondition)
+					.SelectMany(t => t.TargetTypes).Distinct().OrderBy(x => x, StringComparer.Ordinal);
+				Strs(s, air);
+			}
+
+			var bloom = a.Info.TraitInfoOrDefault<SpiceBloomInfo>();
+			s.WriteByte((byte)(bloom != null ? 1 : 0));
+			if (bloom != null)
+			{
+				Be32(s, bloom.Lifetime[0]); Be32(s, bloom.Lifetime[1]);
+			}
+		}
+
+		// The Building queue items reachable in this map: every prerequisite is provided by the player
+		// actor or by a type the player has or can build (fixed point); items never reachable are left out.
+		public static List<string> Templates(World world)
+		{
+			var player = world.Players.First(p => p.PlayerReference.Playable);
+			var queue = player.PlayerActor.TraitsImplementing<ClassicProductionQueue>().First(q => q.Info.Type == "Building");
+			var provided = player.PlayerActor.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).ToHashSet();
+			foreach (var a in world.Actors.Where(a => a.Owner == player))
+				foreach (var t in a.TraitsImplementing<ITechTreePrerequisite>())
+					provided.UnionWith(t.ProvidesPrerequisites.Where(p => p != null));
+			var items = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^' && x.TraitInfoOrDefault<BuildableInfo>()?.Queue.Contains("Building") == true).ToList();
+			var reachable = new List<string>();
+			for (var changed = true; changed;)
+			{
+				changed = false;
+				foreach (var ai in items.Where(i => !reachable.Contains(i.Name)))
+				{
+					var ok = ai.TraitInfo<BuildableInfo>().Prerequisites.All(p =>
+					{
+						var q = p.Replace("~", "");
+						return q.StartsWith('!') || provided.Contains(q);
+					});
+					if (!ok)
+						continue;
+					reachable.Add(ai.Name);
+					provided.Add(ai.Name);
+					foreach (var ppi in ai.TraitInfos<ProvidesPrerequisiteInfo>())
+						provided.Add(ppi.Prerequisite ?? ai.Name);
+					changed = true;
+				}
+			}
+
+			reachable = items.Select(i => i.Name).Where(reachable.Contains).ToList();
+			var all = new List<string>(reachable);
+			foreach (var name in reachable)
+			{
+				var fa = world.Map.Rules.Actors[name].TraitInfoOrDefault<FreeActorWithDeliveryInfo>();
+				if (fa != null)
+				{
+					all.Add(fa.Actor);
+					all.Add(fa.DeliveringActor.ToLowerInvariant());
+				}
+			}
+
+			foreach (var a in world.Actors)
+				foreach (var s in a.TraitsImplementing<SpawnActorOnDeath>())
+					if (a.Info.HasTraitInfo<SpiceBloomInfo>() || a.Info.Name == "spicebloom.spawnpoint")
+						all.Add(s.Info.Actor);
+
+			return all.Distinct().ToList();
+		}
+
+		// Template actors, created outside the world (cell 0,0, the playable player) after every other export.
+		public static List<Actor> CreateTemplates(World world, List<string> names)
+		{
+			var player = world.Players.First(p => p.PlayerReference.Playable);
+			var neutral = world.Players.First(p => p.InternalName == "Neutral");
+			return names.Select(n => world.CreateActor(false, n,
+			[
+				new LocationInit(new CPos(0, 0)),
+				new OwnerInit(world.Map.Rules.Actors[n].HasTraitInfo<RequiresSpecificOwnersInfo>() ? neutral : player),
+				new FactionInit(player.Faction.InternalName),
+			])).ToList();
+		}
+
+		public static byte[] Export(World world, List<Actor> actors, List<string> templateNames, List<Actor> templates, uint nextActorId)
+		{
+			var map = world.Map;
+			using var s = new MemoryStream();
+			Be32(s, (int)nextActorId);
+			var terrain = map.Rules.TerrainInfo.TerrainTypes;
+			s.WriteByte((byte)terrain.Length);
+			foreach (var t in terrain)
+				Str(s, t.Type);
+			int w = map.MapSize.Width, h = map.MapSize.Height;
+			for (var y = 0; y < h; y++)
+				for (var x = 0; x < w; x++)
+					s.WriteByte(map.Rules.TerrainInfo.GetTerrainIndex(map.Tiles[new CPos(x, y)]));
+
+			var locomotors = world.WorldActor.TraitsImplementing<Locomotor>().ToList();
+			s.WriteByte((byte)locomotors.Count);
+			foreach (var l in locomotors)
+				foreach (var t in terrain)
+				{
+					var ok = l.Info.TerrainSpeeds.TryGetValue(t.Type, out var ti);
+					Be16(s, ok ? ti.Cost : short.MaxValue);
+					Be32(s, ok ? ti.Speed : 0);
+				}
+
+			Be16(s, map.AllEdgeCells.Count);
+			foreach (var c in map.AllEdgeCells)
+			{
+				Be16(s, c.X); Be16(s, c.Y);
+			}
+
+			var rl = world.WorldActor.Info.TraitInfo<ResourceLayerInfo>();
+			if (rl.ResourceTypes.Count != 1)
+				throw new InvalidDataException("exactly one resource type supported");
+			var (resName, res) = rl.ResourceTypes.First();
+			var values = world.Players[0].PlayerActor.Info.TraitInfo<PlayerResourcesInfo>().ResourceValues;
+			Str(s, resName);
+			Be32(s, values.GetValueOrDefault(resName));
+			s.WriteByte(res.MaxDensity);
+			s.WriteByte((byte)TerrainIndex(map, res.TerrainType));
+			TerrainSet(s, map, res.AllowedTerrainTypes);
+			var layer = world.WorldActor.Trait<IResourceLayer>();
+			for (var y = 0; y < h; y++)
+				for (var x = 0; x < w; x++)
+				{
+					var c = layer.GetResource(new CPos(x, y));
+					if (c.Type != null && c.Type != resName)
+						throw new InvalidDataException("unknown resource type " + c.Type);
+					s.WriteByte(c.Type == null ? (byte)0 : c.Density);
+				}
+
+			var mbr = world.WorldActor.TraitOrDefault<MapBuildRadius>();
+			if (mbr != null && mbr.AllyBuildRadiusEnabled)
+				throw new InvalidDataException("ally build radius not modelled");
+
+			var players = world.Players.ToList();
+			s.WriteByte((byte)players.Count);
+			foreach (var p in players)
+			{
+				var pr = p.PlayerActor.Trait<PlayerResources>();
+				Be32(s, pr.Cash); Be32(s, pr.Resources); Be32(s, pr.ResourceCapacity);
+				var pm = p.PlayerActor.TraitOrDefault<PowerManager>();
+				s.WriteByte((byte)(pm != null ? 1 : 0));
+				Be32(s, pm?.PowerProvided ?? 0); Be32(s, pm?.PowerDrained ?? 0);
+				Strs(s, p.PlayerActor.TraitsImplementing<ITechTreePrerequisite>().SelectMany(t => t.ProvidesPrerequisites).Where(x => x != null));
+				var dev = p.PlayerActor.Trait<DeveloperMode>();
+				if (dev.AllTech || dev.FastBuild || dev.BuildAnywhere || dev.UnlimitedPower)
+					throw new InvalidDataException("developer cheats not modelled");
+				var queue = p.PlayerActor.TraitsImplementing<ClassicProductionQueue>().FirstOrDefault(q => q.Info.Type == "Building");
+				s.WriteByte((byte)(queue != null ? 1 : 0));
+				if (queue == null)
+					continue;
+				var qi = (ClassicProductionQueueInfo)queue.Info;
+				if (qi.PayUpFront || qi.BuildDurationModifier != 100 || qi.Factions.Count > 0)
+					throw new InvalidDataException("Building queue settings not modelled");
+				Be32(s, qi.LowPowerModifier);
+				s.WriteByte((byte)(qi.SpeedUp ? 1 : 0));
+				s.WriteByte((byte)qi.BuildTimeSpeedReduction.Length);
+				foreach (var r in qi.BuildTimeSpeedReduction)
+					Be32(s, r);
+				Be32(s, qi.ItemLimit); Be32(s, qi.QueueLimit); Be32(s, qi.InfiniteBuildLimit);
+				var producible = Field<System.Collections.IDictionary>(queue, "Producible").Keys.Cast<ActorInfo>()
+					.Where(ai => templateNames.Contains(ai.Name)).ToList();
+				s.WriteByte((byte)producible.Count);
+				foreach (var ai in producible)
+				{
+					var bi = ai.TraitInfo<BuildableInfo>();
+					if (bi.BuildAtProductionType != null || bi.ForceFaction != null)
+						throw new InvalidDataException($"{ai.Name}: Buildable settings not modelled");
+					s.WriteByte((byte)templateNames.IndexOf(ai.Name));
+					Be32(s, queue.GetProductionCost(ai));
+					// ProductionQueue.GetBuildTime (the base class's, without ClassicProductionQueue's speed-up)
+					var time = bi.BuildDuration == -1 ? queue.GetProductionCost(ai) : bi.BuildDuration;
+					var mods = ai.TraitInfos<IProductionTimeModifierInfo>().Select(t => t.GetProductionTimeModifier(p.PlayerActor.Trait<TechTree>(), qi.Type))
+						.Append(bi.BuildDurationModifier).Append(qi.BuildDurationModifier);
+					Be32(s, Util.ApplyPercentageModifiers(time, mods));
+					Be32(s, bi.BuildLimit);
+					Strs(s, bi.Prerequisites);
+				}
+			}
+
+			s.WriteByte((byte)templates.Count);
+			for (var i = 0; i < templates.Count; i++)
+			{
+				CheckTicks(templates[i]);
+				Str(s, templateNames[i]);
+				WriteActor(s, templates[i], world, templateNames, new CPos(0, 0));
+			}
+
+			Be16(s, actors.Count);
+			foreach (var a in actors)
+				WriteActor(s, a, world, templateNames, new CPos(0, 0));
+
+			Console.WriteLine($"  economy: {templates.Count} templates ({string.Join(", ", templateNames)})");
+			return s.ToArray();
+		}
+	}
+}

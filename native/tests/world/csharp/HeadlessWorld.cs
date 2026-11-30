@@ -131,6 +131,12 @@ namespace OpenRA.WorldHarness
 					orderField.SetValue(info, null);
 				}
 
+			// Refinery.ShowTicks only feeds the cash FloatingText (needs Game.Renderer's fonts); its
+			// counters are not synced and draw nothing from SharedRandom.
+			foreach (var info in map.Rules.Actors.Values)
+				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "RefineryInfo"))
+					t.GetType().GetField("ShowTicks").SetValue(t, false);
+
 			for (var attempt = 0; attempt < 50; attempt++)
 			{
 				try

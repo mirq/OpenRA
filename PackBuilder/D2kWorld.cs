@@ -15,7 +15,7 @@
 //     u32 id, str type, str owner, str map name ("" if none), i32 x, y, z, i16 facing (-1: none), i16 cell x, y,
 //     u8 sub-cell, i16 mobile type index (-1: none), u8 occupied cell count,
 //     per cell i16 x, y, u8 sub-cell (IOccupySpace.OccupiedCells)
-// "pathing" PTH1: see Pathing below. "combat" CMB1: see D2kCombat.cs.
+// "pathing" PTH1: see Pathing below. "combat" CMB2: see D2kCombat.cs. "economy" ECO1: see D2kEconomy.cs.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -178,7 +178,14 @@ namespace OpenRA.PackBuilder
 
 			entries.Add(("world", TypeWLD1, ms.ToArray()));
 			entries.Add(("pathing", TypePTH1, Pathing(world, locomotors)));
-			entries.Add(("combat", D2kCombat.TypeCMB1, D2kCombat.Export(world, actors)));
+			// Template actors last: creating them changes the PackBuilder world (actor IDs, a carryall
+			// delivery queued by the refinery template), which every export above has already read.
+			var templateNames = D2kEconomy.Templates(world);
+			var nextActorId = (uint)typeof(World).GetField("nextAID", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(world);
+			var randomDraws = world.SharedRandom.TotalCount; // creating the templates draws (DoDelivery, SpiceBloom)
+			var templates = D2kEconomy.CreateTemplates(world, templateNames);
+			entries.Add(("combat", D2kCombat.TypeCMB2, D2kCombat.Export(world, actors, templates, randomDraws)));
+			entries.Add(("economy", D2kEconomy.TypeECO1, D2kEconomy.Export(world, actors, templateNames, templates, nextActorId)));
 			Console.WriteLine($"  world: {w}x{h} cells, {locomotors.Count} locomotors, {mobileTypes.Count} mobile types, {actors.Count} actors");
 		}
 	}

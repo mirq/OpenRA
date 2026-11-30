@@ -174,11 +174,12 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
     return true;
 }
 
-// "combat" CMB1: the layout is documented in PackBuilder/D2kCombat.cs.
+// "combat" CMB2: the layout is documented in PackBuilder/D2kCombat.cs. The map actors' records,
+// then the templates' (actor types the world may create, see economy.cpp).
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB1, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB2, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -195,7 +196,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
     const int32_t preTickDraws = r.S32();
     const int nameCount = r.U8();
     for (int i = 0; i < nameCount; ++i)
-        r.Str();
+        combatNames_.push_back(r.Str());
 
     weapons_.resize(size_t(r.U8()));
     for (size_t i = 0; i < weapons_.size() && r.ok; ++i)
@@ -251,12 +252,21 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 
     if (r.U16() != int(actors_.size()))
         r.ok = false;
-    combat_.resize(actors_.size());
-    for (size_t i = 0; i < actors_.size() && r.ok; ++i)
+    const size_t mapActors = actors_.size();
+    size_t records = mapActors;
+    combat_.resize(records);
+    for (size_t i = 0; r.ok; ++i)
     {
+        if (i == mapActors)
+        {
+            templateCombatBase_ = int(mapActors);
+            records = mapActors + size_t(r.U8());
+            combat_.resize(records);
+        }
+        if (i >= records)
+            break;
         CombatInfo& c = combat_[i];
-        Actor& a = actors_[i];
-        a.hp = r.S32();
+        c.initHp = r.S32();
         c.maxHp = r.S32();
         c.hitShape = r.U8();
         c.hitRadius = r.S32();
@@ -274,10 +284,10 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         c.classicFudge = r.U8() != 0;
 
         c.hasAutoTarget = r.U8() != 0;
-        a.stance = 0;
+        c.initStance = 0;
         if (c.hasAutoTarget)
         {
-            a.stance = r.U8();
+            c.initStance = r.U8();
             c.atAllowMovement = r.U8() != 0;
             c.atAllowTurning = r.U8() != 0;
             c.atScanOnIdle = r.U8() != 0;
@@ -302,7 +312,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             const int arms = r.U8();
             if (arms > 1)
             {
-                snprintf(err, errLen, "combat: actor %lu has %d armaments (one supported)", (unsigned long)a.id, arms);
+                snprintf(err, errLen, "combat: record %lu has %d armaments (one supported)", (unsigned long)i, arms);
                 return false;
             }
             for (int k = 0; k < arms; ++k)
@@ -367,6 +377,11 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
     {
         snprintf(err, errLen, "combat entry inconsistent");
         return false;
+    }
+    for (size_t i = 0; i < mapActors; ++i)
+    {
+        actors_[i].hp = combat_[i].initHp;
+        actors_[i].stance = combat_[i].initStance;
     }
 
     // World.SharedRandom = new MersenneTwister(RandomSeed), then the draws made while the actors were
@@ -497,6 +512,8 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         memset(&a.anim, 0, sizeof(a.anim));
         a.anim.hasTickFunc = true; // PlayRepeating(stand)
         a.current = NULL;
+        InitEcoFields(a);
+        a.eco = int(i);
     }
     if (!r.ok || r.p != r.end)
     {
@@ -529,7 +546,8 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
             map_.AddInfluence(a.mapSlot, a.occupied[c], a.occupiedSubCell[c]);
     }
 
-    if (!LoadPathing(pack, err, errLen) || !LoadCombat(pack, err, errLen))
+    playerNames_ = playerNames;
+    if (!LoadPathing(pack, err, errLen) || !LoadCombat(pack, err, errLen) || !LoadEconomy(pack, err, errLen))
         return false;
 
     for (size_t i = 0; i < actors_.size(); ++i)
@@ -542,22 +560,32 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
             InitCtx(a);
     }
 
-    // PathFinder.WorldLoaded: per locomotor a HierarchicalPathFinder for BlockedByActor.None and one
-    // for Immovable, whose cellsWithBlockingActor are the cells of actors that are not Mobile
-    // (ActorIsBlocking) unless the locomotor can share the cell (ActorCellIsBlocking).
-    // shortcut: no crushable / temporary-blocker / transit-only immovable actors are exported;
-    // ActorIsBlocking's exceptions for them matter once walls, gates or blooms occupy cells.
+    RebuildPathFinders();
+    return true;
+}
+
+// PathFinder.WorldLoaded: per locomotor a HierarchicalPathFinder for BlockedByActor.None and one
+// for Immovable, whose cellsWithBlockingActor are the cells of actors that are not Mobile
+// (ActorIsBlocking) unless the locomotor can share the cell (ActorCellIsBlocking).
+// shortcut: no crushable / temporary-blocker / transit-only immovable actors are exported;
+// ActorIsBlocking's exceptions for them matter once walls, gates or blooms occupy cells.
+// shortcut: rebuilt from scratch whenever a cell cost or an immovable actor changes (OpenRA
+// rebuilds only the dirty grids); equal unless the order of an abstract node's edges decides a tie.
+void SimWorld::RebuildPathFinders()
+{
     for (size_t l = 0; l < locomotors_.size(); ++l)
     {
         Locomotor& loco = locomotors_[l];
         std::vector<CPos> blocking;
         for (size_t i = 0; i < actors_.size(); ++i)
-            if (actors_[i].mobileType < 0)
+            if (actors_[i].mobileType < 0 && actors_[i].inWorld)
                 for (size_t c = 0; c < actors_[i].occupied.size(); ++c)
                     if (!(loco.sharesCell && map_.HasFreeSubCell(actors_[i].occupied[c], subCellCount_)))
                         blocking.push_back(actors_[i].occupied[c]);
         PathMapInfo m = { mapW_, mapH_, bounds_[0], bounds_[1], bounds_[2], bounds_[3], &loco.cost[0], loco.cheapestCost };
         loco.pathMap = m;
+        delete loco.hpfNone;
+        delete loco.hpfImmovable;
         loco.hpfNone = new HierarchicalPathFinder(loco.pathMap, NULL);
         loco.hpfImmovable = new HierarchicalPathFinder(loco.pathMap, &blocking);
     }
@@ -568,7 +596,6 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
             actors_[i].ctx->hpfNone = l.hpfNone;
             actors_[i].ctx->hpfImmovable = l.hpfImmovable;
         }
-    return true;
 }
 
 void SimWorld::InitCtx(Actor& a)
@@ -797,6 +824,12 @@ int SimWorld::MovementSpeedForCell(const Actor& a, CPos cell) const
     int n = 0;
     if (CombatOf(a).hasTakeCover)
         mods[n++] = a.isProne ? CombatOf(a).tcSpeedModifier : 100; // TakeCover (other ISpeedModifiers: 100, PackBuilder)
+    if (a.eco >= 0 && EcoOf(a).harvester)
+    {
+        // Harvester.GetSpeedModifier: 100 - (100 - FullyLoadedSpeed) * Fullness / 100
+        const EcoInfo& e = EcoOf(a);
+        mods[n++] = 100 - (100 - e.fullyLoadedSpeed) * (a.harvContents * 100 / e.harvCapacity) / 100;
+    }
     mods[n++] = l.speed[size_t(cell.Y()) * mapW_ + cell.X()];
     return ApplyPercentageModifiers(t.speed, mods, n);
 }
@@ -962,7 +995,7 @@ bool SimWorld::TargetValidFor(const SimTarget& t) const
     if (!TargetValid(t))
         return false;
     if (t.type == SimTarget::ACTOR)
-        return combat_[size_t(t.actor)].targetTypes != 0;
+        return CombatOf(actors_[size_t(t.actor)]).targetTypes != 0;
     return true;
 }
 
@@ -977,9 +1010,9 @@ bool SimWorld::TargetInRange(const SimTarget& t, WPos origin, int range) const
     if (!TargetValid(t))
         return false;
     const int64_t r2 = int64_t(range) * range;
-    if (t.type == SimTarget::ACTOR && !combat_[size_t(t.actor)].targetablePositions.empty())
+    if (t.type == SimTarget::ACTOR && !CombatOf(actors_[size_t(t.actor)]).targetablePositions.empty())
     {
-        const std::vector<WPos>& ps = combat_[size_t(t.actor)].targetablePositions;
+        const std::vector<WPos>& ps = CombatOf(actors_[size_t(t.actor)]).targetablePositions;
         for (size_t i = 0; i < ps.size(); ++i)
             if (WPos::Diff(ps[i], origin).HorizontalLengthSquared() <= r2)
                 return true;
@@ -1023,7 +1056,7 @@ bool SimWorld::ArmamentValidFor(const Actor& a, const SimTarget& t, bool forceAt
     const int rels = forceAttack ? (1 | 2 | 4) : CombatOf(a).targetRelationships;
     if ((rels & rel) == 0)
         return false;
-    return WeaponValidAgainst(*this, combat_[size_t(t.actor)].targetTypes, t.actor == a.index, w->canTargetSelf,
+    return WeaponValidAgainst(*this, CombatOf(actors_[size_t(t.actor)]).targetTypes, t.actor == a.index, w->canTargetSelf,
                               w->validTargets, w->invalidTargets);
 }
 
@@ -1049,7 +1082,7 @@ int SimWorld::MaxRangeVersusTarget(const Actor& a, const SimTarget& t) const
     {
         if (!TargetValid(t))
             return 0; // Weapon.IsValidAgainst(Invalid) is false
-        if (!WeaponValidAgainst(*this, combat_[size_t(t.actor)].targetTypes, t.actor == a.index, w->canTargetSelf,
+        if (!WeaponValidAgainst(*this, CombatOf(actors_[size_t(t.actor)]).targetTypes, t.actor == a.index, w->canTargetSelf,
                                 w->validTargets, w->invalidTargets))
             return 0;
     }
@@ -1065,9 +1098,9 @@ WAngle SimWorld::FacingTolerance(const Actor& a) const { return WAngle::Make(Com
 WPos SimWorld::AttackTargetPosition(const Actor& a, const SimTarget& t) const
 {
     (void)a;
-    if (t.type == SimTarget::ACTOR && !combat_[size_t(t.actor)].targetablePositions.empty())
+    if (t.type == SimTarget::ACTOR && !CombatOf(actors_[size_t(t.actor)]).targetablePositions.empty())
     {
-        const std::vector<WPos>& ps = combat_[size_t(t.actor)].targetablePositions;
+        const std::vector<WPos>& ps = CombatOf(actors_[size_t(t.actor)]).targetablePositions;
         size_t best = 0;
         for (size_t i = 1; i < ps.size(); ++i)
             if (WPos::Diff(ps[i], a.pos).LengthSquared() < WPos::Diff(ps[best], a.pos).LengthSquared())
@@ -1136,7 +1169,7 @@ void SimWorld::CheckFire(Actor& a, const SimTarget& t)
                 return false;
             if (t.type != SimTarget::ACTOR || !sw.TargetValid(t))
                 return false;
-            return WeaponValidAgainst(sw, sw.combat_[size_t(t.actor)].targetTypes, t.actor == a.index, w.canTargetSelf,
+            return WeaponValidAgainst(sw, sw.CombatOf(sw.actors_[size_t(t.actor)]).targetTypes, t.actor == a.index, w.canTargetSelf,
                                       w.validTargets, w.invalidTargets);
         }
     };
@@ -1175,15 +1208,15 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
 {
     // INotifyAttack.PreparingAttack: WithInfantryBody plays its attack animation at the frame end.
     if (CombatOf(a).hasInfantryBody)
-        frameEndAttacking_.push_back(a.index);
+        QueueFrameTask(FT_ATTACKING, a.index, 0);
 
     const Weapon& w = *ActorWeapon(a);
     const WPos source = WPos::Add(a.pos, MuzzleOffset(a, barrel));
     WPos passiveTarget = TargetCenter(t);
-    if (t.type == SimTarget::ACTOR && !combat_[size_t(t.actor)].targetablePositions.empty())
+    if (t.type == SimTarget::ACTOR && !CombatOf(actors_[size_t(t.actor)]).targetablePositions.empty())
     {
         // Target.Positions.ClosestToIgnoringPath(muzzle)
-        const std::vector<WPos>& ps = combat_[size_t(t.actor)].targetablePositions;
+        const std::vector<WPos>& ps = CombatOf(actors_[size_t(t.actor)]).targetablePositions;
         passiveTarget = ps[0];
         for (size_t i = 1; i < ps.size(); ++i)
             if (WPos::Diff(ps[i], source).LengthSquared() < WPos::Diff(passiveTarget, source).LengthSquared())
@@ -1382,7 +1415,7 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         // ActiveAttackBases.Any(a => a.HasAnyValidWeapons(attackerAsTarget)); AppearsFriendlyTo
         const Weapon* w = ActorWeapon(victim);
         const bool validWeapon = HasAttack(victim) && att.inWorld &&
-            WeaponValidAgainst(*this, combat_[size_t(attacker)].targetTypes, attacker == victim.index, w->canTargetSelf,
+            WeaponValidAgainst(*this, CombatOf(actors_[size_t(attacker)]).targetTypes, attacker == victim.index, w->canTargetSelf,
                                w->validTargets, w->invalidTargets);
         if (att.inWorld && validWeapon && Relationship(victim.ownerIndex, att.ownerIndex) != 4)
         {
@@ -1402,7 +1435,7 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         victim.isDead = true;
         // INotifyKilled: no simulation effect in the supported rules (WithDeathAnimation picks
         // from a one-element list: no SharedRandom draw). Actor.Dispose: removed at the frame end.
-        frameEndDispose_.push_back(victim.index);
+        QueueFrameTask(FT_DISPOSE, victim.index, 0);
     }
 }
 
@@ -1453,7 +1486,7 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         // attackStances == Enemy && !target.AppearsHostileTo(self)
         if (c.targetRelationships == 1 && Relationship(a.ownerIndex, t.ownerIndex) != 1)
             continue;
-        const uint32_t types = combat_[i].targetTypes;
+        const uint32_t types = CombatOf(actors_[i]).targetTypes;
 
         std::vector<int> valid;
         for (size_t k = 0; k < c.prioPriority.size(); ++k)
@@ -1603,10 +1636,26 @@ void SimWorld::TickIdle(Actor& a)
 }
 
 // The ITick traits of one actor, in their trait order (PackBuilder checks it): RenderSprites,
-// Mobile, WithInfantryBody, TakeCover, AttackBase, AutoTarget, Armament.
+// Mobile, WithInfantryBody, TakeCover, AttackBase, AutoTarget, Armament; the P6 actors' traits
+// (D2kBuilding, KillsSelf, Aircraft, SpiceBloom, the body animation) come first: their trait lists
+// (PackBuilder PACKBUILDER_TRAITS) have no other simulation trait before them.
 void SimWorld::TraitTicks(Actor& a)
 {
     const CombatInfo& c = CombatOf(a);
+    const EcoInfo& e = EcoOf(a);
+
+    if (e.harvester)
+        BodyAnimTick(a); // RenderSprites
+    if (e.d2k)
+        BuildingTick(a);
+    if (e.killsSelf)
+        KillsSelfTick(a);
+    if (e.aircraft)
+        AircraftTick(a);
+    if (e.bloom)
+        BloomTick(a);
+    if (!a.inWorld)
+        return;
 
     if (c.hasInfantryBody)
         AnimTick(a);
@@ -1716,6 +1765,9 @@ void SimWorld::Tick()
         if (actors_[i].inWorld)
             ActorTick(actors_[i]);
 
+    // The player actors' ITick traits (ClassicProductionQueue): their ActorIDs precede the map's.
+    PlayerTicks();
+
     for (size_t i = 0; i < actors_.size(); ++i)
         if (actors_[i].inWorld)
             TraitTicks(actors_[i]);
@@ -1724,28 +1776,96 @@ void SimWorld::Tick()
         if (!effects_[i].removed)
             TickInstantHit(effects_[i]);
 
-    // Frame end tasks, in the order they were queued (actor phase first, then the effect phase).
-    for (size_t i = 0; i < frameEndAttacking_.size(); ++i)
-    {
-        Actor& a = actors_[size_t(frameEndAttacking_[i])];
-        if (a.inWorld)
-            InfantryAttacking(a);
-    }
-    frameEndAttacking_.clear();
+    // Frame end tasks, in the order they were queued (orders, actor phase, trait phase, effects).
     effects_.clear(); // every InstantHit removes itself at the frame end of the tick it was created
-    for (size_t i = 0; i < frameEndDispose_.size(); ++i)
+    RunFrameTasks();
+}
+
+void SimWorld::QueueFrameTask(int kind, int actor, int arg)
+{
+    FrameTask t;
+    t.kind = kind;
+    t.actor = actor;
+    t.arg = arg;
+    t.cell = CPos::Make(0, 0, 0);
+    t.pos = WPos::Make(0, 0, 0);
+    frameTasks_.push_back(t);
+}
+
+// World.Tick's frame end: tasks may queue more tasks, which run in the same pass.
+void SimWorld::RunFrameTasks()
+{
+    for (size_t i = 0; i < frameTasks_.size(); ++i)
+        RunFrameTask(frameTasks_[i]); // by value: the task may grow frameTasks_
+    frameTasks_.clear();
+}
+
+void SimWorld::RunFrameTask(FrameTask t)
+{
+    switch (t.kind)
     {
-        Actor& a = actors_[size_t(frameEndDispose_[i])];
-        if (!a.inWorld)
-            continue;
-        RemoveInfluence(a); // World.Remove
-        a.occupied.clear();
-        a.occupiedSubCell.clear();
-        a.inWorld = false;
-        a.current = NULL;
-        SweepActivities(a);
+    case FT_ATTACKING:
+        if (actors_[size_t(t.actor)].inWorld)
+            InfantryAttacking(actors_[size_t(t.actor)]);
+        break;
+    case FT_DISPOSE:
+    case FT_REMOVE:
+        if (actors_[size_t(t.actor)].inWorld)
+            RemoveFromWorld(t.actor);
+        break;
+    case FT_PLACE_BUILDING:
+        DoPlaceBuilding(t.actor, t.arg, t.cell);
+        break;
+    case FT_ADD_ACTOR:
+        AddToWorld(t.actor);
+        break;
+    case FT_RELEASE_CARGO:
+    {
+        // DeliverUnit.ReleaseUnit's frame end task
+        Actor& carrier = actors_[size_t(t.actor)];
+        if (carrier.isDead || !carrier.carrying || carrier.cargo < 0)
+            break;
+        const int cargo = carrier.cargo;
+        AddToWorld(cargo);
+        Actor& c = actors_[size_t(t.actor)];
+        // Carryall.DetachCarryable (+ Carryable.UnReserve / Detached: conditions only)
+        c.carrying = false;
+        c.cargo = -1;
+        actors_[size_t(cargo)].carrier = -1;
+        break;
     }
-    frameEndDispose_.clear();
+    case FT_KILL_SELF:
+    {
+        // KillsSelf.Kill: Actor.Kill (Health) -> INotifyKilled (SpawnActorOnDeath draws Next(100))
+        // -> Dispose; SpawnActorOnDeath creates its actor once RemovedFromWorld has run.
+        Actor& a = actors_[size_t(t.actor)];
+        if (a.isDead || !a.inWorld)
+            break;
+        const EcoInfo& e = EcoOf(a);
+        bool spawn = false;
+        if (e.spawnOnDeath && sharedRandom_.Next(100) <= e.spawnProbability)
+            spawn = true;
+        a.isDead = true;
+        RemoveFromWorld(t.actor);
+        if (spawn)
+        {
+            FrameTask s = t;
+            s.kind = FT_SPAWN;
+            s.arg = e.spawnTemplate;
+            s.cell = a.cell;
+            s.pos = a.pos;
+            frameTasks_.push_back(s);
+        }
+        break;
+    }
+    case FT_SPAWN:
+    {
+        const int owner = actors_[size_t(t.actor)].ownerIndex;
+        const int idx = CreateActor(t.arg, owner, t.cell, true, t.pos, -1);
+        AddToWorld(idx);
+        break;
+    }
+    }
 }
 
 void SimWorld::WriteTrace(FILE* f, int tick) const
@@ -1766,6 +1886,7 @@ void SimWorld::WriteTrace(FILE* f, int tick) const
         fprintf(f, "A %lu %s %s %ld %ld %ld %d %s %d\n", (unsigned long)a.id, a.type.c_str(), a.owner.c_str(),
                 (long)a.pos.x, (long)a.pos.y, (long)a.pos.z, a.facing, chain.c_str(), a.hp);
     }
+    WriteEconomyTrace(f);
 }
 
 } // namespace openra_port

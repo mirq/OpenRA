@@ -104,6 +104,14 @@ public:
     virtual int32_t Estimate(CPos cell, bool knownAccessible) = 0;
 };
 
+// PathSearch.TargetPredicate when it is not "c == target" (ToTargetCellByPredicate).
+class ITargetPredicate
+{
+public:
+    virtual ~ITargetPredicate() {}
+    virtual bool IsTarget(CPos cell) = 0;
+};
+
 class PathSearch
 {
 public:
@@ -114,6 +122,8 @@ public:
 
     // ToTargetCellOverGraph: AddInitialCell(from, null customCost).
     void AddInitialCell(CPos location);
+    void AddInitialCell(CPos location, int32_t initialCost);
+    void SetPredicate(ITargetPredicate* predicate) { predicate_ = predicate; }
 
     // FindPath: result runs from the target back to the source (as C#); empty = no path.
     std::vector<CPos> FindPath();
@@ -129,7 +139,7 @@ public:
     static std::vector<CPos> FindBidiPath(PathSearch& first, PathSearch& second);
 
 private:
-    bool IsTarget(CPos p) const { return p.bits == target_.bits; }
+    bool IsTarget(CPos p) const { return predicate_ ? predicate_->IsTarget(p) : p.bits == target_.bits; }
     int32_t Heuristic(CPos cell, bool knownAccessible)
     {
         return heuristic_ ? heuristic_->Estimate(cell, knownAccessible) : estimator_.Estimate(cell);
@@ -141,6 +151,7 @@ private:
     int32_t weight_;
     CPos target_;
     IRecorder* recorder_;
+    ITargetPredicate* predicate_;
     PriorityQueue open_;
     std::vector<GraphConnection> connections_; // Expand scratch
 };
