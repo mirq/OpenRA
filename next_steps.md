@@ -30,6 +30,18 @@ Two limits on what "verified" means:
   misreading would not show up as a mismatch. Three were found by re-reading the source.
 - The renderer fixtures compare against my own naive reference renderer, not OpenRA's.
 
+## State on 2026-11-30 (session 27, machine `/home/maria`)
+
+The real A4000 runs the port: board sim/scene parity PASS, M3 exit test PASS (2500 frames,
+1 late), first mission start view with `--pack mission.pack --keys`. Current plan (approved
+2026-11-30): mouse + cursor, menus + settings, content from the real rules, then world /
+combat / economy / Lua with strict C# parity until Atreides 01a is fully playable.
+
+- Git: `origin` here is the fork `mirq/OpenRA`; the `fork` remote name below belonged to the old
+  machine.
+- Toolchain: `. ~/amiga/env.sh`; system `dotnet` 10; content in `~/d2k-content`, packs in `~/d2k-out`.
+- Board: `amiga` MCP (TF Pi `a314.local`); deploy and traps: `docs/porting-test-environment.md` §9.
+
 ## Where the code lives
 
 The port is published on the `amiga` branch of the fork `github.com/mirq/OpenRA` (git remote

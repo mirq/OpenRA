@@ -1156,6 +1156,11 @@ int main(int argc, char** argv)
 
     InputState in;
     in.Reset();
+    // --keys: the player moves the camera (from the static start view) instead of the sweep.
+    bool keyCamera = false;
+    for (int i = 1; i < argc; ++i)
+        keyCamera |= strcmp(argv[i], "--keys") == 0;
+    int camX = 100, camY = 50;
     for (;;)
     {
         SetWosProbeFrame(frame);
@@ -1194,7 +1199,20 @@ int main(int argc, char** argv)
 
         // --- render one frame ---
         MarkWosFrameProbe("Draw enter");
-        if (liveScene.Loaded())
+        if (liveScene.Loaded() && keyCamera)
+        {
+            // Arrow keys move the view 8 px a frame, held inside the world.
+            const int step = 8;
+            camX += (in.Active(KEY_RIGHT) ? step : 0) - (in.Active(KEY_LEFT) ? step : 0);
+            camY += (in.Active(KEY_DOWN) ? step : 0) - (in.Active(KEY_UP) ? step : 0);
+            in.ClearPresses();
+            const int maxX = liveScene.WorldW() - LiveScene::kViewW;
+            const int maxY = liveScene.WorldH() - LiveScene::kViewH;
+            camX = camX < 0 ? 0 : camX > maxX ? (maxX > 0 ? maxX : 0) : camX;
+            camY = camY < 0 ? 0 : camY > maxY ? (maxY > 0 ? maxY : 0) : camY;
+            liveScene.DrawAt(fb, camX, camY);
+        }
+        else if (liveScene.Loaded())
             liveScene.DrawFrame(fb, frame);
         else
             fb.DrawTestPattern(frame);

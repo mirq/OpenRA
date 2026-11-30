@@ -31,12 +31,24 @@ struct InputState
     bool quit;
 
     bool keyDown[KEY_COUNT];
+    // Set on every press, cleared by the frame that consumed it: a press and its release inside
+    // one poll still count once (keyDown alone would already be false again).
+    bool keyPressed[KEY_COUNT];
+
+    bool Active(KeyCode k) const { return keyDown[k] || keyPressed[k]; }
+
+    void ClearPresses()
+    {
+        for (int i = 0; i < KEY_COUNT; ++i)
+            keyPressed[i] = false;
+    }
 
     void Reset()
     {
         quit = false;
         for (int i = 0; i < KEY_COUNT; ++i)
             keyDown[i] = false;
+        ClearPresses();
     }
 };
 

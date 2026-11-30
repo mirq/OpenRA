@@ -46,6 +46,9 @@ public:
     // coordinates) with their player's colour bank.
     void DrawFrame(FrameBuffer& fb, uint32_t frame);
 
+    // The same picture at an explicit scroll (world px of the view's top-left corner).
+    void DrawAt(FrameBuffer& fb, int sx, int sy);
+
 private:
     PackFile pack_;
     TerrainMap terrain_;

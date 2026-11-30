@@ -33,6 +33,8 @@ void InputApplySDLKey(SDL_Scancode sc, bool down, InputState& in)
     if (code == KEY_NONE)
         return;
     in.keyDown[code] = down;
+    if (down)
+        in.keyPressed[code] = true;
     // ESC quits (M0 convention; menus replace this later).
     if (code == KEY_ESCAPE && down)
         in.quit = true;

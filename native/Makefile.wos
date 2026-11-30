@@ -22,6 +22,7 @@ MOS2WOS_ROOT      ?= /home/mirek/Downloads/gg
 WOS_SDK_ROOT      ?= $(MOS2WOS_ROOT)/ppc-warpos
 WOS_CROSS         := $(WOS_TOOLCHAIN_BIN)/ppc-amigaos-
 CXX               := $(WOS_CROSS)g++
+CC                := $(WOS_CROSS)gcc
 LD                := $(WOS_CROSS)ld
 OBJCOPY           := $(WOS_CROSS)objcopy
 NM                := $(WOS_CROSS)nm
@@ -107,12 +108,16 @@ SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp
 SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
 SRC_WOS      := platform/platform_wos.cpp platform/input_wos.cpp
 SRC_MAIN     := main.cpp
+# C, WarpOS only: malloc/free in place of newlib's per-block AllocVecPPC
+# (slow, and on the A4000 it sometimes never returned; OpenCMR2/civctp2).
+SRC_WOS_C    := platform/wos_malloc.c platform/wos_clock.c
 
 $(foreach f,$(SRC_SDL),$(if $(wildcard $(f)),,\
   $(error SDL-only file '$(f)' no longer exists -- a renamed file must not \
   silently start compiling; update Makefile.wos exclusions (manual §Structuring))))
 
-OBJS := $(patsubst %.cpp,$(BUILD)/%.o,$(SRC_PORTABLE) $(SRC_WOS) $(SRC_MAIN))
+OBJS := $(patsubst %.cpp,$(BUILD)/%.o,$(SRC_PORTABLE) $(SRC_WOS) $(SRC_MAIN)) \
+        $(patsubst %.c,$(BUILD)/%.o,$(SRC_WOS_C))
 WARPELF   := $(BUILD)/openra_native.warpelf
 DEBUG_ELF := $(BUILD)/openra_native.debug.elf
 TARGET    := $(BUILD)/openra_native
@@ -196,6 +201,14 @@ $(BUILD)/%.o: %.cpp $(STAMP_FILE) $(GTHR_HEADER)
 	@echo "  CXX $<"
 	@$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 	@$(UNGROUP) $@
+
+CFLAGS ?= $(WOS_ARCH_CFLAGS) -fsigned-char -fno-common -msdata=none -G0 \
+          -Uamiga -Uamigaos -fno-strict-aliasing $(OPT_FLAGS) $(DEFS) -std=gnu99 -Wall
+
+$(BUILD)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@echo "  CC  $<"
+	@$(CC) $(CFLAGS) -I. $(WOS_CPPFLAGS_NOSDL) -c $< -o $@
 
 $(LIBSTDCXX_UNGROUPED): $(WOS_SDK_ROOT)/lib/libstdc++.a
 	@mkdir -p $(dir $@)

@@ -40,6 +40,8 @@ void InputApplyWosRawkey(uint8_t rawkey, bool down, InputState& in)
     if (code == KEY_NONE)
         return;
     in.keyDown[code] = down;
+    if (down)
+        in.keyPressed[code] = true;
     if (code == KEY_ESCAPE && down)
         in.quit = true;
 }

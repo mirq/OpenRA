@@ -267,6 +267,8 @@ namespace OpenRA.PackBuilder
 
 			if (args.Length == 6 && args[0] == "d2kmap" && args[5] == "banks")
 				return D2kMap.RunBanks(args[1], args[2], args[3], args[4]);
+			if (args.Length == 6 && args[0] == "d2kmap" && args[5] == "mission")
+				return D2kMap.RunBanks(args[1], args[2], args[3], args[4], mission: true);
 
 			if (args.Length == 5 && args[0] == "d2kmap")
 				return D2kMap.Run(args[1], args[2], args[3], args[4]);
@@ -318,7 +320,7 @@ namespace OpenRA.PackBuilder
 				return 0;
 			}
 
-			Console.WriteLine("usage: PackBuilder fixture OUT.pack OUT.dump OUT.render | d2kmap MAPDIR CONTENTDIR OUT.pack OUT.render | d2ksprites CONTENTDIR OUT.pack OUT.render");
+			Console.WriteLine("usage: PackBuilder fixture OUT.pack OUT.dump OUT.render | d2kmap MAPDIR CONTENTDIR OUT.pack OUT.render [banks|mission] | d2ksprites CONTENTDIR OUT.pack OUT.render");
 			return 2;
 		}
 	}

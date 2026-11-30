@@ -442,7 +442,10 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
--- Last updated: 2026-11-28 (M3: the real scene scrolls live in the window loop — exit-test
+-- Last updated: 2026-11-28 session 27 (FIRST REAL-BOARD RUNS: M3 exit test passed on the A4000
+  -- 2500 frames / 50.01 s, 1 late, 0 late sim; the first mission's start state (atreides-01a actors,
+  house colours, arrow-key camera) runs on the board; clock = time base, malloc = OpenCMR2's).
+  Earlier: 2026-11-28 (M3: the real scene scrolls live in the window loop — exit-test
   harness ready, frame 50 tied to the parity-checked static view; log location fixed.
   2026-11-26: M4 slice 10 blocked-path Move branches parity-verified; M5 palette + player banks
   landed on real content. Board sign-offs pending — every board run NOT RUN)

@@ -67,6 +67,11 @@ void LiveScene::DrawFrame(FrameBuffer& fb, uint32_t frame)
 {
     int sx, sy;
     Scroll(frame, &sx, &sy);
+    DrawAt(fb, sx, sy);
+}
+
+void LiveScene::DrawAt(FrameBuffer& fb, int sx, int sy)
+{
     fb.Clear(0); // uncovered pixels (world smaller than the view at this offset)
     DrawTileMap(fb, terrain_.tilePtrs, terrain_.tileW, terrain_.tileH, terrain_.cells, terrain_.cols,
                 terrain_.rows, sx, sy);

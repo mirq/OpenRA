@@ -3,7 +3,7 @@
 // Manual rules encoded here:
 //  - Every Amiga OS header inside #pragma pack(push, 2)/(pop) (§Toolchain:
 //    AmigaOS structs are 2-byte aligned; PPC GCC would align to 4).
-//  - Clock is GetSysTimePPC -- reads the PPC timebase, no 68k trip (§Timing).
+//  - Clock is the PPC time base calibrated against DateStamp (wos_clock.c).
 //  - Short waits spin on the clock; never WaitTOF/WaitBOOP (§Timing: the RTG
 //    display is not the chipset's).
 //  - Input: one signal snapshot per frame, then drain the port if signalled.
@@ -15,6 +15,7 @@
 #include "platform_frame.h"
 #include "input_wos.h"
 #include "wos_frame_probe.h"
+#include "wos_clock.h"
 #include "../engine/log.h"
 #include <errno.h>
 #include <stdio.h>
@@ -40,7 +41,7 @@
 #include <proto/intuition.h>
 #include <powerup/ppcproto/cybergraphics.h>
 #include <powerpc/powerpc.h>
-#include <powerpc/powerpc_protos.h>  // GetSysTimePPC, WaitTime, CreateTaskPPC
+#include <powerpc/powerpc_protos.h>  // WaitTime, CreateTaskPPC
 #include <powerpc/tasksPPC.h>        // TASKATTR_* tags
 #pragma pack(pop)
 
@@ -93,11 +94,9 @@ void StopWosFrameProbe()
 namespace {
 uint64_t NowUsPPC()
 {
-    // Amiga timeval (4+4 bytes, from devices/timer.h) -- not newlib's, whose
-    // field widths can differ. GetSysTimePPC never leaves the PPC.
-    struct timeval tv;
-    GetSysTimePPC(&tv);
-    return (uint64_t)tv.tv_secs * 1000000u + (uint64_t)tv.tv_micro;
+    // The time base (OpenCMR2's wos_clock): spinning on GetSysTimePPC hung the
+    // A4000 within seconds on 2026-11-28 (frozen screen, 68k side dead).
+    return WosClock_Micros();
 }
 
 void FlushCache(const void* data, size_t size)
@@ -130,6 +129,9 @@ void Waker(void)
 void StartWaker()
 {
     if (g_wakerRunning)
+        return;
+    const char* waker = getenv("OPENRA_WAKER");
+    if (waker && strcmp(waker, "0") == 0)
         return;
     TagItem tags[] = {
         {TASKATTR_CODE,      reinterpret_cast<ULONG>(&Waker)},

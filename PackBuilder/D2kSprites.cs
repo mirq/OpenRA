@@ -5,8 +5,9 @@
 // Sequences (mods/d2k/sequences/vehicles.yaml, structures.yaml):
 //   quad               idle  DATA.R16 Start 1667, 32 facings
 //   conyard.atreides   idle  DATA.R16 Start 2807, 1 frame, Offset -48,64
-// The sequences name the true-colour DATA.R16; the same frames exist indexed in DATA.R8 (frame
-// count and every chosen frame's size are CHECKED against the R16 twin below). Frames are decoded
+// The sequences name the true-colour DATA.R16 as patched to 1.06; the same frames exist indexed in
+// the CD's DATA.R8 at D2kMap.R8Index (frame count and every chosen frame's size are CHECKED against
+// the CD's R16 twin below). Frames are decoded
 // by upstream R8Loader; frames carrying their own embedded palette are rejected (hard error), so
 // every exported pixel indexes the global PALETTE.BIN. Index 0 is transparent; 240..255 is the
 // D2k player-colour ramp, left untouched here (palette-budget decision: see the porting log).
@@ -71,14 +72,14 @@ namespace OpenRA.PackBuilder
 			foreach (var (start, count, xs, ys) in groups)
 				for (var i = 0; i < count; i++)
 				{
-					var f = r8[start + i];
+					var f = r8[D2kMap.R8Index(start + i)];
 					if (f is not R8Loader.Frame fr || fr.Type != SpriteFrameType.Indexed8)
 					{
 						Console.Error.WriteLine($"d2ksprites: frame {start + i} carries its own palette / is not indexed (unsupported)");
 						return 1;
 					}
 
-					if (r16[start + i].Size != fr.Size)
+					if (r16[D2kMap.R8Index(start + i)].Size != fr.Size)
 					{
 						Console.Error.WriteLine($"d2ksprites: frame {start + i} size differs between R8 and R16");
 						return 1;

@@ -245,9 +245,44 @@ stability pass or as real-board timing.
 - `Console.WriteLine` goes to the terminal, not to the fixture file: when debugging a generator,
   grep the right stream.
 
-## 9. Real board (not set up yet)
+## 9. Real board (A4000, set up 2026-11-28)
 
-`native/tools/deploy/deploy.sh` (Break → copy → CRC → SetEnv → Run) needs
-`WOS_BOARD_HOST` and `WOS_BOARD_PATH`. The board's network path and hardware facts are
-still open in `PORTING-WARPOS.md` §9. Until they are provided, every gate's board
-column is NOT RUN.
+A4000, TF4060 (68060) + TF Pi, WarpOS `powerpc.library` 17.15 (MPC7410 board), Prometheus +
+Radeon 9200 (RTG, LUT8 640x480 mode 0x50001000), Roadshow over the Pi (`A314Eth`, 192.168.2.2,
+NAT to this PC's LAN). Reached only through the `amiga` MCP server (tfdbgd agent, PI0: share).
+`native/tools/deploy/deploy.sh` is not used.
+
+Deploy (fast path, a second per file instead of base64 chunks through `files_write`):
+
+```sh
+# PC: serve a scratch directory holding ONLY the files to send
+python3 -m http.server 8765 --bind <PC LAN address>
+# Amiga (amiga_run): explicit -O, a new file name per build
+System:C/wget -q -O PI0:openra/oraN http://<PC>:8765/oraN
+System:C/wget -q -O RAM:mission.pack http://<PC>:8765/mission.pack
+```
+
+Run (`C:InitPPC` once per cold boot, rc 1 is normal), from `PI0:openra` so `PROGDIR:openra.log`
+lands on the share and survives a reset, with the data in `RAM:`:
+
+```
+amiga_start  mode=shell  cwd=PI0:openra  stack=1048576
+  PI0:openra/oraN --pack RAM:mission.pack --keys --ticks 3000
+```
+
+Traps on the real board (all found 2026-11-28):
+
+- **A PPC `fopen(..., "rb")` of a file on `PI0:` fails with ENOENT** although the file is there
+  (68k `diff`/`Copy` read it; PPC writes to PI0: work). Keep data in `RAM:` (or a real disk).
+- **`amiga_start mode=exec` stops a WarpOS program with a "privilege violation" in ROM**
+  (`$F96060`) before it logs anything. Use `mode=shell`.
+- **Spinning on `GetSysTimePPC` hung the whole machine within ~4 s** of the window loop (screen
+  frozen, agent and A314 shell dead, soft reboot impossible: power cycle). The clock is now the
+  PPC time base calibrated against `DateStamp` (`platform/wos_clock.c`, from OpenCMR2); there is
+  no `GetSysTimePPC` left in the binary. The same build ran fine with `OPENRA_FRAME_PROBE=1`
+  (its DOS writes kept the loop from spinning), which is how it was narrowed down.
+- `wget -P RAM:` fails (it builds `RAM:/name`); use `-O`. A file fetched to `RAM:` needs
+  `Protect +e` before it runs; on `PI0:` it does not.
+- `send_keys` before the game's window is open types into Workbench: wait for the screen.
+- While a program runs, the agent may not answer (`screenshot` times out); `amiga_job wait=`
+  still works. The phone camera (`phonecam` MCP) shows the real monitor.

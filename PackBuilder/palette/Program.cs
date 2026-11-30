@@ -1,4 +1,4 @@
-// D2kPalette CONTENTDIR OUT.bin -- the M5 palette (PORTING-WARPOS.md):
+// D2kPalette CONTENTDIR OUT.bin [RRGGBB...] -- the M5 palette (optional colours replace banks 0.. in order) (PORTING-WARPOS.md):
 //   slots 0..127   reduced base colours (weighted median cut over the real pixel counts,
 //                  split heaviest bucket at half weight, ties by source index),
 //   slots 128..255 eight banks of 16 player colours (REAL OpenRA PlayerColorRemap over the
@@ -29,9 +29,9 @@ namespace OpenRA.D2kPalette
 
 		static int Main(string[] args)
 		{
-			if (args.Length != 2)
+			if (args.Length < 2 || args.Length > 10)
 			{
-				Console.WriteLine("usage: D2kPalette CONTENTDIR OUT.bin");
+				Console.WriteLine("usage: D2kPalette CONTENTDIR OUT.bin [RRGGBB...]  (colours replace banks 0.. in order)");
 				return 2;
 			}
 
@@ -160,6 +160,13 @@ namespace OpenRA.D2kPalette
 				Color.FromArgb(255, 240, 140, 40),
 				Color.FromArgb(255, 130, 130, 130),
 			];
+			for (var p = 2; p < args.Length; p++)
+				if (!Color.TryParse(args[p], out houseColors[p - 2]))
+				{
+					Console.WriteLine($"d2kpalette: bad colour {args[p]}");
+					return 2;
+				}
+
 			for (var p = 0; p < 8; p++)
 			{
 				var remap = new PlayerColorRemap(remapIndices, houseColors[p]);

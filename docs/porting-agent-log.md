@@ -572,3 +572,34 @@ The manual and the port's docs (plan §8, `native/tools/VENDORED.md`,
   no longer calls this a private fork, since the branch is now public on the user's fork. The
   commit author address (the user's configured git identity) is public with it.
 - This entry and the `next_steps.md` change are the commit that follows; nothing else changed.
+
+## Session 27 — 2026-11-28 (first real-board runs; first mission's start state on the A4000)
+New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`) + MOS2WOS at
+`~/amiga/toolchains/mos2wos/gg` (`source ~/amiga/env.sh`; `Makefile.wos` takes both), system
+.NET SDK 10.0.115. The build works unchanged with gcc 11.5.
+- Content: CD image `~/Pobrane/Dune.2000...CD.7z` (raw 2448-byte sectors) converted to
+  `~/d2k-extract/DUNE2000.iso`; `PackBuilder/extract` -> `~/d2k-content/base`; packs in `~/d2k-out`.
+  The 1.06 patch (OpenRA requires it) downloaded from OpenRA's mirror (zip SHA1 86f3e468…,
+  matches `mods/d2k-content/installer/downloads.yaml`) -> `~/d2k-content/patch106/DATA.R16`.
+- **Content bug fixed:** the sequences number frames of the 1.06-patched DATA.R16; the CD's
+  DATA.R8 lacks three inserted blocks (2518..2765, 3618..3622, 4264..4274). `D2kMap.R8Index`
+  maps them; the old "conyard" (frame 2807 of the CD file) was a 26x25 turret fragment, the
+  real one is R8 frame 2559 (94x84). Gates 16/17/19 regenerated and pass.
+- Board, first runs ever: RNG trace (`--sim 1000 --seed 42`) and `--d2kscene` byte-identical to
+  C#. Window loop hung the machine (see test-environment §9: GetSysTimePPC spin) -> clock replaced
+  by OpenCMR2's `wos_clock.c`; newlib malloc replaced by OpenCMR2's `wos_malloc.c` (user's
+  standing pattern from civctp2/OpenCMR2; host test = gate 21). **M3 exit test on the board:
+  2500 frames in 50.01 s, 1 late, 0 late sim ticks; per frame input 0.6, draw 3.8, present
+  5.9 ms (bitmap lock), 9.6 ms idle.**
+- First mission: `PackBuilder d2kmap MAP CONTENT OUT.pack OUT.render mission` places the map's
+  own actors (atreides-01a: 3 trikes, 6+4 infantry, construction yard; invisible markers
+  skipped, unknown types a hard error) with OpenRA's facing/offset/footprint rules;
+  `D2kPalette CONTENT OUT [RRGGBB...]` takes the map's player colours (5A7394 D64A42). Engine:
+  `--keys` = arrow-key camera; key presses latched per frame (`InputState::keyPressed`). Linux
+  render == C# expected; on the board the start view equals it and the camera scrolls.
+- Also: `pack.cpp` reports path + errno; `OPENRA_WAKER=0` skips the emulator-only waker task.
+- Outside the repo: `~/d2k-extract`, `~/d2k-content/{base,patch106}`, `~/d2k-out` (game data,
+  delete to revert); on the Amiga `PI0:openra/` (ora1..ora7, packs, logs; disposable),
+  `ENV:OPENRA_WAKER` was set to 0 then lost at the power cycle. One soft reboot attempt and one
+  power cycle (user-approved) after the hang.
+- Not committed (user did not ask).

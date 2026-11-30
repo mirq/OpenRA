@@ -17,6 +17,8 @@ NATIVE=$(cd "$(dirname "$0")/.." && pwd)
 cd "$NATIVE" || exit 1
 EXPECTED=tests/traces/expected/mt_seed42_1000.bin
 fail=0
+# Per-machine cross-toolchain paths (WOS_TOOLCHAIN_BIN, MOS2WOS_ROOT), when present.
+[ -f "$HOME/amiga/env.sh" ] && . "$HOME/amiga/env.sh"
 step() { printf '%-44s' "$1"; }
 ok() { echo "PASS${1:+ ($1)}"; }
 bad() { echo "FAIL${1:+ ($1)}"; fail=1; }
@@ -132,9 +134,22 @@ else
 	echo "19 M3 live scene scroll, Linux             NOT RUN (no pack in $D2K_OUT)"
 fi
 
+# WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
+# alignment and at the WarpOS cache line's.
+step "21 WarpOS malloc (wos_malloc.c) host test"
+m=0
+for a in 8 32; do
+	g++ -O1 -I. -DAMIGA_MALLOC_HOST_TEST -DAMIGA_MALLOC_ALIGN=${a}u -x c platform/wos_malloc.c \
+		-x c++ tests/malloc/malloc_test.cpp -o /tmp/opencode/malloc$a >/dev/null 2>&1 \
+		&& /tmp/opencode/malloc$a >/dev/null 2>&1 || m=1
+done
+[ $m = 0 ] && ok "all checks passed at alignment 8 and 32" || bad
+
 if [ "${1:-}" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
-	out=$(DOTNET_ROOT=$HOME/.dotnet10 PATH=$HOME/.dotnet10:$PATH dotnet test ../OpenRA.Test/OpenRA.Test.csproj 2>&1 | grep -E 'Passed!|Failed!')
+	# A user-local SDK 10 where the system one is too old.
+	[ -d "$HOME/.dotnet10" ] && export DOTNET_ROOT="$HOME/.dotnet10" PATH="$HOME/.dotnet10:$PATH"
+	out=$(DOTNET_CLI_UI_LANGUAGE=en dotnet test ../OpenRA.Test/OpenRA.Test.csproj 2>&1 | grep -E 'Passed!|Failed!')
 	echo "$out" | grep -q 'Failed:     0, Passed:   509' && ok "$out" || bad "$out"
 fi
 

@@ -1,6 +1,7 @@
 // engine/pack.cpp -- "OPAK" reader; see pack.h for the format contract.
 #include "pack.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -27,7 +28,8 @@ bool PackFile::Load(const char* path, char* err, size_t errLen, uint32_t maxEntr
     FILE* f = fopen(path, "rb");
     if (!f)
     {
-        SetErr(err, errLen, "cannot open pack file");
+        if (err && errLen)
+            snprintf(err, errLen, "cannot open pack file '%s' (errno %d)", path, errno);
         return false;
     }
 
