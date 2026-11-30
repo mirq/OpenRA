@@ -653,8 +653,10 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   `Sounds` layout hung the board at mission start. Now `-MMD -MP` + `-include`.
 - Board traps: wget'd files lack the `e` bit (`Protect +e`); the ini beside the program cannot be
   read from PI0: (PPC fopen), so tests run from `RAM:ora/`; homing the pointer to a corner
-  edge-scrolls the map in a mission. The mission browser costs work=44 ms/frame on the board
-  (late frames while it is shown) -- to fix.
+  edge-scrolls the map in a mission.
+- Mission browser on the board: work 32.5 ms + present 6-10 ms (every frame late) -> 15.2 ms +
+  1.9 ms, 0 late frames: `TileBlit` lost its per-pixel divide and bounds checks (output
+  byte-identical on Linux), and the shellmap is not redrawn behind the full-screen browser.
 - Outside the repo: `PI0:openra/openra.ini` (Paula mode), `RAM:ora/` (lost at reboot);
-  `~/d2k-out/mission.pack` regenerated with sounds. The board was left running ora15 in 01a.
+  `~/d2k-out/mission.pack` regenerated with sounds. The board was left running ora17 (RAM:ora/) in the mission browser.
 - Worktree agent running: infantry sub-cells + combat parity (P4 rest / P5).

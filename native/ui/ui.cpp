@@ -56,19 +56,26 @@ void TileBlit(FrameBuffer& fb, const uint8_t* src, int stride, int sw, int sh, i
 {
     if (sw <= 0 || sh <= 0)
         return;
+    // Clipped once; the source column wraps by counter (an integer divide per pixel cost ~10 ms
+    // a frame on the board for a full-screen dialog).
+    const int x0 = x < 0 ? -x : 0, x1 = x + w > fb.width ? fb.width - x : w;
+    if (x0 >= x1)
+        return;
     for (int yy = 0; yy < h; ++yy)
     {
         const int dy = y + yy;
         if (dy < 0 || dy >= fb.height)
             continue;
         const uint8_t* row = src + (yy % sh) * stride;
-        uint8_t* dst = fb.pixels + size_t(dy) * fb.width;
-        for (int xx = 0; xx < w; ++xx)
+        uint8_t* dst = fb.pixels + size_t(dy) * fb.width + x;
+        int sx = x0 % sw;
+        for (int xx = x0; xx < x1; ++xx)
         {
-            const int dx = x + xx;
-            const uint8_t p = row[xx % sw];
-            if (p != 0 && dx >= 0 && dx < fb.width)
-                dst[dx] = p;
+            const uint8_t p = row[sx];
+            if (p != 0)
+                dst[xx] = p;
+            if (++sx == sw)
+                sx = 0;
         }
     }
 }

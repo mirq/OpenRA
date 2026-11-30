@@ -233,8 +233,10 @@ bool Game::Frame(InputState& in, FrameBuffer& fb, uint32_t frame)
     const Screen shown = screen_;
     if (shown == PLAYING || shown == PAUSE)
         Playing(in, fb, frame);
-    else
+    else if (shown != MISSIONS)
         background_.DrawFrame(fb, frame); // the shellmap
+    // The browser covers all but a 10 px border, which keeps the last shellmap picture: redrawing
+    // the map under it cost ~10 ms a frame on the board.
 
     switch (shown)
     {
