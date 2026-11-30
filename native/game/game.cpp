@@ -114,7 +114,8 @@ Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
     localIndex_ = -1;
-    fogLutGen_ = 0xffffffffu;
+    darkLutGen_ = 0xffffffffu;
+    shroudVariants_ = shroudPerVariant_ = 0;
     productionTab_ = 0;
     memset(barColour_, 0, sizeof(barColour_));
     barCacheGen_ = 0xffffffffu;
@@ -219,6 +220,14 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     }
     unitSelected_.assign(world_->Actors().size(), false);
     localIndex_ = world_->PlayerIndex(localPlayer_.c_str());
+    if (!LoadShroudArt(pack))
+    {
+        snprintf(status_, sizeof(status_), "mission pack: shroud art missing or unreadable");
+        LogLine("game: %s", status_);
+        delete world_;
+        world_ = NULL;
+        return false;
+    }
     LogLine("game: local player %s = shroud player %d of %d", localPlayer_.c_str(), localIndex_, world_->PlayerCount());
     if (!sounds_.Load(pack))
         LogLine("game: mission sounds unreadable; playing silent");
@@ -784,36 +793,130 @@ bool Game::Seen(const SimWorld::Actor& a) const
     return localIndex_ < 0 || world_->CanBeViewedByPlayer(a, localIndex_);
 }
 
+bool Game::LoadShroudArt(const PackFile& pack)
+{
+    const int idx = pack.FindEntry("shroudart");
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_SHA1)
+        return false;
+    shroudArt_.assign(pack.EntrySize(idx), 0);
+    if (shroudArt_.size() < 6 || !pack.ReadEntryConst(idx, &shroudArt_[0], shroudArt_.size()))
+        return false;
+    const uint8_t* b = &shroudArt_[0];
+    const size_t n = shroudArt_.size();
+    size_t p = 0;
+    if (b[p++] != 1)
+        return false; // unknown version
+    shroudVariants_ = b[p++];
+    shroudPerVariant_ = b[p++];
+    const int indexCount = b[p++];
+    if (indexCount + 1 != shroudPerVariant_ || p + size_t(indexCount) + 2 > n)
+        return false;
+    memset(edgeToSprite_, 0xff, sizeof(edgeToSprite_));
+    for (int i = 0; i < indexCount; ++i)
+        edgeToSprite_[b[p++] & 15] = uint8_t(i);
+    edgeToSprite_[b[p++] & 15] = uint8_t(shroudPerVariant_ - 1);
+    if (b[p++] != 0)
+        return false; // UseExtendedIndex
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        shroudSprites_[pass].clear();
+        for (int k = 0; k < shroudVariants_ * shroudPerVariant_; ++k)
+        {
+            if (p + 4 > n)
+                return false;
+            ShroudSprite sp;
+            sp.x = int8_t(b[p]);
+            sp.y = int8_t(b[p + 1]);
+            sp.w = b[p + 2];
+            sp.h = b[p + 3];
+            p += 4;
+            if (p + size_t(sp.w) * sp.h > n)
+                return false;
+            sp.levels = b + p;
+            p += size_t(sp.w) * sp.h;
+            shroudSprites_[pass].push_back(sp);
+        }
+    }
+    return p == n;
+}
+
+// ShroudRenderer.GetEdges with UseExtendedIndex false: a hidden side shades its two corners, a hidden
+// diagonal its corner; cells outside the map count as hidden. Corner bits: 1 TL, 2 TR, 4 BR, 8 BL.
+int Game::CellEdges(CPos cell, bool fogMask) const
+{
+    const int x = cell.X(), y = cell.Y();
+    struct { int dx, dy, bits; } const kN[8] = {
+        { 0, -1, 1 | 2 }, { 1, 0, 2 | 4 }, { 0, 1, 4 | 8 }, { -1, 0, 1 | 8 },
+        { -1, -1, 1 }, { 1, -1, 2 }, { 1, 1, 4 }, { -1, 1, 8 },
+    };
+    int edges = 0;
+    for (int k = 0; k < 8; ++k)
+    {
+        const CPos n = CPos::Make(x + kN[k].dx, y + kN[k].dy, 0);
+        const bool seen = fogMask ? world_->IsVisible(localIndex_, n) : world_->IsExplored(localIndex_, n);
+        if (!seen)
+            edges |= kN[k].bits;
+    }
+    return edges;
+}
+
+void Game::DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0)
+{
+    for (int yy = 0; yy < s.h; ++yy)
+    {
+        const int y = y0 + s.y + yy;
+        if (y < 0 || y >= kH)
+            continue;
+        uint8_t* row = fb.pixels + size_t(y) * fb.width;
+        const uint8_t* lv = s.levels + size_t(yy) * s.w;
+        for (int xx = 0; xx < s.w; ++xx)
+        {
+            const int x = x0 + s.x + xx;
+            if (lv[xx] < 4 && x >= 0 && x < kMapViewW)
+                row[x] = darkLut_[lv[xx]][row[x]];
+        }
+    }
+}
+
+// ShroudRenderer.RenderShroud: per cell the fog sprite, then the shroud sprite, of the cell's
+// variant (OpenRA picks it with the cosmetic random; here a fixed hash of the cell).
 void Game::DrawShroud(FrameBuffer& fb)
 {
-    if (localIndex_ < 0)
+    if (localIndex_ < 0 || shroudPerVariant_ == 0)
         return;
-    if (fogLutGen_ != fb.paletteGen)
+    if (darkLutGen_ != fb.paletteGen)
     {
-        fogLutGen_ = fb.paletteGen;
-        for (int i = 0; i < 256; ++i)
-            fogLut_[i] = Ui::NearestColour(fb, int((fb.palette[i] >> 16) & 255) / 2,
-                                           int((fb.palette[i] >> 8) & 255) / 2, int(fb.palette[i] & 255) / 2);
+        darkLutGen_ = fb.paletteGen;
+        for (int l = 0; l < 4; ++l)
+            for (int i = 0; i < 256; ++i)
+                darkLut_[l][i] = l == 0 ? Ui::NearestColour(fb, 0, 0, 0)
+                                        : Ui::NearestColour(fb, int((fb.palette[i] >> 16) & 255) * l / 4,
+                                                            int((fb.palette[i] >> 8) & 255) * l / 4,
+                                                            int(fb.palette[i] & 255) * l / 4);
     }
-    // shortcut: hard cell edges; D2k's ShroudRenderer blends DATA.R16 edge sprites (shrouda..d,
-    // foga..d) subtractively along the shroud border.
-    const uint8_t black = Ui::NearestColour(fb, 0, 0, 0);
-    const int cx0 = camera_.x / 32, cy0 = camera_.y / 32;
-    for (int cy = cy0; cy * 32 - camera_.y < kH; ++cy)
-        for (int cx = cx0; cx * 32 - camera_.x < kMapViewW; ++cx)
+    // One cell of margin: edge sprites may reach into the neighbouring cells.
+    const int cx0 = camera_.x / 32 - 1, cy0 = camera_.y / 32 - 1;
+    for (int cy = cy0; cy * 32 - camera_.y < kH + 32; ++cy)
+        for (int cx = cx0; cx * 32 - camera_.x < kMapViewW + 32; ++cx)
         {
             const CPos cell = CPos::Make(cx + world_->BoundsX(), cy + world_->BoundsY(), 0);
-            if (world_->IsVisible(localIndex_, cell))
-                continue;
-            const bool explored = world_->IsExplored(localIndex_, cell);
-            const int x0 = cx * 32 - camera_.x, y0 = cy * 32 - camera_.y;
-            for (int y = y0 < 0 ? 0 : y0; y < y0 + 32 && y < kH; ++y)
+            int shroud, fog;
+            if (!world_->IsExplored(localIndex_, cell))
+                shroud = fog = 15; // notVisibleEdgesPair
+            else
             {
-                uint8_t* row = fb.pixels + size_t(y) * fb.width;
-                const int xe = x0 + 32 < kMapViewW ? x0 + 32 : kMapViewW;
-                for (int x = x0 < 0 ? 0 : x0; x < xe; ++x)
-                    row[x] = explored ? fogLut_[row[x]] : black;
+                shroud = CellEdges(cell, false);
+                fog = world_->IsVisible(localIndex_, cell) ? CellEdges(cell, true) : 15;
             }
+            if (shroud == 0 && fog == 0)
+                continue;
+            const int variant = int((unsigned(cell.X()) * 7u + unsigned(cell.Y()) * 13u) % unsigned(shroudVariants_));
+            const int x0 = cx * 32 - camera_.x, y0 = cy * 32 - camera_.y;
+            if (fog && edgeToSprite_[fog] != 0xff)
+                DrawShroudSprite(fb, shroudSprites_[1][size_t(variant * shroudPerVariant_ + edgeToSprite_[fog])], x0, y0);
+            if (shroud && edgeToSprite_[shroud] != 0xff)
+                DrawShroudSprite(fb, shroudSprites_[0][size_t(variant * shroudPerVariant_ + edgeToSprite_[shroud])],
+                                 x0, y0);
         }
 }
 

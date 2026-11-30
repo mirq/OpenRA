@@ -36,6 +36,7 @@ namespace openra_port {
 #define PACK_TYPE_STRS 0x53545253u // 'STRS' (key = value strings)
 #define PACK_TYPE_IMG1 0x494D4731u // 'IMG1' (an actor image: sprite per facing, PackBuilder D2kImages)
 #define PACK_TYPE_AIM1 0x41494D31u // 'AIM1' (actor ID -> image, local player)
+#define PACK_TYPE_SHA1 0x53484131u // 'SHA1' (ShroudRenderer edge art, PackBuilder D2kShroudArt)
 #define PACK_TYPE_VOI1 0x564F4931u // 'VOI1' (a unit's voice clips, PackBuilder D2kSounds)
 #define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)
 #define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)

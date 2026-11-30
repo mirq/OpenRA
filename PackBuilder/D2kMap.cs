@@ -335,6 +335,7 @@ namespace OpenRA.PackBuilder
 					var spriteMap = D2kProbe.LoadMap(modData, mapDir);
 					spriteMap.Sequences.LoadSprites();
 					D2kImages.Add(world, spriteMap, indexMap, sprites, spriteDims, spriteOffsets, imageEntries);
+					D2kShroudArt.Add(world, spriteMap, LoadPaletteRgb(contentDir), imageEntries);
 				}
 				catch (Exception e)
 				{
