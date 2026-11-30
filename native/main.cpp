@@ -33,6 +33,7 @@
 #include "engine/blockedfixture.h"
 #include "engine/camera.h"
 #include "engine/livescene.h"
+#include "engine/simworld.h"
 #include "game/game.h"
 #include "engine/pack.h"
 #include "engine/render.h"
@@ -981,6 +982,77 @@ int RunD2kSpritesMode(int argc, char** argv)
 // M5 real-content scene: reduced palette + per-player banks. Loads a PackBuilder `d2kmap banks`
 // pack (terrain map + remapped tiles + SPR8 sprites + SLA2 layout) through LiveScene and writes
 // the static view (frame 50 = scroll 100,50) for comparison with the C# expected frame.
+// World parity (plan P4): --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT.
+// Same order file and trace format as native/tests/world/csharp (OpenRA.WorldHarness).
+int RunSimWorldMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* ordersPath = NULL;
+    const char* tracePath = NULL;
+    long ticks = 0;
+    for (int i = 1; i + 1 < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--orders") == 0)
+            ordersPath = argv[++i];
+        else if (strcmp(argv[i], "--trace") == 0)
+            tracePath = argv[++i];
+        else if (strcmp(argv[i], "--ticks") == 0)
+            ticks = atol(argv[++i]);
+    }
+    if (!packPath || !ordersPath || !tracePath || ticks <= 0)
+    {
+        fprintf(stderr, "usage: --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT\n");
+        return 2;
+    }
+    StartWaker();
+    PackFile pack;
+    char err[160];
+    static SimWorld world;
+    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)))
+    {
+        fprintf(stderr, "simworld: %s\n", err);
+        StopWaker();
+        return 1;
+    }
+    // Orders: "<tick> <map actor name> Move <cell x> <cell y>", applied before that tick.
+    struct Order { long tick; char name[48]; int x, y; };
+    std::vector<Order> orders;
+    FILE* of = fopen(ordersPath, "r");
+    char line[160];
+    while (of && fgets(line, sizeof(line), of))
+    {
+        Order o;
+        char verb[16];
+        if (line[0] != '#' && sscanf(line, "%ld %47s %15s %d %d", &o.tick, o.name, verb, &o.x, &o.y) == 5 &&
+            strcmp(verb, "Move") == 0)
+            orders.push_back(o);
+    }
+    if (of)
+        fclose(of);
+    FILE* tf = fopen(tracePath, "w");
+    if (!tf)
+    {
+        fprintf(stderr, "simworld: cannot write %s\n", tracePath);
+        StopWaker();
+        return 1;
+    }
+    setvbuf(tf, NULL, _IOFBF, 64 * 1024);
+    for (long t = 0; t < ticks; ++t)
+    {
+        for (size_t i = 0; i < orders.size(); ++i)
+            if (SimWorld::OrderTick(orders[i].tick) == t && !world.IssueMove(orders[i].name, CPos::Make(orders[i].x, orders[i].y, 0)))
+                fprintf(stderr, "simworld: no mobile map actor %s\n", orders[i].name);
+        world.Tick();
+        world.WriteTrace(tf, int(t));
+    }
+    const bool ok = fclose(tf) == 0;
+    printf("simworld: %ld ticks, %u actors\n", ticks, (unsigned)world.Actors().size());
+    StopWaker();
+    return ok ? 0 : 1;
+}
+
 int RunD2kSceneMode(int argc, char** argv)
 {
     const char* packPath = NULL;
@@ -1135,6 +1207,8 @@ int main(int argc, char** argv)
             return RunD2kSpritesMode(argc, argv);
         if (strcmp(argv[i], "--d2krender") == 0)
             return RunD2kRenderMode(argc, argv);
+        if (strcmp(argv[i], "--simworld") == 0)
+            return RunSimWorldMode(argc, argv);
         if (strcmp(argv[i], "--spritetest") == 0)
             return RunSpriteTestMode(argc, argv);
         if (strcmp(argv[i], "--acttest") == 0)

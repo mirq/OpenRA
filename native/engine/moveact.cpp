@@ -1,9 +1,25 @@
 // engine/moveact.cpp -- see moveact.h. Functions cite their C# source (Move.cs unless noted).
 #include "moveact.h"
+
+#include <stdarg.h>
 #include "movestep.h"
 #include "densegraph.h"
 
 namespace openra_port {
+
+namespace {
+// The fixtures log Move's branch events; the game passes no trace file.
+void TraceLine(FILE* f, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+void TraceLine(FILE* f, const char* fmt, ...)
+{
+    if (!f)
+        return;
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+}
+}
 
 namespace {
 inline int32_t AbsI32(int32_t v) { return v < 0 ? -v : v; }
@@ -115,7 +131,14 @@ bool MoveActivity::PartTick(Part* p, bool* completed)
 {
     *completed = false;
     if (lastCompletedTick_ < worldTick_)
-        p->progress = WAdd(p->progress, speed_);
+    {
+        // Util.ApplyPercentageModifiers(Speed, [terrain speed]): one percentage, truncated.
+        const int32_t speed = ctx_ && ctx_->terrainSpeed
+            ? int32_t(int64_t(ctx_->baseSpeed) *
+                      ctx_->terrainSpeed[size_t(toCell_.Y()) * ctx_->cols + toCell_.X()] / 100)
+            : speed_;
+        p->progress = WAdd(p->progress, speed);
+    }
 
     if (p->progress >= p->distance)
     {
@@ -366,7 +389,7 @@ bool MoveActivity::CanStay(CPos cell) const
 void MoveActivity::Repath(BlockedByActor check)
 {
     path_ = MoveEvalPath(*ctx_, toCell_, destination_, check);
-    fprintf(ctx_->trace, "repath %s -> %d\n", check == BLOCK_IMMOVABLE ? "Immovable" : "All", int(path_.size()));
+    TraceLine(ctx_->trace, "repath %s -> %d\n", check == BLOCK_IMMOVABLE ? "Immovable" : "All", int(path_.size()));
 }
 
 // Move.UnblockDestination -> Mobile.GetAdjacentEnterableCell: the cells around ToCell we can
@@ -413,7 +436,7 @@ bool MoveActivity::PopPathCtx(CPos* next, bool* shouldTryAgain)
             if (path_.size() < 2)
             {
                 path_.clear();
-                fprintf(ctx_->trace, "clear-path avoid-fight\n");
+                TraceLine(ctx_->trace, "clear-path avoid-fight\n");
                 return false;
             }
 
@@ -431,7 +454,7 @@ bool MoveActivity::PopPathCtx(CPos* next, bool* shouldTryAgain)
             if (!nudgeOrRepath)
             {
                 path_.clear();
-                fprintf(ctx_->trace, "clear-path no-nudge\n");
+                TraceLine(ctx_->trace, "clear-path no-nudge\n");
                 return false;
             }
         }
@@ -444,20 +467,20 @@ bool MoveActivity::PopPathCtx(CPos* next, bool* shouldTryAgain)
         }
 
         // See if they will move.
-        fprintf(ctx_->trace, "notify %d,%d\n", next->X(), next->Y()); // self.NotifyBlocker(nextCell)
+        TraceLine(ctx_->trace, "notify %d,%d\n", next->X(), next->Y()); // self.NotifyBlocker(nextCell)
 
         // Wait a bit to see if they leave.
         if (!ctx_->hasWaited)
         {
             ctx_->waitTicksRemaining = ctx_->waitAverage;
             ctx_->hasWaited = true;
-            fprintf(ctx_->trace, "wait %d\n", ctx_->waitTicksRemaining);
+            TraceLine(ctx_->trace, "wait %d\n", ctx_->waitTicksRemaining);
             *shouldTryAgain = true;
             return false;
         }
         if (--ctx_->waitTicksRemaining >= 0)
         {
-            fprintf(ctx_->trace, "wait %d\n", ctx_->waitTicksRemaining);
+            TraceLine(ctx_->trace, "wait %d\n", ctx_->waitTicksRemaining);
             *shouldTryAgain = true;
             return false;
         }
@@ -479,7 +502,7 @@ bool MoveActivity::PopPathCtx(CPos* next, bool* shouldTryAgain)
         // If there is no way around the blocker and we are blocking others, back up.
         if (ctx_->isBlocking && UnblockDestination(next))
         {
-            fprintf(ctx_->trace, "unblock %d,%d\n", next->X(), next->Y());
+            TraceLine(ctx_->trace, "unblock %d,%d\n", next->X(), next->Y());
             *shouldTryAgain = true;
             return true;
         }
@@ -498,7 +521,7 @@ bool MoveActivity::MoveTickCtx()
     if (destinationSet_ && destination_.bits == toCell_.bits)
     {
         ctx_->result = ctx_->hadNoPath ? 2 : 1;
-        fprintf(ctx_->trace, "blocked %s\n", ctx_->result == 2 ? "CompleteDestinationBlocked" : "CompleteDestinationReached");
+        TraceLine(ctx_->trace, "blocked %s\n", ctx_->result == 2 ? "CompleteDestinationBlocked" : "CompleteDestinationReached");
         return true;
     }
 
@@ -518,7 +541,7 @@ bool MoveActivity::MoveTickCtx()
         haveNext = UnblockDestination(&next);
         if (haveNext)
         {
-            fprintf(ctx_->trace, "unblock %d,%d\n", next.X(), next.Y());
+            TraceLine(ctx_->trace, "unblock %d,%d\n", next.X(), next.Y());
             shouldTryAgain = true;
         }
     }
@@ -536,7 +559,7 @@ bool MoveActivity::MoveTickCtx()
         if (!shouldTryAgain)
         {
             ctx_->result = 2; // MoveResult.CompleteDestinationBlocked
-            fprintf(ctx_->trace, "blocked CompleteDestinationBlocked\n");
+            TraceLine(ctx_->trace, "blocked CompleteDestinationBlocked\n");
             return true;
         }
         return false;

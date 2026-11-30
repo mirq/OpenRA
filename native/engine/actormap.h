@@ -55,7 +55,7 @@ private:
 
 struct World
 {
-    Player players[3];
+    Player players[32]; // World.Players order; masks are bit i = player i
     uint64_t allPlayersMask;
     bool locomotorCrushesEmpty; // Info.Crushes.IsEmpty
 };

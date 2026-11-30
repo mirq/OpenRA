@@ -319,15 +319,17 @@ namespace OpenRA.PackBuilder
 			var sprites = new List<byte[]>();
 			var spriteDims = new List<(int W, int H)>();
 			var layout = new List<(int Sprite, int X, int Y, int Player)>();
+			ModData modData = null;
 			if (mission)
 			{
 				try
 				{
-					D2kMission.Layout(supportDir, mapDir, indexMap, sprites, spriteDims, layout);
+					modData = D2kProbe.LoadModData(supportDir);
+					D2kMission.Layout(modData, mapDir, indexMap, sprites, spriteDims, layout);
 				}
 				catch (Exception e)
 				{
-					return Fail(e.Message);
+					return Fail(e.ToString());
 				}
 			}
 
@@ -397,10 +399,11 @@ namespace OpenRA.PackBuilder
 				try
 				{
 					D2kCursors.Add(entries, contentDir, palette);
+					D2kWorld.Export(modData, mapDir, entries);
 				}
 				catch (Exception e)
 				{
-					return Fail(e.Message);
+					return Fail(e.ToString());
 				}
 			}
 

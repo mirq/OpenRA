@@ -14,6 +14,8 @@
 		<Compile Remove="extract/**" />
 		<Compile Remove="palette/**" />
 		<Compile Remove="obj/**" />
+		<!-- The same headless OpenRA world the parity harness runs. -->
+		<Compile Include="..\native\tests\world\csharp\HeadlessWorld.cs" Link="HeadlessWorld.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

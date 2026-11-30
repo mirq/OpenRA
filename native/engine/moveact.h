@@ -39,6 +39,10 @@ struct MoveWorldCtx
     bool isBlocking;            // Mobile.IsBlocking
     MersenneTwister* sharedRandom; // World.SharedRandom (GetAdjacentEnterableCell pick)
     FILE* trace;
+    // Mobile.MovementSpeedForCell(mobile.ToCell), re-read each tick: baseSpeed (MobileInfo.Speed)
+    // times the locomotor's terrain speed percent of the cell (cols*rows). NULL: the fixed speed.
+    const uint16_t* terrainSpeed;
+    int baseSpeed;
 
     // runtime state (Move.cs fields)
     int waitTicksRemaining;
@@ -48,7 +52,7 @@ struct MoveWorldCtx
 
     MoveWorldCtx()
         : actors(NULL), world(NULL), moverId(0), costs(NULL), cols(0), rows(0), waitAverage(0),
-          nearCells(0), isBlocking(false), sharedRandom(NULL), trace(NULL), waitTicksRemaining(0), hasWaited(false),
+          nearCells(0), isBlocking(false), sharedRandom(NULL), trace(NULL), terrainSpeed(NULL), baseSpeed(0), waitTicksRemaining(0), hasWaited(false),
           hadNoPath(false), result(0)
     {
     }

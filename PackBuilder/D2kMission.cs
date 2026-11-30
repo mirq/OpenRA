@@ -51,10 +51,9 @@ namespace OpenRA.PackBuilder
 			return body == null ? null : (string)body.Sequence;
 		}
 
-		public static void Layout(string supportDir, string mapDir, byte[] indexMap,
+		public static void Layout(ModData modData, string mapDir, byte[] indexMap,
 			List<byte[]> sprites, List<(int W, int H)> spriteDims, List<(int Sprite, int X, int Y, int Player)> layout)
 		{
-			var modData = D2kProbe.LoadModData(supportDir);
 			var map = D2kProbe.LoadMap(modData, mapDir);
 			map.Sequences.LoadSprites();
 			var tile = map.Rules.TerrainInfo.TileSize;

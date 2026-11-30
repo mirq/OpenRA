@@ -13,17 +13,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kProbe
 	{
-		public static ModData LoadModData(string supportDir)
-		{
-			// Run from the repository root: the engine (and its mods/) is the checkout itself.
-			Platform.OverrideEngineDir(Directory.GetCurrentDirectory());
-			Platform.OverrideSupportDir(Path.GetFullPath(supportDir));
-			Game.InitializeSettings(Arguments.Empty);
-			var mods = new InstalledMods([Path.Combine(Platform.EngineDir, "mods")], []);
-			// Trait loaders reach the mod through the Game singleton, as in the real game.
-			Game.ModData = new ModData(mods["d2k"], mods);
-			return Game.ModData;
-		}
+		public static ModData LoadModData(string supportDir) => WorldHarness.HeadlessWorld.LoadModData(supportDir);
 
 		public static Map LoadMap(ModData modData, string mapDir)
 		{
