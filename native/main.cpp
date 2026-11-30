@@ -34,6 +34,7 @@
 #include "engine/camera.h"
 #include "engine/livescene.h"
 #include "engine/simworld.h"
+#include "script/luahost.h"
 #include "game/game.h"
 #include "engine/pack.h"
 #include "engine/render.h"
@@ -1207,6 +1208,16 @@ int main(int argc, char** argv)
             return RunD2kSpritesMode(argc, argv);
         if (strcmp(argv[i], "--d2krender") == 0)
             return RunD2kRenderMode(argc, argv);
+        if (strcmp(argv[i], "--luatest") == 0)
+        {
+            // Floating point and string formatting as a mission script sees them.
+            char out[256];
+            const bool ok = RunLuaChunk("local t = {} for i = 1, 10 do t[#t + 1] = i * 0.1 end "
+                                        "return string.format('%.17g %d %s', t[3] * 3 + 1 / 3, #t, "
+                                        "tostring(math.floor(2^31 + 0.5)))", out, sizeof(out));
+            printf("luatest: %s\n", out);
+            return ok ? 0 : 1;
+        }
         if (strcmp(argv[i], "--simworld") == 0)
             return RunSimWorldMode(argc, argv);
         if (strcmp(argv[i], "--spritetest") == 0)

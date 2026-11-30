@@ -104,13 +104,13 @@ INCLUDES    := -I$(GTHR_DIR) -I$(BUILD)/gen $(WOS_CPPFLAGS_NOSDL)
 # Portable sources ONLY; SDL-only files are excluded BY NAME, and the list is
 # checked below so a renamed file cannot silently start compiling
 # (manual §Structuring). Keep in sync with Makefile.linux.
-SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp engine/pack.cpp engine/render.cpp engine/wmath.cpp engine/mathfixture.cpp engine/prioqueue.cpp engine/nothrow.cpp engine/pathsearch.cpp engine/pathfixture.cpp engine/densegraph.cpp engine/densefixture.cpp engine/movestep.cpp engine/movefixture.cpp engine/blocking.cpp engine/blockfixture.cpp engine/actormap.cpp engine/occfixture.cpp engine/moveact.cpp engine/actfixture.cpp engine/blockedfixture.cpp engine/livescene.cpp engine/cursor.cpp engine/camera.cpp engine/simworld.cpp ui/ui.cpp game/game.cpp platform/platform_frame.cpp
+SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp engine/pack.cpp engine/render.cpp engine/wmath.cpp engine/mathfixture.cpp engine/prioqueue.cpp engine/nothrow.cpp engine/pathsearch.cpp engine/pathfixture.cpp engine/densegraph.cpp engine/densefixture.cpp engine/movestep.cpp engine/movefixture.cpp engine/blocking.cpp engine/blockfixture.cpp engine/actormap.cpp engine/occfixture.cpp engine/moveact.cpp engine/actfixture.cpp engine/blockedfixture.cpp engine/livescene.cpp engine/cursor.cpp engine/camera.cpp engine/simworld.cpp ui/ui.cpp game/game.cpp script/luahost.cpp platform/platform_frame.cpp
 SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
 SRC_WOS      := platform/platform_wos.cpp platform/input_wos.cpp
 SRC_MAIN     := main.cpp
 # C, WarpOS only: malloc/free in place of newlib's per-block AllocVecPPC
 # (slow, and on the A4000 it sometimes never returned; OpenCMR2/civctp2).
-SRC_WOS_C    := platform/wos_malloc.c platform/wos_clock.c
+SRC_WOS_C    := platform/wos_malloc.c platform/wos_clock.c $(wildcard third_party/lua51/*.c)
 
 $(foreach f,$(SRC_SDL),$(if $(wildcard $(f)),,\
   $(error SDL-only file '$(f)' no longer exists -- a renamed file must not \
@@ -203,12 +203,13 @@ $(BUILD)/%.o: %.cpp $(STAMP_FILE) $(GTHR_HEADER)
 	@$(UNGROUP) $@
 
 CFLAGS ?= $(WOS_ARCH_CFLAGS) -fsigned-char -fno-common -msdata=none -G0 \
-          -Uamiga -Uamigaos -fno-strict-aliasing $(OPT_FLAGS) $(DEFS) -std=gnu99 -Wall
+          -Uamiga -Uamigaos -fno-strict-aliasing $(OPT_FLAGS) $(DEFS) -std=gnu99 -Wall \
+          -ffp-contract=off # Lua numbers must round as on OpenRA's x86 (no fused multiply-add)
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@echo "  CC  $<"
-	@$(CC) $(CFLAGS) -I. $(WOS_CPPFLAGS_NOSDL) -c $< -o $@
+	@$(CC) $(CFLAGS) $(if $(findstring third_party/,$<),-w) -I. $(WOS_CPPFLAGS_NOSDL) -c $< -o $@
 
 $(LIBSTDCXX_UNGROUPED): $(WOS_SDK_ROOT)/lib/libstdc++.a
 	@mkdir -p $(dir $@)
