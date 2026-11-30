@@ -1,0 +1,4 @@
+# more combat than orders-01a.txt: two trikes and an infantry sent at the Harkonnen (1000 ticks, gate 27)
+5 Actor0 Move 24 10
+5 Actor1 Move 19 18
+10 Actor4 Move 13 17

@@ -671,7 +671,7 @@ bool HierarchicalPathFinder::GridIntersectsLine(CPos nodeInGrid, CPos start, CPo
 // abstract search from the target.
 std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, const std::vector<CPos>& sources,
                                                    CPos target, BlockedByActor check, int heuristicWeightPercentage,
-                                                   bool laneBias) const
+                                                   bool laneBias, bool inReverse) const
 {
     std::vector<CPos> noPath;
     if (!map_.Contains(target))
@@ -749,8 +749,8 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, co
 
     AbstractHeuristic heuristic(*this, reverseAbstractSearch, &sourcesWithPathableNodes,
                                 haveUnpathable ? &unpathableNodes : NULL);
-    LocalSearch fromSrc(world, map_, check, laneBias, false, target, heuristicWeightPercentage, &heuristic);
-    fromSrc.AddInitialCells(map_, sourcesWithPathableNodes, false);
+    LocalSearch fromSrc(world, map_, check, laneBias, inReverse, target, heuristicWeightPercentage, &heuristic);
+    fromSrc.AddInitialCells(map_, sourcesWithPathableNodes, inReverse);
     return fromSrc.search.FindPath();
 }
 
@@ -758,7 +758,7 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, co
 // a bidirectional search guided by abstract searches in both directions.
 std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, CPos source, CPos target,
                                                    BlockedByActor check, int heuristicWeightPercentage,
-                                                   bool laneBias) const
+                                                   bool laneBias, bool inReverse) const
 {
     std::vector<CPos> noPath;
     const int CloseGridDistance = 2;
@@ -771,8 +771,8 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, CP
         const int y1 = (source.Y() > target.Y() ? source.Y() : target.Y()) + kGridSize / 2;
 
         // Short paths use weight 100: the shortest path within the area.
-        LocalSearch search(world, map_, check, laneBias, false, target, 100, x0, y0, x1, y1);
-        search.AddInitialCells(map_, std::vector<CPos>(1, source), false);
+        LocalSearch search(world, map_, check, laneBias, inReverse, target, 100, x0, y0, x1, y1);
+        search.AddInitialCells(map_, std::vector<CPos>(1, source), inReverse);
         const std::vector<CPos> localPath = search.search.FindPath();
         if (!localPath.empty())
             return localPath;
@@ -785,7 +785,7 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, CP
     // An unreachable source may still have a path from a neighbour: the other overload.
     const int32_t sourceAbstractCell = AbstractCellForLocalCell(source, true);
     if (sourceAbstractCell == kNone)
-        return FindPath(world, std::vector<CPos>(1, source), target, check, heuristicWeightPercentage, laneBias);
+        return FindPath(world, std::vector<CPos>(1, source), target, check, heuristicWeightPercentage, laneBias, inReverse);
 
     const CPos ta = Cell(targetAbstractCell), sa = Cell(sourceAbstractCell);
     if (domain_[size_t(ta.Y()) * map_.width + ta.X()] != domain_[size_t(sa.Y()) * map_.width + sa.X()])
@@ -810,10 +810,10 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, CP
 
     AbstractHeuristic fromSrcHeuristic(*this, reverseAbstractSearch, NULL, NULL);
     AbstractHeuristic fromDestHeuristic(*this, forwardAbstractSearch, NULL, NULL);
-    LocalSearch fromSrc(world, map_, check, laneBias, false, target, heuristicWeightPercentage, &fromSrcHeuristic);
-    fromSrc.AddInitialCells(map_, std::vector<CPos>(1, source), false);
-    LocalSearch fromDest(world, map_, check, laneBias, true, source, heuristicWeightPercentage, &fromDestHeuristic);
-    fromDest.AddInitialCells(map_, std::vector<CPos>(1, target), true);
+    LocalSearch fromSrc(world, map_, check, laneBias, inReverse, target, heuristicWeightPercentage, &fromSrcHeuristic);
+    fromSrc.AddInitialCells(map_, std::vector<CPos>(1, source), inReverse);
+    LocalSearch fromDest(world, map_, check, laneBias, !inReverse, source, heuristicWeightPercentage, &fromDestHeuristic);
+    fromDest.AddInitialCells(map_, std::vector<CPos>(1, target), !inReverse);
     return PathSearch::FindBidiPath(fromDest.search, fromSrc.search);
 }
 
