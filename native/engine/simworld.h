@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "actormap.h"
+#include "hpf.h"
 #include "moveact.h"
 #include "pack.h"
 #include "random.h"
@@ -35,14 +36,17 @@ public:
 
     // A "Move" order for the map actor `mapName` to `cell` (OpenRA's Mobile.ResolveOrder).
     bool IssueMove(const char* mapName, CPos cell);
+    // PathFinder.FindPathToTargetCell(actor, [Mobile.ToCell], target, check) as Move calls it
+    // (lane bias on). False if `actorId` is not a mobile actor.
+    bool FindPath(uint32_t actorId, CPos target, BlockedByActor check, CPos* source, std::vector<CPos>* path);
     void Tick();
     // OpenRA.WorldHarness trace lines for the tick just run ("T <tick> -": no sync hash yet).
     void WriteTrace(FILE* f, int tick) const;
 
     int MapWidth() const { return mapW_; }
     // The map's Bounds origin in cells: world px (x,y) - origin * TileSize is the pack's view space.
-    int BoundsX() const { return boundsX_; }
-    int BoundsY() const { return boundsY_; }
+    int BoundsX() const { return bounds_[0]; }
+    int BoundsY() const { return bounds_[1]; }
     int MapHeight() const { return mapH_; }
 
     struct Actor
@@ -57,6 +61,7 @@ public:
         int mobileType;    // -1: not mobile
         uint32_t mapSlot;  // ActorMap id
         std::vector<CPos> occupied;
+        std::vector<int> occupiedSubCell;
         MoveActivity* move;
         MoveWorldCtx* ctx;
     };
@@ -68,6 +73,11 @@ private:
         std::string name;
         std::vector<int16_t> cost;    // per cell, MovementCostForCell
         std::vector<uint16_t> speed;  // per cell, terrain speed percent
+        int16_t cheapestCost;         // min TerrainSpeeds cost ("pathing" entry)
+        bool sharesCell;
+        PathMapInfo pathMap;
+        HierarchicalPathFinder* hpfNone;
+        HierarchicalPathFinder* hpfImmovable;
     };
     struct MobileType
     {
@@ -78,9 +88,13 @@ private:
     };
 
     void SetCell(Actor& a, CPos cell);
+    bool LoadPathing(const PackFile& pack, char* err, size_t errLen);
+    void InitCtx(Actor& a);
 
     int mapW_, mapH_;
-    int boundsX_, boundsY_;
+    int bounds_[4];
+    int heuristicWeight_;
+    int subCellCount_;
     std::vector<Locomotor> locomotors_;
     std::vector<MobileType> mobileTypes_;
     std::vector<Actor> actors_;

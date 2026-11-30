@@ -92,15 +92,22 @@ int32_t CostEstimator::Estimate(CPos here) const
 
 PathSearch::PathSearch(IPathGraph* graph, const CostEstimator& estimator, int32_t heuristicWeightPercentage,
                        CPos target, IRecorder* recorder)
-    : graph_(graph), estimator_(estimator), weight_(heuristicWeightPercentage), target_(target), recorder_(recorder)
+    : graph_(graph), estimator_(estimator), heuristic_(NULL), weight_(heuristicWeightPercentage), target_(target),
+      recorder_(recorder)
 {
+}
+
+PathSearch::PathSearch(IPathGraph* graph, IHeuristic* heuristic, int32_t heuristicWeightPercentage, CPos target)
+    : graph_(graph), heuristic_(heuristic), weight_(heuristicWeightPercentage), target_(target), recorder_(NULL)
+{
+    estimator_ = CostEstimator::Make(0, target);
 }
 
 // PathSearch.AddInitialCell (customCost == null)
 void PathSearch::AddInitialCell(CPos location)
 {
     const int32_t initialCost = 0;
-    const int32_t heuristicCost = estimator_.Estimate(location);
+    const int32_t heuristicCost = Heuristic(location, false);
     if (heuristicCost == kPathCostForInvalidPath)
         return;
 
@@ -145,11 +152,12 @@ CPos PathSearch::Expand()
     CellInfo closed = { CELL_CLOSED, currentInfo.costSoFar, currentInfo.estimatedTotalCost, currentInfo.previousNode };
     graph_->Set(currentMinNode, closed);
 
-    std::vector<GraphConnection> connections;
+    // Member scratch: a heuristic may expand another search, never this one, from inside the loop.
+    std::vector<GraphConnection>& connections = connections_;
     graph_->GetConnections(currentMinNode, &connections);
     for (size_t i = 0; i < connections.size(); ++i)
     {
-        const GraphConnection& connection = connections[i];
+        const GraphConnection connection = connections[i];
         const int32_t costSoFarToNeighbor = currentInfo.costSoFar + connection.cost;
         const CPos neighbor = connection.destination;
         const CellInfo neighborInfo = graph_->Get(neighbor);
@@ -165,7 +173,7 @@ CPos PathSearch::Expand()
         }
         else
         {
-            const int32_t heuristicCost = estimator_.Estimate(neighbor);
+            const int32_t heuristicCost = Heuristic(neighbor, true);
             if (heuristicCost == kPathCostForInvalidPath)
                 continue;
             estimatedRemainingCostToTarget = heuristicCost * weight_ / 100;
@@ -183,6 +191,80 @@ CPos PathSearch::Expand()
     }
 
     return currentMinNode;
+}
+
+bool PathSearch::ExpandToTarget()
+{
+    while (CanExpand())
+        if (IsTarget(Expand()))
+            return true;
+    return false;
+}
+
+void PathSearch::ExpandAll(std::vector<CPos>* out)
+{
+    out->clear();
+    while (CanExpand())
+        out->push_back(Expand());
+}
+
+// PathSearch.FindBidiPath + MakeBidiPath
+std::vector<CPos> PathSearch::FindBidiPath(PathSearch& first, PathSearch& second)
+{
+    std::vector<CPos> ret;
+    while (first.CanExpand() && second.CanExpand())
+    {
+        CPos confluence;
+        bool met = false;
+        const CPos p = first.Expand();
+        const CellInfo pInfo = second.graph_->Get(p);
+        if (pInfo.status == CELL_CLOSED && pInfo.costSoFar != kPathCostForInvalidPath)
+        {
+            confluence = p;
+            met = true;
+        }
+        else
+        {
+            const CPos q = second.Expand();
+            const CellInfo qInfo = first.graph_->Get(q);
+            if (qInfo.status == CELL_CLOSED && qInfo.costSoFar != kPathCostForInvalidPath)
+            {
+                confluence = q;
+                met = true;
+            }
+        }
+
+        if (!met)
+            continue;
+
+        CPos q = confluence;
+        CPos previous = first.graph_->Get(q).previousNode;
+        while (previous.bits != q.bits)
+        {
+            ret.push_back(q);
+            q = previous;
+            previous = first.graph_->Get(q).previousNode;
+        }
+        ret.push_back(q);
+        for (size_t i = 0, j = ret.size() - 1; i < j; ++i, --j)
+        {
+            const CPos t = ret[i];
+            ret[i] = ret[j];
+            ret[j] = t;
+        }
+
+        q = confluence;
+        previous = second.graph_->Get(q).previousNode;
+        while (previous.bits != q.bits)
+        {
+            q = previous;
+            previous = second.graph_->Get(q).previousNode;
+            ret.push_back(q);
+        }
+        return ret;
+    }
+
+    return ret; // PathFinder.NoPath
 }
 
 // PathSearch.FindPath + MakePath

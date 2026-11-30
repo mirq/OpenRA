@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- Path finder parity fixture: calls the REAL PathFinder.FindPathToTargetCell
+		     (HierarchicalPathFinder + PathSearch) on the real atreides-01a world at tick 0.
+		     Additive harness per AGENTS.md. Only OpenRA.Game is referenced: ModData loads the mod
+		     assemblies itself, so mod traits are reached by name / reflection. -->
+		<AssemblyName>OpenRA.HpfFixture</AssemblyName>
+		<RootNamespace>OpenRA.HpfFixture</RootNamespace>
+		<NoWarn>$(NoWarn);SA0001</NoWarn>
+		<!-- Beside the game's assemblies: ObjectCreator loads the mod DLLs from the exe's directory. -->
+		<OutputPath>..\..\..\..\bin</OutputPath>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="..\..\world\csharp\HeadlessWorld.cs" Link="HeadlessWorld.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\..\OpenRA.Game\OpenRA.Game.csproj" />
+	</ItemGroup>
+
+</Project>

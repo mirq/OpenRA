@@ -96,11 +96,21 @@ struct CostEstimator
     int32_t Estimate(CPos here) const;
 };
 
+// A custom heuristic (C# Func<CPos, bool, int>): knownAccessible is false for initial cells.
+class IHeuristic
+{
+public:
+    virtual ~IHeuristic() {}
+    virtual int32_t Estimate(CPos cell, bool knownAccessible) = 0;
+};
+
 class PathSearch
 {
 public:
     PathSearch(IPathGraph* graph, const CostEstimator& estimator, int32_t heuristicWeightPercentage,
                CPos target, IRecorder* recorder);
+    // Custom heuristic form (PathSearch.ToTargetCell with a heuristic); `heuristic` is not owned.
+    PathSearch(IPathGraph* graph, IHeuristic* heuristic, int32_t heuristicWeightPercentage, CPos target);
 
     // ToTargetCellOverGraph: AddInitialCell(from, null customCost).
     void AddInitialCell(CPos location);
@@ -108,17 +118,31 @@ public:
     // FindPath: result runs from the target back to the source (as C#); empty = no path.
     std::vector<CPos> FindPath();
 
-private:
     bool CanExpand();
     CPos Expand();
+    bool ExpandToTarget();                  // PathSearch.ExpandToTarget
+    void ExpandAll(std::vector<CPos>* out); // PathSearch.ExpandAll
+    void SetTarget(CPos target) { target_ = target; } // TargetPredicate = c => c == target
+    IPathGraph* Graph() const { return graph_; }
+
+    // PathSearch.FindBidiPath: from the source of `first` to the source of `second`.
+    static std::vector<CPos> FindBidiPath(PathSearch& first, PathSearch& second);
+
+private:
     bool IsTarget(CPos p) const { return p.bits == target_.bits; }
+    int32_t Heuristic(CPos cell, bool knownAccessible)
+    {
+        return heuristic_ ? heuristic_->Estimate(cell, knownAccessible) : estimator_.Estimate(cell);
+    }
 
     IPathGraph* graph_;
     CostEstimator estimator_;
+    IHeuristic* heuristic_;
     int32_t weight_;
     CPos target_;
     IRecorder* recorder_;
     PriorityQueue open_;
+    std::vector<GraphConnection> connections_; // Expand scratch
 };
 
 } // namespace openra_port

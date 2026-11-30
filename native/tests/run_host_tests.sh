@@ -134,6 +134,17 @@ else
 	echo "19 M3 live scene scroll, Linux             NOT RUN (no pack in $D2K_OUT)"
 fi
 
+# The real PathFinder.FindPathToTargetCell (HierarchicalPathFinder) on atreides-01a at tick 0; the
+# native side reads the queries from the expected file. Needs a mission pack with the "pathing"
+# entry (PackBuilder d2kmap ... mission SUPPORTDIR from this tree).
+step "26 M4 path finder (HierarchicalPathFinder) parity, Linux"
+if [ -f "$D2K_OUT/mission.pack" ]; then
+	( cd build/linux && timeout 60 ./openra_native --hpftest --pack "$D2K_OUT/mission.pack" --queries ../../tests/hpf/hpf-expected.txt --out /tmp/opencode/hpf.out >/tmp/opencode/hpf.log 2>&1 )
+	cmp -s /tmp/opencode/hpf.out tests/hpf/hpf-expected.txt && ok "$(wc -l < tests/hpf/hpf-expected.txt) paths identical to C#" || bad "$(tail -1 /tmp/opencode/hpf.log)"
+else
+	echo "26 M4 path finder parity, Linux               NOT RUN (no mission.pack in $D2K_OUT)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

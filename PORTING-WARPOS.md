@@ -317,7 +317,20 @@ Reference files: `OpenRA.Game/World.cs`, `Actor.cs`, `TraitDictionary.cs`,
       blockers, `ignoreActor`, sub-cells, backward moves and terrain orientation not modelled.
       CAVEAT: the real private `Move` classes have still never been executed against the port.
       Not yet: backward moves, sub-cells, the `Mobile` trait and its wiring into a ticking world,
-      height discontinuities, customCost, HierarchicalPathFinder.
+      height discontinuities, customCost.
+      Slice 11 (2026-11-30): `PathFinder.FindPathToTargetCell` (single source) with the
+      `HierarchicalPathFinder` (grids, abstract graph, domains, inserted edges, local search
+      when close, guided bidirectional search, `Heuristic` / `AbstractNodeForCost`) over the
+      world (`engine/hpf.*`; cost + actor blocking, lane bias, `SharesCell` free sub-cells).
+      `native/tests/hpf/`: the REAL `PathFinder` on atreides-01a at tick 0, 3,638 queries (12
+      mobile actors, `Immovable` and `All`, ties, unreachable / off-map targets, around the
+      construction yard and other units), identical on Linux. `SimWorld::IssueMove` evaluates
+      `Move.OnFirstRun`'s `PathSearchOrder` (All, Stationary, Immovable, None) with it. Format
+      decision: the mission pack gains a `pathing` entry (`PTH1`: heuristic weight, sub-cell
+      count, per locomotor cheapest terrain cost + `SharesCell`); the engine refuses a mission
+      pack without it. Limits: flat rectangular maps without custom movement layers (PackBuilder
+      refuses others), abstract graph built once (no dirty-grid rebuild: no immovable actor is
+      created or destroyed yet), crushable / temporary-blocker immovables not exported.
 - [~] Port: fixed tick, stable actor IDs, cell occupancy, `Move` activity, one locomotor
       (wheels), pathfinding A*, order-stream consumption.
       *(2026-11-26: actor IDs, cell occupancy + blocking, A*, dense graph and the `Move`
@@ -455,3 +468,6 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Parity on 01a (400 ticks): the first trike identical on every tick; open: HierarchicalPathFinder
   route choice (being ported), infantry sub-cells, auto-targeting (P5).
 - Earlier status (2026-11-28): M3 exit test passed on the A4000 (2500 frames / 50.01 s, 1 late).
+- 2026-11-30: M4 slice 11, the real path finder (HierarchicalPathFinder) parity-verified on
+  Linux (gate 23); world parity: trike 10's Move now identical to OpenRA (route and every tick
+  to arrival). WarpOS run of gate 23 NOT RUN.

@@ -37,6 +37,7 @@ namespace openra_port {
 #define PACK_TYPE_IMG1 0x494D4731u // 'IMG1' (an actor image: sprite per facing, PackBuilder D2kImages)
 #define PACK_TYPE_AIM1 0x41494D31u // 'AIM1' (actor ID -> image, local player)
 #define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)
+#define PACK_TYPE_PTH1 0x50544831u // 'PTH1' (path finder rules, PackBuilder D2kWorld)
 
 class PackFile
 {

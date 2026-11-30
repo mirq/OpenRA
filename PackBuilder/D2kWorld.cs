@@ -15,6 +15,7 @@
 //     u32 id, str type, str owner, str map name ("" if none), i32 x, y, z, i16 facing (-1: none), i16 cell x, y,
 //     u8 sub-cell, i16 mobile type index (-1: none), u8 occupied cell count,
 //     per cell i16 x, y, u8 sub-cell (IOccupySpace.OccupiedCells)
+// "pathing" PTH1: see Pathing below.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -29,7 +30,36 @@ namespace OpenRA.PackBuilder
 	{
 		const uint TypeWLD1 = 0x574C4431;
 
+		const uint TypePTH1 = 0x50544831;
+
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
+
+		// "pathing" PTH1: what PathFinder / HierarchicalPathFinder read beyond the per-cell costs.
+		//   u16 heuristic weight (PathFinder: Math.Max(100, HeuristicWeightPercentage)),
+		//   u8 Grid.SubCellOffsets.Length, u8 locomotorCount (world entry order),
+		//   per locomotor: i16 min TerrainSpeeds cost (PathSearch.DefaultCostEstimator), u8 SharesCell
+		static byte[] Pathing(World world, List<dynamic> locomotors)
+		{
+			if (world.Map.Grid.Type != MapGridType.Rectangular || world.Map.Grid.MaximumTerrainHeight != 0 ||
+				((IEnumerable<object>)((dynamic)world.ActorMap).CustomMovementLayers).Any(l => l != null))
+				throw new InvalidDataException("the native path finder supports flat rectangular maps without custom movement layers");
+
+			using var ms = new MemoryStream();
+			dynamic info = world.WorldActor.Info.TraitInfos<TraitInfo>().First(t => t.GetType().Name == "PathFinderInfo");
+			Be16(ms, Math.Max(100, (int)info.HeuristicWeightPercentage));
+			ms.WriteByte((byte)world.Map.Grid.SubCellOffsets.Length);
+			ms.WriteByte((byte)locomotors.Count);
+			foreach (var l in locomotors)
+			{
+				var cheapest = int.MaxValue;
+				foreach (var ti in l.Info.TerrainSpeeds.Values)
+					cheapest = Math.Min(cheapest, (int)ti.Cost);
+				Be16(ms, cheapest);
+				ms.WriteByte((byte)((bool)l.Info.SharesCell ? 1 : 0));
+			}
+
+			return ms.ToArray();
+		}
 
 		static void Be32(Stream s, int v)
 		{
@@ -147,6 +177,7 @@ namespace OpenRA.PackBuilder
 			}
 
 			entries.Add(("world", TypeWLD1, ms.ToArray()));
+			entries.Add(("pathing", TypePTH1, Pathing(world, locomotors)));
 			Console.WriteLine($"  world: {w}x{h} cells, {locomotors.Count} locomotors, {mobileTypes.Count} mobile types, {actors.Count} actors");
 		}
 	}

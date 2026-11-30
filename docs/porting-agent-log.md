@@ -618,3 +618,22 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Found and fixed: PackBuilder aborts came from OpenRA logging to unregistered channels (debug,
   perf); sprites read from OpenRA sheets used the wrong byte (BGRA, Util.ChannelMasks).
 - A separate agent is porting HierarchicalPathFinder in a git worktree (route parity).
+
+## Session 28b — 2026-11-30 (worktree agent; M4 slice 11: the real path finder)
+- Worktree branch fast-forwarded from `bleed` to `amiga` (a6ab819ac2) before any work.
+- Ported `PathFinder.FindPathToTargetCell` (single source) + `HierarchicalPathFinder` +
+  the world-bound `DensePathGraph` to `native/engine/hpf.*`; `PathSearch` gained custom
+  heuristics, `ExpandToTarget`/`ExpandAll`/`FindBidiPath`; `ActorMap` keeps sub-cells
+  (`HasFreeSubCell`), `UpdateCellBlocking` honours `SharesCell`.
+- Found while porting: `Move.OnFirstRun` tries `PathSearchOrder` = All, Stationary, Immovable,
+  None (not Immovable first). `SimWorld::IssueMove` now does the same; trike 10's route
+  (9,11 10,12 10,13 10,14 9,15 ...) comes from the `All` search around trike 12.
+- New fixture `native/tests/hpf/` (C# `OpenRA.HpfFixture`, 3,638 queries) and gate 23.
+  Linux PASS; WarpOS NOT RUN. Mutation check: breaking `AbstractNodeForCost`, the weight or
+  the bidi order makes 76..120 lines differ; the abstract-cell tie-break is not exercised.
+- Pack format: new `pathing` (`PTH1`) entry, written by `D2kWorld`; regenerate the mission pack
+  (`dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-01a ~/d2k-content/base
+  ~/d2k-out/mission.pack ~/d2k-out/mission.render mission ~/d2k-support`). Old packs are refused.
+- Outside the repo: nothing in `~/d2k-out` was changed (another session rewrote
+  `mission.pack` during this one); the regenerated pack and the test traces live in the session
+  scratchpad only. `bin/` gained `OpenRA.HpfFixture.dll` (build output, gitignored).
