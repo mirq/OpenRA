@@ -752,3 +752,13 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Gate 28 (01a base building, 4000 ticks, identical incl. shroud): Linux PASS; WarpOS NOT RUN.
   Gate 27 (4 fixtures) still PASS. `PACKBUILDER_TRAITS=1` prints each template's trait lists.
 - Outside the repo: only the session scratchpad (`out/` packs, traces). `bin/` build outputs.
+- Merged the shroud/fog agent (session 30) and the economy agent (P6, gate 28: 4000 ticks of
+  base building identical). Both rebuilt `~/d2k-out/mission.pack` (shroud v2, CMB2, ECO1,
+  shroudart). Gates: C# baseline PASS, Linux parity PASS (27 x4, 28); WarpOS parity of gate 28
+  NOT RUN yet.
+- Game: D2k sidebar frame (ui.pack sidebar images), shroud + fog drawn with OpenRA's
+  ShroudRenderer edge art (PackBuilder D2kShroudArt "shroudart": per-pixel brightness levels from
+  the Subtractive/Multiply blends), enemies hidden under fog and not targetable, camera edge
+  scroll at the screen edge with a 414 px map view. Board (ora26, CA0106 16-bit), mission with a
+  unit moving: work 9.4 ms, present 2.9 ms, input 1.7 ms, 0 late frames (shroud edge masks are
+  cached per cell and updated from ShroudChanges; uncached it was work 11.6 ms).
