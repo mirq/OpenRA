@@ -40,15 +40,17 @@ class ActorMap
 {
 public:
     uint32_t Add(const Actor& a);            // assigns the next stable ID
-    void AddInfluence(uint32_t id, CPos cell);
+    void AddInfluence(uint32_t id, CPos cell, int subCell = 0); // subCell 0 = SubCell.FullCell
     void RemoveInfluence(uint32_t id, CPos cell);
     // Appends the occupants of `cell` in insertion order (C# result order is irrelevant: every
     // consumer ORs/AND-reduces).
     void GetActorsAt(CPos cell, std::vector<uint32_t>* out) const;
     const Actor& Get(uint32_t id) const { return actors_[id - 1]; }
+    // ActorMap.HasFreeSubCell(cell) (checkTransient = true); subCellCount = Grid.SubCellOffsets.Length.
+    bool HasFreeSubCell(CPos cell, int subCellCount) const;
 
 private:
-    struct Entry { int32_t cellBits; uint32_t id; };
+    struct Entry { int32_t cellBits; uint32_t id; int subCell; };
     std::vector<Actor> actors_;
     std::vector<Entry> influence_;
 };
@@ -60,8 +62,9 @@ struct World
     bool locomotorCrushesEmpty; // Info.Crushes.IsEmpty
 };
 
-// Locomotor.UpdateCellBlocking for one cell.
-CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell);
+// Locomotor.UpdateCellBlocking for one cell; sharesCell = LocomotorInfo.SharesCell.
+CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell, bool sharesCell = false,
+                             int subCellCount = 0);
 
 // Locomotor.MovementCostToEnterCell's blocking half for `mover` (ignoreActor 0 = none):
 // true when the actor cannot enter.

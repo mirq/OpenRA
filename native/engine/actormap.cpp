@@ -11,9 +11,9 @@ uint32_t ActorMap::Add(const Actor& a)
     return copy.id;
 }
 
-void ActorMap::AddInfluence(uint32_t id, CPos cell)
+void ActorMap::AddInfluence(uint32_t id, CPos cell, int subCell)
 {
-    Entry e = { cell.bits, id };
+    Entry e = { cell.bits, id, subCell };
     influence_.push_back(e);
 }
 
@@ -35,14 +35,38 @@ void ActorMap::GetActorsAt(CPos cell, std::vector<uint32_t>* out) const
             out->push_back(influence_[i].id);
 }
 
+// ActorMap.FreeSubCell(cell, SubCell.Any, true) != Invalid: an empty cell is free; otherwise some
+// sub-cell 1..count-1 that no occupant holds (a FullCell occupant holds them all).
+bool ActorMap::HasFreeSubCell(CPos cell, int subCellCount) const
+{
+    for (int sub = 1; sub < subCellCount; ++sub)
+    {
+        bool taken = false;
+        for (size_t i = 0; i < influence_.size() && !taken; ++i)
+            taken = influence_[i].cellBits == cell.bits && (influence_[i].subCell == sub || influence_[i].subCell == 0);
+        if (!taken)
+            return true;
+    }
+    for (size_t i = 0; i < influence_.size(); ++i)
+        if (influence_[i].cellBits == cell.bits)
+            return false;
+    return true; // no influence node: map.Grid.DefaultSubCell
+}
+
 static bool IsMovable(const Actor& a) { return a.kind == MOBILE_MOVING || a.kind == MOBILE_STATIONARY; }
 
-// Locomotor.UpdateCellBlocking (sharesCell == false; no temporary blockers / transit cells).
-CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell)
+// Locomotor.UpdateCellBlocking (no temporary blockers / transit cells).
+CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell, bool sharesCell, int subCellCount)
 {
     uint8_t cellFlag = CELLFLAG_FREE;
     uint64_t cellImmovable = 0;
     uint64_t cellCrushable = w.allPlayersMask;
+
+    if (sharesCell && map.HasFreeSubCell(cell, subCellCount))
+    {
+        CellCache free = { cellImmovable, cellFlag, cellCrushable };
+        return free;
+    }
 
     std::vector<uint32_t> ids;
     map.GetActorsAt(cell, &ids);

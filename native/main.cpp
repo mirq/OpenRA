@@ -34,6 +34,7 @@
 #include "engine/camera.h"
 #include "engine/livescene.h"
 #include "engine/simworld.h"
+#include "engine/hpffixture.h"
 #include "game/game.h"
 #include "engine/pack.h"
 #include "engine/render.h"
@@ -1053,6 +1054,53 @@ int RunSimWorldMode(int argc, char** argv)
     return ok ? 0 : 1;
 }
 
+// Path finder parity: --hpftest --pack MISSION.pack --queries tests/hpf/hpf-expected.txt --out OUT.
+int RunHpfTestMode(int argc, char** argv)
+{
+    const char* packPath = NULL;
+    const char* queriesPath = NULL;
+    const char* outPath = NULL;
+    for (int i = 1; i + 1 < argc; ++i)
+    {
+        if (strcmp(argv[i], "--pack") == 0)
+            packPath = argv[++i];
+        else if (strcmp(argv[i], "--queries") == 0)
+            queriesPath = argv[++i];
+        else if (strcmp(argv[i], "--out") == 0)
+            outPath = argv[++i];
+    }
+    if (!packPath || !queriesPath || !outPath)
+    {
+        fprintf(stderr, "usage: --hpftest --pack MISSION.pack --queries FILE --out FILE\n");
+        return 2;
+    }
+    PackFile pack;
+    char err[160];
+    static SimWorld world;
+    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)))
+    {
+        fprintf(stderr, "hpftest: %s\n", err);
+        return 1;
+    }
+    FILE* q = fopen(queriesPath, "r");
+    FILE* o = fopen(outPath, "w");
+    if (!q || !o)
+    {
+        fprintf(stderr, "hpftest: cannot open %s or %s\n", queriesPath, outPath);
+        if (q)
+            fclose(q);
+        if (o)
+            fclose(o);
+        return 1;
+    }
+    setvbuf(o, NULL, _IOFBF, 64 * 1024);
+    const bool ok = WriteHpfFixture(world, q, o);
+    fclose(q);
+    const bool closed = fclose(o) == 0;
+    printf(ok && closed ? "hpftest: OK\n" : "hpftest: FAILED\n");
+    return ok && closed ? 0 : 1;
+}
+
 int RunD2kSceneMode(int argc, char** argv)
 {
     const char* packPath = NULL;
@@ -1209,6 +1257,8 @@ int main(int argc, char** argv)
             return RunD2kRenderMode(argc, argv);
         if (strcmp(argv[i], "--simworld") == 0)
             return RunSimWorldMode(argc, argv);
+        if (strcmp(argv[i], "--hpftest") == 0)
+            return RunHpfTestMode(argc, argv);
         if (strcmp(argv[i], "--spritetest") == 0)
             return RunSpriteTestMode(argc, argv);
         if (strcmp(argv[i], "--acttest") == 0)

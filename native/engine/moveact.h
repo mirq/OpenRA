@@ -27,6 +27,8 @@ WVec RotateYaw(const WVec& v, WAngle yaw);
 // destination, and UnblockDestination for blocking movers (Mobile.IsBlocking, faked). NULL keeps
 // the plain activity of the earlier fixture. The trace FILE receives the branch-event lines that
 // the C# fixture emits too (native/tests/blockedmove).
+class HierarchicalPathFinder;
+
 struct MoveWorldCtx
 {
     const ActorMap* actors;
@@ -43,6 +45,14 @@ struct MoveWorldCtx
     // times the locomotor's terrain speed percent of the cell (cols*rows). NULL: the fixed speed.
     const uint16_t* terrainSpeed;
     int baseSpeed;
+    // The mover's locomotor: LocomotorInfo.SharesCell and the map's sub-cell count (blocking cache).
+    bool sharesCell;
+    int subCellCount;
+    // PathFinder's hierarchical finders for this locomotor (BlockedByActor.None / Immovable) and
+    // its HeuristicWeightPercentage. NULL: paths come from the plain A* (blocked-path fixture).
+    const HierarchicalPathFinder* hpfNone;
+    const HierarchicalPathFinder* hpfImmovable;
+    int heuristicWeight;
 
     // runtime state (Move.cs fields)
     int waitTicksRemaining;
@@ -52,7 +62,8 @@ struct MoveWorldCtx
 
     MoveWorldCtx()
         : actors(NULL), world(NULL), moverId(0), costs(NULL), cols(0), rows(0), waitAverage(0),
-          nearCells(0), isBlocking(false), sharedRandom(NULL), trace(NULL), terrainSpeed(NULL), baseSpeed(0), waitTicksRemaining(0), hasWaited(false),
+          nearCells(0), isBlocking(false), sharedRandom(NULL), trace(NULL), terrainSpeed(NULL), baseSpeed(0), sharesCell(false), subCellCount(0),
+          hpfNone(NULL), hpfImmovable(NULL), heuristicWeight(100), waitTicksRemaining(0), hasWaited(false),
           hadNoPath(false), result(0)
     {
     }

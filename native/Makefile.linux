@@ -18,7 +18,7 @@ CXXFLAGS ?= -std=c++11 -O2 -g -Wall -Wextra -Wno-unused-parameter -MMD -MP $(SDL
 LDLIBS   := $(SDL_LIBS)
 
 # Portable sources (compiled by BOTH makefiles -- keep both lists in sync).
-SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp engine/pack.cpp engine/render.cpp engine/wmath.cpp engine/mathfixture.cpp engine/prioqueue.cpp engine/nothrow.cpp engine/pathsearch.cpp engine/pathfixture.cpp engine/densegraph.cpp engine/densefixture.cpp engine/movestep.cpp engine/movefixture.cpp engine/blocking.cpp engine/blockfixture.cpp engine/actormap.cpp engine/occfixture.cpp engine/moveact.cpp engine/actfixture.cpp engine/blockedfixture.cpp engine/livescene.cpp engine/cursor.cpp engine/camera.cpp engine/simworld.cpp ui/ui.cpp game/game.cpp platform/platform_frame.cpp
+SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp engine/pack.cpp engine/render.cpp engine/wmath.cpp engine/mathfixture.cpp engine/prioqueue.cpp engine/nothrow.cpp engine/pathsearch.cpp engine/pathfixture.cpp engine/densegraph.cpp engine/densefixture.cpp engine/movestep.cpp engine/movefixture.cpp engine/blocking.cpp engine/blockfixture.cpp engine/actormap.cpp engine/occfixture.cpp engine/moveact.cpp engine/actfixture.cpp engine/blockedfixture.cpp engine/livescene.cpp engine/cursor.cpp engine/camera.cpp engine/simworld.cpp engine/hpf.cpp engine/hpffixture.cpp ui/ui.cpp game/game.cpp platform/platform_frame.cpp
 # SDL-only sources (excluded BY NAME in Makefile.wos -- keep both lists in sync).
 SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
 SRC_WOS      :=

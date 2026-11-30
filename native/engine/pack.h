@@ -35,6 +35,7 @@ namespace openra_port {
 #define PACK_TYPE_FNT8 0x464E5438u // 'FNT8' (glyph coverage font)
 #define PACK_TYPE_STRS 0x53545253u // 'STRS' (key = value strings)
 #define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)
+#define PACK_TYPE_PTH1 0x50544831u // 'PTH1' (path finder rules, PackBuilder D2kWorld)
 
 class PackFile
 {

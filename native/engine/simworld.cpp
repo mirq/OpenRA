@@ -58,7 +58,7 @@ struct Reader
 
 } // namespace
 
-SimWorld::SimWorld() : mapW_(0), mapH_(0), sharedRandom_(0)
+SimWorld::SimWorld() : mapW_(0), mapH_(0), heuristicWeight_(100), subCellCount_(0), sharedRandom_(0)
 {
     memset(&world_, 0, sizeof(world_));
 }
@@ -70,6 +70,46 @@ SimWorld::~SimWorld()
         delete actors_[i].move;
         delete actors_[i].ctx;
     }
+    for (size_t l = 0; l < locomotors_.size(); ++l)
+    {
+        delete locomotors_[l].hpfNone;
+        delete locomotors_[l].hpfImmovable;
+    }
+}
+
+// "pathing" PTH1, big-endian: u16 PathFinderInfo.HeuristicWeightPercentage (Math.Max(100, ..)),
+// u8 Grid.SubCellOffsets.Length, u8 locomotorCount (world entry order); per locomotor
+// i16 min TerrainSpeeds cost, u8 SharesCell.
+bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
+{
+    const int idx = pack.FindEntry("pathing");
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_PTH1)
+    {
+        snprintf(err, errLen, "pathing entry missing (rebuild the mission pack)");
+        return false;
+    }
+    std::vector<uint8_t> buf(pack.EntrySize(idx));
+    if (buf.empty() || !pack.ReadEntryConst(idx, &buf[0], buf.size()))
+    {
+        snprintf(err, errLen, "pathing entry unreadable");
+        return false;
+    }
+    Reader r = { &buf[0], &buf[0] + buf.size(), true };
+    heuristicWeight_ = r.U16();
+    subCellCount_ = r.U8();
+    if (r.U8() != int(locomotors_.size()))
+        r.ok = false;
+    for (size_t l = 0; l < locomotors_.size() && r.ok; ++l)
+    {
+        locomotors_[l].cheapestCost = int16_t(r.S16());
+        locomotors_[l].sharesCell = r.U8() != 0;
+    }
+    if (!r.ok || r.p != r.end)
+    {
+        snprintf(err, errLen, "pathing entry inconsistent");
+        return false;
+    }
+    return true;
 }
 
 bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
@@ -90,7 +130,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
     mapW_ = r.U16();
     mapH_ = r.U16();
     for (int i = 0; i < 4; ++i)
-        r.S16(); // bounds: drawing only
+        bounds_[i] = r.S16(); // Map.Bounds: Map.Contains
     const size_t cells = size_t(mapW_) * mapH_;
     if (!r.Need(cells))
     {
@@ -104,6 +144,8 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
     {
         Locomotor& loco = locomotors_[l];
         loco.name = r.Str();
+        loco.hpfNone = NULL;
+        loco.hpfImmovable = NULL;
         loco.cost.resize(cells);
         loco.speed.resize(cells);
         for (size_t c = 0; c < cells; ++c)
@@ -163,7 +205,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         for (int c = 0; c < occupied; ++c)
         {
             const int ox = r.S16(), oy = r.S16();
-            r.U8();
+            a.occupiedSubCell.push_back(r.U8());
             a.occupied.push_back(CPos::Make(ox, oy, 0));
         }
     }
@@ -190,7 +232,30 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         blocker.kind = a.mobileType >= 0 ? MOBILE_STATIONARY : NOT_MOBILE;
         a.mapSlot = map_.Add(blocker);
         for (size_t c = 0; c < a.occupied.size(); ++c)
-            map_.AddInfluence(a.mapSlot, a.occupied[c]);
+            map_.AddInfluence(a.mapSlot, a.occupied[c], a.occupiedSubCell[c]);
+    }
+
+    if (!LoadPathing(pack, err, errLen))
+        return false;
+
+    // PathFinder.WorldLoaded: per locomotor a HierarchicalPathFinder for BlockedByActor.None and one
+    // for Immovable, whose cellsWithBlockingActor are the cells of actors that are not Mobile
+    // (ActorIsBlocking) unless the locomotor can share the cell (ActorCellIsBlocking).
+    // shortcut: no crushable / temporary-blocker / transit-only immovable actors are exported;
+    // ActorIsBlocking's exceptions for them matter once walls, gates or blooms occupy cells.
+    for (size_t l = 0; l < locomotors_.size(); ++l)
+    {
+        Locomotor& loco = locomotors_[l];
+        std::vector<CPos> blocking;
+        for (size_t i = 0; i < actors_.size(); ++i)
+            if (actors_[i].mobileType < 0)
+                for (size_t c = 0; c < actors_[i].occupied.size(); ++c)
+                    if (!(loco.sharesCell && map_.HasFreeSubCell(actors_[i].occupied[c], subCellCount_)))
+                        blocking.push_back(actors_[i].occupied[c]);
+        PathMapInfo m = { mapW_, mapH_, bounds_[0], bounds_[1], bounds_[2], bounds_[3], &loco.cost[0], loco.cheapestCost };
+        loco.pathMap = m;
+        loco.hpfNone = new HierarchicalPathFinder(loco.pathMap, NULL);
+        loco.hpfImmovable = new HierarchicalPathFinder(loco.pathMap, &blocking);
     }
     return true;
 }
@@ -200,8 +265,32 @@ void SimWorld::SetCell(Actor& a, CPos cell)
     if (cell.bits == a.cell.bits)
         return;
     map_.RemoveInfluence(a.mapSlot, a.cell);
-    map_.AddInfluence(a.mapSlot, cell);
+    map_.AddInfluence(a.mapSlot, cell, a.subCell);
     a.cell = cell;
+}
+
+void SimWorld::InitCtx(Actor& a)
+{
+    const MobileType& t = mobileTypes_[size_t(a.mobileType)];
+    const Locomotor& l = locomotors_[size_t(t.locomotor)];
+    delete a.ctx;
+    a.ctx = new MoveWorldCtx();
+    a.ctx->actors = &map_;
+    a.ctx->world = &world_;
+    a.ctx->moverId = a.mapSlot;
+    a.ctx->costs = &l.cost[0];
+    a.ctx->cols = mapW_;
+    a.ctx->rows = mapH_;
+    a.ctx->waitAverage = 40;        // shortcut: LocomotorInfo.WaitAverage default, not exported yet
+    a.ctx->nearCells = 8;           // Mobile.ResolveOrder: WDist.FromCells(8)
+    a.ctx->sharedRandom = &sharedRandom_;
+    a.ctx->terrainSpeed = &l.speed[0];
+    a.ctx->baseSpeed = t.speed;
+    a.ctx->sharesCell = l.sharesCell;
+    a.ctx->subCellCount = subCellCount_;
+    a.ctx->hpfNone = l.hpfNone;
+    a.ctx->hpfImmovable = l.hpfImmovable;
+    a.ctx->heuristicWeight = heuristicWeight_;
 }
 
 bool SimWorld::IssueMove(const char* mapName, CPos cell)
@@ -212,24 +301,34 @@ bool SimWorld::IssueMove(const char* mapName, CPos cell)
         if (a.name != mapName || a.mobileType < 0)
             continue;
         const MobileType& t = mobileTypes_[size_t(a.mobileType)];
-        const Locomotor& l = locomotors_[size_t(t.locomotor)];
         delete a.move;
-        delete a.ctx;
-        a.ctx = new MoveWorldCtx();
-        a.ctx->actors = &map_;
-        a.ctx->world = &world_;
-        a.ctx->moverId = a.mapSlot;
-        a.ctx->costs = &l.cost[0];
-        a.ctx->cols = mapW_;
-        a.ctx->rows = mapH_;
-        a.ctx->waitAverage = 40;        // shortcut: LocomotorInfo.WaitAverage default, not exported yet
-        a.ctx->nearCells = 8;           // Mobile.ResolveOrder: WDist.FromCells(8)
-        a.ctx->sharedRandom = &sharedRandom_;
-        a.ctx->terrainSpeed = &l.speed[0];
-        a.ctx->baseSpeed = t.speed;
-        const int speed = t.speed; // unused: terrainSpeed set above
-        const std::vector<CPos> path = MoveEvalPath(*a.ctx, a.cell, cell, BLOCK_IMMOVABLE);
+        InitCtx(a);
+        const int speed = t.speed; // unused: terrainSpeed set in InitCtx
+
+        // Move.OnFirstRun: the first check of PathSearchOrder that yields a path.
+        // shortcut: evaluated when the order is issued, before this tick's lower-ID actors moved,
+        // and without evaluateNearestMovableCell (the target is used as given).
+        static const BlockedByActor kPathSearchOrder[4] = { BLOCK_ALL, BLOCK_STATIONARY, BLOCK_IMMOVABLE, BLOCK_NONE };
+        std::vector<CPos> path;
+        for (int c = 0; c < 4 && path.empty(); ++c)
+            path = MoveEvalPath(*a.ctx, a.cell, cell, kPathSearchOrder[c]);
         a.move = new MoveActivity(path, a.cell, WAngle::Make(a.facing), WAngle::Make(t.turnSpeed), speed, a.ctx);
+        return true;
+    }
+    return false;
+}
+
+bool SimWorld::FindPath(uint32_t actorId, CPos target, BlockedByActor check, CPos* source, std::vector<CPos>* path)
+{
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        Actor& a = actors_[i];
+        if (a.id != actorId || a.mobileType < 0)
+            continue;
+        if (!a.ctx)
+            InitCtx(a);
+        *source = a.cell;
+        *path = FindPathToTargetCell(*a.ctx, a.cell, target, check, true);
         return true;
     }
     return false;

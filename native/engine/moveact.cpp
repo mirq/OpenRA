@@ -1,6 +1,8 @@
 // engine/moveact.cpp -- see moveact.h. Functions cite their C# source (Move.cs unless noted).
 #include "moveact.h"
 
+#include "hpf.h"
+
 #include <stdarg.h>
 #include "movestep.h"
 #include "densegraph.h"
@@ -316,7 +318,7 @@ bool MoveCanEnter(const MoveWorldCtx& ctx, CPos cell, BlockedByActor check)
         return false; // world.Map.Contains
     if (ctx.costs[size_t(cell.Y()) * ctx.cols + cell.X()] == kUnreachableCellCost)
         return false; // Locomotor.MovementCostForCell
-    const CellCache cache = UpdateCellBlocking(*ctx.world, *ctx.actors, cell);
+    const CellCache cache = UpdateCellBlocking(*ctx.world, *ctx.actors, cell, ctx.sharesCell, ctx.subCellCount);
     return !IsBlockedForEntry(*ctx.world, *ctx.actors, cache, cell, ctx.actors->Get(ctx.moverId), check, 0);
 }
 
@@ -359,11 +361,17 @@ inline int32_t DistSq(const CVec& v) { return v.x * v.x + v.y * v.y; }
 
 std::vector<CPos> MoveEvalPath(const MoveWorldCtx& ctx, CPos from, CPos target, BlockedByActor check)
 {
-    MovePathGraphCtx g = { &ctx, check };
-    SparsePathGraph graph(&MovePathEdges, &g); // keeps per-cell search state (Open/Closed)
-    PathSearch search(&graph, CostEstimator::Make(100, target), 100, target, NULL);
-    search.AddInitialCell(from);
-    const std::vector<CPos> path = search.FindPath(); // destination first, source last
+    std::vector<CPos> path; // destination first, source last
+    if (ctx.hpfImmovable)
+        path = FindPathToTargetCell(ctx, from, target, check, true); // Move(self, cell, nearEnough): lane bias on
+    else
+    {
+        MovePathGraphCtx g = { &ctx, check };
+        SparsePathGraph graph(&MovePathEdges, &g); // keeps per-cell search state (Open/Closed)
+        PathSearch search(&graph, CostEstimator::Make(100, target), 100, target, NULL);
+        search.AddInitialCell(from);
+        path = search.FindPath();
+    }
     std::vector<CPos> ret;
     for (size_t i = 0; i < path.size(); ++i)
     {
