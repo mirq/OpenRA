@@ -51,6 +51,8 @@ public:
                     UiColour colour, int clipTop, int clipBottom) const;
 
     void Panel(FrameBuffer& fb, const char* name, int x, int y, int w, int h) const;
+    // A panel image at its own size (index 0 transparent); false if the pack has none of that name.
+    bool Image(FrameBuffer& fb, const char* name, int x, int y) const;
 
     bool Button(FrameBuffer& fb, const InputState& in, const char* text, int x, int y, int w, int h,
                 bool enabled = true, bool highlighted = false);
@@ -92,7 +94,8 @@ private:
                     const uint8_t* shades) const;
 
     uint8_t* blob_; // all payloads, kept for the program's life
-    PanelImage panels_[16];
+    enum { kMaxPanels = 48 };
+    PanelImage panels_[kMaxPanels];
     int panelCount_;
     Font fonts_[FONT_COUNT];
     const char** keys_;

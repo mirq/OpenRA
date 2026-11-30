@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    productionTab_ = 0;
     memset(barColour_, 0, sizeof(barColour_));
     barCacheGen_ = 0xffffffffu;
     dataDir_[0] = settingsPath_[0] = status_[0] = 0;
@@ -392,8 +393,8 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             screen_ = PAUSE;
         else
         {
-            camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kW, kH, settings_.Scroll());
-            if (camera_.cursor == CURSOR_DEFAULT && in.mouseSeen)
+            camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kMapViewW, kH, settings_.Scroll());
+            if (camera_.cursor == CURSOR_DEFAULT && in.mouseSeen && in.mouseX < kMapViewW)
                 camera_.cursor = OrderCursor(in);
         }
     }
@@ -409,13 +410,15 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             rightX_ = in.mouseX;
             rightY_ = in.mouseY;
         }
-        if (in.mouseReleased[MOUSE_LEFT])
+        // Clicks on the sidebar belong to it (a selection box may still end there).
+        if (in.mouseReleased[MOUSE_LEFT] && (pressX_ < kMapViewW))
             Select(in);
-        if (in.mouseReleased[MOUSE_RIGHT])
+        if (in.mouseReleased[MOUSE_RIGHT] && in.mouseX < kMapViewW && rightX_ < kMapViewW)
             OrderMove(in);
     }
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
     DrawActors(fb);
+    DrawSidebar(in, fb);
     // The selection box being dragged.
     if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
         (abs(in.mouseX - pressX_) > 4 || abs(in.mouseY - pressY_) > 4))
@@ -587,6 +590,42 @@ void Game::DrawHealthBar(FrameBuffer& fb, const SimWorld::Actor& a, int x, int y
             fb.pixels[size_t(py) * fb.width + px] =
                 i < fill ? barColour_[key][line == 1 ? 0 : 1] : barColour_[key][line == 1 ? 3 : 2];
         }
+    }
+}
+
+void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
+{
+    const int x0 = kMapViewW;
+    ui_.Image(fb, "sidebar-top", x0, 0);
+    // Without a radar-providing building OpenRA shows the faction insignia in the radar frame
+    // (IngameRadarDisplayLogic; 01a starts without an outpost).
+    char name[32];
+    snprintf(name, sizeof(name), "insignia-%s", localPlayer_ == "Harkonnen" ? "harkonnen" :
+             localPlayer_ == "Ordos" ? "ordos" : "atreides");
+    ui_.Image(fb, name, x0 + 63, 88);
+    // Production (ClassicProductionLogic) from y 279: icon rows of 48 px and the bottom cap. At
+    // 480 lines four rows fit (OpenRA asks for MinimumRows 5 on taller screens).
+    const int py = 279;
+    for (int r = 0; r < 4; ++r)
+        ui_.Image(fb, "sidebar-iconrow", x0, py + r * 48);
+    ui_.Image(fb, "sidebar-bottom", x0, py + 4 * 48);
+    // ProductionTypeButtons (x 6, y 2 + Y); the starport tab (Y 186) would not fit.
+    static const struct { const char* icon; int y; } kTabs[] = {
+        { "building", 0 }, { "upgrade", 31 }, { "infantry", 62 }, { "vehicle", 93 }, { "armor", 124 },
+        { "aircraft", 155 },
+    };
+    for (int t = 0; t < int(sizeof(kTabs) / sizeof(kTabs[0])); ++t)
+    {
+        const int bx = x0 + 6, by = py + 2 + kTabs[t].y;
+        // shortcut: every tab is disabled until the production queues exist in the simulation (P6).
+        const bool enabled = false;
+        ui_.Image(fb, !enabled ? "sidebar-button-disabled" : t == productionTab_ ? "sidebar-button-pressed" :
+                                                             "sidebar-button", bx, by);
+        snprintf(name, sizeof(name), "prod-%s%s", kTabs[t].icon, enabled ? "" : "-disabled");
+        ui_.Image(fb, name, bx + 5, by + 5);
+        if (enabled && in.mouseReleased[MOUSE_LEFT] && in.mouseX >= bx && in.mouseX < bx + 25 &&
+            in.mouseY >= by && in.mouseY < by + 25)
+            productionTab_ = t;
     }
 }
 

@@ -47,6 +47,35 @@ namespace OpenRA.PackBuilder
 			("dialog4", "dialog.png", [512, 387, 6, 6, 52, 52, 6, 6]),
 		];
 
+		// chrome.yaml Regions images of the in-game sidebar (ingame-player.yaml), drawn 1:1:
+		// name, image, x, y, w, h.
+		static readonly (string Name, string Image, int X, int Y, int W, int H)[] Images =
+		[
+			("sidebar-top", "chrome.png", 0, 0, 226, 295),
+			("sidebar-iconrow", "chrome.png", 0, 295, 226, 48),
+			("sidebar-bottom", "chrome.png", 0, 343, 226, 28),
+			("sidebar-button", "chrome.png", 381, 0, 25, 25),
+			("sidebar-button-pressed", "chrome.png", 407, 0, 25, 25),
+			("sidebar-button-disabled", "chrome.png", 433, 0, 25, 25),
+			("insignia-atreides", "chrome.png", 227, 26, 100, 100),
+			("insignia-ordos", "chrome.png", 328, 26, 100, 100),
+			("insignia-harkonnen", "chrome.png", 227, 127, 100, 90),
+			("power-normal", "glyphs.png", 102, 51, 16, 16),
+			("power-critical", "glyphs.png", 119, 51, 16, 16),
+			("prod-building", "glyphs.png", 0, 68, 16, 16),
+			("prod-building-disabled", "glyphs.png", 0, 85, 16, 16),
+			("prod-upgrade", "glyphs.png", 17, 68, 16, 16),
+			("prod-upgrade-disabled", "glyphs.png", 17, 85, 16, 16),
+			("prod-infantry", "glyphs.png", 34, 68, 16, 16),
+			("prod-infantry-disabled", "glyphs.png", 34, 85, 16, 16),
+			("prod-vehicle", "glyphs.png", 51, 68, 16, 16),
+			("prod-vehicle-disabled", "glyphs.png", 51, 85, 16, 16),
+			("prod-armor", "glyphs.png", 68, 68, 16, 16),
+			("prod-armor-disabled", "glyphs.png", 68, 85, 16, 16),
+			("prod-aircraft", "glyphs.png", 85, 68, 16, 16),
+			("prod-aircraft-disabled", "glyphs.png", 85, 85, 16, 16),
+		];
+
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
 		static void Str(Stream s, string v)
@@ -221,6 +250,9 @@ namespace OpenRA.PackBuilder
 
 			var glyphs = LoadPng("glyphs.png");
 			entries.Add(("pnl.checked", TypePNL8, Panel(glyphs, palette, 187, 0, 16, 16, 0, 0, 0, 0)));
+			var chrome = LoadPng("chrome.png");
+			foreach (var (name, image, x, y, w, h) in Images)
+				entries.Add(("pnl." + name, TypePNL8, Panel(image == "chrome.png" ? chrome : glyphs, palette, x, y, w, h, 0, 0, 0, 0)));
 
 			var mod = MiniYaml.FromStream(File.OpenRead(Path.Combine("mods", "d2k", "mod.yaml")), "mod.yaml").ToList();
 			foreach (var f in mod.First(n => n.Key == "Fonts").Value.Nodes)

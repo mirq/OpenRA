@@ -81,6 +81,9 @@ private:
     void PackPath(int index, char* out, size_t outLen) const;
     bool LoadImages(const PackFile& pack);
     void DrawHealthBar(FrameBuffer& fb, const SimWorld::Actor& a, int x, int y, int w);
+    // OpenRA's D2k sidebar (ingame-player.yaml) at the right edge, kSidebarW wide.
+    void DrawSidebar(InputState& in, FrameBuffer& fb);
+    enum { kSidebarW = 226, kMapViewW = 640 - kSidebarW };
     void DrawActors(FrameBuffer& fb);
     void Select(const InputState& in);
     // Right click: attack the enemy under the pointer, else move (Attack / Move orders).
@@ -113,6 +116,7 @@ private:
     std::string localPlayer_;
     std::vector<PendingOrder> orders_;
     long simTick_;
+    int productionTab_;                       // the open ProductionTypeButton
     uint8_t barColour_[3][4];                  // health bar slots per colour (palette generation)
     uint32_t barCacheGen_;
     int pressX_, pressY_;                     // where the left / right button went down
