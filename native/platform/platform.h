@@ -39,7 +39,7 @@ public:
 
     virtual void Shutdown() = 0;
 
-    // Monotonic microseconds. On WarpOS: GetSysTimePPC, no 68k trip for time.
+    // Monotonic microseconds. On WarpOS: the PPC time base (wos_clock.c), no 68k trip for time.
     virtual uint64_t NowUs() = 0;
 
     // Wait ~us microseconds. Waits under a frame spin on the clock
@@ -55,6 +55,13 @@ public:
     // On WarpOS this is one SetSignal(0,0) plus GetMsg/ReplyMsg only when the
     // window's signal bit is set (manual §Input: do not drain blindly).
     virtual void PollEvents(InputState& in) = 0;
+
+    // Sound output: native interleaved 16-bit stereo blocks pulled from `render`. *rate is the
+    // wish; the device's rate comes back. False: no sound (the game runs silent).
+    typedef void (*AudioRender)(int16_t* stereo, uint32_t frames);
+    virtual bool OpenAudio(uint32_t* rate, AudioRender render) { (void)rate; (void)render; return false; }
+    // Keeps the output fed from the frame loop (no audio thread: AGENTS.md). Once a frame.
+    virtual void PumpAudio() {}
 
     // Backend name for the startup log line ("sdl2" / "warpos").
     virtual const char* BackendName() const = 0;

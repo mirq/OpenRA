@@ -92,6 +92,9 @@ public:
 
     void Shutdown() override
     {
+        if (audioDevice != 0)
+            SDL_CloseAudioDevice(audioDevice);
+        audioDevice = 0;
         if (screen8 != NULL)
         {
             SDL_FreeSurface(screen8);
@@ -196,6 +199,45 @@ public:
         }
     }
 
+    bool OpenAudio(uint32_t* rate, AudioRender render) override
+    {
+        if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+            return false;
+        SDL_AudioSpec want, have;
+        SDL_zero(want);
+        want.freq = int(*rate);
+        want.format = AUDIO_S16SYS;
+        want.channels = 2;
+        want.samples = 512;
+        want.callback = NULL; // queued from the frame loop: no audio thread
+        audioDevice = SDL_OpenAudioDevice(NULL, 0, &want, &have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+        if (audioDevice == 0)
+        {
+            LogLine("sdl: no sound: %s", SDL_GetError());
+            return false;
+        }
+        *rate = uint32_t(have.freq);
+        audioRate = *rate;
+        audioRender = render;
+        SDL_PauseAudioDevice(audioDevice, 0);
+        LogLine("sdl: sound %u Hz", (unsigned)audioRate);
+        return true;
+    }
+
+    void PumpAudio() override
+    {
+        if (audioDevice == 0)
+            return;
+        // Keep ~100 ms queued, in 20 ms blocks.
+        int16_t block[2 * 2048];
+        const uint32_t frames = audioRate / 50 < 2048 ? audioRate / 50 : 2048;
+        while (SDL_GetQueuedAudioSize(audioDevice) < audioRate / 10 * 4)
+        {
+            audioRender(block, frames);
+            SDL_QueueAudio(audioDevice, block, frames * 4);
+        }
+    }
+
     const char* BackendName() const override { return "sdl2"; }
 
     // Development backend: the working directory the program was started from.
@@ -207,6 +249,9 @@ private:
     SDL_Surface* windowSurface;
     uint32_t lastPaletteGen;
     bool screenOk;
+    SDL_AudioDeviceID audioDevice = 0;
+    uint32_t audioRate = 0;
+    AudioRender audioRender = NULL;
 };
 
 } // namespace

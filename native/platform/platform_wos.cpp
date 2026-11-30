@@ -16,6 +16,7 @@
 #include "input_wos.h"
 #include "wos_frame_probe.h"
 #include "wos_clock.h"
+#include "wos_ahi.h"
 #include "../engine/log.h"
 #include <errno.h>
 #include <stdio.h>
@@ -354,8 +355,30 @@ public:
 
     bool ScreenAvailable() const override { return window != NULL; }
 
+    bool OpenAudio(uint32_t* rate, AudioRender render) override
+    {
+        // 20 ms blocks (one frame), OpenCMR2's ring; the AHI mode from the prefs or ENV:OPENRA_AHI_MODE.
+        if (!AmigaAhi_Open(rate, 20, 2048, render))
+        {
+            LogLine("wos: no sound: %s", AmigaAhi_Message());
+            return false;
+        }
+        LogLine("wos: %s (latency %lu ms)", AmigaAhi_Message(), (unsigned long)AmigaAhi_GetLatencyMs());
+        audioOpen = true;
+        return true;
+    }
+
+    void PumpAudio() override
+    {
+        if (audioOpen)
+            AmigaAhi_Pump();
+    }
+
     void Shutdown() override
     {
+        if (audioOpen)
+            AmigaAhi_Close();
+        audioOpen = false;
         StopWaker();
         if (window)
         {
@@ -559,6 +582,7 @@ private:
     bool directOnly = false;
     bool copyFailed = false;
     UWORD* blankPointer = NULL;
+    bool audioOpen = false;
     uint8_t* shadow = NULL;
     uint8_t* dirty = NULL;
     bool shadowValid = false;

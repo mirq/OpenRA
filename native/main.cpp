@@ -1338,6 +1338,8 @@ int main(int argc, char** argv)
             return 1;
         }
         gameOn = true;
+        uint32_t rate = 22050;
+        game.SetAudio(platform->OpenAudio(&rate, &Sounds::Render) ? rate : 0);
     }
 
     // M3 live scene (optional): real terrain + sprites scrolled by the window loop.
@@ -1423,6 +1425,7 @@ int main(int argc, char** argv)
         MarkWosFrameProbe("frame clock enter");
         const uint64_t frameStart = platform->NowUs();
         platform->PollEvents(in);
+        platform->PumpAudio();
         script.Apply(frame, in);
         // Outside the game, Escape still ends the test and sweep runs.
         if (in.quit || (!gameOn && in.keyPressed[KEY_ESCAPE]))

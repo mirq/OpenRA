@@ -36,6 +36,8 @@ namespace openra_port {
 #define PACK_TYPE_STRS 0x53545253u // 'STRS' (key = value strings)
 #define PACK_TYPE_IMG1 0x494D4731u // 'IMG1' (an actor image: sprite per facing, PackBuilder D2kImages)
 #define PACK_TYPE_AIM1 0x41494D31u // 'AIM1' (actor ID -> image, local player)
+#define PACK_TYPE_VOI1 0x564F4931u // 'VOI1' (a unit's voice clips, PackBuilder D2kSounds)
+#define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)
 #define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)
 #define PACK_TYPE_PTH1 0x50544831u // 'PTH1' (path finder rules, PackBuilder D2kWorld)
 
@@ -54,6 +56,7 @@ public:
     // -1 when not found. Does not read the payload.
     int FindEntry(const char* name) const;
     uint32_t EntryType(int index) const;
+    const char* EntryName(int index) const { return entries[index].name; }
     uint32_t EntrySize(int index) const;
     // const-correct payload access (reads via a fresh descriptor on a shared FILE*)
     bool ReadEntryConst(int index, void* out, size_t buflen) const;

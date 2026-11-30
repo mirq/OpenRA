@@ -411,6 +411,7 @@ namespace OpenRA.PackBuilder
 					D2kCursors.Add(entries, contentDir, palette);
 					D2kWorld.Export(world, entries);
 					entries.AddRange(imageEntries);
+					D2kSounds.Add(modData, world, entries);
 				}
 				catch (Exception e)
 				{

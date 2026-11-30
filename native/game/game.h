@@ -10,6 +10,7 @@
 #include "../engine/camera.h"
 #include "../engine/livescene.h"
 #include "../engine/simworld.h"
+#include "../audio/sounds.h"
 #include "../platform/input.h"
 #include "../platform/platform_frame.h"
 #include "../ui/ui.h"
@@ -44,6 +45,9 @@ public:
 
     // One frame: input, then drawing into fb. False once the player chose Quit.
     bool Frame(InputState& in, FrameBuffer& fb, uint32_t frame);
+
+    // Sound output opened by the platform at `rate` (0: none). Call once, before missions start.
+    void SetAudio(uint32_t rate);
 
     // One simulation tick (the main loop's 25 Hz clock); only while a mission is being played.
     void SimTick();
@@ -89,6 +93,7 @@ private:
     LiveScene background_;
     LiveScene* mission_; // the mission being played, NULL in the menus
     SimWorld* world_;    // its simulation
+    Sounds sounds_;
     std::vector<std::vector<int> > images_;   // per image: sprite index per facing
     std::vector<int> actorImage_;             // per world actor (index): image, -1 none
     std::vector<bool> unitSelected_;          // per world actor (index)

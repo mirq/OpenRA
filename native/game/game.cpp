@@ -209,6 +209,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         return false;
     }
     unitSelected_.assign(world_->Actors().size(), false);
+    if (!sounds_.Load(pack))
+        LogLine("game: mission sounds unreadable; playing silent");
     orders_.clear();
     simTick_ = 0;
     camera_.x = 100;
@@ -426,6 +428,14 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     }
 }
 
+void Game::SetAudio(uint32_t rate)
+{
+    if (rate == 0)
+        return;
+    sounds_.SetOutputRate(rate);
+    g_sounds = &sounds_;
+}
+
 void Game::SimTick()
 {
     if (!world_ || screen_ != PLAYING)
@@ -604,6 +614,13 @@ void Game::Select(const InputState& in)
         }
         unitSelected_[i] = box ? pick : int(i) == clicked;
     }
+    // The first selected unit answers (OpenRA voices the selection once).
+    for (size_t i = 0; i < actors.size(); ++i)
+        if (unitSelected_[i])
+        {
+            sounds_.PlayVoice(actors[i].type, actors[i].owner, "Select");
+            break;
+        }
 }
 
 void Game::OrderMove(const InputState& in)
@@ -614,9 +631,13 @@ void Game::OrderMove(const InputState& in)
     const int cx = (in.mouseX + camera_.x) / 32 + world_->BoundsX();
     const int cy = (in.mouseY + camera_.y) / 32 + world_->BoundsY();
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    bool voiced = false;
     for (size_t i = 0; i < actors.size(); ++i)
         if (unitSelected_[i] && !actors[i].name.empty())
         {
+            if (!voiced)
+                sounds_.PlayVoice(actors[i].type, actors[i].owner, "Action");
+            voiced = true;
             PendingOrder o;
             o.tick = SimWorld::OrderTick(simTick_);
             o.name = actors[i].name;
