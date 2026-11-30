@@ -30,6 +30,7 @@ namespace openra_port {
 #define PACK_TYPE_SPR8 0x53505238u // 'SPR8' (real sprite frame, PackBuilder d2ksprites)
 #define PACK_TYPE_SLAY 0x534C4159u // 'SLAY' (sprite layout, no per-placement player)
 #define PACK_TYPE_SLA2 0x534C4132u // 'SLA2' (sprite layout + u8 player per placement)
+#define PACK_TYPE_CUR8 0x43555238u // 'CUR8' (mouse pointer frames, see cursor.h)
 
 class PackFile
 {

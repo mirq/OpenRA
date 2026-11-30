@@ -388,6 +388,18 @@ namespace OpenRA.PackBuilder
 				entries.Add(("map", TypeD2KM, ms.ToArray()));
 			}
 
+			if (mission)
+			{
+				try
+				{
+					D2kCursors.Add(entries, contentDir, palette);
+				}
+				catch (Exception e)
+				{
+					return Fail(e.Message);
+				}
+			}
+
 			WritePack(outPack, entries);
 
 			// expected: the world at scroll (100,50): terrain, then the layout (ramp -> bank redirect)

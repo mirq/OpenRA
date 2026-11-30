@@ -31,6 +31,7 @@
 #include "engine/occfixture.h"
 #include "engine/actfixture.h"
 #include "engine/blockedfixture.h"
+#include "engine/camera.h"
 #include "engine/livescene.h"
 #include "engine/pack.h"
 #include "engine/render.h"
@@ -1156,11 +1157,15 @@ int main(int argc, char** argv)
 
     InputState in;
     in.Reset();
-    // --keys: the player moves the camera (from the static start view) instead of the sweep.
+    // A pack with cursors (or --keys) gives the player the camera, from the static start view;
+    // otherwise the scene sweeps by itself.
     bool keyCamera = false;
     for (int i = 1; i < argc; ++i)
         keyCamera |= strcmp(argv[i], "--keys") == 0;
-    int camX = 100, camY = 50;
+    Camera camera;
+    camera.x = 100;
+    camera.y = 50;
+    const ScrollSettings scroll;
     for (;;)
     {
         SetWosProbeFrame(frame);
@@ -1199,18 +1204,15 @@ int main(int argc, char** argv)
 
         // --- render one frame ---
         MarkWosFrameProbe("Draw enter");
-        if (liveScene.Loaded() && keyCamera)
+        if (liveScene.Loaded() && (keyCamera || liveScene.Cursors().Loaded()))
         {
-            // Arrow keys move the view 8 px a frame, held inside the world.
-            const int step = 8;
-            camX += (in.Active(KEY_RIGHT) ? step : 0) - (in.Active(KEY_LEFT) ? step : 0);
-            camY += (in.Active(KEY_DOWN) ? step : 0) - (in.Active(KEY_UP) ? step : 0);
+            // Interactive: mouse and keys move the view; the pointer is drawn last.
+            camera.Update(in, liveScene.WorldW(), liveScene.WorldH(), LiveScene::kViewW, LiveScene::kViewH,
+                          scroll);
+            liveScene.DrawAt(fb, camera.x, camera.y);
+            if (in.mouseSeen)
+                liveScene.Cursors().Draw(fb, camera.cursor, frame / 2, in.mouseX, in.mouseY);
             in.ClearPresses();
-            const int maxX = liveScene.WorldW() - LiveScene::kViewW;
-            const int maxY = liveScene.WorldH() - LiveScene::kViewH;
-            camX = camX < 0 ? 0 : camX > maxX ? (maxX > 0 ? maxX : 0) : camX;
-            camY = camY < 0 ? 0 : camY > maxY ? (maxY > 0 ? maxY : 0) : camY;
-            liveScene.DrawAt(fb, camX, camY);
         }
         else if (liveScene.Loaded())
             liveScene.DrawFrame(fb, frame);

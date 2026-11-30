@@ -44,6 +44,9 @@ bool LiveScene::Load(const char* packPath, FrameBuffer& fb, char* err, size_t er
         snprintf(err, errLen, "world %dx%d smaller than the %dx%d view", WorldW(), WorldH(), kViewW, kViewH);
         return false;
     }
+    // A pack without cursors is fine (the sweep scenes); a broken set is not.
+    if (!cursors_.Load(pack_, err, errLen) && errLen && err[0])
+        return false;
     loaded_ = true;
     return true;
 }

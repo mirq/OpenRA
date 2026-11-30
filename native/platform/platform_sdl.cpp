@@ -56,6 +56,8 @@ public:
             return false;
         }
 
+        SDL_ShowCursor(SDL_DISABLE); // the engine draws its own pointer
+
         // The engine's own 8-bit indexed surface, size of the picture.
         screen8 = SDL_CreateRGBSurfaceWithFormat(0, width, height, 8,
                                                  SDL_PIXELFORMAT_INDEX8);
@@ -162,6 +164,26 @@ public:
             {
                 case SDL_QUIT:
                     in.quit = true;
+                    break;
+                case SDL_MOUSEMOTION:
+                    in.SetMouse(ev.motion.x, ev.motion.y);
+                    break;
+                case SDL_MOUSEBUTTONDOWN:
+                case SDL_MOUSEBUTTONUP:
+                {
+                    in.SetMouse(ev.button.x, ev.button.y);
+                    const bool down = ev.type == SDL_MOUSEBUTTONDOWN;
+                    if (ev.button.button == SDL_BUTTON_LEFT)
+                        in.SetButton(MOUSE_LEFT, down);
+                    else if (ev.button.button == SDL_BUTTON_RIGHT)
+                        in.SetButton(MOUSE_RIGHT, down);
+                    else if (ev.button.button == SDL_BUTTON_MIDDLE)
+                        in.SetButton(MOUSE_MIDDLE, down);
+                    break;
+                }
+                case SDL_WINDOWEVENT:
+                    if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+                        in.ReleaseAll();
                     break;
                 case SDL_KEYDOWN:
                 case SDL_KEYUP:

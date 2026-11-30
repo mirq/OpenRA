@@ -145,6 +145,10 @@ for a in 8 32; do
 done
 [ $m = 0 ] && ok "all checks passed at alignment 8 and 32" || bad
 
+step "22 camera and pointer shape host test"
+g++ -O1 -Wall -I. engine/camera.cpp tests/camera/camera_test.cpp -o /tmp/opencode/camtest >/dev/null 2>&1 \
+	&& /tmp/opencode/camtest >/dev/null 2>&1 && ok "edge, drag, keys, blocked cursor" || bad
+
 if [ "${1:-}" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
 	# A user-local SDK 10 where the system one is too old.

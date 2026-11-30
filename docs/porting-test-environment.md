@@ -266,16 +266,23 @@ Run (`C:InitPPC` once per cold boot, rc 1 is normal), from `PI0:openra` so `PROG
 lands on the share and survives a reset, with the data in `RAM:`:
 
 ```
-amiga_start  mode=shell  cwd=PI0:openra  stack=1048576
-  PI0:openra/oraN --pack RAM:mission.pack --keys --ticks 3000
+amiga_run via=a314sh cwd=PI0:openra
+  Run >NIL: PI0:openra/oraN --pack RAM:mission.pack      (Esc quits; --ticks N for timed runs)
 ```
+`send_mouse` moves the real pointer (relative); `send_keys` types into the game window.
 
 Traps on the real board (all found 2026-11-28):
 
 - **A PPC `fopen(..., "rb")` of a file on `PI0:` fails with ENOENT** although the file is there
   (68k `diff`/`Copy` read it; PPC writes to PI0: work). Keep data in `RAM:` (or a real disk).
-- **`amiga_start mode=exec` stops a WarpOS program with a "privilege violation" in ROM**
-  (`$F96060`) before it logs anything. Use `mode=shell`.
+- **Start the game through the A314 shell, not the agent** (2026-11-30): `amiga_run via=a314sh`
+  with `Run >NIL: PI0:openra/oraN --pack RAM:mission.pack` (detached; plain command for short
+  `--ticks` runs). Agent-started runs (`amiga_start`, either mode, with or without
+  `catch_crashes`, stack or not, output redirected or not) intermittently die before the first
+  log flush with "Software Failure ... #80000008" (68k privilege violation in dos.library's
+  Input/Output code, ROM `$F96030..60`) or exit with an empty log; the same binary started from
+  the shell worked 6/6. Not seen from a normal Shell; cause in the agent's launch path unknown.
+  A crashed run leaves a suspended process behind its requester; click Suspend.
 - **Spinning on `GetSysTimePPC` hung the whole machine within ~4 s** of the window loop (screen
   frozen, agent and A314 shell dead, soft reboot impossible: power cycle). The clock is now the
   PPC time base calibrated against `DateStamp` (`platform/wos_clock.c`, from OpenCMR2); there is

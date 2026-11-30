@@ -24,6 +24,14 @@ enum KeyCode
     KEY_COUNT = 8
 };
 
+enum MouseButton
+{
+    MOUSE_LEFT = 0,
+    MOUSE_RIGHT = 1,
+    MOUSE_MIDDLE = 2,
+    MOUSE_COUNT = 3
+};
+
 struct InputState
 {
     // Set when the program should exit: window close, ESC, or CTRL-C on the
@@ -35,19 +43,52 @@ struct InputState
     // one poll still count once (keyDown alone would already be false again).
     bool keyPressed[KEY_COUNT];
 
+    // Pointer position in frame-buffer pixels; valid once mouseSeen is set.
+    int mouseX, mouseY;
+    bool mouseSeen;
+    bool mouseDown[MOUSE_COUNT];
+    // Latched like keyPressed, so a click inside one poll is not lost.
+    bool mousePressed[MOUSE_COUNT];
+    bool mouseReleased[MOUSE_COUNT];
+
+    void SetMouse(int x, int y)
+    {
+        mouseX = x;
+        mouseY = y;
+        mouseSeen = true;
+    }
+
+    void SetButton(MouseButton b, bool down)
+    {
+        mouseDown[b] = down;
+        (down ? mousePressed : mouseReleased)[b] = true;
+    }
+
+    // The window lost focus: releases that happen elsewhere never arrive.
+    void ReleaseAll()
+    {
+        for (int i = 0; i < KEY_COUNT; ++i)
+            keyDown[i] = false;
+        for (int i = 0; i < MOUSE_COUNT; ++i)
+            mouseDown[i] = false;
+    }
+
     bool Active(KeyCode k) const { return keyDown[k] || keyPressed[k]; }
 
     void ClearPresses()
     {
         for (int i = 0; i < KEY_COUNT; ++i)
             keyPressed[i] = false;
+        for (int i = 0; i < MOUSE_COUNT; ++i)
+            mousePressed[i] = mouseReleased[i] = false;
     }
 
     void Reset()
     {
         quit = false;
-        for (int i = 0; i < KEY_COUNT; ++i)
-            keyDown[i] = false;
+        mouseX = mouseY = 0;
+        mouseSeen = false;
+        ReleaseAll();
         ClearPresses();
     }
 };

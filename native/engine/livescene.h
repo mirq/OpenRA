@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "cursor.h"
 #include "pack.h"
 #include "render.h"
 #include "../platform/platform_frame.h"
@@ -46,6 +47,9 @@ public:
     // coordinates) with their player's colour bank.
     void DrawFrame(FrameBuffer& fb, uint32_t frame);
 
+    // Mouse pointers carried by the pack (mission packs only).
+    const CursorSet& Cursors() const { return cursors_; }
+
     // The same picture at an explicit scroll (world px of the view's top-left corner).
     void DrawAt(FrameBuffer& fb, int sx, int sy);
 
@@ -53,6 +57,7 @@ private:
     PackFile pack_;
     TerrainMap terrain_;
     SpriteSet sprites_;
+    CursorSet cursors_;
     bool loaded_;
 };
 

@@ -24,6 +24,7 @@
 
 #pragma pack(push, 2)
 #include <exec/types.h>
+#include <exec/memory.h>
 #include <exec/execbase.h>
 #include <dos/dosextens.h>
 #include <dos/dos.h>          // SIGBREAKF_CTRL_C
@@ -297,7 +298,9 @@ public:
         TagItem windowTags[] = {
             {WA_CustomScreen, reinterpret_cast<ULONG>(screen)}, {WA_Width, sw}, {WA_Height, sh},
             {WA_Backdrop, TRUE}, {WA_Borderless, TRUE}, {WA_Activate, TRUE},
-            {WA_SimpleRefresh, TRUE}, {WA_NoCareRefresh, TRUE}, {WA_IDCMP, IDCMP_RAWKEY},
+            {WA_SimpleRefresh, TRUE}, {WA_NoCareRefresh, TRUE}, {WA_RMBTrap, TRUE},
+            // No MOUSEMOVE: each message costs three 68k trips; the position is read once a poll.
+            {WA_IDCMP, IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS | IDCMP_ACTIVEWINDOW | IDCMP_INACTIVEWINDOW},
             {TAG_DONE, 0}
         };
         window = OpenWindowTagList(NULL, windowTags);
@@ -340,6 +343,10 @@ public:
         }
         ScreenToFront(screen);
         ActivateWindow(window);
+        // The engine draws its own pointer: give the window an empty sprite (chip memory).
+        blankPointer = static_cast<UWORD*>(AllocVec(6 * sizeof(UWORD), MEMF_CHIP | MEMF_CLEAR));
+        if (blankPointer)
+            SetPointer(window, blankPointer, 1, 16, 0, 0);
         LogLine("wos: LUT8 mode 0x%08lx %lux%lu, %s", id, sw, sh,
                 driverCopy ? "driver copy" : directOnly ? "bitmap lock (no fallback)" : "bitmap lock");
         return true;
@@ -350,7 +357,13 @@ public:
     void Shutdown() override
     {
         StopWaker();
-        if (window) CloseWindow(window);
+        if (window)
+        {
+            ClearPointer(window);
+            CloseWindow(window);
+        }
+        if (blankPointer) FreeVec(blankPointer);
+        blankPointer = NULL;
         if (screen) CloseScreen(screen);
         if (CyberGfxBase) CloseLibrary(CyberGfxBase);
         if (GfxBase) CloseLibrary(reinterpret_cast<Library*>(GfxBase));
@@ -480,6 +493,15 @@ public:
         MarkWosFrameProbe("SetSignal return");
         if (signals & SIGBREAKF_CTRL_C)
             in.quit = true;
+        if (window)
+        {
+            // One 68k call: Intuition keeps these current. Copied, not read directly (68k memory).
+            WORD pos[8] __attribute__((aligned(32))) = {0};
+            FlushCache(pos, sizeof(pos));
+            CopyMem(&window->MouseY, pos, 2 * sizeof(WORD));
+            FlushCache(pos, sizeof(pos));
+            in.SetMouse(pos[1] - static_cast<int>(x), pos[0] - static_cast<int>(y));
+        }
         if (port && (signals & portSignal))
         {
             for (;;)
@@ -501,7 +523,22 @@ public:
                 MarkWosFrameProbe("ReplyMsg return");
                 if (event.Class == IDCMP_RAWKEY)
                     InputApplyWosRawkey(event.Code & 0x7f, !(event.Code & IECODE_UP_PREFIX), in);
+                else if (event.Class == IDCMP_MOUSEBUTTONS)
+                    ApplyButton(event.Code, in);
+                else if (event.Class == IDCMP_INACTIVEWINDOW)
+                    in.ReleaseAll();
             }
+        }
+    }
+
+    static void ApplyButton(UWORD code, InputState& in)
+    {
+        const bool down = !(code & IECODE_UP_PREFIX);
+        switch (code & 0x7f)
+        {
+            case IECODE_LBUTTON: in.SetButton(MOUSE_LEFT, down); break;
+            case IECODE_RBUTTON: in.SetButton(MOUSE_RIGHT, down); break;
+            case IECODE_MBUTTON: in.SetButton(MOUSE_MIDDLE, down); break;
         }
     }
 
@@ -521,6 +558,7 @@ private:
     bool driverCopy = false;
     bool directOnly = false;
     bool copyFailed = false;
+    UWORD* blankPointer = NULL;
     uint8_t* shadow = NULL;
     uint8_t* dirty = NULL;
     bool shadowValid = false;
