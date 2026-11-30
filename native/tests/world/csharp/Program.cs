@@ -8,7 +8,8 @@
 // Builds the world the way OpenRA's shellmap does (OrderManager over an EchoConnection, the
 // client in the map's first playable slot), runs every IWorldLoaded hook that does not need a
 // renderer, then per logic frame: TickImmediate, TryTick, World.Tick (Game.LogicTick order).
-// ORDERS: one per line, "<tick> <map actor name> Move <cell x> <cell y>", issued before that tick.
+// ORDERS: one per line, "<tick> <map actor name> Move <cell x> <cell y>" or
+// "<tick> <map actor name> Attack <target map actor name>", issued before that tick.
 // The trace has one line per tick: "T <tick> <World.SyncHash> <World.SharedRandom.TotalCount>", then
 // per actor (ActorID order) "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain> <hp>"
 // (hp: IHealth.HP, -1 if none; the chain is empty when idle, so the line has a double space).
@@ -89,7 +90,8 @@ namespace OpenRA.WorldHarness
 				foreach (var o in orders.Where(o => issuedFor != tick && int.Parse(o[0]) == tick))
 				{
 					var subject = mapActors[o[1]];
-					var target = Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
+					var target = o[2] == "Attack" ? Target.FromActor(mapActors[o[3]])
+						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));
 				}
 

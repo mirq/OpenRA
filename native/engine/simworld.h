@@ -117,6 +117,11 @@ public:
 
     // A "Move" order for the map actor `mapName` to `cell` (OpenRA's Mobile.ResolveOrder).
     bool IssueMove(const char* mapName, CPos cell);
+    // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
+    // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
+    bool IssueAttack(const char* mapName, int target, bool forceAttack);
+    // Index of the map actor `name` (map.yaml key), -1 if none.
+    int FindMapActor(const char* name) const;
     // PathFinder.FindPathToTargetCell(actor, [Mobile.ToCell], target, check) as Move calls it
     // (lane bias on). False if `actorId` is not a mobile actor.
     bool FindPath(uint32_t actorId, CPos target, BlockedByActor check, CPos* source, std::vector<CPos>* path);

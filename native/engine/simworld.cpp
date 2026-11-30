@@ -622,6 +622,29 @@ bool SimWorld::IssueMove(const char* mapName, CPos cell)
     return false;
 }
 
+// AttackBase.ResolveOrder (OpenRA.Mods.Common/Traits/Attack/AttackBase.cs): "Attack"/"ForceAttack"
+// with a valid target -> AttackTarget(target, AttackSource.Default, queued, allowMove: true, force).
+// Actors without an attack trait ignore the order (no IResolveOrder handles it).
+bool SimWorld::IssueAttack(const char* mapName, int target, bool forceAttack)
+{
+    const int index = FindMapActor(mapName);
+    if (index < 0)
+        return false;
+    Actor& a = actors_[size_t(index)];
+    const SimTarget t = SimTarget::FromActor(target);
+    if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t))
+        QueueActivity(a, false, Own(a, new AttackActivity(*this, a, t, true, forceAttack)));
+    return true;
+}
+
+int SimWorld::FindMapActor(const char* name) const
+{
+    for (size_t i = 0; i < actors_.size(); ++i)
+        if (actors_[i].name == name)
+            return int(i);
+    return -1;
+}
+
 bool SimWorld::FindPath(uint32_t actorId, CPos target, BlockedByActor check, CPos* source, std::vector<CPos>* path)
 {
     for (size_t i = 0; i < actors_.size(); ++i)
