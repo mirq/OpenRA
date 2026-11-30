@@ -1,0 +1,6 @@
+# Shroud / fog: a trike scouts a Harkonnen infantry, an Atreides infantry is ordered to attack it and
+# the trike drives back, so the target hides in the fog while the attacker walks up (Attack /
+# MoveWithinRange move to the last visible position, then see it again).
+5 Actor0 Move 22 8
+60 Actor1 Attack Actor2
+70 Actor0 Move 15 8

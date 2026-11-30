@@ -146,13 +146,14 @@ else
 fi
 
 # The native world against the real OpenRA world (OpenRA.WorldHarness, headless, no Lua) on
-# atreides-01a for 400 ticks: positions, facings, activities, health and the SharedRandom draw
-# count on every tick. Needs the support dir, a mission pack with the "combat" entry and the built
+# atreides-01a (4 order files, 400-1000 ticks): positions, facings, activities, health, per-player
+# shroud (visible / explored cells), frozen actors and the SharedRandom draw
+# count on every tick. Needs the support dir, a mission pack with the "combat" + "shroud" entries, the built
 # harness (dotnet build -c Release native/tests/world/csharp/WorldHarness.csproj).
-step "27 01a world 400 ticks identical to OpenRA"
+step "27 01a world (4 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run in "orders-01a 400" "orders-01a-combat 1000"; do
+	for run in "orders-01a 400" "orders-01a-combat 1000" "orders-01a-attack 800" "orders-01a-fog 800"; do
 		o=${run% *}; n=${run#* }
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
 			native/tests/world/$o.txt $n /tmp/opencode/world-cs.trace nolua >/tmp/opencode/world-cs.log 2>&1 )

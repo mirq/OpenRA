@@ -24,17 +24,20 @@ class SimWorld;
 struct SimActor;
 
 // Traits.Target: an actor (by index into SimWorld's actor list, valid while it is in the world and
-// alive) or a terrain position.
+// alive), a terrain position, or a FrozenActor (the actor index + the viewing player's index: its
+// FrozenUnderFog image in that player's FrozenActorLayer, engine/shroud.cpp).
 struct SimTarget
 {
-    enum Type { INVALID = 0, ACTOR = 1, TERRAIN = 2 };
+    enum Type { INVALID = 0, ACTOR = 1, TERRAIN = 2, FROZEN = 3 };
     int type;
     int actor;
     WPos pos;
+    int viewer; // FROZEN only
 
-    static SimTarget Invalid() { SimTarget t = { INVALID, -1, WPos::Make(0, 0, 0) }; return t; }
-    static SimTarget FromActor(int index) { SimTarget t = { ACTOR, index, WPos::Make(0, 0, 0) }; return t; }
-    static SimTarget FromPos(WPos p) { SimTarget t = { TERRAIN, -1, p }; return t; }
+    static SimTarget Invalid() { SimTarget t = { INVALID, -1, WPos::Make(0, 0, 0), -1 }; return t; }
+    static SimTarget FromActor(int index) { SimTarget t = { ACTOR, index, WPos::Make(0, 0, 0), -1 }; return t; }
+    static SimTarget FromPos(WPos p) { SimTarget t = { TERRAIN, -1, p, -1 }; return t; }
+    static SimTarget FromFrozen(int index, int viewer) { SimTarget t = { FROZEN, index, WPos::Make(0, 0, 0), viewer }; return t; }
 };
 
 enum ActivityState { ACT_QUEUED, ACT_ACTIVE, ACT_CANCELING, ACT_DONE };

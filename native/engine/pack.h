@@ -41,6 +41,7 @@ namespace openra_port {
 #define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)
 #define PACK_TYPE_PTH1 0x50544831u // 'PTH1' (path finder rules, PackBuilder D2kWorld)
 #define PACK_TYPE_CMB1 0x434D4231u // 'CMB1' (combat rules + state, PackBuilder D2kCombat)
+#define PACK_TYPE_SHR1 0x53485231u // 'SHR1' (shroud / fog rules, PackBuilder D2kShroud)
 
 class PackFile
 {

@@ -12,7 +12,9 @@
 // "<tick> <map actor name> Attack <target map actor name>", issued before that tick.
 // The trace has one line per tick: "T <tick> <World.SyncHash> <World.SharedRandom.TotalCount>", then
 // per actor (ActorID order) "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain> <hp>"
-// (hp: IHealth.HP, -1 if none; the chain is empty when idle, so the line has a double space).
+// (hp: IHealth.HP, -1 if none; the chain is empty when idle, so the line has a double space),
+// then per player "S <player> <visible cells> <explored cells> <hash of the visible cells>" and per
+// frozen actor "F <viewer> <actor id> <Visible> <IsValid> <HP>" (see Write).
 //
 // Debug aid: with WORLDHARNESS_RNGLOG=FILE the harness runs World.Tick's body step by step
 // (InstrumentedTick, same trace) and logs every actor's trait order plus each step that drew from
@@ -173,7 +175,42 @@ namespace OpenRA.WorldHarness
 					chain.Add(act.GetType().Name);
 				var hp = a.TraitOrDefault<IHealth>()?.HP ?? -1;
 				t.WriteLine($"A {a.ActorID} {a.Info.Name} {a.Owner.InternalName} {p.X} {p.Y} {p.Z} {facing} {string.Join('>', chain)} {hp}");
+				SeenActors.Add(a.ActorID);
 			}
+
+			// Per player (World.Players order): Shroud.IsVisible / IsExplored over the map bounds and an
+			// FNV-1a hash of the visible cells' indices (v * MapSize.Width + u, row-major); then per frozen
+			// actor (FrozenActorLayer.FromID, actor ID order) its Visible, IsValid and HP.
+			var map = world.Map;
+			foreach (var pl in world.Players)
+			{
+				int visible = 0, explored = 0;
+				var hash = 2166136261u;
+				for (var v = map.Bounds.Top; v < map.Bounds.Bottom; v++)
+					for (var u = map.Bounds.Left; u < map.Bounds.Right; u++)
+					{
+						var puv = new PPos(u, v);
+						if (pl.Shroud.IsExplored(puv))
+							explored++;
+						if (pl.Shroud.IsVisible(puv))
+						{
+							visible++;
+							hash = (hash ^ (uint)(v * map.MapSize.Width + u)) * 16777619u;
+						}
+					}
+
+				t.WriteLine($"S {pl.InternalName} {visible} {explored} {hash}");
+			}
+
+			foreach (var pl in world.Players)
+				foreach (var id in SeenActors)
+				{
+					var fa = pl.FrozenActorLayer?.FromID(id);
+					if (fa != null)
+						t.WriteLine($"F {pl.InternalName} {id} {(fa.Visible ? 1 : 0)} {(fa.IsValid ? 1 : 0)} {(fa.IsValid ? fa.HP : -1)}");
+				}
 		}
+
+		static readonly SortedSet<uint> SeenActors = [];
 	}
 }

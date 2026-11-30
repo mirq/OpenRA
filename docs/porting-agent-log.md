@@ -689,3 +689,30 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   `orders-01a-combat.txt` (1000 ticks) from RAM:, traces uploaded to the PC with
   `wget --post-file` to a small receiver (scratchpad `recv.py`, port 8766): both identical to
   the C# traces. C# baseline PASS / Linux parity PASS / WarpOS parity PASS.
+
+## Session 30 — 2026-12-01 (worktree agent; P8 simulation: shroud and fog, strict parity)
+- Worktree branch reset to `amiga` (14aa00aafd) before any work.
+- Ported (new file `native/engine/shroud.cpp`, SimWorld members; small hooks in `simworld.cpp`,
+  `activity.cpp`): Shroud.cs (fog on, no explored map; cells resolve in the player actors' tick
+  between the activity and trait passes), AffectsShroud/RevealsShroud.cs (AddedToWorld,
+  CenterPositionChanged with MoveRecalculationThreshold, MovementTypeChanged(None),
+  RemovedFromWorld), RevealOnDeath.cs + RevealShroudEffect.cs (the missing piece for the existing
+  fixtures: dead infantry reveal for 100 ticks), HiddenUnderFog, FrozenUnderFog +
+  FrozenActorLayer, TargetExtensions.Recalculate (bots ignore visibility), Attack.cs /
+  MoveAdjacentTo.cs hidden-target and frozen-target logic, AutoTarget.ChooseTarget visibility +
+  frozen candidates, AutoTarget.Damaged visibility. SimTarget gained FROZEN.
+- Harness (additive): per-tick `S <player> <visible> <explored> <hash>` and
+  `F <viewer> <id> <Visible> <IsValid> <HP>` lines; `compare_world.py` compares them.
+- Pack: new `shroud` entry (`SHR1`, version byte 1), PackBuilder `D2kShroud.cs`; packs without it
+  are refused. Regenerate: `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-01a
+  ~/d2k-content/base OUT/mission.pack OUT/mission.render mission ~/d2k-support`.
+  `~/d2k-out/mission.pack` was NOT regenerated (another session owns it): the game needs it
+  regenerated before it can start 01a again.
+- New fixture `orders-01a-fog.txt` (scout, attack, target hides in fog). Found: the harness cannot
+  order Harkonnen units (OpenRA drops orders for actors the client does not own); the native
+  `IssueMove` / `IssueAttack` accept them.
+- Gate 27 (4 runs) Linux PASS; all gates PASS with `D2K_OUT` = the scratch dir below; WarpOS build
+  OK; WarpOS parity NOT RUN.
+- Outside the repo: only `scratchpad/shroud-agent/` (packs, traces; the session scratchpad root is
+  shared with other agents -- one of them overwrote `scratchpad/out/` meanwhile). `bin/` build
+  outputs (gitignored).
