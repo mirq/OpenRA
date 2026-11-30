@@ -689,3 +689,11 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   `orders-01a-combat.txt` (1000 ticks) from RAM:, traces uploaded to the PC with
   `wget --post-file` to a small receiver (scratchpad `recv.py`, port 8766): both identical to
   the C# traces. C# baseline PASS / Linux parity PASS / WarpOS parity PASS.
+- Attack orders: `SimWorld::IssueAttack[At]` (AttackBase.ResolveOrder), order files accept
+  `<tick> <actor> Attack <target actor>` (native + harness). `orders-01a-attack.txt` diverges
+  from OpenRA at once because OpenRA ends attacks on fogged targets: shroud/fog port handed to a
+  worktree agent (with that fixture as its driver); economy/production (P6) to another agent.
+- Game: right click on an enemy = attack, OpenRA targeter cursors (select/move/attack/
+  generic-blocked, exported from MOUSE.R16), health bars on selected units
+  (SelectionBarsAnnotationRenderable). Board (ora22, CA0106 16-bit): trike ordered onto a
+  Harkonnen infantryman kills it; 0 late frames, present 1.6-4 ms in the mission.
