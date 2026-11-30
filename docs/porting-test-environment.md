@@ -320,3 +320,5 @@ Traps on the real board (all found 2026-11-28):
   mode; `enabled=0` turns sound off.
 - `openra.ini` cannot be read from PI0: by the PPC; run from a copy in `RAM:ora/` for tests.
 - Files fetched with wget have no `e` bit: `Protect FILE +e` before `Run`.
+- Getting a file back from the board (e.g. a trace): run a tiny HTTP POST receiver on the PC
+  and `System:C/wget -q -O RAM:up.txt --post-file=RAM:FILE http://<pc>:<port>/NAME`.

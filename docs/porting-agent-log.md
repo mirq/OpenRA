@@ -683,3 +683,9 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Outside the repo: `PI0:openra/openra.ini` (`[audio] ahi_mode=0`), `RAM:ora/` (lost at reboot);
   `~/d2k-out/mission.pack` regenerated with sounds. The board is idle (last runs: RAM:ora/ora20, timed).
 - Worktree agent running: infantry sub-cells + combat parity (P4 rest / P5).
+- Merged the world-parity agent (session 28c). Gate 27 needed a rebuilt `OpenRA.WorldHarness`
+  (stale DLL wrote traces without health). `~/d2k-out/mission.pack` regenerated (combat + sounds).
+- Gate 27 on the board: `--simworld` with `orders-01a.txt` (400 ticks) and
+  `orders-01a-combat.txt` (1000 ticks) from RAM:, traces uploaded to the PC with
+  `wget --post-file` to a small receiver (scratchpad `recv.py`, port 8766): both identical to
+  the C# traces. C# baseline PASS / Linux parity PASS / WarpOS parity PASS.

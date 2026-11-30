@@ -467,7 +467,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   OpenRA's net-frame schedule; on the board units can be selected and moved with the mouse.
   Parity on 01a: every actor identical to OpenRA on every tick (positions, facings, activities,
   health, SharedRandom draw count) for 400 ticks of `orders-01a.txt` and 1000 ticks of
-  `orders-01a-combat.txt` (gate 27; Linux PASS, WarpOS NOT RUN).
+  `orders-01a-combat.txt` (gate 27; Linux PASS, WarpOS PASS 2026-11-30: both board traces identical to C#).
 - 2026-11-30 (worktree agent): world parity slice -- OpenRA's activity scheduler, Move with
   sub-cells (infantry share cells), Turn, MoveWithinRange, Attack, AutoTarget (scan timing,
   priorities, return fire), AttackFrontal/Armament, InstantHit, SpreadDamage, Health, TakeCover,
