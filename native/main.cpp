@@ -44,6 +44,9 @@
 #include "platform/platform_frame.h"
 #include "platform/wos_frame_probe.h"
 #include "platform/wos_waker.h"
+#if !defined(OPENRA_SDL_BUILD)
+#include "platform/wos_ahi.h"
+#endif
 #include "build_stamp.h"
 
 using namespace openra_port;
@@ -1266,6 +1269,10 @@ int main(int argc, char** argv)
             printf("luatest: %s\n", out);
             return ok ? 0 : 1;
         }
+#if !defined(OPENRA_SDL_BUILD)
+        if (strcmp(argv[i], "--ahimodes") == 0)
+            return AmigaAhi_ListModes() ? 0 : 1;
+#endif
         if (strcmp(argv[i], "--simworld") == 0)
             return RunSimWorldMode(argc, argv);
         if (strcmp(argv[i], "--hpftest") == 0)

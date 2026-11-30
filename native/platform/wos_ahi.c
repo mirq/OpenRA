@@ -39,6 +39,7 @@
 struct Library *AHIBase;
 
 static char s_message[160];
+static char s_modeText[96];
 
 /* The engine's log is C++; the last message is kept for it (AmigaAhi_Message). */
 static void Sys_Log(const char *fmt, ...)
@@ -203,15 +204,38 @@ static int OpenDeviceAndMode(uint32_t *rate, uint32_t wanted)
     }
     s_deviceOpen = 1;
     AHIBase = (struct Library *)s_request->ahir_Std.io_Device;
-    /* audio.ahi_mode (openra.ini): an AHI audio mode ID (hexadecimal with 0x), for a
-     * machine whose AHI default mode cannot be allocated (a driver without
-     * its card). 0, the default, is the mode chosen in the AHI prefs. */
+    /* audio.ahi_mode (openra.ini): an AHI audio mode ID (hexadecimal with 0x). 0, the default,
+     * is the mode chosen in the AHI prefs -- unless that is a HiFi or over-16-bit mode: then the
+     * best 16-bit non-HiFi stereo mode of the same driver. On the A4000 the prefs mode is
+     * "CA0106: HiFi 24 bit stereo++", which made the frame's present 146 ms (vs 1.5 ms in a
+     * mission with "CA0106: 16 bit stereo++"), 2026-11-30. */
     mode = wanted != 0 ? (ULONG)wanted : (ULONG)AHI_DEFAULT_ID;
     s_control = AHI_AllocAudio(AHIA_AudioID, mode,
                                AHIA_MixFreq, *rate,
                                AHIA_Channels, 1,
                                AHIA_Sounds, 1,
                                TAG_DONE);
+    if (s_control != NULL && wanted == 0) {
+        char driver[32] = "";
+        ULONG bits = 0, hifi = 0, best;
+        AHI_GetAudioAttrs(AHI_INVALID_ID, s_control, AHIDB_BufferLen, (ULONG)sizeof(driver),
+                          AHIDB_Driver, (ULONG)driver, AHIDB_Bits, (ULONG)&bits, AHIDB_HiFi, (ULONG)&hifi,
+                          TAG_DONE);
+        best = (hifi || bits > 16) ? AHI_BestAudioID(AHIDB_Driver, (ULONG)driver, AHIDB_Bits, 16,
+                                                     AHIDB_HiFi, FALSE, AHIDB_Stereo, TRUE, TAG_DONE)
+                                   : AHI_INVALID_ID;
+        if (best != AHI_INVALID_ID) {
+            struct AHIAudioCtrl *cheaper = NULL;
+            AHI_FreeAudio(s_control);
+            mode = best;
+            cheaper = AHI_AllocAudio(AHIA_AudioID, mode, AHIA_MixFreq, *rate, AHIA_Channels, 1,
+                                     AHIA_Sounds, 1, TAG_DONE);
+            /* The prefs mode again if the 16-bit one cannot be had. */
+            s_control = cheaper != NULL ? cheaper
+                                        : AHI_AllocAudio(AHIA_AudioID, AHI_DEFAULT_ID, AHIA_MixFreq, *rate,
+                                                         AHIA_Channels, 1, AHIA_Sounds, 1, TAG_DONE);
+        }
+    }
     if (s_control == NULL) {
         Sys_Log("audio: AHI_AllocAudio failed for mode %08lx (0 = the AHI default) at %lu Hz; "
                 "set audio.ahi_mode to a working mode",
@@ -221,6 +245,13 @@ static int OpenDeviceAndMode(uint32_t *rate, uint32_t wanted)
     AHI_ControlAudio(s_control, AHIC_MixFreq_Query, (ULONG)&actual, TAG_DONE);
     if (actual != 0)
         *rate = actual;
+    {
+        char name[64] = "";
+        ULONG bits = 0;
+        AHI_GetAudioAttrs(AHI_INVALID_ID, s_control, AHIDB_BufferLen, (ULONG)sizeof(name),
+                          AHIDB_Name, (ULONG)name, AHIDB_Bits, (ULONG)&bits, TAG_DONE);
+        snprintf(s_modeText, sizeof(s_modeText), "%s, %lu bit", name, (unsigned long)bits);
+    }
     return 1;
 }
 
@@ -311,8 +342,8 @@ int AmigaAhi_Open(uint32_t *rate, uint32_t mode, uint32_t blockMs, uint32_t maxB
     }
     if (!s_exitRegistered && atexit(CloseAtExit) == 0)
         s_exitRegistered = 1;
-    Sys_Log("audio: AHI ring %lu frames at %p, %lu Hz, %lu-frame blocks, %d blocks ahead",
-            (unsigned long)s_ringFrames, (void *)s_ring, (unsigned long)s_rate, (unsigned long)s_blockFrames,
+    Sys_Log("audio: AHI %s, ring %lu frames at %p, %lu Hz, %lu-frame blocks, %d blocks ahead",
+            s_modeText, (unsigned long)s_ringFrames, (void *)s_ring, (unsigned long)s_rate, (unsigned long)s_blockFrames,
             (int)kLeadBlocks);
     return 1;
 }
@@ -329,6 +360,50 @@ uint32_t AmigaAhi_GetLatencyMs(void)
     if (s_control == NULL || s_rate == 0)
         return 0;
     return s_blockFrames * kLeadBlocks * 1000 / s_rate;
+}
+
+int AmigaAhi_ListModes(void)
+{
+    ULONG id = AHI_INVALID_ID;
+    int count = 0;
+
+    if (s_control != NULL)
+        return 0;
+    s_port = CreateMsgPort();
+    s_request = s_port ? (struct AHIRequest *)CreateIORequest(s_port, sizeof(struct AHIRequest)) : NULL;
+    if (s_request == NULL) {
+        FreeResources();
+        return 0;
+    }
+    s_request->ahir_Version = 4;
+    if (OpenDevice((STRPTR)AHINAME, AHI_NO_UNIT, (struct IORequest *)s_request, 0) != 0) {
+        FreeResources();
+        return 0;
+    }
+    s_deviceOpen = 1;
+    AHIBase = (struct Library *)s_request->ahir_Std.io_Device;
+    while ((id = AHI_NextAudioID(id)) != AHI_INVALID_ID) {
+        char name[64] = "", driver[64] = "";
+        ULONG bits = 0, minFreq = 0, maxFreq = 0, stereo = 0, hifi = 0, realtime = 0;
+        AHI_GetAudioAttrs(id, NULL,
+                          AHIDB_BufferLen, (ULONG)sizeof(name),
+                          AHIDB_Name, (ULONG)name,
+                          AHIDB_Bits, (ULONG)&bits,
+                          AHIDB_MinMixFreq, (ULONG)&minFreq,
+                          AHIDB_MaxMixFreq, (ULONG)&maxFreq,
+                          AHIDB_Stereo, (ULONG)&stereo,
+                          AHIDB_HiFi, (ULONG)&hifi,
+                          AHIDB_Realtime, (ULONG)&realtime,
+                          TAG_DONE);
+        AHI_GetAudioAttrs(id, NULL, AHIDB_BufferLen, (ULONG)sizeof(driver), AHIDB_Driver, (ULONG)driver, TAG_DONE);
+        printf("0x%08lx  %2lu bit %s%s%s %6lu-%6lu Hz  %-10s %s\n", (unsigned long)id, (unsigned long)bits,
+               stereo ? "stereo" : "mono  ", hifi ? " hifi" : "     ", realtime ? " rt" : "   ",
+               (unsigned long)minFreq, (unsigned long)maxFreq, driver, name);
+        ++count;
+    }
+    printf("%d modes\n", count);
+    FreeResources();
+    return 1;
 }
 
 void AmigaAhi_Pump(void)

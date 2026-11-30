@@ -643,10 +643,12 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   like `Sound.PlayPredefined`, decoded by OpenRA's sound loaders), `native/audio/sounds.*` on
   OpenCMR2's mixer, `Platform::OpenAudio/PumpAudio` (SDL queue; WarpOS: OpenCMR2's AHI ring,
   `platform/wos_ahi.c`). Units answer Select / Action.
-- Board: the AHI prefs default is the CA0106 card; with it every 68k call slowed ~5x
-  (present 110 ms, every frame late, 6 s screen open). Paula fast 14-bit stereo++
-  (`audio.ahi_mode=0x00020002` in `openra.ini`, as OpenCMR2) runs at 22030 Hz with 0 late
-  frames / 0 late sim ticks in the mission. New ini keys: `[audio] enabled`, `ahi_mode`.
+- Board: the AHI prefs default is "CA0106: HiFi 24 bit stereo++"; with it every frame was late
+  (present 110-146 ms, 6-8 s screen open). First worked around with Paula 14-bit; the user wants
+  CA0106 16-bit, so the engine now replaces a HiFi / >16-bit default by the best 16-bit non-HiFi
+  mode of the driver (AHI_BestAudioID): "CA0106: 16 bit stereo" 48 kHz, 0 late frames in the
+  mission (present 1.5 ms), main menu present 12.5 ms. `--ahimodes` lists the modes. New ini
+  keys: `[audio] enabled`, `ahi_mode` (0 = that automatic choice).
   Voices verified by the log (`sound: trike.Atreides Select -> A_VSEL3.AUD`, output peak 6791);
   not heard: the phone mic picks up only room noise (as in OpenCMR2: speakers likely not wired).
 - Found: `Makefile.wos` had no header dependencies; a stale `game.o` built against the old
@@ -657,6 +659,6 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Mission browser on the board: work 32.5 ms + present 6-10 ms (every frame late) -> 15.2 ms +
   1.9 ms, 0 late frames: `TileBlit` lost its per-pixel divide and bounds checks (output
   byte-identical on Linux), and the shellmap is not redrawn behind the full-screen browser.
-- Outside the repo: `PI0:openra/openra.ini` (Paula mode), `RAM:ora/` (lost at reboot);
-  `~/d2k-out/mission.pack` regenerated with sounds. The board was left running ora17 (RAM:ora/) in the mission browser.
+- Outside the repo: `PI0:openra/openra.ini` (`[audio] ahi_mode=0`), `RAM:ora/` (lost at reboot);
+  `~/d2k-out/mission.pack` regenerated with sounds. The board is idle (last runs: RAM:ora/ora20, timed).
 - Worktree agent running: infantry sub-cells + combat parity (P4 rest / P5).

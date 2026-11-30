@@ -311,7 +311,12 @@ Traps on the real board (all found 2026-11-28):
   still works. The phone camera (`phonecam` MCP) shows the real monitor.
 
 ### Sound on the board (2026-11-30)
-- The AHI prefs default is the CA0106 card: it allocates (48 kHz) but makes every PPC->68k call
-  ~5x slower. Use Paula: `[audio] ahi_mode=0x00020002` in `openra.ini` beside the program.
+- AHI modes (`openra_native --ahimodes`): CA0106 16 bit stereo(++) and HiFi 24 bit stereo(++)
+  at 48-96 kHz, Paula 8/14 bit up to 27 kHz. The AHI prefs default is CA0106 HiFi 24 bit: with
+  it every frame is late (present 146 ms). The engine therefore replaces a HiFi / >16-bit
+  default by the best 16-bit non-HiFi mode of the same driver (CA0106: 16 bit stereo, 48 kHz).
+  Measured from RAM: main menu present 12.5 ms (sound off 5.9 ms; the card's PCI traffic slows
+  the copy to Radeon memory), mission present 1.5 ms, 0 late frames. `[audio] ahi_mode` forces a
+  mode; `enabled=0` turns sound off.
 - `openra.ini` cannot be read from PI0: by the PPC; run from a copy in `RAM:ora/` for tests.
 - Files fetched with wget have no `e` bit: `Protect FILE +e` before `Run`.

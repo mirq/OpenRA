@@ -19,6 +19,8 @@ void AmigaAhi_Close(void);
 /* Renders whatever the ring needs; no OS call (call once a frame). */
 void AmigaAhi_Pump(void);
 uint32_t AmigaAhi_GetLatencyMs(void);
+/* Prints every AHI audio mode (ID, name, bits, mixing rates, driver) to stdout. 0 on failure. */
+int AmigaAhi_ListModes(void);
 const char *AmigaAhi_Message(void);
 void AmigaAhi_Lock(void);
 void AmigaAhi_Unlock(void);
