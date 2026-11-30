@@ -442,28 +442,16 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
--- Last updated: 2026-11-28 session 27 (FIRST REAL-BOARD RUNS: M3 exit test passed on the A4000
-  -- 2500 frames / 50.01 s, 1 late, 0 late sim; the first mission's start state (atreides-01a actors,
-  house colours, arrow-key camera) runs on the board; clock = time base, malloc = OpenCMR2's).
-  Earlier: 2026-11-28 (M3: the real scene scrolls live in the window loop — exit-test
-  harness ready, frame 50 tied to the parity-checked static view; log location fixed.
-  2026-11-26: M4 slice 10 blocked-path Move branches parity-verified; M5 palette + player banks
-  landed on real content. Board sign-offs pending — every board run NOT RUN)
-- Milestones in progress: **M3** (pack loader, indexed renderer, real terrain /
-  sprite-frame / scene packs parity-verified on Linux + emulated WarpOS; remaining: tile cache,
-  whole multi-frame buildings, sounds, and the exit test on the board) and **M4** (math, A*,
-  dense graph, blocking, actor map and `Move` incl. its blocked branches exist as
-  parity-verified pieces; remaining: assembly into one ticking world, order stream, `Mobile`
-  wiring). M2 emulator-complete except ASL-config edge cases; board-only items pending hardware
-  access. M5: palette + player banks landed, playable slice not started. M6 not started.
-- Handoff summary (state, commands, traps, next steps): `next_steps.md`
-- Known blockers: board network path / hardware facts (see §9). Dune 2000 content is NO LONGER
-  a blocker (user supplied the CD image 2026-11-23; extracted outside the repo).
-- Toolchain facts: Linux = gcc 13.3 + SDL2 2.30 (pkg-config). WarpOS = adtools
-  ppc-amigaos-gcc 8.4.0 at `~/ppc-amigaos-gcc/native-build/root-cross/bin` + MOS2WOS at
-  `~/Downloads/gg/ppc-warpos`, `Makefile.wos` defaults wired; ET_REL contract verified;
-  converter = civctp2's C elf2warpos (the python twin's stub fails on CSPPC — see
-  `native/tools/VENDORED.md`); sizeof(std::filebuf)=172 (patched headers) = library.
-  68k (M6) = bebbo gcc 6.5 at `/opt/amiga`. Emulation = Amiberry + CSPPC (JIT required:
-  `cachesize=16384`; board ROM must be the 131072-byte v1.8 file — both fixed in
-  `Best_warpos_a4000.uae`, original backed up as `.bak-20261122`).
+- Last updated: 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
+  Atreides 01a playable; strict C# parity; Lua 5.1; D2k look) replaces the milestone order above
+  as P0..P9 (see `next_steps.md`). Done: P0; P1 (mouse, software cursor, edge/drag scroll, board
+  verified); P2 (D2k-look main menu over the live map, mission browser with the real campaign
+  list and briefings, settings in `openra.ini`, pause menu; board verified); P3 (mission data
+  from the REAL d2k rules via ModData: actors, images per facing, sprites read back from OpenRA's
+  sheets and checked against the source frames, gate 23); P4 in progress: OpenRA's real world runs
+  headless as the parity reference (`native/tests/world/csharp`, OpenRA.WorldHarness); the native
+  world (`engine/simworld.*`) starts from OpenRA's exported tick-0 state and applies Move orders on
+  OpenRA's net-frame schedule; on the board units can be selected and moved with the mouse.
+  Parity on 01a (400 ticks): the first trike identical on every tick; open: HierarchicalPathFinder
+  route choice (being ported), infantry sub-cells, auto-targeting (P5).
+- Earlier status (2026-11-28): M3 exit test passed on the A4000 (2500 frames / 50.01 s, 1 late).

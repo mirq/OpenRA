@@ -603,3 +603,18 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   `ENV:OPENRA_WAKER` was set to 0 then lost at the power cycle. One soft reboot attempt and one
   power cycle (user-approved) after the hang.
 - Not committed (user did not ask).
+
+## Session 28 — 2026-11-30 (plan P0-P4: mouse, menus, real-rules data, world harness, playable moves)
+- TF Pi renamed to `a314.local` (user-run sudo on the Pi; `raspberrypi.local` is another Pi now);
+  `~/.ssh/known_hosts` gained `a314.local` (key verified = the old 192.168.100.50 key);
+  `~/.claude.json` amiga MCP `--host mirek@a314.local`; `~/amiga/tfpi-mcp-proxy` default/README too.
+- P1/P2/P3 as in `PORTING-WARPOS.md` §10; commits on `amiga` (not pushed).
+- Content outside the repo: `~/d2k-content/patch106/DATA.R16` (1.06 patch from OpenRA's mirror),
+  `~/d2k-support` (PackBuilder d2ksupport: links to `~/d2k-content/base` + rebuilt DATA.R16),
+  `~/d2k-out/{ui.pack,mission.pack}`.
+- Board: agent-started (`amiga_start`) runs die intermittently (#80000008); start from the A314
+  shell. The game was left running on the board for the user. Open question: after screen changes,
+  captures show the top rows of the previous screen for a few seconds.
+- Found and fixed: PackBuilder aborts came from OpenRA logging to unregistered channels (debug,
+  perf); sprites read from OpenRA sheets used the wrong byte (BGRA, Util.ChannelMasks).
+- A separate agent is porting HierarchicalPathFinder in a git worktree (route parity).
