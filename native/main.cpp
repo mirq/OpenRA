@@ -1339,7 +1339,8 @@ int main(int argc, char** argv)
         }
         gameOn = true;
         uint32_t rate = 22050;
-        game.SetAudio(platform->OpenAudio(&rate, &Sounds::Render) ? rate : 0);
+        const GameSettings& gs = game.Settings();
+        game.SetAudio(gs.sound && platform->OpenAudio(&rate, gs.ahiMode, &Sounds::Render) ? rate : 0);
     }
 
     // M3 live scene (optional): real terrain + sprites scrolled by the window loop.

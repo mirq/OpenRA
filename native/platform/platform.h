@@ -57,9 +57,14 @@ public:
     virtual void PollEvents(InputState& in) = 0;
 
     // Sound output: native interleaved 16-bit stereo blocks pulled from `render`. *rate is the
-    // wish; the device's rate comes back. False: no sound (the game runs silent).
+    // wish; the device's rate comes back. mode: backend device mode (the AHI audio ID), 0 = the
+    // system default. False: no sound (the game runs silent).
     typedef void (*AudioRender)(int16_t* stereo, uint32_t frames);
-    virtual bool OpenAudio(uint32_t* rate, AudioRender render) { (void)rate; (void)render; return false; }
+    virtual bool OpenAudio(uint32_t* rate, uint32_t mode, AudioRender render)
+    {
+        (void)rate; (void)mode; (void)render;
+        return false;
+    }
     // Keeps the output fed from the frame loop (no audio thread: AGENTS.md). Once a frame.
     virtual void PumpAudio() {}
 

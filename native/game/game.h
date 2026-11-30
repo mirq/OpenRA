@@ -23,8 +23,10 @@ struct GameSettings
     int scrollSpeed;   // 0 slow, 1 normal, 2 fast
     bool dragScroll;   // right-button drag pans (OpenRA "Alternate Mouse Panning" off = right drag)
     int difficulty;    // 0 easy, 1 normal, 2 hard (map lobby option)
+    bool sound;        // audio.enabled
+    uint32_t ahiMode;  // audio.ahi_mode: AHI audio ID (0x hex); 0 = the AHI prefs default
 
-    GameSettings() : edgeScroll(true), scrollSpeed(1), dragScroll(true), difficulty(0) {}
+    GameSettings() : edgeScroll(true), scrollSpeed(1), dragScroll(true), difficulty(0), sound(true), ahiMode(0) {}
 
     // Reads `path` if it exists; unknown or missing keys keep their defaults.
     void Load(const char* path);
@@ -45,6 +47,8 @@ public:
 
     // One frame: input, then drawing into fb. False once the player chose Quit.
     bool Frame(InputState& in, FrameBuffer& fb, uint32_t frame);
+
+    const GameSettings& Settings() const { return settings_; }
 
     // Sound output opened by the platform at `rate` (0: none). Call once, before missions start.
     void SetAudio(uint32_t rate);

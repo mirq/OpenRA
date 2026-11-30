@@ -355,10 +355,10 @@ public:
 
     bool ScreenAvailable() const override { return window != NULL; }
 
-    bool OpenAudio(uint32_t* rate, AudioRender render) override
+    bool OpenAudio(uint32_t* rate, uint32_t mode, AudioRender render) override
     {
-        // 20 ms blocks (one frame), OpenCMR2's ring; the AHI mode from the prefs or ENV:OPENRA_AHI_MODE.
-        if (!AmigaAhi_Open(rate, 20, 2048, render))
+        // 20 ms blocks (one frame), OpenCMR2's ring.
+        if (!AmigaAhi_Open(rate, mode, 20, 2048, render))
         {
             LogLine("wos: no sound: %s", AmigaAhi_Message());
             return false;

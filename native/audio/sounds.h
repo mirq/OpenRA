@@ -57,6 +57,7 @@ private:
     uint32_t rate_;
     uint32_t random_;
     int32_t volume_;
+    int32_t peak_;   // largest |sample| output since the last voice (log only)
     bool ready_;
 };
 

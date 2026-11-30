@@ -1,7 +1,7 @@
 /*
  * AHI backend for WarpOS -- OpenCMR2 src/platform/warpos/wos_ahi.c with this engine's glue: the
  * pump is AmigaAhi_Pump (the platform calls it from its event poll), messages are kept for the
- * engine's log (AmigaAhi_Message), the mode override is ENV:OPENRA_AHI_MODE. Keep in step.
+ * engine's log (AmigaAhi_Message), the mode comes from the caller (openra.ini audio.ahi_mode). Keep in step.
  *
  * The 68k backend renders in a 68k Process woken by an AHI sound hook. Here
  * every AmigaOS call is a context switch to the 68k costing milliseconds, so
@@ -181,7 +181,7 @@ static void FreeResources(void)
     s_render = NULL;
 }
 
-static int OpenDeviceAndMode(uint32_t *rate)
+static int OpenDeviceAndMode(uint32_t *rate, uint32_t wanted)
 {
     ULONG actual = 0;
     ULONG mode;
@@ -203,13 +203,10 @@ static int OpenDeviceAndMode(uint32_t *rate)
     }
     s_deviceOpen = 1;
     AHIBase = (struct Library *)s_request->ahir_Std.io_Device;
-    /* OPENRA_AHI_MODE (ENV:): an AHI audio mode ID (hexadecimal with 0x), for a
+    /* audio.ahi_mode (openra.ini): an AHI audio mode ID (hexadecimal with 0x), for a
      * machine whose AHI default mode cannot be allocated (a driver without
      * its card). 0, the default, is the mode chosen in the AHI prefs. */
-    {
-        const char *env = getenv("OPENRA_AHI_MODE");
-        mode = env ? (ULONG)strtoul(env, NULL, 0) : (ULONG)AHI_DEFAULT_ID;
-    }
+    mode = wanted != 0 ? (ULONG)wanted : (ULONG)AHI_DEFAULT_ID;
     s_control = AHI_AllocAudio(AHIA_AudioID, mode,
                                AHIA_MixFreq, *rate,
                                AHIA_Channels, 1,
@@ -232,7 +229,7 @@ static void CloseAtExit(void)
     AmigaAhi_Close();
 }
 
-int AmigaAhi_Open(uint32_t *rate, uint32_t blockMs, uint32_t maxBlockFrames, AmigaAhiRenderFunc render)
+int AmigaAhi_Open(uint32_t *rate, uint32_t mode, uint32_t blockMs, uint32_t maxBlockFrames, AmigaAhiRenderFunc render)
 {
     static int s_exitRegistered;
     struct AHISampleInfo sample;
@@ -240,7 +237,7 @@ int AmigaAhi_Open(uint32_t *rate, uint32_t blockMs, uint32_t maxBlockFrames, Ami
 
     if (s_control != NULL)
         return 1;
-    if (!OpenDeviceAndMode(rate)) {
+    if (!OpenDeviceAndMode(rate, mode)) {
         FreeResources();
         return 0;
     }

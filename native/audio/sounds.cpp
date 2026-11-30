@@ -3,11 +3,13 @@
 
 #include <string.h>
 
+#include "../engine/log.h"
+
 namespace openra_port {
 
 Sounds* g_sounds = NULL;
 
-Sounds::Sounds() : rate_(22050), random_(12345), volume_(0), ready_(false)
+Sounds::Sounds() : rate_(22050), random_(12345), volume_(0), peak_(0), ready_(false)
 {
     memset(channels_, 0, sizeof(channels_));
     Mixer_Init(&mixer_, rate_);
@@ -122,7 +124,12 @@ void Sounds::PlayVoice(const std::string& type, const std::string& owner, const 
         if (voices_[i].key == key && voices_[i].definition == definition && !voices_[i].clips.empty())
         {
             random_ = random_ * 1103515245u + 12345u; // cosmetic only
-            Play(voices_[i].clips[(random_ >> 16) % voices_[i].clips.size()]);
+            const int clip = voices_[i].clips[(random_ >> 16) % voices_[i].clips.size()];
+            // The peak is what the output got since the last voice: proof the mixer reached it.
+            LogLine("sound: %s %s -> %s (output peak since last voice %d)", key.c_str(), definition,
+                    samples_[size_t(clip)].name.c_str(), int(peak_));
+            peak_ = 0;
+            Play(clip);
             return;
         }
 }
@@ -138,6 +145,12 @@ void Sounds::Render(int16_t* stereo, uint32_t frames)
     {
         const uint32_t n = frames < uint32_t(MIXER_MAX_BLOCK_FRAMES) ? frames : uint32_t(MIXER_MAX_BLOCK_FRAMES);
         Mixer_Render(&g_sounds->mixer_, stereo, n);
+        for (uint32_t i = 0; i < 2 * n; ++i)
+        {
+            const int32_t v = stereo[i] < 0 ? -int32_t(stereo[i]) : stereo[i];
+            if (v > g_sounds->peak_)
+                g_sounds->peak_ = v;
+        }
         stereo += 2 * n;
         frames -= n;
     }

@@ -309,3 +309,9 @@ Traps on the real board (all found 2026-11-28):
 - `send_keys` before the game's window is open types into Workbench: wait for the screen.
 - While a program runs, the agent may not answer (`screenshot` times out); `amiga_job wait=`
   still works. The phone camera (`phonecam` MCP) shows the real monitor.
+
+### Sound on the board (2026-11-30)
+- The AHI prefs default is the CA0106 card: it allocates (48 kHz) but makes every PPC->68k call
+  ~5x slower. Use Paula: `[audio] ahi_mode=0x00020002` in `openra.ini` beside the program.
+- `openra.ini` cannot be read from PI0: by the PPC; run from a copy in `RAM:ora/` for tests.
+- Files fetched with wget have no `e` bit: `Protect FILE +e` before `Run`.

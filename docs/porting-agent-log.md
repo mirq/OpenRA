@@ -637,3 +637,24 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Outside the repo: nothing in `~/d2k-out` was changed (another session rewrote
   `mission.pack` during this one); the regenerated pack and the test traces live in the session
   scratchpad only. `bin/` gained `OpenRA.HpfFixture.dll` (build output, gitignored).
+
+## Session 29 — 2026-11-30 (P8 sound, first part)
+- Unit voices: PackBuilder `D2kSounds` (VOI1/SND1 entries in the mission pack, clips resolved
+  like `Sound.PlayPredefined`, decoded by OpenRA's sound loaders), `native/audio/sounds.*` on
+  OpenCMR2's mixer, `Platform::OpenAudio/PumpAudio` (SDL queue; WarpOS: OpenCMR2's AHI ring,
+  `platform/wos_ahi.c`). Units answer Select / Action.
+- Board: the AHI prefs default is the CA0106 card; with it every 68k call slowed ~5x
+  (present 110 ms, every frame late, 6 s screen open). Paula fast 14-bit stereo++
+  (`audio.ahi_mode=0x00020002` in `openra.ini`, as OpenCMR2) runs at 22030 Hz with 0 late
+  frames / 0 late sim ticks in the mission. New ini keys: `[audio] enabled`, `ahi_mode`.
+  Voices verified by the log (`sound: trike.Atreides Select -> A_VSEL3.AUD`, output peak 6791);
+  not heard: the phone mic picks up only room noise (as in OpenCMR2: speakers likely not wired).
+- Found: `Makefile.wos` had no header dependencies; a stale `game.o` built against the old
+  `Sounds` layout hung the board at mission start. Now `-MMD -MP` + `-include`.
+- Board traps: wget'd files lack the `e` bit (`Protect +e`); the ini beside the program cannot be
+  read from PI0: (PPC fopen), so tests run from `RAM:ora/`; homing the pointer to a corner
+  edge-scrolls the map in a mission. The mission browser costs work=44 ms/frame on the board
+  (late frames while it is shown) -- to fix.
+- Outside the repo: `PI0:openra/openra.ini` (Paula mode), `RAM:ora/` (lost at reboot);
+  `~/d2k-out/mission.pack` regenerated with sounds. The board was left running ora15 in 01a.
+- Worktree agent running: infantry sub-cells + combat parity (P4 rest / P5).

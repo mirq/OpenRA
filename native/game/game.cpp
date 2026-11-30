@@ -67,6 +67,10 @@ void GameSettings::Load(const char* path)
     scrollSpeed = IntSetting(s, "input.scrollspeed", 0, 2, scrollSpeed);
     dragScroll = IntSetting(s, "input.dragscroll", 0, 1, dragScroll) != 0;
     difficulty = IntSetting(s, "game.difficulty", 0, 2, difficulty);
+    sound = IntSetting(s, "audio.enabled", 0, 1, sound) != 0;
+    std::map<std::string, std::string>::const_iterator m = s.find("audio.ahi_mode");
+    if (m != s.end())
+        ahiMode = uint32_t(strtoul(m->second.c_str(), NULL, 0));
 }
 
 bool GameSettings::Save(const char* path) const

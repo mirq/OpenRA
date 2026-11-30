@@ -199,8 +199,9 @@ public:
         }
     }
 
-    bool OpenAudio(uint32_t* rate, AudioRender render) override
+    bool OpenAudio(uint32_t* rate, uint32_t mode, AudioRender render) override
     {
+        (void)mode;
         if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
             return false;
         SDL_AudioSpec want, have;

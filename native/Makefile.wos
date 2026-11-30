@@ -199,7 +199,7 @@ $(GTHR_HEADER): $(GTHR_SOURCE)
 $(BUILD)/%.o: %.cpp $(STAMP_FILE) $(GTHR_HEADER)
 	@mkdir -p $(dir $@)
 	@echo "  CXX $<"
-	@$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+	@$(CXX) $(CXXFLAGS) $(INCLUDES) -MMD -MP -c $< -o $@
 	@$(UNGROUP) $@
 
 CFLAGS ?= $(WOS_ARCH_CFLAGS) -fsigned-char -fno-common -msdata=none -G0 \
@@ -209,7 +209,7 @@ CFLAGS ?= $(WOS_ARCH_CFLAGS) -fsigned-char -fno-common -msdata=none -G0 \
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@echo "  CC  $<"
-	@$(CC) $(CFLAGS) $(if $(findstring third_party/,$<),-w) -I. $(WOS_CPPFLAGS_NOSDL) -c $< -o $@
+	@$(CC) $(CFLAGS) $(if $(findstring third_party/,$<),-w) -I. $(WOS_CPPFLAGS_NOSDL) -MMD -MP -c $< -o $@
 
 $(LIBSTDCXX_UNGROUPED): $(WOS_SDK_ROOT)/lib/libstdc++.a
 	@mkdir -p $(dir $@)
@@ -243,7 +243,7 @@ toolchain-check: $(BUILD)/toolchain_filebuf_check.o
 
 $(BUILD)/toolchain_filebuf_check.o: $(TOOLCHAIN_CHECK_SRC) $(GTHR_HEADER)
 	@mkdir -p $(dir $@)
-	@$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+	@$(CXX) $(CXXFLAGS) $(INCLUDES) -MMD -MP -c $< -o $@
 	@$(UNGROUP) $@
 
 # Deploy: manual §Testing -- Break, copy, CRC, SetEnv, Run. Needs the board's
@@ -253,3 +253,6 @@ deploy: $(TARGET)
 
 clean:
 	rm -rf $(BUILD) build/host
+
+# Header dependencies (a stale object built against an old class layout hung the board, 2026-11-30).
+-include $(OBJS:.o=.d)
