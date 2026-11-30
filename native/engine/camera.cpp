@@ -22,8 +22,8 @@ int ScrollIndex(int dx, int dy)
 }
 }
 
-void Camera::Update(const InputState& in, int worldW, int worldH, int viewW, int viewH,
-                    const ScrollSettings& s)
+void Camera::Update(const InputState& in, int worldW, int worldH, int viewW, int viewH, const ScrollSettings& s,
+                    int screenW)
 {
     const int maxX = worldW > viewW ? worldW - viewW : 0;
     const int maxY = worldH > viewH ? worldH - viewH : 0;
@@ -45,7 +45,7 @@ void Camera::Update(const InputState& in, int worldW, int worldH, int viewW, int
     int edgeX = 0, edgeY = 0;
     if (s.edgeScroll && in.mouseSeen && !dragging_)
     {
-        edgeX = in.mouseX < s.edgeMargin ? -1 : in.mouseX >= viewW - s.edgeMargin ? 1 : 0;
+        edgeX = in.mouseX < s.edgeMargin ? -1 : in.mouseX >= (screenW > 0 ? screenW : viewW) - s.edgeMargin ? 1 : 0;
         edgeY = in.mouseY < s.edgeMargin ? -1 : in.mouseY >= viewH - s.edgeMargin ? 1 : 0;
         moveX += edgeX * s.edgeStep;
         moveY += edgeY * s.edgeStep;

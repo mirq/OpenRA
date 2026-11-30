@@ -24,9 +24,11 @@ class Camera
 public:
     Camera() : x(0), y(0), cursor(CURSOR_DEFAULT), dragging_(false), anchorX_(0), anchorY_(0) {}
 
-    // One frame. Keeps the view inside the world and picks `cursor`.
+    // One frame. Keeps the view (viewW x viewH) inside the world and picks `cursor`. Edge scrolling
+    // reacts at the screen's right edge, screenW (default: viewW; wider when a sidebar covers the
+    // right of the screen, as OpenRA scrolls at the window edge).
     void Update(const InputState& in, int worldW, int worldH, int viewW, int viewH,
-                const ScrollSettings& s);
+                const ScrollSettings& s, int screenW = -1);
 
     int x, y;     // world px of the view's top-left corner
     int cursor;   // CursorId

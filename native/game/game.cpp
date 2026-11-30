@@ -113,6 +113,8 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    localIndex_ = -1;
+    fogLutGen_ = 0xffffffffu;
     productionTab_ = 0;
     memset(barColour_, 0, sizeof(barColour_));
     barCacheGen_ = 0xffffffffu;
@@ -216,6 +218,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         return false;
     }
     unitSelected_.assign(world_->Actors().size(), false);
+    localIndex_ = world_->PlayerIndex(localPlayer_.c_str());
+    LogLine("game: local player %s = shroud player %d of %d", localPlayer_.c_str(), localIndex_, world_->PlayerCount());
     if (!sounds_.Load(pack))
         LogLine("game: mission sounds unreadable; playing silent");
     orders_.clear();
@@ -393,7 +397,7 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             screen_ = PAUSE;
         else
         {
-            camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kMapViewW, kH, settings_.Scroll());
+            camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kMapViewW, kH, settings_.Scroll(), kW);
             if (camera_.cursor == CURSOR_DEFAULT && in.mouseSeen && in.mouseX < kMapViewW)
                 camera_.cursor = OrderCursor(in);
         }
@@ -418,6 +422,7 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     }
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
     DrawActors(fb);
+    DrawShroud(fb);
     DrawSidebar(in, fb);
     // The selection box being dragged.
     if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
@@ -635,7 +640,7 @@ void Game::DrawActors(FrameBuffer& fb)
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     std::vector<size_t> order;
     for (size_t i = 0; i < actors.size(); ++i)
-        if (actorImage_[i] >= 0 && actors[i].inWorld)
+        if (actorImage_[i] >= 0 && actors[i].inWorld && Seen(actors[i]))
             order.push_back(i);
     for (size_t i = 1; i < order.size(); ++i)
         for (size_t j = i; j > 0 && actors[order[j]].pos.y < actors[order[j - 1]].pos.y; --j)
@@ -770,7 +775,46 @@ int Game::ActorUnderMouse(const InputState& in) const
 bool Game::IsEnemy(const SimWorld::Actor& a) const
 {
     // shortcut: player relationships as 01a sets them (everyone but Neutral is hostile to us).
-    return a.inWorld && a.hp > 0 && a.owner != localPlayer_ && a.owner != "Neutral";
+    return a.inWorld && a.hp > 0 && a.owner != localPlayer_ && a.owner != "Neutral" && Seen(a);
+}
+
+bool Game::Seen(const SimWorld::Actor& a) const
+{
+    // shortcut: frozen actors (enemy buildings under fog) are not drawn yet; 01a has none.
+    return localIndex_ < 0 || world_->CanBeViewedByPlayer(a, localIndex_);
+}
+
+void Game::DrawShroud(FrameBuffer& fb)
+{
+    if (localIndex_ < 0)
+        return;
+    if (fogLutGen_ != fb.paletteGen)
+    {
+        fogLutGen_ = fb.paletteGen;
+        for (int i = 0; i < 256; ++i)
+            fogLut_[i] = Ui::NearestColour(fb, int((fb.palette[i] >> 16) & 255) / 2,
+                                           int((fb.palette[i] >> 8) & 255) / 2, int(fb.palette[i] & 255) / 2);
+    }
+    // shortcut: hard cell edges; D2k's ShroudRenderer blends DATA.R16 edge sprites (shrouda..d,
+    // foga..d) subtractively along the shroud border.
+    const uint8_t black = Ui::NearestColour(fb, 0, 0, 0);
+    const int cx0 = camera_.x / 32, cy0 = camera_.y / 32;
+    for (int cy = cy0; cy * 32 - camera_.y < kH; ++cy)
+        for (int cx = cx0; cx * 32 - camera_.x < kMapViewW; ++cx)
+        {
+            const CPos cell = CPos::Make(cx + world_->BoundsX(), cy + world_->BoundsY(), 0);
+            if (world_->IsVisible(localIndex_, cell))
+                continue;
+            const bool explored = world_->IsExplored(localIndex_, cell);
+            const int x0 = cx * 32 - camera_.x, y0 = cy * 32 - camera_.y;
+            for (int y = y0 < 0 ? 0 : y0; y < y0 + 32 && y < kH; ++y)
+            {
+                uint8_t* row = fb.pixels + size_t(y) * fb.width;
+                const int xe = x0 + 32 < kMapViewW ? x0 + 32 : kMapViewW;
+                for (int x = x0 < 0 ? 0 : x0; x < xe; ++x)
+                    row[x] = explored ? fogLut_[row[x]] : black;
+            }
+        }
 }
 
 int Game::OrderCursor(const InputState& in)

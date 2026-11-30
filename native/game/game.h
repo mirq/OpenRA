@@ -83,6 +83,11 @@ private:
     void DrawHealthBar(FrameBuffer& fb, const SimWorld::Actor& a, int x, int y, int w);
     // OpenRA's D2k sidebar (ingame-player.yaml) at the right edge, kSidebarW wide.
     void DrawSidebar(InputState& in, FrameBuffer& fb);
+    // Shroud (never seen: black) and fog (seen before: darkened) over the map view, for the local
+    // player (ShroudRenderer).
+    void DrawShroud(FrameBuffer& fb);
+    // The local player sees this actor now (Actor.CanBeViewedByPlayer).
+    bool Seen(const SimWorld::Actor& a) const;
     enum { kSidebarW = 226, kMapViewW = 640 - kSidebarW };
     void DrawActors(FrameBuffer& fb);
     void Select(const InputState& in);
@@ -117,6 +122,9 @@ private:
     std::vector<PendingOrder> orders_;
     long simTick_;
     int productionTab_;                       // the open ProductionTypeButton
+    int localIndex_;                          // SimWorld player index of localPlayer_
+    uint8_t fogLut_[256];                     // palette index -> darkened (palette generation)
+    uint32_t fogLutGen_;
     uint8_t barColour_[3][4];                  // health bar slots per colour (palette generation)
     uint32_t barCacheGen_;
     int pressX_, pressY_;                     // where the left / right button went down
