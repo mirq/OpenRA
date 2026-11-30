@@ -104,8 +104,9 @@ namespace OpenRA.WorldHarness
 
 		// IWorldLoaded hooks that only set up drawing (checked: TerrainSpriteLayer, palettes, widgets);
 		// they get a null WorldRenderer and may fail. Any other hook failing is a harness error.
-		// shortcut: BuildableTerrainLayer/SmudgeLayer keep a null render layer; placing concrete or a
-		// smudge in the sim will then fail -- give them a stand-in layer when P6 needs it.
+		// BuildableTerrainLayer keeps a null render layer: AddTile only marks the cell for TickRender
+		// (never called here), so concrete works. shortcut: SmudgeLayer too; adding a smudge in the
+		// sim would fail -- give it a stand-in layer when craters matter.
 		static readonly string[] DrawOnlyHooks =
 		[
 			"TerrainRenderer", "ShroudRenderer", "SmudgeLayer", "LoadWidgetAtGameStart",
@@ -130,6 +131,12 @@ namespace OpenRA.WorldHarness
 					((TypeDictionary)traitsField.GetValue(info)).Remove(t);
 					orderField.SetValue(info, null);
 				}
+
+			// Refinery.ShowTicks only feeds the cash FloatingText (needs Game.Renderer's fonts); its
+			// counters are not synced and draw nothing from SharedRandom.
+			foreach (var info in map.Rules.Actors.Values)
+				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "RefineryInfo"))
+					t.GetType().GetField("ShowTicks").SetValue(t, false);
 
 			for (var attempt = 0; attempt < 50; attempt++)
 			{

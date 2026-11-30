@@ -97,6 +97,20 @@ private:
 std::vector<CPos> FindPathToTargetCell(const MoveWorldCtx& world, CPos source, CPos target, BlockedByActor check,
                                        bool laneBias);
 
+// A search's target predicate plus its customCost (C# Func<CPos, int>; kPathCostForInvalidPath = invalid).
+class PathCellCallback : public ITargetPredicate
+{
+public:
+    virtual int32_t CustomCost(CPos cell) = 0;
+};
+
+// PathFinder.FindPathToTargetCellByPredicate (PathSearch.ToTargetCellByPredicate: a MapPathGraph
+// with the custom cost, no heuristic, AddInitialCells): the path from the found target back to a
+// source; empty if none.
+std::vector<CPos> FindPathToTargetCellByPredicate(const MoveWorldCtx& world, const PathMapInfo& map,
+                                                  const std::vector<CPos>& sources, PathCellCallback* callback,
+                                                  BlockedByActor check, bool laneBias);
+
 } // namespace openra_port
 
 #endif

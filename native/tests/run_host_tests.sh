@@ -167,6 +167,22 @@ else
 	echo "NOT RUN (no mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Plan P6: base building on 01a against the real OpenRA world: production, placement, concrete,
+# power, the refinery's carryall delivery and the harvester's loop (orders-01a-base.txt, 4000 ticks;
+# P/Q/R trace lines: cash and power, queue items, resource cells). Needs a mission pack with the
+# "economy" (ECO1) and "combat" (CMB2) entries.
+step "28 01a base building 4000 ticks identical to OpenRA"
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
+		native/tests/world/orders-01a-base.txt 4000 /tmp/opencode/base-cs.trace nolua >/tmp/opencode/base-cs.log 2>&1 )
+	( cd build/linux && timeout 300 ./openra_native --simworld --pack "$D2K_OUT/mission.pack" \
+		--orders ../../tests/world/orders-01a-base.txt --ticks 4000 --trace /tmp/opencode/base-n.trace >/tmp/opencode/base-n.log 2>&1 )
+	c=$(python3 tests/world/compare_world.py /tmp/opencode/base-cs.trace /tmp/opencode/base-n.trace 2>&1) \
+		&& ok "$c" || bad "$(echo "$c" | head -3 | tr '\n' ' ')"
+else
+	echo "NOT RUN (no mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

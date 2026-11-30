@@ -8,13 +8,25 @@
 // Builds the world the way OpenRA's shellmap does (OrderManager over an EchoConnection, the
 // client in the map's first playable slot), runs every IWorldLoaded hook that does not need a
 // renderer, then per logic frame: TickImmediate, TryTick, World.Tick (Game.LogicTick order).
-// ORDERS: one per line, "<tick> <map actor name> Move <cell x> <cell y>" or
-// "<tick> <map actor name> Attack <target map actor name>", issued before that tick.
+// ORDERS: one per line, issued before that tick, as the real UI issues them:
+//   "<tick> <map actor name> Move <cell x> <cell y>"
+//   "<tick> <map actor name> Attack <target map actor name>"
+//   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
+//     actor, queued, as ProductionPaletteWidget does)
+//   "<tick> @<player> PlaceBuilding <actor type> <cell x> <cell y>"  (PlaceBuildingOrderGenerator:
+//     subject the player actor, Target.FromCell(top left), TargetString, ExtraData = the queue's
+//     actor (the player actor for ClassicProductionQueue), ExtraLocation (0, 0))
 // The trace has one line per tick: "T <tick> <World.SyncHash> <World.SharedRandom.TotalCount>", then
 // per actor (ActorID order) "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain> <hp>"
 // (hp: IHealth.HP, -1 if none; the chain is empty when idle, so the line has a double space),
 // then per player "S <player> <visible cells> <explored cells> <hash of the visible cells>" and per
-// frozen actor "F <viewer> <actor id> <Visible> <IsValid> <HP>" (see Write).
+// frozen actor "F <viewer> <actor id> <Visible> <IsValid> <HP>" (see Write), then
+// per player with PlayerResources (World.Players order)
+//   "P <player> <Cash> <Resources> <ResourceCapacity> <PowerProvided> <PowerDrained>",
+// per item of that player's production queues (trait order, queue order)
+//   "Q <player> <queue type> <item> <TotalTime> <RemainingTime> <TotalCost> <RemainingCost> <Done>",
+// and per resource cell that changed since the last tick (all non-empty cells at tick 0; row-major)
+//   "R <x> <y> <type or -> <density>".
 //
 // Debug aid: with WORLDHARNESS_RNGLOG=FILE the harness runs World.Tick's body step by step
 // (InstrumentedTick, same trace) and logs every actor's trait order plus each step that drew from
@@ -68,6 +80,7 @@ namespace OpenRA.WorldHarness
 				.Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
 
 			using var trace = new StreamWriter(outPath);
+			var resources = new Dictionary<CPos, (string, int)>();
 
 			// Debug aid: WORLDHARNESS_RNGLOG=FILE runs World.Tick's body step by step and logs which
 			// actor / trait / effect drew from World.SharedRandom ("<tick> <what> <actor id> <draws> <Last>").
@@ -91,6 +104,24 @@ namespace OpenRA.WorldHarness
 				// Once per tick: TryTick may refuse a few times while the order frame is not ready.
 				foreach (var o in orders.Where(o => issuedFor != tick && int.Parse(o[0]) == tick))
 				{
+					if (o[1].StartsWith('@'))
+					{
+						var player = world.Players.First(p => p.InternalName == o[1][1..]).PlayerActor;
+						if (o[2] == "StartProduction")
+							world.IssueOrder(Order.StartProduction(player, o[3], int.Parse(o[4])));
+						else if (o[2] == "PlaceBuilding")
+							world.IssueOrder(new Order("PlaceBuilding", player, Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false)
+							{
+								TargetString = o[3],
+								ExtraData = player.ActorID,
+								ExtraLocation = new CPos(0, 0),
+								SuppressVisualFeedback = true
+							});
+						else
+							throw new InvalidDataException("unknown player order " + o[2]);
+						continue;
+					}
+
 					var subject = mapActors[o[1]];
 					var target = o[2] == "Attack" ? Target.FromActor(mapActors[o[3]])
 						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
@@ -105,7 +136,7 @@ namespace OpenRA.WorldHarness
 					InstrumentedTick(world, rngLog, tick);
 				else
 					world.Tick();
-				Write(trace, world, tick++);
+				Write(trace, world, tick++, resources);
 			}
 
 			Console.WriteLine($"worldharness: {ticks} ticks of {map.Title}, {world.Actors.Count()} actors, last sync {world.SyncHash()}");
@@ -163,7 +194,7 @@ namespace OpenRA.WorldHarness
 			}
 		}
 
-		static void Write(StreamWriter t, World world, int tick)
+		static void Write(StreamWriter t, World world, int tick, Dictionary<CPos, (string Type, int Density)> resources)
 		{
 			t.WriteLine($"T {tick} {world.SyncHash()} {world.SharedRandom.TotalCount}");
 			foreach (var a in world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).OrderBy(a => a.ActorID))
@@ -209,6 +240,37 @@ namespace OpenRA.WorldHarness
 					if (fa != null)
 						t.WriteLine($"F {pl.InternalName} {id} {(fa.Visible ? 1 : 0)} {(fa.IsValid ? 1 : 0)} {(fa.IsValid ? fa.HP : -1)}");
 				}
+
+			// Mod traits are reached by name (only OpenRA.Game is referenced).
+			foreach (var pl in world.Players)
+			{
+				dynamic pr = pl.PlayerActor.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "PlayerResources");
+				if (pr == null)
+					continue;
+				dynamic pm = pl.PlayerActor.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "PowerManager");
+				t.WriteLine($"P {pl.InternalName} {pr.Cash} {pr.Resources} {pr.ResourceCapacity} {(pm != null ? pm.PowerProvided : -1)} {(pm != null ? pm.PowerDrained : -1)}");
+				foreach (dynamic q in pl.PlayerActor.TraitsImplementing<ITick>().Where(x => x.GetType().Name.EndsWith("ProductionQueue", StringComparison.Ordinal)))
+					foreach (var item in q.AllQueued())
+						t.WriteLine($"Q {pl.InternalName} {q.Info.Type} {item.Item} {item.TotalTime} {item.RemainingTime} {item.TotalCost} {item.RemainingCost} {(item.Done ? 1 : 0)}");
+			}
+
+			dynamic layer = world.WorldActor.TraitsImplementing<IWorldLoaded>().First(x => x.GetType().GetInterfaces().Any(i => i.Name == "IResourceLayer"));
+			var getResource = ((object)layer).GetType().GetInterfaces().First(i => i.Name == "IResourceLayer").GetMethod("GetResource");
+			for (var y = 0; y < map.MapSize.Height; y++)
+			{
+				for (var x = 0; x < map.MapSize.Width; x++)
+				{
+					var c = new CPos(x, y);
+					dynamic content = getResource.Invoke(layer, new object[] { c });
+					var now = ((string)content.Type, (int)content.Density);
+					if (!resources.TryGetValue(c, out var old))
+						old = (null, 0);
+					if (now == old)
+						continue;
+					resources[c] = now;
+					t.WriteLine($"R {x} {y} {now.Item1 ?? "-"} {now.Item2}");
+				}
+			}
 		}
 
 		static readonly SortedSet<uint> SeenActors = [];

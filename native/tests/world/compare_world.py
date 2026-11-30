@@ -5,13 +5,18 @@
 
 Per tick: the number of World.SharedRandom draws so far; per actor ID: position x, y, z, facing,
 top-level activity chain and health (the sync hash is not compared yet); per player the shroud
-(visible / explored cell counts and the visible cells' hash); per frozen actor its state. Prints
-the first divergent tick per actor, player and frozen actor (and of the random stream); exit 0
-when everything in the C# trace matches on every tick.
+(visible / explored cell counts and the visible cells' hash); per frozen actor its state; per
+player cash, resources, storage capacity and power; the production queue items; the resource cells
+that changed. Prints the first divergent tick per actor, player, frozen actor, queue list and
+resource list (and of the random stream); exit 0 when everything in the C# trace matches on every
+tick.
 
 Lines: "T <tick> <sync hash> <SharedRandom.TotalCount>",
 "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain> <hp>" (the chain may be empty),
-"S <player> <visible> <explored> <hash>", "F <viewer> <actor id> <Visible> <IsValid> <HP>".
+"S <player> <visible> <explored> <hash>", "F <viewer> <actor id> <Visible> <IsValid> <HP>",
+"P <player> <cash> <resources> <capacity> <power provided> <power drained>",
+"Q <player> <queue> <item> <total time> <remaining time> <total cost> <remaining cost> <done>",
+"R <x> <y> <type or -> <density>".
 """
 import sys
 
@@ -21,7 +26,7 @@ FIELDS = ('x', 'y', 'z', 'facing', 'activity', 'hp')
 def load(path):
     ticks = {}
     draws = {}
-    other = {}  # tick -> {('S', player) or ('F', player, id): fields}
+    other = {}  # tick -> {('S', player), ('F', player, id), ('P', player), ('Q',), ('R',): fields}
     cur = None
     with open(path) as f:
         for line in f:
@@ -39,6 +44,10 @@ def load(path):
                 curo[('S', p[1])] = tuple(p[2:])
             elif p[0] == 'F':
                 curo[('F', p[1], int(p[2]))] = tuple(p[3:])
+            elif p[0] == 'P':
+                curo[('P', p[1])] = tuple(p[2:])
+            elif p[0] in ('Q', 'R'):
+                curo[(p[0],)] = curo.get((p[0],), ()) + (' '.join(p[1:]),)
     return ticks, draws, other
 
 
@@ -67,7 +76,7 @@ def main():
             if e != a:
                 first_o.setdefault(k, (t, e, a))
     if not first and not first_o and first_draw is None:
-        print(f'compare_world: {len(exp)} ticks identical (actors, shroud, frozen actors)')
+        print(f'compare_world: {len(exp)} ticks identical (actors, shroud, frozen actors, economy)')
         return 0
     if first_draw is not None:
         print(f'SharedRandom draws first differ at tick {first_draw[0]}: C# {first_draw[1]} native {first_draw[2]}')
@@ -77,8 +86,10 @@ def main():
             diff = ', '.join(f'{n} C# {x} native {y}' for n, x, y in zip(FIELDS, e[1:], a[1:]) if x != y)
         print(f'actor {aid} ({typ}) first differs at tick {t}: {what}; {diff}')
     for k, (t, e, a) in sorted(first_o.items(), key=lambda kv: kv[1][0]):
-        what = f'shroud of {k[1]}' if k[0] == 'S' else f'frozen actor {k[2]} of {k[1]}'
-        print(f'{what} first differs at tick {t}: C# {" ".join(e) if e else "missing"} native {" ".join(a) if a else "missing"}')
+        what = {'S': lambda: f'shroud of {k[1]}', 'F': lambda: f'frozen actor {k[2]} of {k[1]}',
+                'P': lambda: f'player {k[1]} (cash resources capacity power)', 'Q': lambda: 'production queues',
+                'R': lambda: 'resource cells'}[k[0]]()
+        print(f'{what} first differs at tick {t}: C# {" | ".join(e[:6]) if e else "missing"} native {" | ".join(a[:6]) if a else "missing"}')
     return 1
 
 

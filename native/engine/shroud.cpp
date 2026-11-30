@@ -82,7 +82,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     }
     ShroudReader r = { &buf[0], &buf[0] + buf.size(), true };
     const int version = r.U8();
-    if (version != 1)
+    if (version != 2)
     {
         snprintf(err, errLen, "shroud entry version %d unknown (rebuild the mission pack)", version);
         return false;
@@ -102,9 +102,18 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     if (r.U16() != int(actors_.size()))
         r.ok = false;
     reveal_.resize(actors_.size());
-    for (size_t i = 0; i < actors_.size() && r.ok; ++i)
+    size_t records = actors_.size();
+    for (size_t i = 0; r.ok; ++i)
     {
-        Reveal& v = reveal_[i];
+        if (i == actors_.size())
+        {
+            // The templates' records (plan P6: actors created at runtime, see economy.cpp).
+            templateReveal_.resize(size_t(r.U8()));
+            records = actors_.size() + templateReveal_.size();
+        }
+        if (i >= records)
+            break;
+        Reveal& v = i < actors_.size() ? reveal_[i] : templateReveal_[i - actors_.size()];
         v.reveals = r.U8() != 0;
         v.range = v.minRange = v.threshold = v.type = v.relationships = 0;
         if (v.reveals)
@@ -143,6 +152,13 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
                 const int x = r.S16(), y = r.S16();
                 v.footprint.push_back(CPos::Make(x, y, 0));
             }
+        }
+        else if (v.visibility == 3) // HiddenUnderShroud
+        {
+            v.visRelationships = r.U8();
+            v.visType = r.U8();
+            if (v.visType > VIS_GROUND)
+                r.ok = false;
         }
         else if (v.visibility != DEFAULT_VISIBLE)
             r.ok = false;
@@ -212,6 +228,77 @@ void SimWorld::ProjectedCellsInRange(WPos pos, int minRange, int maxRange, std::
             if (dist <= maxLimit && (dist == 0 || dist > minLimit))
                 out->push_back(y * mapW_ + x);
         }
+}
+
+// Plan P6: an actor created at runtime (economy.cpp CreateActor) gets its template's record (the
+// FrozenUnderFog footprint moved to its location) and, per player, FrozenUnderFog.Created's
+// FrozenActor (visible, not valid).
+void SimWorld::ShroudActorCreated(Actor& a, int tmpl, CPos location)
+{
+    Reveal v = templateReveal_[size_t(tmpl)];
+    for (size_t k = 0; k < v.footprint.size(); ++k)
+        v.footprint[k] = CPos::Make(v.footprint[k].X() + location.X(), v.footprint[k].Y() + location.Y(), 0);
+    reveal_.push_back(v);
+    bool anyVisible = false;
+    for (size_t p = 0; p < shroud_.size(); ++p)
+    {
+        Frozen f;
+        f.visible = true; // FrozenActor's constructor: UpdateVisibility against the resolved shroud
+        for (size_t k = 0; k < v.footprint.size() && v.visibility == FROZEN_UNDER_FOG; ++k)
+            if (IsVisible(int(p), v.footprint[k]))
+            {
+                f.visible = false;
+                anyVisible = true;
+                break;
+            }
+        f.removed = v.visibility != FROZEN_UNDER_FOG;
+        f.owner = -1;
+        f.hp = -1;
+        f.targetTypes = 0;
+        f.center = a.pos;
+        frozen_.push_back(f);
+    }
+    // FrozenUnderFog.Created: a frame end task refreshes the state the players already see.
+    if (anyVisible)
+        QueueFrameTask(FT_FROZEN_REFRESH, a.index, 0);
+}
+
+// FrozenUnderFog.Created's frame end task: UpdateFrozenActor (FrozenActor.RefreshState) for every
+// player that sees the actor.
+void SimWorld::ShroudRefreshFrozen(const Actor& a)
+{
+    for (size_t p = 0; p < shroud_.size(); ++p)
+    {
+        Frozen& f = frozen_[size_t(a.index) * shroud_.size() + p];
+        if (f.removed || f.visible)
+            continue;
+        const CombatInfo& c = CombatOf(a);
+        f.owner = a.ownerIndex;
+        f.targetTypes = c.targetTypes;
+        f.positions = c.targetablePositions;
+        if (f.positions.empty())
+            f.positions.push_back(a.pos);
+        f.hp = a.hp;
+    }
+}
+
+// AffectsShroud.AddedToWorld (RevealsShroud)
+void SimWorld::ShroudAddedToWorld(Actor& a)
+{
+    Reveal& v = reveal_[size_t(a.index)];
+    if (!v.reveals)
+        return;
+    v.cachedLocation = CellContaining(Projected(a.pos));
+    v.cachedPos = a.pos;
+    AddShroudSources(a);
+}
+
+// RevealsShroud.RemovedFromWorld; FrozenUnderFog.Disposing invalidates the owner's frozen actor.
+void SimWorld::ShroudRemovedFromWorld(Actor& a)
+{
+    RemoveShroudSources(a);
+    if (reveal_[size_t(a.index)].visibility == FROZEN_UNDER_FOG)
+        frozen_[size_t(a.index) * shroud_.size() + size_t(a.ownerIndex)].owner = -1;
 }
 
 void SimWorld::RemoveShroudSources(Actor& a)
@@ -446,6 +533,22 @@ bool SimWorld::CanBeViewedByPlayer(const Actor& a, int player) const
         return true;
     if (v.visibility == HIDDEN_UNDER_FOG)
         return HiddenUnderFogVisible(a, player);
+    if (v.visibility == 3)
+    {
+        // HiddenUnderShroud.IsVisibleInner (plan P6: the spice bloom): explored instead of visible.
+        // Its Footprint is the Immobile's cell, which the native ActorMap leaves out (economy.cpp).
+        if (v.visType == VIS_FOOTPRINT)
+        {
+            if (a.occupied.empty())
+                return IsExplored(player, a.cell);
+            for (size_t c = 0; c < a.occupied.size(); ++c)
+                if (IsExplored(player, a.occupied[c]))
+                    return true;
+            return false;
+        }
+        const WPos pos = v.visType == VIS_GROUND ? WPos::Make(a.pos.x, a.pos.y, 0) : a.pos;
+        return IsExplored(player, CellContaining(Projected(pos)));
+    }
     // FrozenUnderFog: frozenStates[byPlayer].IsVisible == !FrozenActor.Visible
     return !frozen_[size_t(a.index) * shroud_.size() + size_t(player)].visible;
 }

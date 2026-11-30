@@ -468,6 +468,23 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Parity on 01a: every actor identical to OpenRA on every tick (positions, facings, activities,
   health, SharedRandom draw count) for 400 ticks of `orders-01a.txt` and 1000 ticks of
   `orders-01a-combat.txt` (gate 27; Linux PASS, WarpOS PASS 2026-11-30: both board traces identical to C#).
+- 2026-12-01 (worktree agent): P6 economy and base building on 01a, strict parity -- player cash /
+  resources / storage (PlayerResources), PowerManager + Power + ScalePowerWithHealth,
+  ClassicProductionQueue@Building (start, progress, cost per tick, low-power slowdown, speed-up,
+  cancel of unbuildable items, tech-tree prerequisites), PlaceBuilding (CanPlaceBuilding,
+  IsCloseEnoughToBase), D2kBuilding (concrete via BuildableTerrainLayer, rock damage), concrete
+  changing locomotor costs (path finders rebuilt), StoresPlayerResources, the refinery's
+  FreeActorWithDelivery (carryall: Fly, Land, TakeOff, DeliverUnit, RemoveSelf), the harvester loop
+  (FindAndDeliverResources, HarvestResource, MoveToDock, MoveOntoAndTurn, GenericDockSequence with
+  the dock animation, Refinery.AcceptResources), ResourceLayer removal, the spice bloom spawn point
+  (KillsSelf via GrantConditionOnTerrain, SpawnActorOnDeath, SpiceBloom's lifetime draw)
+  (`engine/economy.*`, `aircraft.cpp`, `harvest.cpp`, `ecoact.h`). New pack entry `economy` (`ECO1`,
+  PackBuilder `D2kEconomy.cs`); `combat` is now `CMB2` and `shroud` v2 (both + template records).
+  Traces gained `P`/`Q`/`R` lines; harness orders `@Player StartProduction` / `PlaceBuilding`.
+  Gate 28 (`orders-01a-base.txt`, 4000 ticks: 3 full unloads): Linux PASS; WarpOS NOT RUN.
+  Not modelled (shortcuts in code): the bloom bursting (aborts; ~5000+ ticks), ActorSpawnManager
+  (worms after 5000 ticks), several refineries (dock occupancy cost), Aircraft landing search /
+  holding pattern, InfiniteBuildLimit, cliff avalanches.
 - 2026-12-01 (worktree agent): P8 simulation part, shroud and fog -- per-player Shroud with fog,
   RevealsShroud (footprint / center sources, tick-order of the updates), RevealOnDeath,
   HiddenUnderFog, FrozenUnderFog + FrozenActorLayer, Target.Recalculate in Attack / MoveWithinRange,

@@ -93,12 +93,13 @@ int32_t CostEstimator::Estimate(CPos here) const
 PathSearch::PathSearch(IPathGraph* graph, const CostEstimator& estimator, int32_t heuristicWeightPercentage,
                        CPos target, IRecorder* recorder)
     : graph_(graph), estimator_(estimator), heuristic_(NULL), weight_(heuristicWeightPercentage), target_(target),
-      recorder_(recorder)
+      recorder_(recorder), predicate_(NULL)
 {
 }
 
 PathSearch::PathSearch(IPathGraph* graph, IHeuristic* heuristic, int32_t heuristicWeightPercentage, CPos target)
-    : graph_(graph), heuristic_(heuristic), weight_(heuristicWeightPercentage), target_(target), recorder_(NULL)
+    : graph_(graph), heuristic_(heuristic), weight_(heuristicWeightPercentage), target_(target), recorder_(NULL),
+      predicate_(NULL)
 {
     estimator_ = CostEstimator::Make(0, target);
 }
@@ -106,7 +107,12 @@ PathSearch::PathSearch(IPathGraph* graph, IHeuristic* heuristic, int32_t heurist
 // PathSearch.AddInitialCell (customCost == null)
 void PathSearch::AddInitialCell(CPos location)
 {
-    const int32_t initialCost = 0;
+    AddInitialCell(location, 0);
+}
+
+// PathSearch.AddInitialCell with the custom cost of the cell (already checked to be valid)
+void PathSearch::AddInitialCell(CPos location, int32_t initialCost)
+{
     const int32_t heuristicCost = Heuristic(location, false);
     if (heuristicCost == kPathCostForInvalidPath)
         return;

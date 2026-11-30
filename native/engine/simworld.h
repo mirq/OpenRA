@@ -23,6 +23,7 @@
 
 #include "activity.h"
 #include "actormap.h"
+#include "economy.h"
 #include "hpf.h"
 #include "moveact.h"
 #include "pack.h"
@@ -100,6 +101,42 @@ struct SimActor
     // Activities
     Activity* current;
     std::vector<Activity*> activities;
+
+    // ---- plan P6 (economy.cpp, aircraft.cpp, harvest.cpp) ----
+    int eco;                  // index into the economy infos (map actors, then templates)
+    int tmpl;                 // template index (-1: a map actor)
+    std::vector<CPos> buildingTiles; // BuildingInfluence cells (BuildingInfo.Tiles)
+    bool powerTracked;        // in PowerManager.powerDrain
+    int powerAmount;
+    int d2kTotal, d2kSafe, d2kThreshold, d2kTicks; // D2kBuilding
+    bool ksEnabled;           // KillsSelf
+    int ksLifetime;
+    // Aircraft / Carryall
+    bool airborne, cruising;
+    int cargo;                // Carryall.Carryable (actor index, -1)
+    bool carrying;            // CarryallState.Carrying
+    std::vector<CPos> landingCells;
+    int carrier;              // Carryable.Carrier (actor index, -1)
+    // Harvester / DockClientManager / the body animation (WithSpriteBody.DefaultAnimation)
+    int harvContents;
+    int unloadTicks;
+    int reservedHost, lastReservedHost; // actor indices (-1)
+    SimAnimation body;
+    Activity* bodyAfter;      // the GenericDockSequence waiting on the body animation
+    int bodyAfterKind;
+    // DockHost
+    std::vector<int> dockReservations;
+    int dockedClient;
+    // SpiceBloom
+    int bloomTicks, bloomGrowTicks;
+};
+
+// One production queue item as the UI shows it (ProductionQueue.ProductionItem).
+struct SimQueueItem
+{
+    const char* type;
+    int totalTime, remainingTime, totalCost, remainingCost;
+    bool done, paused;
 };
 
 class SimWorld
@@ -119,6 +156,29 @@ public:
 
     // A "Move" order for the map actor `mapName` to `cell` (OpenRA's Mobile.ResolveOrder).
     bool IssueMove(const char* mapName, CPos cell);
+
+    // ---- plan P6: players, production and base building (economy.cpp) ----
+    // Orders are resolved like OpenRA resolves them before World.Tick: call them before Tick().
+    int PlayerCash(int player) const;                           // PlayerResources.Cash
+    int PlayerResources(int player) const;                      // PlayerResources.Resources
+    int PlayerResourceCapacity(int player) const;               // PlayerResources.ResourceCapacity
+    int PowerProvided(int player) const;                        // PowerManager
+    int PowerDrained(int player) const;
+    // "StartProduction" (Order.StartProduction on the player actor, queued): ClassicProductionQueue
+    // @Building.ResolveOrder. False if the player has no Building queue or `type` is not its item.
+    bool StartProduction(int player, const char* type, int count);
+    // "PlaceBuilding" as PlaceBuildingOrderGenerator issues it: resolved at the frame end of the next
+    // Tick (PlaceBuilding.ResolveOrder); refused there unless an item of `type` is done and the
+    // building fits (CanPlaceBuilding below). False only for an unknown type.
+    bool PlaceBuilding(int player, const char* type, CPos topLeft);
+    // The Building queue: items in queue order (the first one is in production).
+    int QueueItemCount(int player) const;
+    bool QueueItem(int player, int index, SimQueueItem* out) const;
+    // ProductionQueue.BuildableItems() of the Building queue (empty while no construction yard).
+    void BuildableItems(int player, std::vector<std::string>* out) const;
+    int ItemCost(int player, const char* type) const;           // GetProductionCost, -1: not an item
+    // World.CanPlaceBuilding + BuildingInfo.IsCloseEnoughToBase for `type` at `topLeft`.
+    bool CanPlaceBuilding(int player, const char* type, CPos topLeft) const;
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);
@@ -205,6 +265,41 @@ public:
     int SightRange(const Actor& a) const;
     bool TargetInRange(const SimTarget& t, WPos origin, int range) const; // [Target.IsInRange]
 
+    // ---- plan P6 helpers the activities use (economy.cpp, aircraft.cpp, harvest.cpp) ----
+    const EcoInfo& EcoOf(const Actor& a) const { return ecoInfo_[size_t(a.eco)]; }
+    bool IsAircraft(const Actor& a) const { return a.eco >= 0 && EcoOf(a).aircraft; }
+    void QueueFrameTask(int kind, int actor, int arg);
+    // Aircraft
+    WVec FlyStep(const Actor& a, WAngle facing) const;          // [Aircraft.FlyStep]
+    WAngle AircraftTurnSpeed(const Actor& a) const { return WAngle::Make(EcoOf(a).airTurnSpeed); } // [GetTurnSpeed(false)]
+    int LandAltitude(const Actor& a) const;                     // [Aircraft.LandAltitude]
+    void SetAirPosition(Actor& a, WPos pos);                    // [Aircraft.SetPosition]
+    bool CanLand(const Actor& a, CPos cell, bool blockedByMobile) const; // [Aircraft.CanLand]
+    bool FindLandingLocation(const Actor& a, CPos cell, int range, CPos* out) const;
+    void AddLandingInfluence(Actor& a, CPos cell);              // [Aircraft.AddInfluence]
+    void RemoveLandingInfluence(Actor& a);                      // [Aircraft.RemoveInfluence]
+    void ReleaseCargo(Actor& carrier);                          // [DeliverUnit.ReleaseUnit.OnFirstRun]
+    CPos RandomEdgeCell();                                      // [Map.ChooseRandomEdgeCell(SharedRandom)]
+    void DisposeActor(Actor& a);                                // [Actor.Dispose]: removed at the frame end
+    // Harvester / docks
+    bool HarvIsFull(const Actor& a) const;
+    bool HarvIsEmpty(const Actor& a) const { return a.harvContents == 0; }
+    bool CanHarvestCell(CPos cell) const;                       // [Harvester.CanHarvestCell]
+    int RemoveResource(CPos cell);                              // [ResourceLayer.RemoveResource](1)
+    void HarvesterAddResource(Actor& a);                        // [Harvester.AddResource]
+    bool FindHarvestablePath(Actor& a, CPos searchFrom, int radius, bool hasDock, WPos dockPos, CPos* out);
+    WPos DockPosition(const Actor& host) const;                 // [DockHost.DockPosition]
+    bool HostEnabled(const Actor& host) const;                  // [DockHost.IsEnabledAndInWorld]
+    int ClosestDock(Actor& client);                             // [DockClientManager.ClosestDock(null)]
+    bool ReserveHost(Actor& client, int host);                  // [DockClientManager.ReserveHost]
+    void UnreserveHost(Actor& client);                          // [DockClientManager.UnreserveHost]
+    int LastReservedHost(Actor& client);                        // [DockClientManager.LastReservedHost]
+    bool CanDockAt(const Actor& client, const Actor& host, bool ignoreOccupancy) const;
+    bool OnDockTick(Actor& client, Actor& host);                // [Harvester.OnDockTick]
+    void OnDockCompleted(Actor& client, Actor& host);           // [DockHost/DockClientManager.OnDockCompleted]
+    void PlayBodyThen(Actor& a, Activity* after, int kind);     // [WithSpriteBody.PlayCustomAnimation(dock)]
+    void PlayBodyRepeating(Actor& a);
+
     // AttackFrontal / Armament
     bool HasAttack(const Actor& a) const;
     bool ArmamentValidFor(const Actor& a, const SimTarget& t, bool forceAttack) const; // [ChooseArmamentsForTarget].Any
@@ -220,6 +315,20 @@ public:
 
     void QueueActivity(Actor& a, bool queued, Activity* act); // [Actor.QueueActivity]
     template <class T> T* Own(Actor& a, T* act) { a.activities.push_back(act); return act; }
+
+    // Frame end tasks (World.AddFrameEndTask), run in queue order at the end of Tick.
+    enum
+    {
+        FT_ATTACKING = 1,      // WithInfantryBody.Attacking
+        FT_DISPOSE = 2,        // Actor.Dispose (killed)
+        FT_PLACE_BUILDING = 3, // PlaceBuilding.ResolveOrder (actor = player, arg = template, cell = target)
+        FT_ADD_ACTOR = 4,      // World.Add (DoDelivery's carrier)
+        FT_RELEASE_CARGO = 5,  // DeliverUnit.ReleaseUnit's World.Add(cargo)
+        FT_KILL_SELF = 6,      // KillsSelf.Kill
+        FT_SPAWN = 7,          // SpawnActorOnDeath's CreateActor (actor = the dead one, arg = template)
+        FT_REMOVE = 8,         // Actor.Dispose (RemoveSelf)
+        FT_FROZEN_REFRESH = 9  // FrozenUnderFog.Created (actor)
+    };
 
 private:
     struct Locomotor
@@ -264,6 +373,7 @@ private:
     };
     struct CombatInfo
     {
+        int initHp, initStance; // the record's Health.HP / AutoTarget.Stance (copied into the actor)
         int maxHp;
         int hitShape; // 0 none, 1 circle, 2 other
         int hitRadius;
@@ -348,6 +458,77 @@ private:
     void AnimTick(Actor& a);
     void InfantryAttacking(Actor& a);
 
+    // ---- plan P6 (economy.cpp, aircraft.cpp, harvest.cpp) ----
+    struct FrameTask
+    {
+        int kind, actor, arg;
+        CPos cell;
+        WPos pos;
+    };
+    struct LocoTerrain
+    {
+        int16_t cost;
+        int32_t speed;
+    };
+    bool LoadEconomy(const PackFile& pack, char* err, size_t errLen);
+    void InitEcoFields(Actor& a);
+    int TemplateIndex(const char* type) const;
+    int CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing);
+    void AddToWorld(int index);
+    void RemoveFromWorld(int index);
+    void RunFrameTasks();
+    void RunFrameTask(FrameTask t);
+    void PlayerTicks();
+    void QueueTick(int player);
+    void ItemTick(int player, ProductionItem& item);
+    int BuildTime(int player, const EcoQueueItemInfo& item) const;
+    bool ItemBuildable(int player, const EcoQueueItemInfo& item) const;
+    bool HasPrerequisite(int player, const std::string& token) const;
+    const EcoQueueItemInfo* QueueItemInfo(int player, int tmpl) const;
+    void RefundItem(int player, ProductionItem& item);
+    bool TakeCash(int player, int amount);
+    void GiveResources(int player, int amount);
+    int PowerState(int player) const; // 0 normal, 1 low, 2 critical
+    void PowerUpdateActor(Actor& a);
+    void PowerRemoveActor(Actor& a);
+    int ProducerCount(int player, const char* type) const;
+    void DoPlaceBuilding(int player, int tmpl, CPos topLeft);
+    bool CanPlaceBuildingAt(int tmpl, CPos topLeft) const;
+    bool IsCloseEnoughToBase(int player, int tmpl, CPos topLeft) const;
+    bool AnyBuildingAt(CPos cell, int except) const;
+    void BuildingAddedToWorld(Actor& a);
+    void SetCustomTerrain(CPos cell, int index);
+    void RebuildPathFinders();
+    void BuildingTick(Actor& a);
+    void KillsSelfTick(Actor& a);
+    void DoDelivery(int refinery);
+    void AircraftTick(Actor& a);
+    void BloomTick(Actor& a);
+    void BodyAnimTick(Actor& a);
+    void WriteEconomyTrace(FILE* f) const;
+    bool InMap(CPos c) const { return c.X() >= 0 && c.Y() >= 0 && c.X() < mapW_ && c.Y() < mapH_; }
+    size_t CellIndex(CPos c) const { return size_t(c.Y()) * mapW_ + c.X(); }
+
+    std::vector<EcoInfo> ecoInfo_;          // map actors, then templates
+    std::vector<std::string> templateNames_;
+    std::vector<int> templateMobileType_;   // per template, -1: not mobile
+    int templateEcoBase_, templateCombatBase_;
+    std::vector<EcoPlayer> players_;
+    std::vector<std::string> playerNames_;
+    uint32_t nextActorId_;
+    std::vector<std::string> combatNames_;
+    std::vector<std::string> terrainNames_;
+    std::vector<uint8_t> baseTerrain_, customTerrain_; // 255: no custom terrain
+    std::vector<std::vector<LocoTerrain> > locoTerrain_;
+    std::vector<CPos> edgeCells_;
+    std::string resourceName_;
+    int resourceValue_, resourceMaxDensity_, resourceTerrain_;
+    uint64_t resourceAllowed_;
+    std::vector<uint8_t> resources_;
+    mutable std::vector<uint8_t> tracedResources_;
+    mutable bool tracedResourcesValid_;
+    std::vector<std::vector<int> > buildingInfluence_; // per cell: building actor indices
+    std::vector<FrameTask> frameTasks_;
     // ---- shroud / fog (engine/shroud.cpp)
     struct PlayerShroud
     {
@@ -383,6 +564,10 @@ private:
     };
     void AddShroudSources(Actor& a);       // [AffectsShroud.AddedToWorld / UpdateShroudCells]
     void RemoveShroudSources(Actor& a);    // [AffectsShroud.RemovedFromWorld]
+    void ShroudActorCreated(Actor& a, int tmpl, CPos location); // plan P6: runtime actors (economy.cpp)
+    void ShroudAddedToWorld(Actor& a);
+    void ShroudRemovedFromWorld(Actor& a);
+    void ShroudRefreshFrozen(const Actor& a);
     void ShroudCenterPositionChanged(Actor& a);
     void ShroudMovementStopped(Actor& a);
     void ShroudTick();                     // the player actors' Shroud + FrozenActorLayer ticks
@@ -406,6 +591,7 @@ private:
     bool HiddenUnderFogVisible(const Actor& a, int player) const;
     std::vector<PlayerShroud> shroud_;
     std::vector<Reveal> reveal_; // one per actor: an actor added after Load needs its entry + AddShroudSources
+    std::vector<Reveal> templateReveal_; // per economy template (footprints relative to cell 0,0)
     std::vector<Frozen> frozen_; // [actor * PlayerCount() + player], only for FrozenUnderFog actors
 
     int mapW_, mapH_;
@@ -423,8 +609,6 @@ private:
     std::vector<CombatInfo> combat_;
     std::vector<Weapon> weapons_;
     std::vector<InstantHit> effects_;
-    std::vector<int> frameEndAttacking_; // WithInfantryBody.PreparingAttack frame-end tasks (actor indices)
-    std::vector<int> frameEndDispose_;
     ActorMap map_;
     World world_;
     MersenneTwister sharedRandom_;

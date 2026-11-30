@@ -725,3 +725,30 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Outside the repo: only `scratchpad/shroud-agent/` (packs, traces; the session scratchpad root is
   shared with other agents -- one of them overwrote `scratchpad/out/` meanwhile). `bin/` build
   outputs (gitignored).
+
+## Session 30 — 2026-12-01 (worktree agent; plan P6: economy and base building, strict parity)
+- Worktree branch reset to `amiga` (f7b10d7a39) before any work; `amiga` (shroud merge dd2ec744a7)
+  merged back in at the end.
+- Harness (additive): orders `<tick> @<player> StartProduction <type> <n>` and `PlaceBuilding <type>
+  <x> <y>` issued as the UI issues them; trace lines `P` (cash, resources, capacity, power), `Q`
+  (queue items), `R` (changed resource cells). `HeadlessWorld` turns `Refinery.ShowTicks` off (its
+  FloatingText needs Game.Renderer; not synced, no SharedRandom).
+- Ported (C# files cited per function): PlayerResources, PowerManager / Power / ScalePowerWithHealth,
+  ClassicProductionQueue + ProductionItem + TechTree prerequisites, PlaceBuilding + BuildingUtils +
+  IsCloseEnoughToBase, Building / D2kBuilding (concrete, rock damage), BuildableTerrainLayer +
+  Locomotor.UpdateCellCost, StoresPlayerResources, FreeActorWithDelivery + Carryall + Aircraft
+  (Fly, Land, TakeOff, DeliverUnit, ReleaseUnit, RemoveSelf), Harvester / DockClientManager /
+  DockHost / Refinery (FindAndDeliverResources, HarvestResource, MoveToDock, MoveOntoAndTurn,
+  GenericDockSequence, WithDockingAnimation timing), PathFinder.FindPathToTargetCellByPredicate,
+  ResourceLayer.RemoveResource, KillsSelf + GrantConditionOnTerrain + SpawnActorOnDeath + SpiceBloom
+  (lifetime draw). Actors are created at runtime (`SimWorld::CreateActor`, next ActorID from the
+  pack); frame-end tasks are one ordered queue (`RunFrameTasks`). Shroud: runtime actors get their
+  template's reveal record, FrozenUnderFog state, HiddenUnderShroud (the bloom).
+- Pack format: `economy` (`ECO1`, new, `PackBuilder/D2kEconomy.cs`), `combat` `CMB1` -> `CMB2`
+  and `shroud` v1 -> v2 (template records appended). Old packs are refused. Regenerate:
+  `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-01a ~/d2k-content/base
+  OUT/mission.pack OUT/mission.render mission ~/d2k-support` (needs `OUT/mission.palette{,.map}`).
+  `~/d2k-out/mission.pack` was NOT regenerated: the game needs that before it can load 01a again.
+- Gate 28 (01a base building, 4000 ticks, identical incl. shroud): Linux PASS; WarpOS NOT RUN.
+  Gate 27 (4 fixtures) still PASS. `PACKBUILDER_TRAITS=1` prints each template's trait lists.
+- Outside the repo: only the session scratchpad (`out/` packs, traces). `bin/` build outputs.

@@ -1,0 +1,449 @@
+// engine/aircraft.cpp -- plan P6: the refinery's harvester delivery by carryall. Ported from
+//   OpenRA.Mods.Common/Traits/Buildings/FreeActorWithDelivery.cs (DoDelivery, CreateActors),
+//   Traits/Air/Aircraft.cs (FlyStep, SetPosition, LandAltitude, CanLand, FindLandingLocation,
+//   AddInfluence / RemoveInfluence), Traits/Carryall.cs (offsets), Activities/DeliverUnit.cs,
+//   Activities/Air/Fly.cs, Land.cs, TakeOff.cs, Activities/Wait.cs, RemoveSelf.cs,
+//   OpenRA.Game/Map/Map.cs (ChooseClosestEdgeCell, ChooseRandomEdgeCell).
+// Scope: a VTOL, sliding, non-repulsable carryall (PackBuilder refuses anything else), terrain
+// targets, flat map (DistanceAboveTerrain = Z).
+#include "ecoact.h"
+
+#include <stdlib.h>
+
+#include "log.h"
+#include "moveact.h"
+#include "movestep.h"
+#include "simworld.h"
+
+namespace openra_port {
+
+namespace {
+int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+int AbsI(int v) { return v < 0 ? -v : v; }
+}
+
+// ------------------------------------------------------------------ Wait / RemoveSelf
+
+bool WaitActivity::Tick(SimWorld& w, SimActor& self)
+{
+    (void)w;
+    (void)self;
+    if (IsCanceling())
+        return true;
+    return remaining_-- == 0;
+}
+
+bool RemoveSelfActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (IsCanceling())
+        return true;
+    w.DisposeActor(self);
+    Cancel(w, self);
+    return true;
+}
+
+// ------------------------------------------------------------------ Aircraft
+
+// Aircraft.FlyStep(MovementSpeed, facing): no speed modifiers on the carryall (PackBuilder).
+WVec SimWorld::FlyStep(const Actor& a, WAngle facing) const
+{
+    const WVec dir = RotateYaw(WVec::Make(0, -1024, 0), facing);
+    const int speed = EcoOf(a).airSpeed;
+    return WVec::Make(speed * dir.x / 1024, speed * dir.y / 1024, speed * dir.z / 1024);
+}
+
+// Aircraft.LandAltitude: Info.LandAltitude minus the Carryall's IAircraftCenterPositionOffset.Z
+// (LocalToWorld(CarryableOffset rotated): only its Z, PackBuilder offsets are vertical).
+int SimWorld::LandAltitude(const Actor& a) const
+{
+    const EcoInfo& e = EcoOf(a);
+    int offsetZ = 0;
+    if (a.carrying && a.cargo >= 0)
+        offsetZ = e.carryallOffset.z - EcoOf(actors_[size_t(a.cargo)]).carryableOffset.z;
+    return e.landAltitude - offsetZ;
+}
+
+// Aircraft.SetPosition(self, WPos)
+void SimWorld::SetAirPosition(Actor& a, WPos pos)
+{
+    const EcoInfo& e = EcoOf(a);
+    a.pos = pos;
+    a.cell = CellContaining(pos); // TopLeft
+    if (!a.inWorld)
+        return;
+    const int altitude = pos.z;
+    if (!a.landingCells.empty() && altitude <= e.minAirborneAltitude && a.landingCells.size() == 1 &&
+        a.landingCells[0].bits == a.cell.bits)
+    {
+        // LandingCells == [TopLeft]: removed and re-added, nothing changes.
+    }
+    const bool isAirborne = altitude >= e.minAirborneAltitude;
+    if (isAirborne != a.airborne)
+    {
+        a.airborne = isAirborne;
+        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(templateCombatBase_ + a.tmpl)].targetTypes;
+    }
+    a.cruising = altitude == e.cruiseAltitude;
+    // FinishedMoving: crushing not modelled (nothing crushable under the carryall's landing cell).
+}
+
+// Aircraft.CanLand(cell, dockingActor: null, blockedByMobile)
+bool SimWorld::CanLand(const Actor& a, CPos cell, bool blockedByMobile) const
+{
+    if (!CanStayInCell(cell))
+        return false;
+    std::vector<uint32_t> ids;
+    std::vector<int> subs;
+    map_.GetInfluenceAt(cell, &ids, &subs);
+    for (size_t i = 0; i < ids.size(); ++i)
+    {
+        if (ids[i] == a.mapSlot)
+            continue;
+        const Actor& other = actors_[size_t(ids[i]) - 1];
+        // Not blocked by an allied idle Mobile that could be nudged away.
+        if (!blockedByMobile && Relationship(a.ownerIndex, other.ownerIndex) == 4 && other.mobileType >= 0 && other.current == NULL)
+            continue;
+        return false; // the Aircraft crushes nothing (Info.Crushes empty)
+    }
+    // Carryall.LandableTerrainTypes: the carried unit's locomotor's terrain types.
+    if (a.carrying && a.cargo >= 0)
+    {
+        const Actor& cargo = actors_[size_t(a.cargo)];
+        const int loco = mobileTypes_[size_t(cargo.mobileType)].locomotor;
+        return locoTerrain_[size_t(loco)][terrain_[CellIndex(cell)]].speed > 0;
+    }
+    return (EcoOf(a).landableTerrain & (uint64_t(1) << terrain_[CellIndex(cell)])) != 0;
+}
+
+// Aircraft.FindLandingLocation
+bool SimWorld::FindLandingLocation(const Actor& a, CPos cell, int range, CPos* out) const
+{
+    if (CanLand(a, cell, false))
+    {
+        *out = cell;
+        return true;
+    }
+    // shortcut: the Map.FindTilesInCircle search for another cell is not ported (the delivery
+    // cell is free in the supported runs).
+    LogLine("simworld: Aircraft.FindLandingLocation search (not ported), range %d", range);
+    abort();
+    return false;
+}
+
+void SimWorld::AddLandingInfluence(Actor& a, CPos cell)
+{
+    a.landingCells.clear();
+    a.landingCells.push_back(cell);
+    if (a.inWorld)
+        map_.AddInfluence(a.mapSlot, cell, 0);
+    RebuildPathFinders(); // an aircraft on the ground is an immovable blocker (HierarchicalPathFinder.ActorIsBlocking)
+}
+
+void SimWorld::RemoveLandingInfluence(Actor& a)
+{
+    if (a.inWorld)
+        for (size_t c = 0; c < a.landingCells.size(); ++c)
+            map_.RemoveInfluence(a.mapSlot, a.landingCells[c]);
+    const bool had = !a.landingCells.empty();
+    a.landingCells.clear();
+    if (had)
+        RebuildPathFinders();
+}
+
+// Map.ChooseRandomEdgeCell(SharedRandom): AllEdgeCells.Random(rand)
+CPos SimWorld::RandomEdgeCell()
+{
+    return edgeCells_[size_t(sharedRandom_.Next(int(edgeCells_.size())))];
+}
+
+// Aircraft.Tick: ForceLanding, movement types (no listener), Repulse (not repulsable): nothing
+// that changes the simulation. Carryall.Tick: the cargo cannot die while carried here.
+void SimWorld::AircraftTick(Actor& a) { (void)a; }
+
+// DeliverUnit.ReleaseUnit.OnFirstRun
+void SimWorld::ReleaseCargo(Actor& carrier)
+{
+    if (!carrier.carrying || carrier.cargo < 0)
+        return;
+    Actor& cargo = actors_[size_t(carrier.cargo)];
+    const EcoInfo& e = EcoOf(carrier);
+    const WVec offset = WVec::Make(e.carryallOffset.x - EcoOf(cargo).carryableOffset.x,
+                                   e.carryallOffset.y - EcoOf(cargo).carryableOffset.y,
+                                   e.carryallOffset.z - EcoOf(cargo).carryableOffset.z);
+    if (offset.x != 0 || offset.y != 0)
+    {
+        LogLine("simworld: horizontal carryable offsets (not ported)");
+        abort();
+    }
+    const WPos target = WPos::Make(carrier.pos.x, carrier.pos.y, carrier.pos.z + offset.z);
+    const CPos cell = CellContaining(target);
+    // Mobile.SetPosition(cargo, cell, FullCell) while out of the world: no influence yet.
+    const bool shares = locomotors_[size_t(mobileTypes_[size_t(cargo.mobileType)].locomotor)].sharesCell;
+    const int sub = shares ? defaultSubCell_ : 0;
+    cargo.fromCell = cargo.toCell = cargo.cell = cell;
+    cargo.fromSub = cargo.toSub = cargo.subCell = sub;
+    cargo.pos = WPos::Add(CenterOfCell(cell), OffsetOfSubCell(sub));
+    cargo.facing = carrier.facing;
+    QueueFrameTask(FT_RELEASE_CARGO, carrier.index, 0);
+}
+
+// FreeActorWithDelivery.DoDelivery (from INotifyCreated, before the refinery is added).
+void SimWorld::DoDelivery(int refinery)
+{
+    const EcoInfo e = EcoOf(actors_[size_t(refinery)]);
+    const CPos location = actors_[size_t(refinery)].cell + e.deliveryOffset;
+    const int owner = actors_[size_t(refinery)].ownerIndex;
+    const CPos refCell = actors_[size_t(refinery)].cell;
+
+    // CreateActors: the carrier at the closest edge cell, at cruise altitude, facing the refinery.
+    CPos spawnCell = CPos::Make(e.spawnLocation.x, e.spawnLocation.y, 0);
+    if (spawnCell.X() == 0 && spawnCell.Y() == 0)
+    {
+        // Map.ChooseClosestEdgeCell (rectangular flat map: projected = map coordinates)
+        const int left = bounds_[0], top = bounds_[1], right = bounds_[0] + bounds_[2], bottom = bounds_[1] + bounds_[3];
+        const int u = refCell.X(), v = refCell.Y();
+        const int hb = u - left < bounds_[2] / 2 ? left : right;
+        const int vb = v - top < bounds_[3] / 2 ? top : bottom;
+        const int du = AbsI(hb - u), dv = AbsI(vb - v);
+        spawnCell = du < dv ? CPos::Make(hb, v, 0) : CPos::Make(u, vb, 0);
+    }
+    const EcoInfo& carrierInfo = ecoInfo_[size_t(templateEcoBase_ + e.faCarrier)];
+    const WPos spawn = WPos::Add(CenterOfCell(spawnCell), WVec::Make(0, 0, carrierInfo.cruiseAltitude));
+    const int facing = FacingBetween(spawnCell, refCell, WAngle::Make(0)).angle;
+    const int carrier = CreateActor(e.faCarrier, owner, spawnCell, true, spawn, facing);
+    const int cargo = CreateActor(e.faActor, owner, CPos::Make(0, 0, 0), false, WPos::Make(0, 0, 0), -1);
+    {
+        // Harvester.Created: SearchOnCreation queues FindAndDeliverResources.
+        Actor& c = actors_[size_t(cargo)];
+        if (EcoOf(c).harvester)
+            QueueActivity(c, true, Own(c, new FindAndDeliverResourcesActivity()));
+    }
+
+    // Carryable.Reserve, Carryall.AttachCarryable
+    Actor& ca = actors_[size_t(carrier)];
+    ca.carrying = true;
+    ca.cargo = cargo;
+    actors_[size_t(cargo)].carrier = carrier;
+    QueueActivity(ca, true, Own(ca, new DeliverUnitActivity(location, e.deliveryRange)));
+    const CPos edge = RandomEdgeCell();
+    QueueActivity(ca, true, Own(ca, new FlyActivity(CenterOfCell(edge), 0, 0, 0)));
+    QueueActivity(ca, true, Own(ca, new RemoveSelfActivity()));
+    QueueFrameTask(FT_ADD_ACTOR, carrier, 0);
+}
+
+// ------------------------------------------------------------------ Fly
+
+// Fly.FlyTick (no roll, no pitch: PackBuilder)
+void FlyActivity::FlyTick(SimWorld& w, SimActor& self, WAngle desiredFacing, int desiredAltitude, const WVec& moveOverride)
+{
+    const EcoInfo& e = w.EcoOf(self);
+    const int dat = self.pos.z;
+    WVec move = moveOverride;
+    if (move.x == 0 && move.y == 0 && move.z == 0)
+        move = e.canSlide ? w.FlyStep(self, desiredFacing) : w.FlyStep(self, WAngle::Make(self.facing));
+    self.facing = TickFacing(WAngle::Make(self.facing), desiredFacing, w.AircraftTurnSpeed(self)).angle;
+    if (dat != desiredAltitude || move.z != 0)
+    {
+        const int maxDelta = move.HorizontalLength() * WAngle::Make(e.maximumPitch).Tan() / 1024;
+        const int moveZ = move.z != 0 ? move.z : desiredAltitude - dat;
+        move.z = Clamp(moveZ, -maxDelta, maxDelta);
+    }
+    w.SetAirPosition(self, WPos::Add(self.pos, move));
+}
+
+// Fly.VerticalTakeOffOrLandTick
+bool FlyActivity::VerticalTakeOffOrLandTick(SimWorld& w, SimActor& self, WAngle desiredFacing, int desiredAltitude)
+{
+    self.facing = TickFacing(WAngle::Make(self.facing), desiredFacing, w.AircraftTurnSpeed(self)).angle;
+    const int dat = self.pos.z;
+    if (dat == desiredAltitude)
+        return false;
+    const int maxDelta = w.EcoOf(self).altitudeVelocity;
+    const int deltaZ = Clamp(desiredAltitude - dat, -maxDelta, maxDelta);
+    w.SetAirPosition(self, WPos::Add(self.pos, WVec::Make(0, 0, deltaZ)));
+    return true;
+}
+
+bool FlyActivity::Tick(SimWorld& w, SimActor& self)
+{
+    const EcoInfo& e = w.EcoOf(self);
+    const int dat = self.pos.z;
+    const bool isLanded = dat <= w.LandAltitude(self);
+    if (IsCanceling())
+        return true; // !CanHover
+    else if (isLanded)
+    {
+        QueueChild(w.Own(self, new TakeOffActivity()));
+        return false;
+    }
+
+    const WPos pos = self.pos;
+    const WVec delta = WPos::Diff(target_, pos);
+    const int64_t hls = delta.HorizontalLengthSquared();
+    const bool insideMaxRange = maxRange_ > 0 && hls <= int64_t(maxRange_) * maxRange_;
+    const bool insideMinRange = minRange_ > 0 && hls <= int64_t(minRange_) * minRange_;
+    if (insideMaxRange && !insideMinRange)
+        return true;
+
+    WAngle desiredFacing = WAngle::Make(self.facing);
+    if (hls != 0)
+    {
+        const WAngle facing = delta.Yaw();
+        const int diff = AbsI(facing.angle - desiredFacing.angle);
+        const int deadzone = e.turnDeadzone;
+        if (diff > deadzone && diff < 1024 - deadzone)
+            desiredFacing = facing;
+    }
+
+    const WVec move = e.canSlide ? w.FlyStep(self, desiredFacing) : w.FlyStep(self, WAngle::Make(self.facing));
+    if (insideMinRange)
+    {
+        FlyTick(w, self, desiredFacing, e.cruiseAltitude, WVec::Make(-move.x, -move.y, -move.z));
+        return false;
+    }
+
+    // Blocked: moved less than 64 in the last five ticks and close enough.
+    if (count_ == 5)
+    {
+        const WPos first = previous_[head_];
+        const WPos last = previous_[(head_ + 4) % 5];
+        if (WPos::Diff(first, last).LengthSquared() < 4096 && hls <= int64_t(nearEnough_) * nearEnough_)
+            return true;
+    }
+
+    if (hls < move.HorizontalLengthSquared())
+    {
+        if (e.canSlide || e.vtol)
+        {
+            if (hls != 0)
+                FlyTick(w, self, desiredFacing, dat, WVec::Make(delta.x, delta.y, 0));
+            if (dat != e.cruiseAltitude)
+            {
+                VerticalTakeOffOrLandTick(w, self, WAngle::Make(self.facing), e.cruiseAltitude);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    if (!e.canSlide)
+    {
+        LogLine("simworld: a non-sliding aircraft turn circle (not ported)");
+        abort();
+    }
+
+    // previousPositions.Add
+    if (count_ < 5)
+        previous_[(head_ + count_++) % 5] = self.pos;
+    else
+    {
+        previous_[head_] = self.pos;
+        head_ = (head_ + 1) % 5;
+    }
+    FlyTick(w, self, desiredFacing, e.cruiseAltitude, WVec::Make(0, 0, 0));
+    return false;
+}
+
+// ------------------------------------------------------------------ TakeOff / Land
+
+void TakeOffActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (self.landingCells.empty())
+        return;
+    w.RemoveLandingInfluence(self); // sounds and INotifyTakeOff: none with a simulation effect
+}
+
+bool TakeOffActivity::Tick(SimWorld& w, SimActor& self)
+{
+    const EcoInfo& e = w.EcoOf(self);
+    if (self.pos.z < e.cruiseAltitude)
+    {
+        FlyActivity::VerticalTakeOffOrLandTick(w, self, WAngle::Make(self.facing), e.cruiseAltitude); // VTOL
+        return false;
+    }
+    return true;
+}
+
+bool LandActivity::Tick(SimWorld& w, SimActor& self)
+{
+    const EcoInfo& e = w.EcoOf(self);
+    if (IsCanceling())
+    {
+        if (landingInitiated_)
+        {
+            const int dat = self.pos.z;
+            if (dat > w.LandAltitude(self) && dat < e.cruiseAltitude)
+            {
+                QueueChild(w.Own(self, new TakeOffActivity()));
+                return false;
+            }
+            w.RemoveLandingInfluence(self);
+        }
+        return true;
+    }
+
+    const WPos pos = self.pos;
+    WPos targetPosition = target_;
+    CPos landingCell = CellContaining(targetPosition);
+    WVec delta = WPos::Diff(pos, targetPosition);
+    if (delta.HorizontalLengthSquared() == 0 && delta.z == w.LandAltitude(self))
+        return true;
+
+    if (!landingInitiated_)
+    {
+        CPos newLocation;
+        if (!w.FindLandingLocation(self, landingCell, landRange_, &newLocation))
+            return true;
+        if (newLocation.bits != landingCell.bits)
+        {
+            target_ = CenterOfCell(newLocation);
+            targetPosition = target_;
+            landingCell = CellContaining(targetPosition);
+            delta = WPos::Diff(pos, targetPosition);
+            if (delta.HorizontalLengthSquared() == 0 && delta.z == w.LandAltitude(self))
+                return true;
+        }
+    }
+
+    // VTOL: move above the landing location first (no preferred facing).
+    if (WPos::Diff(pos, targetPosition).HorizontalLengthSquared() != 0)
+    {
+        QueueChild(w.Own(self, new FlyActivity(targetPosition, 0, 0, 0)));
+        return false;
+    }
+
+    if (!landingInitiated_)
+    {
+        if (!w.CanLand(self, landingCell, true))
+        {
+            LogLine("simworld: Land holding pattern (FlyIdle, NotifyBlocker) not ported");
+            abort();
+        }
+        w.AddLandingInfluence(self, landingCell); // INotifyLanding, EnteringCell: no listener
+        landingInitiated_ = true;
+    }
+
+    const int landAltitude = w.LandAltitude(self); // DistanceAboveTerrain(target) is 0 on a flat map
+    if (FlyActivity::VerticalTakeOffOrLandTick(w, self, WAngle::Make(self.facing), landAltitude))
+        return false;
+    return true;
+}
+
+// ------------------------------------------------------------------ DeliverUnit
+
+void DeliverUnitActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (self.cargo < 0 || !self.carrying)
+        return;
+    QueueChild(w.Own(self, new LandActivity(destination_, range_)));
+    QueueChild(w.Own(self, new WaitActivity(w.EcoOf(self).beforeUnloadDelay, false)));
+    QueueChild(w.Own(self, new ReleaseUnitActivity()));
+    QueueChild(w.Own(self, new TakeOffActivity()));
+}
+
+void ReleaseUnitActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    w.ReleaseCargo(self);
+}
+
+} // namespace openra_port

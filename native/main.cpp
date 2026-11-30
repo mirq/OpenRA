@@ -1021,24 +1021,26 @@ int RunSimWorldMode(int argc, char** argv)
         StopWaker();
         return 1;
     }
-    // Orders, applied before that tick: "<tick> <map actor name> Move <cell x> <cell y>" or
-    // "<tick> <map actor name> Attack <target map actor name>" (OpenRA.WorldHarness's format).
-    struct Order { long tick; char name[48]; int x, y; int target; };
+    // Orders, applied before that tick (OpenRA.WorldHarness's format): "<tick> <map actor name> Move
+    // <cell x> <cell y>", "<tick> <map actor name> Attack <target map actor name>",
+    // "<tick> @<player> StartProduction <type> <count>", "<tick> @<player> PlaceBuilding <type> <x> <y>".
+    struct Order { long tick; char name[48]; char verb[24]; char type[48]; int x, y; int target; };
     std::vector<Order> orders;
     FILE* of = fopen(ordersPath, "r");
     char line[160];
     while (of && fgets(line, sizeof(line), of))
     {
         Order o;
-        char verb[16];
-        char targetName[48];
+        memset(&o, 0, sizeof(o));
         o.target = -1;
+        char targetName[48];
         if (line[0] == '#')
             continue;
-        if (sscanf(line, "%ld %47s %15s %d %d", &o.tick, o.name, verb, &o.x, &o.y) == 5 && strcmp(verb, "Move") == 0)
+        if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
+            continue;
+        if (strcmp(o.verb, "Move") == 0 && sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
             orders.push_back(o);
-        else if (sscanf(line, "%ld %47s %15s %47s", &o.tick, o.name, verb, targetName) == 4 &&
-                 strcmp(verb, "Attack") == 0)
+        else if (strcmp(o.verb, "Attack") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
         {
             o.target = world.FindMapActor(targetName);
             if (o.target < 0)
@@ -1046,6 +1048,14 @@ int RunSimWorldMode(int argc, char** argv)
             else
                 orders.push_back(o);
         }
+        else if (strcmp(o.verb, "StartProduction") == 0 &&
+                 sscanf(line, "%ld %47s %23s %47s %d", &o.tick, o.name, o.verb, o.type, &o.x) == 5)
+            orders.push_back(o);
+        else if (strcmp(o.verb, "PlaceBuilding") == 0 &&
+                 sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y) == 6)
+            orders.push_back(o);
+        else
+            fprintf(stderr, "simworld: unknown order line: %s", line);
     }
     if (of)
         fclose(of);
@@ -1061,12 +1071,22 @@ int RunSimWorldMode(int argc, char** argv)
     {
         for (size_t i = 0; i < orders.size(); ++i)
         {
-            if (SimWorld::OrderTick(orders[i].tick) != t)
+            const Order& o = orders[i];
+            if (SimWorld::OrderTick(o.tick) != t)
                 continue;
-            const bool ok = orders[i].target >= 0 ? world.IssueAttack(orders[i].name, orders[i].target, false)
-                                                  : world.IssueMove(orders[i].name, CPos::Make(orders[i].x, orders[i].y, 0));
+            if (o.name[0] == '@')
+            {
+                const int player = world.PlayerIndex(o.name + 1);
+                const bool ok = strcmp(o.verb, "StartProduction") == 0 ? world.StartProduction(player, o.type, o.x)
+                                                                       : world.PlaceBuilding(player, o.type, CPos::Make(o.x, o.y, 0));
+                if (!ok)
+                    fprintf(stderr, "simworld: order %s %s %s refused\n", o.name, o.verb, o.type);
+                continue;
+            }
+            const bool ok = o.target >= 0 ? world.IssueAttack(o.name, o.target, false)
+                                          : world.IssueMove(o.name, CPos::Make(o.x, o.y, 0));
             if (!ok)
-                fprintf(stderr, "simworld: no map actor %s for its order\n", orders[i].name);
+                fprintf(stderr, "simworld: no map actor %s for its order\n", o.name);
         }
         world.Tick();
         world.WriteTrace(tf, int(t));

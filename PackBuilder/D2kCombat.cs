@@ -7,7 +7,7 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB1, big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
+// "combat" CMB2 (CMB1 + the template records), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
 //   i32 ActorMap.LargestActorRadius; i32 lobby RandomSeed; i32 SharedRandom.TotalCount at export
 //   u8 nameCount; str name (target, damage and armor type names; bit i of a mask = name i)
@@ -21,7 +21,8 @@
 //         2 CenterPosition); mask ValidTargets, InvalidTargets; u8 ValidRelationships;
 //         u8 AffectsParent; u8 n; per versus: u8 armor name index, i32 percent
 //       kind 2: no simulation effect here (CreateEffect without Inaccuracy, DamagesConcrete)
-//   u16 actorCount (the "world" entry's actors, same order); per actor:
+//   u16 actorCount (the "world" entry's actors, same order), then u8 templateCount (the "economy"
+//   entry's templates, created at cell 0,0: positions are relative to that); per actor, then per template:
 //     i32 HP, MaxHP (-1: no Health); u8 hit shape (0 none, 1 circle); i32 circle radius
 //     u8 n; per targetable position i32 x, y, z (n = 0: CenterPosition)
 //     i16 armor name index (-1: none); mask enabled target types
@@ -52,7 +53,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kCombat
 	{
-		public const uint TypeCMB1 = 0x434D4231;
+		public const uint TypeCMB2 = 0x434D4232;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -240,7 +241,9 @@ namespace OpenRA.PackBuilder
 			s.WriteByte(1); Be32(s, sq.Length); Be32(s, sq.Tick);
 		}
 
-		public static byte[] Export(World world, List<Actor> actors)
+		// templates: actors created outside the world (D2kEconomy.CreateTemplates) for the types the
+		// native world may create; their records follow the world's actors.
+		public static byte[] Export(World world, List<Actor> actors, List<Actor> templates, int randomDraws)
 		{
 			var names = new Names();
 			var weapons = new List<WeaponInfo>();
@@ -251,14 +254,24 @@ namespace OpenRA.PackBuilder
 
 			Be16(body, actors.Count);
 			foreach (var a in actors)
+				WriteOne(a);
+			body.WriteByte((byte)templates.Count);
+			foreach (var a in templates)
+				WriteOne(a);
+
+			void WriteOne(Actor a)
 			{
 				var health = a.TraitOrDefault<IHealth>();
 				Be32(body, health?.HP ?? -1); Be32(body, health?.MaxHP ?? -1);
 
 				var shapes = Traits(a, "HitShape").ToList();
+				// Several shapes (the refinery): written as "other" -- the native world refuses HitShape
+				// damage on anything but a single circle.
 				if (shapes.Count > 1)
-					throw new InvalidDataException($"{a.Info.Name}: more than one HitShape");
-				if (shapes.Count == 0)
+				{
+					body.WriteByte(2); Be32(body, 0);
+				}
+				else if (shapes.Count == 0)
 				{
 					body.WriteByte(0); Be32(body, 0);
 				}
@@ -273,7 +286,7 @@ namespace OpenRA.PackBuilder
 				// Mobile actors target their CenterPosition; others list their (static) positions.
 				var mobile = a.TraitsImplementing<IOccupySpace>().FirstOrDefault(t => t.GetType().Name == "Mobile");
 				var positions = a.GetTargetablePositions().ToList();
-				if (mobile != null)
+				if (mobile != null || Traits(a, "Aircraft").Any())
 				{
 					if (positions.Count != 1 || positions[0] != a.CenterPosition)
 						throw new InvalidDataException($"{a.Info.Name}: mobile actor with targetable offsets");
@@ -448,7 +461,7 @@ namespace OpenRA.PackBuilder
 
 				// Modifiers the native sim does not model must be 100% (TakeCover and terrain are modelled).
 				CheckNeutral(a, "IDamageModifier", "GetDamageModifier", _ => [a, null], "TakeCover", "TerrainModifiesDamage");
-				CheckNeutral(a, "ISpeedModifier", "GetSpeedModifier", _ => [], "TakeCover");
+				CheckNeutral(a, "ISpeedModifier", "GetSpeedModifier", _ => [], "TakeCover", "Harvester");
 				CheckNeutral(a, "IFirepowerModifier", "GetFirepowerModifier", _ => [], []);
 				CheckNeutral(a, "IReloadModifier", "GetReloadModifier", _ => [], []);
 				CheckNeutral(a, "IRangeModifier", "GetRangeModifier", _ => [], []);
@@ -467,7 +480,7 @@ namespace OpenRA.PackBuilder
 			ms.WriteByte((byte)grid.DefaultSubCell);
 			Be32(ms, ((WDist)((dynamic)world.ActorMap).LargestActorRadius).Length);
 			Be32(ms, world.LobbyInfo.GlobalSettings.RandomSeed);
-			Be32(ms, world.SharedRandom.TotalCount);
+			Be32(ms, randomDraws);
 
 			// Weapons first add their names to the table; the table is written before them.
 			using var weaponStream = new MemoryStream();
@@ -480,7 +493,7 @@ namespace OpenRA.PackBuilder
 				Str(ms, n);
 			weaponStream.WriteTo(ms);
 			body.WriteTo(ms);
-			Console.WriteLine($"  combat: {weapons.Count} weapons, {names.List.Count} type names, random draws before tick 0: {world.SharedRandom.TotalCount}");
+			Console.WriteLine($"  combat: {weapons.Count} weapons, {names.List.Count} type names, random draws before tick 0: {randomDraws}");
 			return ms.ToArray();
 		}
 	}

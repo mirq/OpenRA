@@ -3,7 +3,7 @@
 // the native sim does not model is a hard error, so a pack never silently describes another game.
 //
 // "shroud" SHR1, big-endian:
-//   u8 version (1)
+//   u8 version (2)
 //   u8 playerCount (= the "world" entry's, World.Players order); per player: u8 IsBot
 //   u16 actorCount (= the "world" entry's actors, same order); per actor:
 //     u8 RevealsShroud (0/1); if 1: i32 Range, MinRange, MoveRecalculationThreshold;
@@ -12,6 +12,9 @@
 //     u8 default visibility (0 none: always visible, 1 HiddenUnderFog, 2 FrozenUnderFog);
 //       if 1: u8 AlwaysVisibleRelationships, u8 Type;
 //       if 2: u8 AlwaysVisibleRelationships, u8 n, per footprint cell i16 x, y
+//       (3 HiddenUnderShroud: as 1)
+//   u8 templateCount (the "economy" entry's templates, created at cell 0,0: footprints are relative
+//     to that); per template the actor record above
 // Relationship bits as PlayerRelationship (1 Enemy, 2 Neutral, 4 Ally).
 using System.Collections;
 using System.Collections.Generic;
@@ -36,10 +39,10 @@ namespace OpenRA.PackBuilder
 		static IEnumerable<object> Implementing(Actor a, string iface) =>
 			a.TraitsImplementing<object>().Where(t => t.GetType().GetInterfaces().Any(i => i.Name == iface));
 
-		public static byte[] Export(World world, List<Actor> actors)
+		public static byte[] Export(World world, List<Actor> actors, List<Actor> templates)
 		{
 			using var ms = new MemoryStream();
-			ms.WriteByte(1);
+			ms.WriteByte(2);
 
 			ms.WriteByte((byte)world.Players.Length);
 			foreach (var p in world.Players)
@@ -62,6 +65,12 @@ namespace OpenRA.PackBuilder
 
 			Be16(ms, actors.Count);
 			foreach (var a in actors)
+				WriteOne(a);
+			ms.WriteByte((byte)templates.Count);
+			foreach (var a in templates)
+				WriteOne(a);
+
+			void WriteOne(Actor a)
 			{
 				var affects = a.TraitsImplementing<object>().Where(t => t.GetType().BaseType?.Name == "AffectsShroud").Cast<dynamic>().ToList();
 				if (affects.Any(t => t.GetType().Name != "RevealsShroud") || affects.Count > 1)
@@ -114,6 +123,13 @@ namespace OpenRA.PackBuilder
 				{
 					dynamic info = dv[0].GetType().GetField("Info", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dv[0]);
 					ms.WriteByte(1);
+					ms.WriteByte((byte)(int)info.AlwaysVisibleRelationships);
+					ms.WriteByte((byte)(int)info.Type);
+				}
+				else if (dv[0].GetType().Name == "HiddenUnderShroud")
+				{
+					dynamic info = dv[0].GetType().GetField("Info", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dv[0]);
+					ms.WriteByte(3);
 					ms.WriteByte((byte)(int)info.AlwaysVisibleRelationships);
 					ms.WriteByte((byte)(int)info.Type);
 				}
