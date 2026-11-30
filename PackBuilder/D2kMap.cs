@@ -285,7 +285,9 @@ namespace OpenRA.PackBuilder
 		}
 
 		// ---- M5 scene (`d2kmap ... banks`, palette from PackBuilder/palette output) ----
-		public static int RunBanks(string mapDir, string contentDir, string outPack, string outRender, bool mission = false)
+		// mission: the map's actors from the real rules (D2kMission, needs supportDir).
+		public static int RunBanks(string mapDir, string contentDir, string outPack, string outRender, bool mission = false,
+			string supportDir = null)
 		{
 			var palFile = Path.ChangeExtension(outPack, ".palette");
 			var mapFile = palFile + ".map";
@@ -321,7 +323,7 @@ namespace OpenRA.PackBuilder
 			{
 				try
 				{
-					MissionLayout(mapDir, data, indexMap, sprites, spriteDims, layout);
+					D2kMission.Layout(supportDir, mapDir, indexMap, sprites, spriteDims, layout);
 				}
 				catch (Exception e)
 				{
@@ -428,71 +430,6 @@ namespace OpenRA.PackBuilder
 			File.WriteAllBytes(outRender, fb);
 			Console.WriteLine($"d2kmap {(mission ? "mission" : "banks")}: {bw}x{bh} cells, {tiles.Length} tiles, {sprites.Count} sprites, pack {new FileInfo(outPack).Length} bytes");
 			return 0;
-		}
-		// ---- Mission start state (`d2kmap ... mission`): the map's own actors ----
-		// Sprite data for the actor types the first missions place (from mods/d2k/sequences:
-		// vehicles.yaml trike idle, infantry.yaml light_inf stand, structures.yaml conyard.<faction>
-		// idle) and the actors that draw nothing. shortcut: a fixed table, not the resolved
-		// sequences; replace with the rules/sequence conversion (plan M5 item 1).
-		static readonly Dictionary<string, (int Start, int Facings, int OffX, int OffY, int FootW, int FootH)> MissionSprites = new()
-		{
-			["trike"] = (1635, -32, 0, 0, 1, 1),
-			["light_inf"] = (206, -8, 0, 0, 1, 1),
-			["conyard.atreides"] = (2807, 1, -48, 64, 3, 3),
-			["conyard.harkonnen"] = (2967, 1, -48, 64, 3, 3),
-			["conyard.ordos"] = (3127, 1, -48, 64, 3, 3),
-		};
-
-		static readonly HashSet<string> MissionInvisible = ["spicebloom.spawnpoint", "wormspawner", "waypoint"];
-
-		// Bank per player: the mission palette is built with the map's player colours in this order.
-		static readonly string[] MissionBankPlayers = ["Atreides", "Harkonnen", "Ordos"];
-
-		static void MissionLayout(string mapDir, ISpriteFrame[] data, byte[] indexMap,
-			List<byte[]> sprites, List<(int W, int H)> spriteDims, List<(int Sprite, int X, int Y, int Player)> layout)
-		{
-			var map = MiniYaml.FromStream(new MemoryStream(File.ReadAllBytes(Path.Combine(mapDir, "map.yaml"))), "map.yaml").ToList();
-			var bounds = map.First(n => n.Key == "Bounds").Value.Value.Split(',').Select(int.Parse).ToArray();
-			var factions = map.First(n => n.Key == "Players").Value.Nodes.ToDictionary(
-				n => n.Key.Split('@')[1], n => n.Value.Nodes.FirstOrDefault(c => c.Key == "Faction")?.Value.Value);
-			var spriteOf = new Dictionary<int, int>();
-			foreach (var a in map.First(n => n.Key == "Actors").Value.Nodes)
-			{
-				string F(string k) => a.Value.Nodes.FirstOrDefault(c => c.Key == k)?.Value.Value;
-				var type = a.Value.Value;
-				if (MissionInvisible.Contains(type))
-					continue;
-				var owner = F("Owner");
-				var image = type == "construction_yard" ? "conyard." + factions[owner] : type;
-				if (!MissionSprites.TryGetValue(image, out var seq))
-					throw new InvalidDataException($"actor {a.Key}: unsupported type {type} ({image})");
-				var loc = F("Location").Split(',').Select(int.Parse).ToArray();
-				var facing = new WAngle(F("Facing") != null ? int.Parse(F("Facing")) : 0);
-
-				// DefaultSpriteSequence: negative Facings = reversed order; one frame per facing here.
-				var facings = Math.Abs(seq.Facings);
-				var f = OpenRA.Mods.Common.Util.IndexFacing(facing, facings);
-				var index = R8Index(seq.Start + (seq.Facings < 0 ? (facings - f) % facings : f));
-				if (data[index] is not R8Loader.Frame fr || fr.Type != SpriteFrameType.Indexed8)
-					throw new InvalidDataException($"DATA.R8 frame {index} ({image}) is not indexed");
-				if (!spriteOf.TryGetValue(index, out var sprite))
-				{
-					sprite = sprites.Count;
-					spriteOf[index] = sprite;
-					sprites.Add(fr.Data.Select(b => indexMap[b]).ToArray());
-					spriteDims.Add((fr.Size.Width, fr.Size.Height));
-					Console.WriteLine($"  sprite {sprite}: {image} DATA.R8 frame {index}, {fr.Size.Width}x{fr.Size.Height}, offset {fr.Offset.X},{fr.Offset.Y}");
-				}
-
-				// World px inside the bounds: centre of the footprint (Building: top-left cell centre +
-				// (dim - 1) / 2 cells), plus the frame and sequence offsets, minus half the sprite.
-				var cx = (loc[0] - bounds[0]) * 32 + 16 + (seq.FootW - 1) * 16;
-				var cy = (loc[1] - bounds[1]) * 32 + 16 + (seq.FootH - 1) * 16;
-				var x = cx + seq.OffX + (int)fr.Offset.X - fr.Size.Width / 2;
-				var y = cy + seq.OffY + (int)fr.Offset.Y - fr.Size.Height / 2;
-				var bank = Array.IndexOf(MissionBankPlayers, owner);
-				layout.Add((sprite, x, y, bank < 0 ? 255 : bank));
-			}
 		}
 	}
 }

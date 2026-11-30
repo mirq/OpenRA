@@ -265,6 +265,7 @@ namespace OpenRA.PackBuilder
 			// Upstream code logs to "debug"; an unregistered channel aborts the process from
 			// OpenRA's log thread (the old "large method" abort, see docs). Null = discard.
 			Log.AddChannel("debug", null);
+			Log.AddChannel("perf", null);
 			try
 			{
 				return Dispatch(args);
@@ -282,11 +283,17 @@ namespace OpenRA.PackBuilder
 
 			if (args.Length == 6 && args[0] == "d2kmap" && args[5] == "banks")
 				return D2kMap.RunBanks(args[1], args[2], args[3], args[4]);
+			if (args.Length == 3 && args[0] == "d2kprobe")
+				return D2kProbe.Run(args[1], args[2]);
+
+			if (args.Length == 4 && args[0] == "d2ksupport")
+				return D2kSupport.Run(args[1], args[2], args[3]);
+
 			if (args.Length == 3 && args[0] == "d2kui")
 				return D2kUi.Run(args[1], args[2]);
 
-			if (args.Length == 6 && args[0] == "d2kmap" && args[5] == "mission")
-				return D2kMap.RunBanks(args[1], args[2], args[3], args[4], mission: true);
+			if (args.Length == 7 && args[0] == "d2kmap" && args[5] == "mission")
+				return D2kMap.RunBanks(args[1], args[2], args[3], args[4], mission: true, supportDir: args[6]);
 
 			if (args.Length == 5 && args[0] == "d2kmap")
 				return D2kMap.Run(args[1], args[2], args[3], args[4]);
@@ -338,7 +345,7 @@ namespace OpenRA.PackBuilder
 				return 0;
 			}
 
-			Console.WriteLine("usage: PackBuilder fixture OUT.pack OUT.dump OUT.render | d2kmap MAPDIR CONTENTDIR OUT.pack OUT.render [banks|mission] | d2ksprites CONTENTDIR OUT.pack OUT.render");
+			Console.WriteLine("usage: PackBuilder fixture OUT.pack OUT.dump OUT.render | d2kmap MAPDIR CONTENTDIR OUT.pack OUT.render [banks | mission SUPPORTDIR] | d2ksupport CONTENTDIR PATCH_DATA.R16 SUPPORTDIR | d2kui PALETTE OUT.pack | d2ksprites CONTENTDIR OUT.pack OUT.render");
 			return 2;
 		}
 	}

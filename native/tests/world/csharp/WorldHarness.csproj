@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- World parity harness (plan P4): runs the REAL OpenRA world headless on a map with a
+		     scripted order file and writes a per-tick trace. Additive harness per AGENTS.md. Only
+		     OpenRA.Game is referenced: ModData loads the mod assemblies itself, so mod traits are
+		     reached by name, never by compile-time type. -->
+		<AssemblyName>OpenRA.WorldHarness</AssemblyName>
+		<RootNamespace>OpenRA.WorldHarness</RootNamespace>
+		<NoWarn>$(NoWarn);SA0001</NoWarn>
+		<!-- Beside the game's assemblies: ObjectCreator loads the mod DLLs from the exe's directory. -->
+		<OutputPath>..\..\..\..\bin</OutputPath>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\..\OpenRA.Game\OpenRA.Game.csproj" />
+	</ItemGroup>
+
+</Project>

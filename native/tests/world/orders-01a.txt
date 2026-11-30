@@ -1,0 +1,4 @@
+# two trikes and an infantry squad, moved by the player
+5 Actor0 Move 20 14
+5 Actor4 Move 9 18
+30 Actor1 Move 18 12
