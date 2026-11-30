@@ -120,6 +120,11 @@ public:
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);
+    // The same orders for the actor at `index` (the UI's handle; actors without a map name too).
+    bool IssueMoveAt(int index, CPos cell);
+    bool IssueAttackAt(int index, int target, bool forceAttack);
+    // Health.MaxHP of an actor (0: no health).
+    int MaxHp(const Actor& a) const;
     // Index of the map actor `name` (map.yaml key), -1 if none.
     int FindMapActor(const char* name) const;
     // PathFinder.FindPathToTargetCell(actor, [Mobile.ToCell], target, check) as Move calls it

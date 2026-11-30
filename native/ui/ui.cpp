@@ -82,6 +82,11 @@ void TileBlit(FrameBuffer& fb, const uint8_t* src, int stride, int sw, int sh, i
 
 } // namespace
 
+uint8_t Ui::NearestColour(const FrameBuffer& fb, int r, int g, int b)
+{
+    return Nearest(fb, r, g, b);
+}
+
 Ui::Ui() : blob_(NULL), panelCount_(0), keys_(NULL), values_(NULL), stringCount_(0), pressX_(-1), pressY_(-1),
            loaded_(false)
 {

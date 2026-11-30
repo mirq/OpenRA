@@ -64,6 +64,8 @@ public:
     bool Loaded() const { return loaded_; }
     // A solid palette index for the colour (after SetPalette).
     uint8_t Colour(UiColour c) const { return shades_[c][3]; }
+    // The base palette slot (1..127) nearest to an RGB colour.
+    static uint8_t NearestColour(const FrameBuffer& fb, int r, int g, int b);
 
 private:
     struct PanelImage

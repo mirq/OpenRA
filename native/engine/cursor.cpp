@@ -14,7 +14,8 @@ const char* const kNames[CURSOR_COUNT] = {
     "cur.scroll-t", "cur.scroll-tr", "cur.scroll-r", "cur.scroll-br",
     "cur.scroll-b", "cur.scroll-bl", "cur.scroll-l", "cur.scroll-tl",
     "cur.scroll-t-blocked", "cur.scroll-tr-blocked", "cur.scroll-r-blocked", "cur.scroll-br-blocked",
-    "cur.scroll-b-blocked", "cur.scroll-bl-blocked", "cur.scroll-l-blocked", "cur.scroll-tl-blocked"
+    "cur.scroll-b-blocked", "cur.scroll-bl-blocked", "cur.scroll-l-blocked", "cur.scroll-tl-blocked",
+    "cur.select", "cur.move", "cur.move-blocked", "cur.attack", "cur.generic-blocked"
 };
 
 int16_t ReadS16(const uint8_t* p) { return int16_t(PackFile::ReadU16(p)); }

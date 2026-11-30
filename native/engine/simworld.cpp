@@ -610,16 +610,27 @@ void SimWorld::QueueActivity(Actor& a, bool queued, Activity* act)
 bool SimWorld::IssueMove(const char* mapName, CPos cell)
 {
     for (size_t i = 0; i < actors_.size(); ++i)
-    {
-        Actor& a = actors_[i];
-        if (a.name != mapName || a.mobileType < 0 || !a.inWorld)
-            continue;
-        // Mobile.ResolveOrder "Move": Map.Clamp(cell), new Move(self, cell, WDist.FromCells(8), null, true).
-        // shortcut: Map.Clamp and the MoveIntoShroud check are not modelled (orders target the map).
-        QueueActivity(a, false, Own(a, new MoveActivity2(cell, 8, true)));
-        return true;
-    }
+        if (actors_[i].name == mapName && actors_[i].mobileType >= 0 && actors_[i].inWorld)
+            return IssueMoveAt(int(i), cell);
     return false;
+}
+
+bool SimWorld::IssueMoveAt(int index, CPos cell)
+{
+    if (index < 0 || index >= int(actors_.size()))
+        return false;
+    Actor& a = actors_[size_t(index)];
+    if (a.mobileType < 0 || !a.inWorld)
+        return false;
+    // Mobile.ResolveOrder "Move": Map.Clamp(cell), new Move(self, cell, WDist.FromCells(8), null, true).
+    // shortcut: Map.Clamp and the MoveIntoShroud check are not modelled (orders target the map).
+    QueueActivity(a, false, Own(a, new MoveActivity2(cell, 8, true)));
+    return true;
+}
+
+int SimWorld::MaxHp(const Actor& a) const
+{
+    return a.hp < 0 ? 0 : CombatOf(a).maxHp;
 }
 
 // AttackBase.ResolveOrder (OpenRA.Mods.Common/Traits/Attack/AttackBase.cs): "Attack"/"ForceAttack"
@@ -628,7 +639,12 @@ bool SimWorld::IssueMove(const char* mapName, CPos cell)
 bool SimWorld::IssueAttack(const char* mapName, int target, bool forceAttack)
 {
     const int index = FindMapActor(mapName);
-    if (index < 0)
+    return index >= 0 && IssueAttackAt(index, target, forceAttack);
+}
+
+bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
+{
+    if (index < 0 || index >= int(actors_.size()))
         return false;
     Actor& a = actors_[size_t(index)];
     const SimTarget t = SimTarget::FromActor(target);
