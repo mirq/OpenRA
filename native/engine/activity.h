@@ -1,0 +1,234 @@
+// engine/activity.h -- OpenRA's activity scheduler and the activities the native world runs.
+//   OpenRA.Game/Activities/Activity.cs, OpenRA.Game/Traits/ActivityUtils.cs (the scheduler),
+//   OpenRA.Mods.Common/Activities/Move/Move.cs (Move, MoveFirstHalf, MoveSecondHalf),
+//   OpenRA.Mods.Common/Activities/Turn.cs, Move/MoveAdjacentTo.cs + Move/MoveWithinRange.cs,
+//   OpenRA.Mods.Common/Activities/Attack.cs (+ Move/MoveCooldownHelper.cs).
+//
+// The scheduler is transcribed statement by statement (TickOuter, TickChild, Cancel, Queue,
+// SkipDoneActivities): the order in which children and successors tick within one world tick is
+// observable in the parity trace. Activities are owned by their actor (SimWorld frees the ones no
+// longer reachable from the actor's current activity after its tick).
+#ifndef OPENRA_NATIVE_ENGINE_ACTIVITY_H
+#define OPENRA_NATIVE_ENGINE_ACTIVITY_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <vector>
+
+#include "blocking.h"
+#include "wmath.h"
+
+namespace openra_port {
+
+class SimWorld;
+struct SimActor;
+
+// Traits.Target: an actor (by index into SimWorld's actor list, valid while it is in the world and
+// alive) or a terrain position.
+struct SimTarget
+{
+    enum Type { INVALID = 0, ACTOR = 1, TERRAIN = 2 };
+    int type;
+    int actor;
+    WPos pos;
+
+    static SimTarget Invalid() { SimTarget t = { INVALID, -1, WPos::Make(0, 0, 0) }; return t; }
+    static SimTarget FromActor(int index) { SimTarget t = { ACTOR, index, WPos::Make(0, 0, 0) }; return t; }
+    static SimTarget FromPos(WPos p) { SimTarget t = { TERRAIN, -1, p }; return t; }
+};
+
+enum ActivityState { ACT_QUEUED, ACT_ACTIVE, ACT_CANCELING, ACT_DONE };
+
+class Activity
+{
+public:
+    Activity();
+    virtual ~Activity() {}
+
+    virtual const char* Name() const = 0;
+
+    ActivityState State() const { return state_; }
+    bool IsCanceling() const { return state_ == ACT_CANCELING; }
+    bool IsInterruptible() const { return isInterruptible_; }
+
+    // Activity.TickOuter: returns the activity to run next (this, NextActivity or NULL).
+    Activity* TickOuter(SimWorld& w, SimActor& self);
+    virtual void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
+    void Queue(Activity* activity);
+    void QueueChild(Activity* activity);
+
+    Activity* ChildActivity() const { return SkipDone(child_); }
+    Activity* NextActivity() const { return SkipDone(next_); }
+
+    // Raw links, for the owner's reachability sweep.
+    Activity* RawChild() const { return child_; }
+    Activity* RawNext() const { return next_; }
+    bool mark;
+
+protected:
+    virtual bool Tick(SimWorld& w, SimActor& self) { (void)w; (void)self; return true; }
+    virtual void OnFirstRun(SimWorld& w, SimActor& self) { (void)w; (void)self; }
+    virtual void OnLastRun(SimWorld& w, SimActor& self) { (void)w; (void)self; }
+    bool TickChild(SimWorld& w, SimActor& self);
+    void SetNextNull() { next_ = NULL; }
+
+    bool isInterruptible_;
+    bool childHasPriority_;
+
+private:
+    static Activity* SkipDone(Activity* first);
+
+    ActivityState state_;
+    Activity* child_;
+    Activity* next_;
+    bool finishing_, firstRunCompleted_, lastRun_;
+};
+
+// ActivityUtils.RunActivity
+Activity* RunActivity(SimWorld& w, SimActor& self, Activity* act);
+
+class TurnActivity : public Activity
+{
+public:
+    explicit TurnActivity(WAngle desired) : desired_(desired) {}
+    const char* Name() const { return "Turn"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    WAngle desired_;
+};
+
+// Move(self, getPath): the path comes from a provider (MoveAdjacentTo.CalculatePathToTarget).
+class MovePathProvider
+{
+public:
+    virtual ~MovePathProvider() {}
+    virtual bool CalculatePath(SimWorld& w, SimActor& self, BlockedByActor check, std::vector<CPos>* path) = 0; // returns AlreadyAtDestination
+};
+
+class MoveActivity2 : public Activity
+{
+public:
+    // Move(self, destination, nearEnough, ignoreActor null, evaluateNearestMovableCell)
+    MoveActivity2(CPos destination, int nearEnoughCells, bool evaluateNearestMovableCell);
+    // Move(self, getPath)
+    explicit MoveActivity2(MovePathProvider* provider);
+    const char* Name() const { return "Move"; }
+
+    void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
+
+    // Shared with the move parts (Move.cs keeps them as fields of the parent).
+    std::vector<CPos> path;
+    bool pathValid; // path != null
+    int carryoverProgress;
+    int lastMovePartCompletedTick;
+    bool PopPath(SimWorld& w, SimActor& self, CPos* cell, int* subCell, bool* shouldTryAgain);
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+    void OnLastRun(SimWorld& w, SimActor& self);
+
+private:
+    bool EvalPath(SimWorld& w, SimActor& self, BlockedByActor check, std::vector<CPos>* out);
+    bool UnblockDestination(SimWorld& w, SimActor& self, CPos* cell, int* subCell);
+
+    MovePathProvider* provider_;
+    bool hasDestination_;
+    CPos destination_;
+    int nearEnoughCells_;
+    bool evaluateNearestMovableCell_;
+    bool alreadyAtDestination_;
+    bool hadNoPath_;
+    bool hasWaited_;
+    int waitTicksRemaining_;
+};
+
+class MovePartActivity : public Activity
+{
+public:
+    MovePartActivity(MoveActivity2* move, bool firstHalf, WPos from, WPos to, WAngle fromFacing, WAngle toFacing,
+                     int carryoverProgress, bool shouldArc);
+    const char* Name() const { return firstHalf_ ? "MoveFirstHalf" : "MoveSecondHalf"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    Activity* OnComplete(SimWorld& w, SimActor& self);
+    bool IsTurn(SimWorld& w, SimActor& self, CPos nextCell) const;
+
+    MoveActivity2* move_;
+    bool firstHalf_;
+    WPos from_, to_;
+    WAngle fromFacing_, toFacing_;
+    bool enableArc_;
+    WPos arcCenter_;
+    int32_t arcFromLength_, arcToLength_;
+    WAngle arcFromAngle_, arcToAngle_;
+    int32_t distance_;
+    int32_t progress_;
+};
+
+// MoveWithinRange (MoveAdjacentTo with the range checks).
+class MoveWithinRangeActivity : public Activity, public MovePathProvider
+{
+public:
+    MoveWithinRangeActivity(SimWorld& w, SimActor& self, const SimTarget& target, int minRange, int maxRange,
+                            WPos initialTargetPosition);
+    const char* Name() const { return "MoveWithinRange"; }
+    bool CalculatePath(SimWorld& w, SimActor& self, BlockedByActor check, std::vector<CPos>* path);
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    SimTarget CheckTarget() const { return useLastVisibleTarget_ ? lastVisibleTarget_ : target_; }
+    bool AtCorrectRange(SimWorld& w, WPos origin) const;
+    bool ShouldStop(SimWorld& w, SimActor& self) const;
+    bool ShouldRepath(SimWorld& w, SimActor& self, CPos oldTargetLocation) const;
+
+    SimTarget target_;
+    SimTarget lastVisibleTarget_;
+    CPos lastVisibleTargetLocation_;
+    bool useLastVisibleTarget_;
+    int minRange_, maxRange_;
+    int minCells_, maxCells_;
+    std::vector<CPos> searchCells_;
+    int searchCellsTick_;
+};
+
+class AttackActivity : public Activity
+{
+public:
+    AttackActivity(SimWorld& w, SimActor& self, const SimTarget& target, bool allowMovement, bool forceAttack);
+    const char* Name() const { return "Attack"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+    void OnLastRun(SimWorld& w, SimActor& self);
+
+private:
+    enum { UNABLE = 0, NEEDS_TURN = 1, NEEDS_MOVE = 2, ATTACKING = 3 };
+    int TickAttack(SimWorld& w, SimActor& self);
+    bool MoveCooldownTick(SimWorld& w, SimActor& self, bool targetIsHiddenActor, bool* result);
+
+    SimTarget target_;
+    SimTarget lastVisibleTarget_;
+    int lastVisibleMaximumRange_;
+    bool useLastVisibleTarget_;
+    bool allowMove_;
+    bool forceAttack_;
+    int minRange_, maxRange_;
+    int attackStatus_;
+    // MoveCooldownHelper
+    bool wasMoving_, hasRunCooldown_;
+    int cooldownTicks_;
+};
+
+} // namespace openra_port
+
+#endif

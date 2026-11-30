@@ -9,13 +9,19 @@
 // client in the map's first playable slot), runs every IWorldLoaded hook that does not need a
 // renderer, then per logic frame: TickImmediate, TryTick, World.Tick (Game.LogicTick order).
 // ORDERS: one per line, "<tick> <map actor name> Move <cell x> <cell y>", issued before that tick.
-// The trace has one line per tick: "T <tick> <World.SyncHash>", then per actor (ActorID order)
-// "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain>".
+// The trace has one line per tick: "T <tick> <World.SyncHash> <World.SharedRandom.TotalCount>", then
+// per actor (ActorID order) "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain> <hp>"
+// (hp: IHealth.HP, -1 if none; the chain is empty when idle, so the line has a double space).
+//
+// Debug aid: with WORLDHARNESS_RNGLOG=FILE the harness runs World.Tick's body step by step
+// (InstrumentedTick, same trace) and logs every actor's trait order plus each step that drew from
+// SharedRandom -- how the native world's draw order was established.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using OpenRA.Effects;
 using OpenRA.Graphics;
 using OpenRA.Network;
 using OpenRA.Primitives;
@@ -59,6 +65,23 @@ namespace OpenRA.WorldHarness
 				.Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
 
 			using var trace = new StreamWriter(outPath);
+
+			// Debug aid: WORLDHARNESS_RNGLOG=FILE runs World.Tick's body step by step and logs which
+			// actor / trait / effect drew from World.SharedRandom ("<tick> <what> <actor id> <draws> <Last>").
+			var rngPath = Environment.GetEnvironmentVariable("WORLDHARNESS_RNGLOG");
+			using var rngLog = rngPath != null ? new StreamWriter(rngPath) : null;
+			if (rngLog != null)
+				foreach (var a in world.Actors.OrderBy(a => a.ActorID))
+					rngLog.WriteLine($"traits {a.ActorID} {a.Info.Name} tick:{string.Join(',', a.TraitsImplementing<ITick>().Select(t => t.GetType().Name))}" +
+						$" idle:{string.Join(',', a.TraitsImplementing<INotifyIdle>().Select(t => t.GetType().Name))}" +
+						$" becomingIdle:{string.Join(',', Implementing(a, "INotifyBecomingIdle"))}" +
+						$" damage:{string.Join(',', Implementing(a, "INotifyDamage"))}" +
+						$" killed:{string.Join(',', Implementing(a, "INotifyKilled"))}" +
+						$" attack:{string.Join(',', Implementing(a, "INotifyAttack"))}" +
+						$" dmgmod:{string.Join(',', Implementing(a, "IDamageModifier"))}" +
+						$" speedmod:{string.Join(',', Implementing(a, "ISpeedModifier"))}" +
+						$" firepower:{string.Join(',', Implementing(a, "IFirepowerModifier"))}" +
+						$" blockmove:{string.Join(',', Implementing(a, "INotifyBlockingMove"))}");
 			var issuedFor = -1;
 			for (var tick = 0; tick < ticks;)
 			{
@@ -74,7 +97,10 @@ namespace OpenRA.WorldHarness
 				om.TickImmediate();
 				if (!om.TryTick())
 					continue;
-				world.Tick();
+				if (rngLog != null)
+					InstrumentedTick(world, rngLog, tick);
+				else
+					world.Tick();
 				Write(trace, world, tick++);
 			}
 
@@ -82,9 +108,60 @@ namespace OpenRA.WorldHarness
 			return 0;
 		}
 
+		// Trait class names of `a` implementing the interface `name` (mod interfaces are reached by name).
+		static string Implementing(Actor a, string name) =>
+			string.Join(',', a.TraitsImplementing<object>().Where(t => t.GetType().GetInterfaces().Any(i => i.Name == name)).Select(t => t.GetType().Name));
+
+		// World.Tick (not paused, no save game), one step at a time.
+		static void InstrumentedTick(World world, StreamWriter log, int tick)
+		{
+			var rng = world.SharedRandom;
+			void Step(string what, uint id, Action a)
+			{
+				var before = rng.TotalCount;
+				var pre = State(world.GetActorById(id));
+				var act = world.GetActorById(id)?.CurrentActivity?.GetType().Name;
+				a();
+				if (rng.TotalCount != before || (tick < 4 && id == 7))
+					log.WriteLine($"{tick} {what} {id} {rng.TotalCount - before} {rng.Last} {act} [{pre}] ->{State(world.GetActorById(id))}");
+			}
+
+			static string State(Actor a)
+			{
+				if (a == null || a.Disposed)
+					return "";
+				var s = "";
+				foreach (var t in a.TraitsImplementing<object>().Where(t => t.GetType().Name is "WithInfantryBody" or "AutoTarget"))
+					foreach (var f in new[] { "state", "idleDelay", "idleSequence", "nextScanTime" })
+					{
+						var fi = t.GetType().GetField(f, BindingFlags.Instance | BindingFlags.NonPublic);
+						if (fi != null)
+							s += $" {f}={fi.GetValue(t)}";
+					}
+
+				return s;
+			}
+
+			typeof(World).GetProperty("WorldTick").SetValue(world, world.WorldTick + 1);
+			foreach (var a in world.Actors.ToList())
+				Step("actor", a.ActorID, a.Tick);
+			foreach (var tp in world.ActorsWithTrait<ITick>().ToList())
+				if (!tp.Actor.Disposed)
+					Step(tp.Trait.GetType().Name, tp.Actor.ActorID, () => tp.Trait.Tick(tp.Actor));
+			var effects = (List<IEffect>)typeof(World).GetField("effects", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(world);
+			foreach (var e in effects.ToList())
+				Step("effect:" + e.GetType().Name, 0, () => e.Tick(world));
+			var frameEnd = (Queue<Action<World>>)typeof(World).GetField("frameEndActions", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(world);
+			while (frameEnd.Count != 0)
+			{
+				var f = frameEnd.Dequeue();
+				Step("frameend", 0, () => f(world));
+			}
+		}
+
 		static void Write(StreamWriter t, World world, int tick)
 		{
-			t.WriteLine($"T {tick} {world.SyncHash()}");
+			t.WriteLine($"T {tick} {world.SyncHash()} {world.SharedRandom.TotalCount}");
 			foreach (var a in world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).OrderBy(a => a.ActorID))
 			{
 				var p = a.CenterPosition;
@@ -92,7 +169,8 @@ namespace OpenRA.WorldHarness
 				var chain = new List<string>();
 				for (var act = a.CurrentActivity; act != null; act = act.NextActivity)
 					chain.Add(act.GetType().Name);
-				t.WriteLine($"A {a.ActorID} {a.Info.Name} {a.Owner.InternalName} {p.X} {p.Y} {p.Z} {facing} {string.Join('>', chain)}");
+				var hp = a.TraitOrDefault<IHealth>()?.HP ?? -1;
+				t.WriteLine($"A {a.ActorID} {a.Info.Name} {a.Owner.InternalName} {p.X} {p.Y} {p.Z} {facing} {string.Join('>', chain)} {hp}");
 			}
 		}
 	}

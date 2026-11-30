@@ -525,7 +525,7 @@ bool Game::LoadImages(const PackFile& pack)
 bool Game::ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) const
 {
     const size_t index = size_t(&a - &world_->Actors()[0]);
-    if (actorImage_[index] < 0)
+    if (actorImage_[index] < 0 || !a.inWorld)
         return false;
     const std::vector<int>& facings = images_[size_t(actorImage_[index])];
     const int n = int(facings.size());
@@ -546,7 +546,7 @@ void Game::DrawActors(FrameBuffer& fb)
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     std::vector<size_t> order;
     for (size_t i = 0; i < actors.size(); ++i)
-        if (actorImage_[i] >= 0)
+        if (actorImage_[i] >= 0 && actors[i].inWorld)
             order.push_back(i);
     for (size_t i = 1; i < order.size(); ++i)
         for (size_t j = i; j > 0 && actors[order[j]].pos.y < actors[order[j - 1]].pos.y; --j)
@@ -639,7 +639,7 @@ void Game::OrderMove(const InputState& in)
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     bool voiced = false;
     for (size_t i = 0; i < actors.size(); ++i)
-        if (unitSelected_[i] && !actors[i].name.empty())
+        if (unitSelected_[i] && actors[i].inWorld && !actors[i].name.empty())
         {
             if (!voiced)
                 sounds_.PlayVoice(actors[i].type, actors[i].owner, "Action");

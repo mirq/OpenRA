@@ -1,0 +1,487 @@
+// D2kCombat -- what the native world needs beyond positions and paths to run OpenRA's combat:
+// health, hit shapes, armor, target types, auto-target settings, armaments and their weapons,
+// TakeCover, terrain damage modifiers, infantry body animation timing (it draws from
+// World.SharedRandom), sub-cell offsets and the SharedRandom state. Every value is read from the
+// REAL world at tick 0 (resolved traits and infos), never re-parsed from YAML.
+//
+// Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
+// shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
+//
+// "combat" CMB1, big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
+//   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
+//   i32 ActorMap.LargestActorRadius; i32 lobby RandomSeed; i32 SharedRandom.TotalCount at export
+//   u8 nameCount; str name (target, damage and armor type names; bit i of a mask = name i)
+//   u8 weaponCount; per weapon:
+//     str name; i32 Range, MinRange, ReloadDelay, Burst; u8 n, i32 BurstDelays[n]
+//     mask ValidTargets, InvalidTargets; u8 CanTargetSelf
+//     InstantHit: i32 Inaccuracy; u8 InaccuracyType (0 Maximum, 1 PerCellIncrement, 2 Absolute)
+//     u8 warheadCount; per warhead: u8 kind
+//       kind 1 SpreadDamage: i32 Damage; u8 n; i32 effective range[n]; i32 Falloff[n];
+//         mask DamageTypes; u8 DamageCalculationType (0 HitShape, 1 ClosestTargetablePosition,
+//         2 CenterPosition); mask ValidTargets, InvalidTargets; u8 ValidRelationships;
+//         u8 AffectsParent; u8 n; per versus: u8 armor name index, i32 percent
+//       kind 2: no simulation effect here (CreateEffect without Inaccuracy, DamagesConcrete)
+//   u16 actorCount (the "world" entry's actors, same order); per actor:
+//     i32 HP, MaxHP (-1: no Health); u8 hit shape (0 none, 1 circle); i32 circle radius
+//     u8 n; per targetable position i32 x, y, z (n = 0: CenterPosition)
+//     i16 armor name index (-1: none); mask enabled target types
+//     u8 Mobile.AlwaysTurnInPlace; i16 BodyOrientation.QuantizedFacings; i16 CameraPitch;
+//     u8 UseClassicPerspectiveFudge
+//     u8 AutoTarget; if 1: u8 Stance, u8 allowMovement, u8 AllowTurning, u8 ScanOnIdle,
+//       i32 ScanRadius, i32 MinimumScanTimeInterval, MaximumScanTimeInterval;
+//       u8 n; per active AutoTargetPriority (priority order): i32 Priority, mask ValidTargets,
+//       mask InvalidTargets, u8 ValidRelationships
+//     u8 AttackFrontal; if 1: i16 FacingTolerance; u8 armamentCount; per armament: u8 weapon index,
+//       u8 n, per barrel i32 x, y, z; u8 TargetRelationships; i32 FireDelay; u8 turret is TakeCover
+//     u8 TakeCover; if 1: i32 Duration, SpeedModifier; mask DamageTriggers; u8 n; per modifier:
+//       mask damage type, i32 percent; i32 ProneOffset x, y, z; i32 turret Offset x, y, z
+//     u8 n; per TerrainModifiesDamage entry: u8 terrain index, i16 percent
+//     u8 WithInfantryBody; if 1: i32 MinIdleDelay, MaxIdleDelay; u8 n; per idle sequence i32 length,
+//       tick; then the attack sequence standing and prone: u8 exists, i32 length, tick (twice)
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using OpenRA.GameRules;
+using OpenRA.Traits;
+
+namespace OpenRA.PackBuilder
+{
+	static class D2kCombat
+	{
+		public const uint TypeCMB1 = 0x434D4231;
+
+		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
+
+		static void Be32(Stream s, int v)
+		{
+			s.WriteByte((byte)(v >> 24)); s.WriteByte((byte)(v >> 16)); s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v);
+		}
+
+		static void Vec(Stream s, WVec v) { Be32(s, v.X); Be32(s, v.Y); Be32(s, v.Z); }
+
+		static void Str(Stream s, string v)
+		{
+			var b = Encoding.ASCII.GetBytes(v);
+			if (b.Length > 255)
+				throw new InvalidDataException("name too long: " + v);
+			s.WriteByte((byte)b.Length);
+			s.Write(b, 0, b.Length);
+		}
+
+		static T Field<T>(object o, string name) =>
+			(T)o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(o);
+
+		static IEnumerable<object> Traits(Actor a, string typeName) =>
+			a.TraitsImplementing<object>().Where(t => t.GetType().Name == typeName);
+
+		// The value of an explicitly implemented mod interface method (mod interfaces are reached by name).
+		static object CallInterface(object trait, string iface, string method, params object[] args)
+		{
+			var it = trait.GetType().GetInterfaces().First(i => i.Name == iface);
+			return it.GetMethod(method).Invoke(trait, args);
+		}
+
+		static IEnumerable<object> Implementing(Actor a, string iface) =>
+			a.TraitsImplementing<object>().Where(t => t.GetType().GetInterfaces().Any(i => i.Name == iface));
+
+		sealed class Names
+		{
+			public readonly List<string> List = [];
+
+			public int Index(string name)
+			{
+				var i = List.IndexOf(name);
+				if (i < 0)
+				{
+					List.Add(name);
+					i = List.Count - 1;
+				}
+
+				if (i >= 32)
+					throw new InvalidDataException("more than 32 target/damage/armor type names");
+				return i;
+			}
+
+			public int Mask(IEnumerable names)
+			{
+				var m = 0;
+				foreach (var n in names)
+					m |= 1 << Index((string)n);
+				return m;
+			}
+		}
+
+		// Modifiers the native sim does not model must be neutral (100%) for the whole run: checked at
+		// tick 0. shortcut: conditional multipliers (veterancy ranks, heavy damage) are assumed to stay
+		// disabled; model them when a mission promotes a unit or damages a vehicle below 50%.
+		static void CheckNeutral(Actor a, string iface, string method, Func<object, object[]> args, params string[] modelled)
+		{
+			foreach (var t in Implementing(a, iface))
+			{
+				if (modelled.Contains(t.GetType().Name))
+					continue;
+				var v = (int)CallInterface(t, iface, method, args(t));
+				if (v != 100)
+					throw new InvalidDataException($"{a.Info.Name} {a.ActorID}: {t.GetType().Name}.{method} = {v} (not modelled)");
+			}
+		}
+
+		static void CheckOrder(Actor a, string iface, params string[] order)
+		{
+			var names = Implementing(a, iface).Select(t => t.GetType().Name).ToList();
+			var last = -1;
+			foreach (var n in order)
+			{
+				var i = names.IndexOf(n);
+				if (i < 0)
+					continue;
+				if (i < last || names.LastIndexOf(n) != i)
+					throw new InvalidDataException($"{a.Info.Name}: {iface} trait order differs from the native world's ({string.Join(',', names)})");
+				last = i;
+			}
+		}
+
+		static int WeaponIndex(List<WeaponInfo> weapons, WeaponInfo w)
+		{
+			var i = weapons.IndexOf(w);
+			if (i < 0)
+			{
+				weapons.Add(w);
+				i = weapons.Count - 1;
+			}
+
+			return i;
+		}
+
+		static void WriteWeapon(Stream s, string name, WeaponInfo w, Names names)
+		{
+			Str(s, name);
+			Be32(s, w.Range.Length); Be32(s, w.MinRange.Length); Be32(s, w.ReloadDelay); Be32(s, w.Burst);
+			s.WriteByte((byte)w.BurstDelays.Length);
+			foreach (var d in w.BurstDelays)
+				Be32(s, d);
+			Be32(s, names.Mask(w.ValidTargets)); Be32(s, names.Mask(w.InvalidTargets));
+			s.WriteByte((byte)(w.CanTargetSelf ? 1 : 0));
+			if (w.TargetActorCenter || w.FirstBurstTargetOffset != WVec.Zero || w.FollowingBurstTargetOffset != WVec.Zero)
+				throw new InvalidDataException($"weapon {name}: TargetActorCenter / burst target offsets not supported");
+
+			dynamic p = w.Projectile;
+			if (p == null || w.Projectile.GetType().Name != "InstantHitInfo" || (bool)p.Blockable)
+				throw new InvalidDataException($"weapon {name}: only non-blockable InstantHit projectiles are supported");
+			Be32(s, ((WDist)p.Inaccuracy).Length);
+			s.WriteByte((byte)(int)p.InaccuracyType);
+
+			s.WriteByte((byte)w.Warheads.Length);
+			foreach (var wh in w.Warheads)
+			{
+				dynamic d = wh;
+				if (wh.Delay != 0)
+					throw new InvalidDataException($"weapon {name}: delayed warheads not supported");
+				switch (wh.GetType().Name)
+				{
+					case "SpreadDamageWarhead":
+					{
+						s.WriteByte(1);
+						Be32(s, (int)d.Damage);
+						var range = Field<IEnumerable>(wh, "effectiveRange").Cast<WDist>().ToList();
+						var falloff = ((IEnumerable)d.Falloff).Cast<int>().ToList();
+						if (range.Count != falloff.Count)
+							throw new InvalidDataException($"weapon {name}: Range/Falloff length mismatch");
+						s.WriteByte((byte)range.Count);
+						foreach (var r in range)
+							Be32(s, r.Length);
+						foreach (var f in falloff)
+							Be32(s, f);
+						Be32(s, names.Mask((IEnumerable)d.DamageTypes));
+						s.WriteByte((byte)(int)d.DamageCalculationType);
+						Be32(s, names.Mask((IEnumerable)d.ValidTargets)); Be32(s, names.Mask((IEnumerable)d.InvalidTargets));
+						s.WriteByte((byte)(int)d.ValidRelationships);
+						s.WriteByte((byte)((bool)d.AffectsParent ? 1 : 0));
+						var versus = ((IEnumerable<KeyValuePair<string, int>>)d.Versus).OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
+						s.WriteByte((byte)versus.Count);
+						foreach (var kv in versus)
+						{
+							s.WriteByte((byte)names.Index(kv.Key));
+							Be32(s, kv.Value);
+						}
+
+						break;
+					}
+
+					case "CreateEffectWarhead":
+						// Explosions and sounds only (LocalRandom); SharedRandom only with an Inaccuracy.
+						if (((WDist)d.Inaccuracy).Length != 0)
+							throw new InvalidDataException($"weapon {name}: CreateEffect Inaccuracy draws SharedRandom (not modelled)");
+						s.WriteByte(2);
+						break;
+					case "DamagesConcreteWarhead":
+						// shortcut: concrete is not modelled; BuildableTerrainLayer.HitTile is a no-op without concrete.
+						s.WriteByte(2);
+						break;
+					default:
+						throw new InvalidDataException($"weapon {name}: warhead {wh.GetType().Name} not supported");
+				}
+			}
+		}
+
+		static void WriteSequence(Stream s, OpenRA.Graphics.SequenceSet seqs, string image, string seq)
+		{
+			if (seq == null || !seqs.HasSequence(image, seq))
+			{
+				s.WriteByte(0); Be32(s, 0); Be32(s, 0);
+				return;
+			}
+
+			var sq = seqs.GetSequence(image, seq);
+			s.WriteByte(1); Be32(s, sq.Length); Be32(s, sq.Tick);
+		}
+
+		public static byte[] Export(World world, List<Actor> actors)
+		{
+			var names = new Names();
+			var weapons = new List<WeaponInfo>();
+			var weaponNames = new List<string>();
+			using var body = new MemoryStream();
+			var map = world.Map;
+			var terrainTypes = map.Rules.TerrainInfo.TerrainTypes;
+
+			Be16(body, actors.Count);
+			foreach (var a in actors)
+			{
+				var health = a.TraitOrDefault<IHealth>();
+				Be32(body, health?.HP ?? -1); Be32(body, health?.MaxHP ?? -1);
+
+				var shapes = Traits(a, "HitShape").ToList();
+				if (shapes.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: more than one HitShape");
+				if (shapes.Count == 0)
+				{
+					body.WriteByte(0); Be32(body, 0);
+				}
+				else
+				{
+					dynamic shape = ((dynamic)shapes[0]).Info.Type;
+					var isCircle = ((object)shape).GetType().Name == "CircleShape";
+					body.WriteByte((byte)(isCircle ? 1 : 2));
+					Be32(body, isCircle ? ((WDist)shape.Radius).Length : 0);
+				}
+
+				// Mobile actors target their CenterPosition; others list their (static) positions.
+				var mobile = a.TraitsImplementing<IOccupySpace>().FirstOrDefault(t => t.GetType().Name == "Mobile");
+				var positions = a.GetTargetablePositions().ToList();
+				if (mobile != null)
+				{
+					if (positions.Count != 1 || positions[0] != a.CenterPosition)
+						throw new InvalidDataException($"{a.Info.Name}: mobile actor with targetable offsets");
+					body.WriteByte(0);
+				}
+				else
+				{
+					body.WriteByte((byte)positions.Count);
+					foreach (var p in positions)
+					{
+						Be32(body, p.X); Be32(body, p.Y); Be32(body, p.Z);
+					}
+				}
+
+				var armor = Traits(a, "Armor").Cast<dynamic>().Where(t => !(bool)t.IsTraitDisabled && t.Info.Type != null).ToList();
+				if (armor.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: more than one Armor");
+				Be16(body, armor.Count == 0 ? -1 : names.Index((string)armor[0].Info.Type));
+				Be32(body, names.Mask(a.GetEnabledTargetTypes()));
+
+				if (mobile != null)
+				{
+					dynamic mi = ((dynamic)mobile).Info;
+					if ((bool)mi.TurnsWhileMoving || (bool)mi.CanMoveBackward)
+						throw new InvalidDataException($"{a.Info.Name}: TurnsWhileMoving / CanMoveBackward not supported");
+					body.WriteByte((byte)((bool)mi.AlwaysTurnInPlace ? 1 : 0));
+				}
+				else
+					body.WriteByte(0);
+
+				var bo = Traits(a, "BodyOrientation").Cast<dynamic>().FirstOrDefault();
+				Be16(body, bo != null ? (int)bo.QuantizedFacings : 0);
+				Be16(body, bo != null ? ((WAngle)bo.CameraPitch).Angle : 0);
+				body.WriteByte((byte)(bo != null && (bool)((dynamic)Field<object>((object)bo, "info")).UseClassicPerspectiveFudge ? 1 : 0));
+
+				// AutoTarget, with the priorities enabled at tick 0 (their conditions follow the stance).
+				var at = Traits(a, "AutoTarget").Cast<dynamic>().FirstOrDefault();
+				if (at == null || (bool)at.IsTraitDisabled)
+					body.WriteByte(0);
+				else
+				{
+					body.WriteByte(1);
+					dynamic info = at.Info;
+					body.WriteByte((byte)(int)at.Stance);
+					body.WriteByte((byte)(Field<bool>((object)at, "allowMovement") ? 1 : 0));
+					body.WriteByte((byte)((bool)info.AllowTurning ? 1 : 0));
+					body.WriteByte((byte)((bool)info.ScanOnIdle ? 1 : 0));
+					Be32(body, (int)info.ScanRadius);
+					Be32(body, (int)info.MinimumScanTimeInterval); Be32(body, (int)info.MaximumScanTimeInterval);
+					var prios = Field<IEnumerable>((object)at, "activeTargetPriorities").Cast<dynamic>().ToList();
+					body.WriteByte((byte)prios.Count);
+					foreach (var p in prios)
+					{
+						Be32(body, (int)p.Priority);
+						Be32(body, names.Mask((IEnumerable)p.ValidTargets)); Be32(body, names.Mask((IEnumerable)p.InvalidTargets));
+						body.WriteByte((byte)(int)p.ValidRelationships);
+					}
+
+					if (Implementing(a, "IOverrideAutoTarget").Any())
+						throw new InvalidDataException($"{a.Info.Name}: IOverrideAutoTarget not supported");
+				}
+
+				var attacks = Traits(a, "AttackFrontal").Cast<dynamic>().ToList();
+				if (Implementing(a, "IIssueOrder").Any(t => t.GetType().Name.StartsWith("Attack", StringComparison.Ordinal) && t.GetType().Name != "AttackFrontal" && t.GetType().Name != "AttackMove"))
+					throw new InvalidDataException($"{a.Info.Name}: attack traits other than AttackFrontal not supported");
+				if (attacks.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: more than one AttackFrontal");
+				var takeCover = Traits(a, "TakeCover").Cast<dynamic>().FirstOrDefault();
+				if (attacks.Count == 0)
+					body.WriteByte(0);
+				else
+				{
+					var ab = attacks[0];
+					if ((bool)ab.IsTraitDisabled || (bool)ab.Info.AttackRequiresEnteringCell || (bool)ab.Info.TargetFrozenActors)
+						throw new InvalidDataException($"{a.Info.Name}: unsupported AttackFrontal settings");
+					body.WriteByte(1);
+					Be16(body, ((WAngle)ab.Info.FacingTolerance).Angle);
+					var arms = ((IEnumerable)ab.Armaments).Cast<dynamic>().ToList();
+					body.WriteByte((byte)arms.Count);
+					foreach (var arm in arms)
+					{
+						WeaponInfo w = arm.Weapon;
+						var wi = WeaponIndex(weapons, w);
+						if (wi == weaponNames.Count)
+							weaponNames.Add((string)arm.Info.Weapon);
+						body.WriteByte((byte)wi);
+						var offsets = ((IEnumerable)arm.Info.LocalOffset).Cast<WVec>().ToList();
+						if (((IEnumerable)arm.Info.LocalYaw).Cast<WAngle>().Any(y => y != WAngle.Zero) || ((WDist)arm.Info.Recoil).Length != 0)
+							throw new InvalidDataException($"{a.Info.Name}: LocalYaw / Recoil not supported");
+						body.WriteByte((byte)offsets.Count);
+						foreach (var o in offsets)
+							Vec(body, o);
+						body.WriteByte((byte)(int)arm.Info.TargetRelationships);
+						Be32(body, (int)arm.Info.FireDelay);
+						var turrets = Traits(a, "Turreted").Concat(Traits(a, "TakeCover")).Cast<dynamic>()
+							.Where(t => (string)t.Name == (string)arm.Info.Turret).ToList();
+						if (turrets.Count > 0 && (takeCover == null || turrets[0] != takeCover))
+							throw new InvalidDataException($"{a.Info.Name}: turrets other than TakeCover not supported");
+						body.WriteByte((byte)(turrets.Count > 0 ? 1 : 0));
+					}
+				}
+
+				if (takeCover == null)
+					body.WriteByte(0);
+				else
+				{
+					dynamic ti = takeCover.Info;
+					if ((bool)takeCover.IsTraitDisabled || ((WAngle)takeCover.LocalOrientation.Yaw).Angle != 0)
+						throw new InvalidDataException($"{a.Info.Name}: unsupported TakeCover state");
+					body.WriteByte(1);
+					Be32(body, (int)ti.Duration); Be32(body, (int)ti.SpeedModifier);
+					Be32(body, names.Mask((IEnumerable)ti.DamageTriggers));
+					var mods = ((IEnumerable<KeyValuePair<string, int>>)ti.DamageModifiers).OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
+					body.WriteByte((byte)mods.Count);
+					foreach (var kv in mods)
+					{
+						Be32(body, 1 << names.Index(kv.Key));
+						Be32(body, kv.Value);
+					}
+
+					Vec(body, (WVec)ti.ProneOffset);
+					Vec(body, (WVec)ti.Offset);
+				}
+
+				var tmd = Traits(a, "TerrainModifiesDamage").Cast<dynamic>().FirstOrDefault();
+				var terrainMods = new List<(int Index, int Percent)>();
+				if (tmd != null)
+					foreach (var kv in (IEnumerable<KeyValuePair<string, int>>)tmd.Info.TerrainModifier)
+						for (var i = 0; i < terrainTypes.Length; i++)
+							if (terrainTypes[i].Type == kv.Key)
+								terrainMods.Add((i, kv.Value));
+				body.WriteByte((byte)terrainMods.Count);
+				foreach (var (index, percent) in terrainMods.OrderBy(t => t.Index))
+				{
+					body.WriteByte((byte)index);
+					Be16(body, percent);
+				}
+
+				var wib = Traits(a, "WithInfantryBody").Cast<dynamic>().FirstOrDefault();
+				if (wib == null)
+					body.WriteByte(0);
+				else
+				{
+					dynamic wi = wib.Info;
+					var image = (string)Traits(a, "RenderSprites").Cast<dynamic>().First().GetImage(a);
+					var seqs = map.Sequences;
+					body.WriteByte(1);
+					Be32(body, (int)wi.MinIdleDelay); Be32(body, (int)wi.MaxIdleDelay);
+					var idles = ((IEnumerable)wi.IdleSequences).Cast<string>().ToList();
+					body.WriteByte((byte)idles.Count);
+					foreach (var seq in idles)
+					{
+						var sq = seqs.GetSequence(image, seq);
+						Be32(body, sq.Length); Be32(body, sq.Tick);
+					}
+
+					// WithInfantryBody.Attacking for the (single) armament: NormalizeInfantrySequence.
+					if (((IEnumerable)wi.AttackSequences).Cast<object>().Any())
+						throw new InvalidDataException($"{a.Info.Name}: per-armament AttackSequences not supported");
+					var attack = (string)wi.DefaultAttackSequence;
+					var prefix = takeCover != null ? (string)takeCover.Info.ProneSequencePrefix : null;
+					WriteSequence(body, seqs, image, string.IsNullOrEmpty(attack) ? null : attack);
+					var prone = prefix != null && !string.IsNullOrEmpty(attack) && seqs.HasSequence(image, prefix + attack) ? prefix + attack : attack;
+					WriteSequence(body, seqs, image, string.IsNullOrEmpty(attack) ? null : prone);
+				}
+
+				// The native world calls these traits in a fixed order (SimWorld::TraitTicks, TickIdle,
+				// InflictDamage): the actor's trait order must agree.
+				CheckOrder(a, "ITick", "RenderSprites", "Mobile", "WithInfantryBody", "TakeCover", "AttackFrontal", "AutoTarget", "Armament");
+				CheckOrder(a, "INotifyIdle", "WithInfantryBody", "AutoTarget");
+				CheckOrder(a, "INotifyDamage", "TakeCover", "AutoTarget");
+
+				// Modifiers the native sim does not model must be 100% (TakeCover and terrain are modelled).
+				CheckNeutral(a, "IDamageModifier", "GetDamageModifier", _ => [a, null], "TakeCover", "TerrainModifiesDamage");
+				CheckNeutral(a, "ISpeedModifier", "GetSpeedModifier", _ => [], "TakeCover");
+				CheckNeutral(a, "IFirepowerModifier", "GetFirepowerModifier", _ => [], []);
+				CheckNeutral(a, "IReloadModifier", "GetReloadModifier", _ => [], []);
+				CheckNeutral(a, "IRangeModifier", "GetRangeModifier", _ => [], []);
+				CheckNeutral(a, "IInaccuracyModifier", "GetInaccuracyModifier", _ => [], []);
+			}
+
+			// Player-level damage modifiers apply to every actor's damage.
+			foreach (var p in world.Players)
+				CheckNeutral(p.PlayerActor, "IDamageModifier", "GetDamageModifier", _ => [p.PlayerActor, null], []);
+
+			using var ms = new MemoryStream();
+			var grid = map.Grid;
+			ms.WriteByte((byte)grid.SubCellOffsets.Length);
+			foreach (var o in grid.SubCellOffsets)
+				Vec(ms, o);
+			ms.WriteByte((byte)grid.DefaultSubCell);
+			Be32(ms, ((WDist)((dynamic)world.ActorMap).LargestActorRadius).Length);
+			Be32(ms, world.LobbyInfo.GlobalSettings.RandomSeed);
+			Be32(ms, world.SharedRandom.TotalCount);
+
+			// Weapons first add their names to the table; the table is written before them.
+			using var weaponStream = new MemoryStream();
+			weaponStream.WriteByte((byte)weapons.Count);
+			for (var i = 0; i < weapons.Count; i++)
+				WriteWeapon(weaponStream, weaponNames[i], weapons[i], names);
+
+			ms.WriteByte((byte)names.List.Count);
+			foreach (var n in names.List)
+				Str(ms, n);
+			weaponStream.WriteTo(ms);
+			body.WriteTo(ms);
+			Console.WriteLine($"  combat: {weapons.Count} weapons, {names.List.Count} type names, random draws before tick 0: {world.SharedRandom.TotalCount}");
+			return ms.ToArray();
+		}
+	}
+}

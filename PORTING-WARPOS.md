@@ -465,8 +465,16 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   headless as the parity reference (`native/tests/world/csharp`, OpenRA.WorldHarness); the native
   world (`engine/simworld.*`) starts from OpenRA's exported tick-0 state and applies Move orders on
   OpenRA's net-frame schedule; on the board units can be selected and moved with the mouse.
-  Parity on 01a (400 ticks): the first trike identical on every tick; open: HierarchicalPathFinder
-  route choice (being ported), infantry sub-cells, auto-targeting (P5).
+  Parity on 01a: every actor identical to OpenRA on every tick (positions, facings, activities,
+  health, SharedRandom draw count) for 400 ticks of `orders-01a.txt` and 1000 ticks of
+  `orders-01a-combat.txt` (gate 27; Linux PASS, WarpOS NOT RUN).
+- 2026-11-30 (worktree agent): world parity slice -- OpenRA's activity scheduler, Move with
+  sub-cells (infantry share cells), Turn, MoveWithinRange, Attack, AutoTarget (scan timing,
+  priorities, return fire), AttackFrontal/Armament, InstantHit, SpreadDamage, Health, TakeCover,
+  TerrainModifiesDamage and WithInfantryBody's SharedRandom use ported (`engine/activity.*`,
+  `engine/simworld.*`); new pack entry `combat` (`CMB1`, PackBuilder `D2kCombat.cs`). Not modelled
+  (documented as shortcuts): shroud/fog (everything visible), frozen actors, NotifyBlocker/Nudge,
+  crushing, temporary blockers, veterancy, the ActorMap bin order of scan/impact candidates.
 - Earlier status (2026-11-28): M3 exit test passed on the A4000 (2500 frames / 50.01 s, 1 late).
 - 2026-11-30: M4 slice 11, the real path finder (HierarchicalPathFinder) parity-verified on
   Linux (gate 23); world parity: trike 10's Move now identical to OpenRA (route and every tick

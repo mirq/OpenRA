@@ -19,11 +19,20 @@ void ActorMap::AddInfluence(uint32_t id, CPos cell, int subCell)
 
 void ActorMap::RemoveInfluence(uint32_t id, CPos cell)
 {
-    for (size_t i = 0; i < influence_.size(); ++i)
+    for (size_t i = influence_.size(); i-- > 0;)
         if (influence_[i].id == id && influence_[i].cellBits == cell.bits)
-        {
             influence_.erase(influence_.begin() + i);
-            return;
+}
+
+void ActorMap::GetInfluenceAt(CPos cell, std::vector<uint32_t>* ids, std::vector<int>* subCells) const
+{
+    ids->clear();
+    subCells->clear();
+    for (size_t i = influence_.size(); i-- > 0;)
+        if (influence_[i].cellBits == cell.bits)
+        {
+            ids->push_back(influence_[i].id);
+            subCells->push_back(influence_[i].subCell);
         }
 }
 
@@ -108,7 +117,7 @@ static bool IsAlly(const World& w, int a, int b)
 }
 
 // Locomotor.IsBlockedBy
-static bool IsBlockedBy(const World& w, const Actor& mover, const Actor& other, uint32_t ignoreActor,
+bool IsBlockedByActor(const World& w, const Actor& mover, const Actor& other, uint32_t ignoreActor,
                         BlockedByActor check, uint8_t cellFlag)
 {
     if (other.id == ignoreActor)
@@ -144,9 +153,38 @@ bool IsBlockedForEntry(const World& w, const ActorMap& map, const CellCache& cac
     std::vector<uint32_t> ids;
     map.GetActorsAt(cell, &ids);
     for (size_t i = 0; i < ids.size(); ++i)
-        if (IsBlockedBy(w, mover, map.Get(ids[i]), ignoreActor, check, cache.cellFlag))
+        if (IsBlockedByActor(w, mover, map.Get(ids[i]), ignoreActor, check, cache.cellFlag))
             return true;
     return false;
+}
+
+bool IsBlockedForEntrySub(const World& w, const ActorMap& map, const CellCache& cache, CPos cell,
+                          const Actor& mover, BlockedByActor check, uint32_t ignoreActor, int subCell, bool ignoreSelf)
+{
+    const BlockResult r = CanMoveFreelyInto(true, w.players[mover.owner].mask, cache, check,
+                                            ignoreActor != 0 || ignoreSelf || subCell != 0);
+    if (r == BLOCK_FREE)
+        return false;
+    if (r == BLOCK_BLOCKED)
+        return true;
+
+    // ActorMap.GetActorsAt(cell) or GetActorsAt(cell, subCell)
+    std::vector<uint32_t> ids;
+    std::vector<int> subs;
+    map.GetInfluenceAt(cell, &ids, &subs);
+    bool isBlocked = false;
+    for (size_t i = 0; i < ids.size(); ++i)
+    {
+        if (subCell != 0 && subs[i] != subCell && subs[i] != 0)
+            continue;
+        if (ignoreSelf && ids[i] == mover.id)
+            return false; // Any actor blocking us will prevent our movement, *unless* we are one of those actors.
+        const bool blocked = IsBlockedByActor(w, mover, map.Get(ids[i]), ignoreActor, check, cache.cellFlag);
+        if (!ignoreSelf && blocked)
+            return true;
+        isBlocked = isBlocked || blocked;
+    }
+    return isBlocked;
 }
 
 } // namespace openra_port

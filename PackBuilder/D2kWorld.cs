@@ -15,7 +15,7 @@
 //     u32 id, str type, str owner, str map name ("" if none), i32 x, y, z, i16 facing (-1: none), i16 cell x, y,
 //     u8 sub-cell, i16 mobile type index (-1: none), u8 occupied cell count,
 //     per cell i16 x, y, u8 sub-cell (IOccupySpace.OccupiedCells)
-// "pathing" PTH1: see Pathing below.
+// "pathing" PTH1: see Pathing below. "combat" CMB1: see D2kCombat.cs.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -178,6 +178,7 @@ namespace OpenRA.PackBuilder
 
 			entries.Add(("world", TypeWLD1, ms.ToArray()));
 			entries.Add(("pathing", TypePTH1, Pathing(world, locomotors)));
+			entries.Add(("combat", D2kCombat.TypeCMB1, D2kCombat.Export(world, actors)));
 			Console.WriteLine($"  world: {w}x{h} cells, {locomotors.Count} locomotors, {mobileTypes.Count} mobile types, {actors.Count} actors");
 		}
 	}

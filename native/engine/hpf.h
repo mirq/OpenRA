@@ -48,12 +48,13 @@ public:
     // Immovable), or NULL for BlockedByActor.None.
     HierarchicalPathFinder(const PathMapInfo& map, const std::vector<CPos>* blockingCells);
 
-    // HierarchicalPathFinder.FindPath(self, source, target, ...), inReverse false, no customCost.
+    // HierarchicalPathFinder.FindPath(self, source, target, ...), no customCost.
     std::vector<CPos> FindPath(const MoveWorldCtx& world, CPos source, CPos target, BlockedByActor check,
-                               int heuristicWeightPercentage, bool laneBias) const;
+                               int heuristicWeightPercentage, bool laneBias, bool inReverse = false) const;
     // The multi-source overload (unidirectional, guided by a reverse abstract search).
     std::vector<CPos> FindPath(const MoveWorldCtx& world, const std::vector<CPos>& sources, CPos target,
-                               BlockedByActor check, int heuristicWeightPercentage, bool laneBias) const;
+                               BlockedByActor check, int heuristicWeightPercentage, bool laneBias,
+                               bool inReverse = false) const;
 
     const PathMapInfo& Map() const { return map_; }
 

@@ -145,6 +145,27 @@ else
 	echo "26 M4 path finder parity, Linux               NOT RUN (no mission.pack in $D2K_OUT)"
 fi
 
+# The native world against the real OpenRA world (OpenRA.WorldHarness, headless, no Lua) on
+# atreides-01a for 400 ticks: positions, facings, activities, health and the SharedRandom draw
+# count on every tick. Needs the support dir, a mission pack with the "combat" entry and the built
+# harness (dotnet build -c Release native/tests/world/csharp/WorldHarness.csproj).
+step "27 01a world 400 ticks identical to OpenRA"
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run in "orders-01a 400" "orders-01a-combat 1000"; do
+		o=${run% *}; n=${run#* }
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
+			native/tests/world/$o.txt $n /tmp/opencode/world-cs.trace nolua >/tmp/opencode/world-cs.log 2>&1 )
+		( cd build/linux && timeout 120 ./openra_native --simworld --pack "$D2K_OUT/mission.pack" \
+			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/world-n.trace >/tmp/opencode/world-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/world-cs.trace /tmp/opencode/world-n.trace 2>&1) \
+			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

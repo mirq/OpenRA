@@ -41,7 +41,10 @@ class ActorMap
 public:
     uint32_t Add(const Actor& a);            // assigns the next stable ID
     void AddInfluence(uint32_t id, CPos cell, int subCell = 0); // subCell 0 = SubCell.FullCell
-    void RemoveInfluence(uint32_t id, CPos cell);
+    void RemoveInfluence(uint32_t id, CPos cell); // every node of `id` in `cell` (RemoveInfluenceInner)
+    void SetKind(uint32_t id, int kind) { actors_[id - 1].kind = kind; }
+    // The influence nodes of `cell` (id, sub-cell), newest first like ActorMap's linked list.
+    void GetInfluenceAt(CPos cell, std::vector<uint32_t>* ids, std::vector<int>* subCells) const;
     // Appends the occupants of `cell` in insertion order (C# result order is irrelevant: every
     // consumer ORs/AND-reduces).
     void GetActorsAt(CPos cell, std::vector<uint32_t>* out) const;
@@ -70,6 +73,13 @@ CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell, boo
 // true when the actor cannot enter.
 bool IsBlockedForEntry(const World& w, const ActorMap& map, const CellCache& cache, CPos cell,
                        const Actor& mover, BlockedByActor check, uint32_t ignoreActor);
+// The same with Locomotor.CanMoveFreelyInto's sub-cell and ignoreSelf arguments (subCell 0 =
+// SubCell.FullCell): a sub-cell or ignoreSelf forces the per-actor path.
+bool IsBlockedForEntrySub(const World& w, const ActorMap& map, const CellCache& cache, CPos cell,
+                          const Actor& mover, BlockedByActor check, uint32_t ignoreActor, int subCell, bool ignoreSelf);
+// Locomotor.IsBlockedBy (cellFlag from the cell's blocking cache).
+bool IsBlockedByActor(const World& w, const Actor& mover, const Actor& other, uint32_t ignoreActor,
+                      BlockedByActor check, uint8_t cellFlag);
 
 } // namespace openra_port
 

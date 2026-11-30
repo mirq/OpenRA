@@ -638,6 +638,27 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   `mission.pack` during this one); the regenerated pack and the test traces live in the session
   scratchpad only. `bin/` gained `OpenRA.HpfFixture.dll` (build output, gitignored).
 
+## Session 28c — 2026-11-30 (worktree agent; world parity: sub-cells + combat on 01a)
+- Worktree branch reset to `amiga` (5e6d1b2b4f) before any work.
+- Harness (`native/tests/world/csharp/Program.cs`, additive): trace lines gained the actor's
+  `IHealth.HP` and the tick line `SharedRandom.TotalCount`; `WORLDHARNESS_RNGLOG=FILE` runs
+  World.Tick step by step and logs trait orders + every SharedRandom draw (how the draw order was
+  found: AutoTarget scans, WithInfantryBody idle animations, InstantHit inaccuracy). No upstream
+  C# was changed (a temporary MersenneTwister hook was considered and not used).
+- Ported: the activity scheduler (Activity.cs/ActivityUtils.cs), Move with sub-cells and
+  Mobile.OccupiedCells' SharesCell hack, Turn, MoveWithinRange, Attack (+MoveCooldownHelper),
+  AutoTarget, AttackFrontal/Armament, InstantHit, SpreadDamage, Health, TakeCover,
+  TerrainModifiesDamage, WithInfantryBody (+Animation timing). `SimWorld::OrderTick` corrected
+  (measured 0..13: `(t + 2) / 3 * 3 + 3`). HPF FindPath gained `inReverse` (FindPathToTargetCells).
+- Pack format: new `combat` (`CMB1`) entry (PackBuilder `D2kCombat.cs`); old packs are refused.
+  Regenerate: `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-01a
+  ~/d2k-content/base OUT/mission.pack OUT/mission.render mission ~/d2k-support` (needs
+  `OUT/mission.palette{,.map}`). `~/d2k-out/mission.pack` was NOT regenerated (another session
+  owns it): the game needs a regenerated pack there before it can start 01a again.
+- Gate 27 (01a world vs OpenRA, 400 + 1000 ticks): Linux PASS; WarpOS NOT RUN. All gates PASS
+  with `D2K_OUT` = the session scratchpad.
+- Outside the repo: only the session scratchpad (packs, traces). `bin/` build outputs (gitignored).
+
 ## Session 29 — 2026-11-30 (P8 sound, first part)
 - Unit voices: PackBuilder `D2kSounds` (VOI1/SND1 entries in the mission pack, clips resolved
   like `Sound.PlayPredefined`, decoded by OpenRA's sound loaders), `native/audio/sounds.*` on
