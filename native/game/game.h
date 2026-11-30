@@ -127,6 +127,9 @@ private:
     struct ShroudSprite { int x, y, w, h; const uint8_t* levels; };
     bool LoadShroudArt(const PackFile& pack);
     int CellEdges(CPos cell, bool fogMask) const;   // ShroudRenderer.GetEdges (corner masks)
+    // Per map cell (shroud mask | fog mask << 4), recomputed around ShroudChanges after each tick.
+    void UpdateShroudEdges(bool all);
+    std::vector<uint8_t> shroudEdges_;
     void DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0);
     std::vector<uint8_t> shroudArt_;
     std::vector<ShroudSprite> shroudSprites_[2];    // [0] shroud, [1] fog: variant * perVariant + i
@@ -134,6 +137,7 @@ private:
     uint8_t edgeToSprite_[16];                      // corner mask -> sprite index in a variant
     uint8_t darkLut_[4][256];                       // level 0..3 -> palette index (level 4 = unchanged)
     uint32_t darkLutGen_;
+    bool fullShroudBlack_;                          // the full shroud sprite is all level 0
     uint8_t barColour_[3][4];                  // health bar slots per colour (palette generation)
     uint32_t barCacheGen_;
     int pressX_, pressY_;                     // where the left / right button went down

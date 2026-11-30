@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    fullShroudBlack_ = false;
     localIndex_ = -1;
     darkLutGen_ = 0xffffffffu;
     shroudVariants_ = shroudPerVariant_ = 0;
@@ -220,6 +221,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     }
     unitSelected_.assign(world_->Actors().size(), false);
     localIndex_ = world_->PlayerIndex(localPlayer_.c_str());
+    if (localIndex_ >= 0)
+        UpdateShroudEdges(true);
     if (!LoadShroudArt(pack))
     {
         snprintf(status_, sizeof(status_), "mission pack: shroud art missing or unreadable");
@@ -484,6 +487,7 @@ void Game::SimTick()
     }
     world_->Tick();
     ++simTick_;
+    UpdateShroudEdges(false);
 }
 
 bool Game::LoadImages(const PackFile& pack)
@@ -837,6 +841,15 @@ bool Game::LoadShroudArt(const PackFile& pack)
             shroudSprites_[pass].push_back(sp);
         }
     }
+    // The fast fill in DrawShroud is exact only when every variant's full shroud sprite is a level-0 cell.
+    fullShroudBlack_ = true;
+    for (int v = 0; v < shroudVariants_; ++v)
+    {
+        const ShroudSprite& f = shroudSprites_[0][size_t(v * shroudPerVariant_ + shroudPerVariant_ - 1)];
+        fullShroudBlack_ = fullShroudBlack_ && f.x == 0 && f.y == 0 && f.w == 32 && f.h == 32;
+        for (int i = 0; fullShroudBlack_ && i < 32 * 32; ++i)
+            fullShroudBlack_ = f.levels[i] == 0;
+    }
     return p == n;
 }
 
@@ -858,6 +871,50 @@ int Game::CellEdges(CPos cell, bool fogMask) const
             edges |= kN[k].bits;
     }
     return edges;
+}
+
+void Game::UpdateShroudEdges(bool all)
+{
+    if (localIndex_ < 0)
+        return;
+    const int w = world_->MapWidth(), h = world_->MapHeight();
+    const size_t n = size_t(w) * size_t(h);
+    if (shroudEdges_.size() != n)
+    {
+        shroudEdges_.assign(n, 0);
+        all = true;
+    }
+    struct Local
+    {
+        static void One(Game& g, int x, int y, int w, int h)
+        {
+            if (x < 0 || y < 0 || x >= w || y >= h)
+                return;
+            const CPos cell = CPos::Make(x, y, 0);
+            int shroud, fog;
+            if (!g.world_->IsExplored(g.localIndex_, cell))
+                shroud = fog = 15; // notVisibleEdgesPair
+            else
+            {
+                shroud = g.CellEdges(cell, false);
+                fog = g.world_->IsVisible(g.localIndex_, cell) ? g.CellEdges(cell, true) : 15;
+            }
+            g.shroudEdges_[size_t(y) * w + x] = uint8_t(shroud | fog << 4);
+        }
+    };
+    if (all)
+    {
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                Local::One(*this, x, y, w, h);
+        return;
+    }
+    // ShroudRenderer.UpdateShroudCell: a changed cell dirties itself and its 8 neighbours.
+    const std::vector<CPos>& changed = world_->ShroudChanges(localIndex_);
+    for (size_t i = 0; i < changed.size(); ++i)
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                Local::One(*this, changed[i].X() + dx, changed[i].Y() + dy, w, h);
 }
 
 void Game::DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0)
@@ -900,18 +957,26 @@ void Game::DrawShroud(FrameBuffer& fb)
         for (int cx = cx0; cx * 32 - camera_.x < kMapViewW + 32; ++cx)
         {
             const CPos cell = CPos::Make(cx + world_->BoundsX(), cy + world_->BoundsY(), 0);
-            int shroud, fog;
-            if (!world_->IsExplored(localIndex_, cell))
-                shroud = fog = 15; // notVisibleEdgesPair
-            else
+            int shroud = 15, fog = 15; // outside the map: hidden
+            if (cell.X() >= 0 && cell.Y() >= 0 && cell.X() < world_->MapWidth() && cell.Y() < world_->MapHeight())
             {
-                shroud = CellEdges(cell, false);
-                fog = world_->IsVisible(localIndex_, cell) ? CellEdges(cell, true) : 15;
+                const uint8_t e = shroudEdges_[size_t(cell.Y()) * world_->MapWidth() + cell.X()];
+                shroud = e & 15;
+                fog = e >> 4;
             }
             if (shroud == 0 && fog == 0)
                 continue;
             const int variant = int((unsigned(cell.X()) * 7u + unsigned(cell.Y()) * 13u) % unsigned(shroudVariants_));
             const int x0 = cx * 32 - camera_.x, y0 = cy * 32 - camera_.y;
+            if (shroud == 15 && shroudSprites_[0][size_t(variant * shroudPerVariant_ + edgeToSprite_[15])].x == 0 &&
+                fullShroudBlack_)
+            {
+                // The full shroud sprite is the whole cell at level 0: plain black, nothing under it shows.
+                const int xa = x0 < 0 ? 0 : x0, xb = x0 + 32 < kMapViewW ? x0 + 32 : kMapViewW;
+                for (int y = y0 < 0 ? 0 : y0; y < y0 + 32 && y < kH && xa < xb; ++y)
+                    memset(fb.pixels + size_t(y) * fb.width + xa, darkLut_[0][0], size_t(xb - xa));
+                continue;
+            }
             if (fog && edgeToSprite_[fog] != 0xff)
                 DrawShroudSprite(fb, shroudSprites_[1][size_t(variant * shroudPerVariant_ + edgeToSprite_[fog])], x0, y0);
             if (shroud && edgeToSprite_[shroud] != 0xff)
