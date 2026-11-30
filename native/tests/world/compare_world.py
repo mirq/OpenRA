@@ -4,13 +4,16 @@
   compare_world.py EXPECTED(C#) ACTUAL(native) [--quiet]
 
 Per tick: the number of World.SharedRandom draws so far; per actor ID: position x, y, z, facing,
-top-level activity chain and health (the sync hash is not compared yet); per player: cash,
-resources, storage capacity, power provided / drained; the production queue items; the resource
-cells that changed. Prints the first divergent tick per actor, per player, of the queues, the
-resource layer and the random stream; exit 0 when everything in the C# trace matches on every tick.
+top-level activity chain and health (the sync hash is not compared yet); per player the shroud
+(visible / explored cell counts and the visible cells' hash); per frozen actor its state; per
+player cash, resources, storage capacity and power; the production queue items; the resource cells
+that changed. Prints the first divergent tick per actor, player, frozen actor, queue list and
+resource list (and of the random stream); exit 0 when everything in the C# trace matches on every
+tick.
 
 Lines: "T <tick> <sync hash> <SharedRandom.TotalCount>",
 "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain> <hp>" (the chain may be empty),
+"S <player> <visible> <explored> <hash>", "F <viewer> <actor id> <Visible> <IsValid> <HP>",
 "P <player> <cash> <resources> <capacity> <power provided> <power drained>",
 "Q <player> <queue> <item> <total time> <remaining time> <total cost> <remaining cost> <done>",
 "R <x> <y> <type or -> <density>".
@@ -18,13 +21,13 @@ Lines: "T <tick> <sync hash> <SharedRandom.TotalCount>",
 import sys
 
 FIELDS = ('x', 'y', 'z', 'facing', 'activity', 'hp')
-PFIELDS = ('cash', 'resources', 'capacity', 'power provided', 'power drained')
 
 
 def load(path):
-    ticks, draws, players, queues, res = {}, {}, {}, {}, {}
+    ticks = {}
+    draws = {}
+    other = {}  # tick -> {('S', player), ('F', player, id), ('P', player), ('Q',), ('R',): fields}
     cur = None
-    t = None
     with open(path) as f:
         for line in f:
             p = line.rstrip('\n').split(' ')
@@ -33,27 +36,26 @@ def load(path):
             if p[0] == 'T':
                 t = int(p[1])
                 cur = ticks.setdefault(t, {})
+                curo = other.setdefault(t, {})
                 draws[t] = int(p[3]) if len(p) > 3 else None
-                players[t], queues[t], res[t] = {}, [], []
             elif p[0] == 'A':
                 cur[int(p[1])] = (p[2], int(p[4]), int(p[5]), int(p[6]), int(p[7]), p[8], int(p[9]))
+            elif p[0] == 'S':
+                curo[('S', p[1])] = tuple(p[2:])
+            elif p[0] == 'F':
+                curo[('F', p[1], int(p[2]))] = tuple(p[3:])
             elif p[0] == 'P':
-                players[t][p[1]] = tuple(int(x) for x in p[2:7])
-            elif p[0] == 'Q':
-                queues[t].append(' '.join(p[1:]))
-            elif p[0] == 'R':
-                res[t].append(' '.join(p[1:]))
-    return ticks, draws, players, queues, res
+                curo[('P', p[1])] = tuple(p[2:])
+            elif p[0] in ('Q', 'R'):
+                curo[(p[0],)] = curo.get((p[0],), ()) + (' '.join(p[1:]),)
+    return ticks, draws, other
 
 
 def main():
-    (exp, exp_draws, exp_p, exp_q, exp_r) = load(sys.argv[1])
-    (act, act_draws, act_p, act_q, act_r) = load(sys.argv[2])
+    (exp, exp_draws, exp_o), (act, act_draws, act_o) = load(sys.argv[1]), load(sys.argv[2])
     first = {}
+    first_o = {}
     first_draw = None
-    first_player = {}
-    first_queue = None
-    first_res = None
     for t in sorted(exp):
         if t not in act:
             print(f'tick {t}: missing in the native trace')
@@ -69,31 +71,25 @@ def main():
         for aid, a in act[t].items():
             if aid not in exp[t]:
                 first.setdefault(aid, (t, a[0], 'extra', None, a))
-        for pl, e in exp_p[t].items():
-            a = act_p[t].get(pl)
-            if a != e and pl not in first_player:
-                first_player[pl] = (t, e, a)
-        if first_queue is None and exp_q[t] != act_q[t]:
-            first_queue = (t, exp_q[t], act_q[t])
-        if first_res is None and exp_r[t] != act_r[t]:
-            first_res = (t, exp_r[t], act_r[t])
-    if not first and first_draw is None and not first_player and first_queue is None and first_res is None:
-        print(f'compare_world: {len(exp)} ticks identical')
+        for k in set(exp_o[t]) | set(act_o[t]):
+            e, a = exp_o[t].get(k), act_o[t].get(k)
+            if e != a:
+                first_o.setdefault(k, (t, e, a))
+    if not first and not first_o and first_draw is None:
+        print(f'compare_world: {len(exp)} ticks identical (actors, shroud, frozen actors, economy)')
         return 0
     if first_draw is not None:
         print(f'SharedRandom draws first differ at tick {first_draw[0]}: C# {first_draw[1]} native {first_draw[2]}')
-    for pl, (t, e, a) in sorted(first_player.items(), key=lambda kv: kv[1][0]):
-        diff = 'missing' if a is None else ', '.join(f'{n} C# {x} native {y}' for n, x, y in zip(PFIELDS, e, a) if x != y)
-        print(f'player {pl} first differs at tick {t}: {diff}')
-    if first_queue is not None:
-        print(f'production queues first differ at tick {first_queue[0]}: C# {first_queue[1]} native {first_queue[2]}')
-    if first_res is not None:
-        print(f'resource cells first differ at tick {first_res[0]}: C# {first_res[1][:6]} native {first_res[2][:6]}')
     for aid, (t, typ, what, e, a) in sorted(first.items(), key=lambda kv: kv[1][0]):
         diff = ''
         if e and a:
             diff = ', '.join(f'{n} C# {x} native {y}' for n, x, y in zip(FIELDS, e[1:], a[1:]) if x != y)
         print(f'actor {aid} ({typ}) first differs at tick {t}: {what}; {diff}')
+    for k, (t, e, a) in sorted(first_o.items(), key=lambda kv: kv[1][0]):
+        what = {'S': lambda: f'shroud of {k[1]}', 'F': lambda: f'frozen actor {k[2]} of {k[1]}',
+                'P': lambda: f'player {k[1]} (cash resources capacity power)', 'Q': lambda: 'production queues',
+                'R': lambda: 'resource cells'}[k[0]]()
+        print(f'{what} first differs at tick {t}: C# {" | ".join(e[:6]) if e else "missing"} native {" | ".join(a[:6]) if a else "missing"}')
     return 1
 
 

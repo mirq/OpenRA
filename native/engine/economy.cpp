@@ -447,7 +447,8 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
     ecoInfo_.resize(actors_.size());
     for (size_t i = 0; i < actors_.size() && r.ok; ++i)
         ReadEcoInfo(r, ecoInfo_[i]);
-    if (!r.ok || r.p != r.end || templateCombatBase_ + templates != int(combat_.size()))
+    if (!r.ok || r.p != r.end || templateCombatBase_ + templates != int(combat_.size()) ||
+        templates != int(templateReveal_.size()))
     {
         snprintf(err, errLen, "economy entry inconsistent");
         return false;
@@ -541,19 +542,6 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 }
 
 // ------------------------------------------------------------------ players
-
-int SimWorld::PlayerIndex(const char* internalName) const
-{
-    for (size_t i = 0; i < playerNames_.size(); ++i)
-        if (playerNames_[i] == internalName)
-            return int(i);
-    return -1;
-}
-
-const char* SimWorld::PlayerName(int player) const
-{
-    return player >= 0 && player < int(playerNames_.size()) ? playerNames_[size_t(player)].c_str() : "";
-}
 
 int SimWorld::PlayerCash(int player) const { return players_[size_t(player)].cash; }
 int SimWorld::PlayerResources(int player) const { return players_[size_t(player)].resources; }
@@ -1142,6 +1130,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
 
     actors_.push_back(a);
     Actor& added = actors_.back();
+    ShroudActorCreated(added, tmpl, location);
     if (added.mobileType >= 0)
     {
         InitCtx(added);
@@ -1164,6 +1153,7 @@ void SimWorld::AddToWorld(int index)
         return;
     const EcoInfo& e = EcoOf(a);
     a.inWorld = true;
+    ShroudAddedToWorld(a); // RevealsShroud.AddedToWorld
     if (e.isBuilding)
     {
         for (size_t c = 0; c < a.occupied.size(); ++c)
@@ -1198,7 +1188,8 @@ void SimWorld::RemoveFromWorld(int index)
 {
     Actor& a = actors_[size_t(index)];
     const EcoInfo& e = EcoOf(a);
-    RemoveInfluence(a);
+    RemoveInfluence(a); // World.Remove
+    ShroudRemovedFromWorld(a);
     for (size_t k = 0; k < a.buildingTiles.size(); ++k)
         if (InMap(a.buildingTiles[k]))
         {

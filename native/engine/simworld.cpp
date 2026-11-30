@@ -453,6 +453,9 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         world_.players[i].enemy = uint32_t(r.S32());
         world_.allPlayersMask |= uint64_t(1) << i;
     }
+    shroud_.resize(playerNames.size());
+    for (size_t i = 0; i < playerNames.size(); ++i)
+        shroud_[i].name = playerNames[i];
     // shortcut: locomotor Crushes and actor Crushable are not exported yet (no crushing); export
     // them when a fixture needs infantry crushed by vehicles.
     world_.locomotorCrushesEmpty = true;
@@ -547,7 +550,8 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
     }
 
     playerNames_ = playerNames;
-    if (!LoadPathing(pack, err, errLen) || !LoadCombat(pack, err, errLen) || !LoadEconomy(pack, err, errLen))
+    if (!LoadPathing(pack, err, errLen) || !LoadCombat(pack, err, errLen) || !LoadShroud(pack, err, errLen) ||
+        !LoadEconomy(pack, err, errLen))
         return false;
 
     for (size_t i = 0; i < actors_.size(); ++i)
@@ -637,16 +641,56 @@ void SimWorld::QueueActivity(Actor& a, bool queued, Activity* act)
 bool SimWorld::IssueMove(const char* mapName, CPos cell)
 {
     for (size_t i = 0; i < actors_.size(); ++i)
-    {
-        Actor& a = actors_[i];
-        if (a.name != mapName || a.mobileType < 0 || !a.inWorld)
-            continue;
-        // Mobile.ResolveOrder "Move": Map.Clamp(cell), new Move(self, cell, WDist.FromCells(8), null, true).
-        // shortcut: Map.Clamp and the MoveIntoShroud check are not modelled (orders target the map).
-        QueueActivity(a, false, Own(a, new MoveActivity2(cell, 8, true)));
-        return true;
-    }
+        if (actors_[i].name == mapName && actors_[i].mobileType >= 0 && actors_[i].inWorld)
+            return IssueMoveAt(int(i), cell);
     return false;
+}
+
+bool SimWorld::IssueMoveAt(int index, CPos cell)
+{
+    if (index < 0 || index >= int(actors_.size()))
+        return false;
+    Actor& a = actors_[size_t(index)];
+    if (a.mobileType < 0 || !a.inWorld)
+        return false;
+    // Mobile.ResolveOrder "Move": Map.Clamp(cell), new Move(self, cell, WDist.FromCells(8), null, true).
+    // shortcut: Map.Clamp is not modelled (orders target the map). MoveIntoShroud is true for
+    // every locomotor (PackBuilder D2kShroud refuses others), so moves into shroud are accepted.
+    QueueActivity(a, false, Own(a, new MoveActivity2(cell, 8, true)));
+    return true;
+}
+
+int SimWorld::MaxHp(const Actor& a) const
+{
+    return a.hp < 0 ? 0 : CombatOf(a).maxHp;
+}
+
+// AttackBase.ResolveOrder (OpenRA.Mods.Common/Traits/Attack/AttackBase.cs): "Attack"/"ForceAttack"
+// with a valid target -> AttackTarget(target, AttackSource.Default, queued, allowMove: true, force).
+// Actors without an attack trait ignore the order (no IResolveOrder handles it).
+bool SimWorld::IssueAttack(const char* mapName, int target, bool forceAttack)
+{
+    const int index = FindMapActor(mapName);
+    return index >= 0 && IssueAttackAt(index, target, forceAttack);
+}
+
+bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
+{
+    if (index < 0 || index >= int(actors_.size()))
+        return false;
+    Actor& a = actors_[size_t(index)];
+    const SimTarget t = SimTarget::FromActor(target);
+    if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t))
+        QueueActivity(a, false, Own(a, new AttackActivity(*this, a, t, true, forceAttack)));
+    return true;
+}
+
+int SimWorld::FindMapActor(const char* name) const
+{
+    for (size_t i = 0; i < actors_.size(); ++i)
+        if (actors_[i].name == name)
+            return int(i);
+    return -1;
 }
 
 bool SimWorld::FindPath(uint32_t actorId, CPos target, BlockedByActor check, CPos* source, std::vector<CPos>* path)
@@ -731,8 +775,13 @@ void SimWorld::SetLocation(Actor& a, CPos from, int fromSub, CPos to, int toSub)
     a.isBlocking = false;
 }
 
-// Mobile.SetCenterPosition (the ActorMap position bins are not modelled: queries scan all actors).
-void SimWorld::SetCenterPosition(Actor& a, WPos pos) { a.pos = pos; }
+// Mobile.SetCenterPosition (the ActorMap position bins are not modelled: queries scan all actors),
+// then INotifyCenterPositionChanged: RevealsShroud.
+void SimWorld::SetCenterPosition(Actor& a, WPos pos)
+{
+    a.pos = pos;
+    ShroudCenterPositionChanged(a);
+}
 
 // Mobile.SetPosition(self, cell, subCell) with GetValidSubCell.
 void SimWorld::SetPosition(Actor& a, CPos cell, int sub)
@@ -996,12 +1045,25 @@ bool SimWorld::TargetValidFor(const SimTarget& t) const
         return false;
     if (t.type == SimTarget::ACTOR)
         return CombatOf(actors_[size_t(t.actor)]).targetTypes != 0;
+    if (t.type == SimTarget::FROZEN)
+        return FrozenAt(t).owner >= 0 && FrozenAt(t).visible; // IsValid && Visible && !Hidden
     return true;
 }
 
 WPos SimWorld::TargetCenter(const SimTarget& t) const
 {
+    if (t.type == SimTarget::FROZEN)
+        return FrozenAt(t).center;
     return t.type == SimTarget::ACTOR ? actors_[size_t(t.actor)].pos : t.pos;
+}
+
+const std::vector<WPos>* SimWorld::TargetPositions(const SimTarget& t) const
+{
+    if (t.type == SimTarget::FROZEN)
+        return &FrozenAt(t).positions; // empty until the actor was seen
+    if (t.type == SimTarget::ACTOR && !CombatOf(actors_[size_t(t.actor)]).targetablePositions.empty())
+        return &CombatOf(actors_[size_t(t.actor)]).targetablePositions;
+    return NULL;
 }
 
 // Target.IsInRange: any targetable position within range (2D).
@@ -1010,9 +1072,9 @@ bool SimWorld::TargetInRange(const SimTarget& t, WPos origin, int range) const
     if (!TargetValid(t))
         return false;
     const int64_t r2 = int64_t(range) * range;
-    if (t.type == SimTarget::ACTOR && !CombatOf(actors_[size_t(t.actor)]).targetablePositions.empty())
+    if (TargetPositions(t))
     {
-        const std::vector<WPos>& ps = CombatOf(actors_[size_t(t.actor)]).targetablePositions;
+        const std::vector<WPos>& ps = *TargetPositions(t);
         for (size_t i = 0; i < ps.size(); ++i)
             if (WPos::Diff(ps[i], origin).HorizontalLengthSquared() <= r2)
                 return true;
@@ -1030,6 +1092,24 @@ const SimWorld::Weapon* SimWorld::ActorWeapon(const Actor& a) const
 }
 
 bool SimWorld::HasAttack(const Actor& a) const { return CombatOf(a).hasAttack && ActorWeapon(a) != NULL; }
+
+bool SimWorld::WeaponValidAgainstTarget(const Actor& a, const Weapon& w, const SimTarget& t) const
+{
+    if (t.type == SimTarget::FROZEN)
+    {
+        const Frozen& f = FrozenAt(t); // IsValidAgainst(FrozenActor, firedBy)
+        if (f.owner < 0)
+            return false;
+        if (!w.canTargetSelf && t.actor == a.index && !actors_[size_t(t.actor)].isDead)
+            return false;
+        return TargetTypesValid(f.targetTypes, w.validTargets, w.invalidTargets);
+    }
+    if (t.type != SimTarget::ACTOR || !TargetValid(t))
+        return false; // shortcut: terrain targets (force fire) are not supported
+    if (!w.canTargetSelf && t.actor == a.index)
+        return false;
+    return TargetTypesValid(CombatOf(actors_[size_t(t.actor)]).targetTypes, w.validTargets, w.invalidTargets);
+}
 
 // WeaponInfo.IsValidAgainst(target, world, firedBy) for actor and terrain targets.
 static bool WeaponValidAgainst(const SimWorld& w, uint32_t targetTypes, bool isSelf, bool canTargetSelf,
@@ -1049,15 +1129,14 @@ bool SimWorld::ArmamentValidFor(const Actor& a, const SimTarget& t, bool forceAt
         return false;
     if (!forceAttack && (t.type == SimTarget::TERRAIN || !TargetValid(t)))
         return false; // TargetTerrainWithoutForceFire false (checked by PackBuilder? default)
-    if (t.type != SimTarget::ACTOR)
+    if (t.type != SimTarget::ACTOR && t.type != SimTarget::FROZEN)
         return false; // shortcut: force-fire on terrain is not supported
-    const Actor& v = actors_[size_t(t.actor)];
-    const int rel = Relationship(a.ownerIndex, v.ownerIndex);
+    // owner: the frozen actor's (null while it was never seen: no relationship check)
+    const int owner = t.type == SimTarget::FROZEN ? FrozenAt(t).owner : actors_[size_t(t.actor)].ownerIndex;
     const int rels = forceAttack ? (1 | 2 | 4) : CombatOf(a).targetRelationships;
-    if ((rels & rel) == 0)
+    if (owner >= 0 && (rels & Relationship(a.ownerIndex, owner)) == 0)
         return false;
-    return WeaponValidAgainst(*this, CombatOf(actors_[size_t(t.actor)]).targetTypes, t.actor == a.index, w->canTargetSelf,
-                              w->validTargets, w->invalidTargets);
+    return WeaponValidAgainstTarget(a, *w, t);
 }
 
 int SimWorld::ArmamentMaxRange(const Actor& a) const
@@ -1078,17 +1157,8 @@ int SimWorld::MaxRangeVersusTarget(const Actor& a, const SimTarget& t) const
     const Weapon* w = ActorWeapon(a);
     if (!w || !CombatOf(a).hasAttack)
         return 0;
-    if (t.type == SimTarget::ACTOR)
-    {
-        if (!TargetValid(t))
-            return 0; // Weapon.IsValidAgainst(Invalid) is false
-        if (!WeaponValidAgainst(*this, CombatOf(actors_[size_t(t.actor)]).targetTypes, t.actor == a.index, w->canTargetSelf,
-                                w->validTargets, w->invalidTargets))
-            return 0;
-    }
-    else
-        return 0; // shortcut: terrain targets (force fire) are not supported
-    return w->range;
+    // shortcut: terrain targets (force fire) are not supported
+    return WeaponValidAgainstTarget(a, *w, t) ? w->range : 0;
 }
 
 WAngle SimWorld::FacingTolerance(const Actor& a) const { return WAngle::Make(CombatOf(a).facingTolerance); }
@@ -1097,10 +1167,9 @@ WAngle SimWorld::FacingTolerance(const Actor& a) const { return WAngle::Make(Com
 // (no TargetActorCenter weapons), so Positions.ClosestToIgnoringPath(pos).
 WPos SimWorld::AttackTargetPosition(const Actor& a, const SimTarget& t) const
 {
-    (void)a;
-    if (t.type == SimTarget::ACTOR && !CombatOf(actors_[size_t(t.actor)]).targetablePositions.empty())
+    if (TargetPositions(t) && !TargetPositions(t)->empty())
     {
-        const std::vector<WPos>& ps = CombatOf(actors_[size_t(t.actor)]).targetablePositions;
+        const std::vector<WPos>& ps = *TargetPositions(t);
         size_t best = 0;
         for (size_t i = 1; i < ps.size(); ++i)
             if (WPos::Diff(ps[i], a.pos).LengthSquared() < WPos::Diff(ps[best], a.pos).LengthSquared())
@@ -1167,10 +1236,7 @@ void SimWorld::CheckFire(Actor& a, const SimTarget& t)
                 return false;
             if (!sw.TargetInRange(t, a.pos, w.range) || (w.minRange != 0 && sw.TargetInRange(t, a.pos, w.minRange)))
                 return false;
-            if (t.type != SimTarget::ACTOR || !sw.TargetValid(t))
-                return false;
-            return WeaponValidAgainst(sw, sw.CombatOf(sw.actors_[size_t(t.actor)]).targetTypes, t.actor == a.index, w.canTargetSelf,
-                                      w.validTargets, w.invalidTargets);
+            return sw.WeaponValidAgainstTarget(a, w, t);
         }
     };
 
@@ -1213,10 +1279,10 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
     const Weapon& w = *ActorWeapon(a);
     const WPos source = WPos::Add(a.pos, MuzzleOffset(a, barrel));
     WPos passiveTarget = TargetCenter(t);
-    if (t.type == SimTarget::ACTOR && !CombatOf(actors_[size_t(t.actor)]).targetablePositions.empty())
+    if (TargetPositions(t) && !TargetPositions(t)->empty())
     {
         // Target.Positions.ClosestToIgnoringPath(muzzle)
-        const std::vector<WPos>& ps = CombatOf(actors_[size_t(t.actor)]).targetablePositions;
+        const std::vector<WPos>& ps = *TargetPositions(t);
         passiveTarget = ps[0];
         for (size_t i = 1; i < ps.size(); ++i)
             if (WPos::Diff(ps[i], source).LengthSquared() < WPos::Diff(passiveTarget, source).LengthSquared())
@@ -1417,7 +1483,9 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         const bool validWeapon = HasAttack(victim) && att.inWorld &&
             WeaponValidAgainst(*this, CombatOf(actors_[size_t(attacker)]).targetTypes, attacker == victim.index, w->canTargetSelf,
                                w->validTargets, w->invalidTargets);
-        if (att.inWorld && validWeapon && Relationship(victim.ownerIndex, att.ownerIndex) != 4)
+        // Don't fire at an invisible enemy when we can't move to reveal it (C#)
+        const bool seen = AllowMove(victim) || CanBeViewedByPlayer(att, victim.ownerIndex);
+        if (att.inWorld && seen && validWeapon && Relationship(victim.ownerIndex, att.ownerIndex) != 4)
         {
             int aggressor = attacker;
             if (victim.stance > 1)
@@ -1460,9 +1528,10 @@ SimTarget SimWorld::ScanForTarget(Actor& a, bool allowMove, bool allowTurn)
     return SimTarget::Invalid();
 }
 
-// AutoTarget.ChooseTarget. shortcut: every actor is visible to every player and no frozen actors
-// are considered (no shroud / fog model); candidates are visited in actor order, not ActorMap bin
-// order (only ties between equally distant targets of equal priority depend on it).
+// AutoTarget.ChooseTarget: the actors in range the owner can see, then (when the unit may move)
+// the owner's visible frozen actors in range. shortcut: candidates are visited in actor order, not
+// ActorMap / FrozenActorLayer bin order (only ties between equally distant targets of equal
+// priority depend on it).
 SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
 {
     const CombatInfo& c = CombatOf(a);
@@ -1475,25 +1544,51 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
     const int range = c.atScanRadius > 0 ? c.atScanRadius * 1024 : ArmamentMaxRange(a);
     const int64_t r2 = int64_t(range) * range;
     const Weapon* w = ActorWeapon(a);
-    for (size_t i = 0; i < actors_.size(); ++i)
+    // TargetFrozenActors is false for every supported attack (PackBuilder).
+    const size_t passes = allowMove ? 2 : 1;
+    for (size_t n = 0; n < passes * actors_.size(); ++n)
     {
+        const size_t i = n % actors_.size();
         const Actor& t = actors_[i];
-        if (!t.inWorld || WPos::Diff(t.pos, a.pos).HorizontalLengthSquared() > r2)
-            continue;
-        const SimTarget target = SimTarget::FromActor(int(i));
-        if (!TargetValid(target))
-            continue;
-        // attackStances == Enemy && !target.AppearsHostileTo(self)
-        if (c.targetRelationships == 1 && Relationship(a.ownerIndex, t.ownerIndex) != 1)
-            continue;
-        const uint32_t types = CombatOf(actors_[i]).targetTypes;
+        SimTarget target;
+        int owner;
+        uint32_t types;
+        if (n < actors_.size())
+        {
+            if (!t.inWorld || WPos::Diff(t.pos, a.pos).HorizontalLengthSquared() > r2)
+                continue;
+            target = SimTarget::FromActor(int(i));
+            if (!TargetValid(target))
+                continue;
+            // attackStances == Enemy && !target.AppearsHostileTo(self)
+            if (c.targetRelationships == 1 && Relationship(a.ownerIndex, t.ownerIndex) != 1)
+                continue;
+            if (!CanBeViewedByPlayer(t, a.ownerIndex))
+                continue;
+            owner = t.ownerIndex;
+            types = CombatOf(actors_[i]).targetTypes;
+        }
+        else
+        {
+            // FrozenActorLayer.FrozenActorsInCircle(world, self.CenterPosition, scanRange)
+            const Frozen* f = FrozenOf(a.ownerIndex, int(i));
+            if (!f || f->owner < 0 || !f->visible || WPos::Diff(f->center, a.pos).HorizontalLengthSquared() > r2)
+                continue;
+            if (c.targetRelationships == 1 && Relationship(a.ownerIndex, f->owner) == 4)
+                continue;
+            if (shroud_[size_t(a.ownerIndex)].isBot && t.isDead)
+                continue;
+            target = SimTarget::FromFrozen(int(i), a.ownerIndex);
+            owner = f->owner;
+            types = f->targetTypes;
+        }
 
         std::vector<int> valid;
         for (size_t k = 0; k < c.prioPriority.size(); ++k)
         {
             if (c.prioPriority[k] < chosenPriority)
                 continue;
-            if ((c.prioRelationships[k] & Relationship(a.ownerIndex, t.ownerIndex)) == 0)
+            if ((c.prioRelationships[k] & Relationship(a.ownerIndex, owner)) == 0)
                 continue;
             if (!TargetTypesValid(types, c.prioValid[k], c.prioInvalid[k]))
                 continue;
@@ -1510,7 +1605,7 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         if (!allowTurn && !TargetInFiringArc(a, target))
             continue;
 
-        const int targetRange = WPos::Diff(t.pos, a.pos).Length();
+        const int targetRange = WPos::Diff(TargetCenter(target), a.pos).Length();
         for (size_t k = 0; k < valid.size(); ++k)
         {
             const int prio = c.prioPriority[size_t(valid[k])];
@@ -1670,7 +1765,11 @@ void SimWorld::TraitTicks(Actor& a)
             types |= MT_VERTICAL;
         if (a.oldFacing != a.facing)
             types |= MT_TURN;
+        // CurrentMovementTypes setter: INotifyMoving (RevealsShroud recalculates at the stop).
+        const bool stopped = types != a.movementTypes && types == 0;
         a.movementTypes = types;
+        if (stopped)
+            ShroudMovementStopped(a);
         map_.SetKind(a.mapSlot, (types & MT_HORIZONTAL) ? MOBILE_MOVING : MOBILE_STATIONARY);
         a.oldPos = a.pos;
         a.oldFacing = a.facing;
@@ -1765,7 +1864,8 @@ void SimWorld::Tick()
         if (actors_[i].inWorld)
             ActorTick(actors_[i]);
 
-    // The player actors' ITick traits (ClassicProductionQueue): their ActorIDs precede the map's.
+    ShroudTick();
+    // The player actors' ITick traits: Shroud (above) and ClassicProductionQueue (no interplay).
     PlayerTicks();
 
     for (size_t i = 0; i < actors_.size(); ++i)
@@ -1775,6 +1875,7 @@ void SimWorld::Tick()
     for (size_t i = 0; i < effects_.size(); ++i)
         if (!effects_[i].removed)
             TickInstantHit(effects_[i]);
+    TickRevealEffects();
 
     // Frame end tasks, in the order they were queued (orders, actor phase, trait phase, effects).
     effects_.clear(); // every InstantHit removes itself at the frame end of the tick it was created
@@ -1809,6 +1910,12 @@ void SimWorld::RunFrameTask(FrameTask t)
             InfantryAttacking(actors_[size_t(t.actor)]);
         break;
     case FT_DISPOSE:
+        if (actors_[size_t(t.actor)].inWorld)
+        {
+            ShroudActorKilled(actors_[size_t(t.actor)]); // RevealOnDeath: its frame-end task was queued before Dispose's
+            RemoveFromWorld(t.actor);
+        }
+        break;
     case FT_REMOVE:
         if (actors_[size_t(t.actor)].inWorld)
             RemoveFromWorld(t.actor);
@@ -1818,6 +1925,9 @@ void SimWorld::RunFrameTask(FrameTask t)
         break;
     case FT_ADD_ACTOR:
         AddToWorld(t.actor);
+        break;
+    case FT_FROZEN_REFRESH:
+        ShroudRefreshFrozen(actors_[size_t(t.actor)]);
         break;
     case FT_RELEASE_CARGO:
     {
@@ -1846,6 +1956,8 @@ void SimWorld::RunFrameTask(FrameTask t)
         if (e.spawnOnDeath && sharedRandom_.Next(100) <= e.spawnProbability)
             spawn = true;
         a.isDead = true;
+        if (!e.ksRemoveInstead && CombatOf(a).maxHp >= 0)
+            ShroudActorKilled(a);
         RemoveFromWorld(t.actor);
         if (spawn)
         {
@@ -1886,6 +1998,7 @@ void SimWorld::WriteTrace(FILE* f, int tick) const
         fprintf(f, "A %lu %s %s %ld %ld %ld %d %s %d\n", (unsigned long)a.id, a.type.c_str(), a.owner.c_str(),
                 (long)a.pos.x, (long)a.pos.y, (long)a.pos.z, a.facing, chain.c_str(), a.hp);
     }
+    WriteShroudTrace(f);
     WriteEconomyTrace(f);
 }
 

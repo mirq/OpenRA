@@ -113,6 +113,9 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    productionTab_ = 0;
+    memset(barColour_, 0, sizeof(barColour_));
+    barCacheGen_ = 0xffffffffu;
     dataDir_[0] = settingsPath_[0] = status_[0] = 0;
 }
 
@@ -389,7 +392,11 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
         if (in.keyPressed[KEY_ESCAPE])
             screen_ = PAUSE;
         else
-            camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kW, kH, settings_.Scroll());
+        {
+            camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kMapViewW, kH, settings_.Scroll());
+            if (camera_.cursor == CURSOR_DEFAULT && in.mouseSeen && in.mouseX < kMapViewW)
+                camera_.cursor = OrderCursor(in);
+        }
     }
     if (screen_ == PLAYING)
     {
@@ -403,13 +410,15 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             rightX_ = in.mouseX;
             rightY_ = in.mouseY;
         }
-        if (in.mouseReleased[MOUSE_LEFT])
+        // Clicks on the sidebar belong to it (a selection box may still end there).
+        if (in.mouseReleased[MOUSE_LEFT] && (pressX_ < kMapViewW))
             Select(in);
-        if (in.mouseReleased[MOUSE_RIGHT])
+        if (in.mouseReleased[MOUSE_RIGHT] && in.mouseX < kMapViewW && rightX_ < kMapViewW)
             OrderMove(in);
     }
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
     DrawActors(fb);
+    DrawSidebar(in, fb);
     // The selection box being dragged.
     if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
         (abs(in.mouseX - pressX_) > 4 || abs(in.mouseY - pressY_) > 4))
@@ -453,7 +462,10 @@ void Game::SimTick()
             ++i;
             continue;
         }
-        world_->IssueMove(orders_[i].name.c_str(), orders_[i].cell);
+        if (orders_[i].target >= 0)
+            world_->IssueAttackAt(orders_[i].actor, orders_[i].target, false);
+        else
+            world_->IssueMoveAt(orders_[i].actor, orders_[i].cell);
         orders_.erase(orders_.begin() + long(i));
     }
     world_->Tick();
@@ -540,6 +552,83 @@ bool Game::ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) c
     return true;
 }
 
+// SelectionBarsAnnotationRenderable.DrawHealthBar: three 1 px lines 4..2 px above the box, dark
+// track, LimeGreen / Yellow (Heavy, < 50%) / Red (Critical, < 25%) with the outer lines at half
+// brightness, filled to HP / MaxHP.
+void Game::DrawHealthBar(FrameBuffer& fb, const SimWorld::Actor& a, int x, int y, int w)
+{
+    const int maxHp = world_->MaxHp(a);
+    if (maxHp <= 0 || a.hp <= 0 || w <= 0)
+        return;
+    const int r = a.hp * 100L < maxHp * 25L ? 255 : a.hp * 100L < maxHp * 50L ? 255 : 50;
+    const int g = a.hp * 100L < maxHp * 25L ? 0 : a.hp * 100L < maxHp * 50L ? 255 : 205;
+    const int b = a.hp * 100L < maxHp * 25L ? 0 : a.hp * 100L < maxHp * 50L ? 0 : 50;
+    if (barCacheGen_ != fb.paletteGen)
+    {
+        barCacheGen_ = fb.paletteGen;
+        memset(barColour_, 0, sizeof(barColour_));
+    }
+    const int key = r == 50 ? 0 : g == 255 ? 1 : 2;
+    if (!barColour_[key][0])
+    {
+        barColour_[key][0] = Ui::NearestColour(fb, r, g, b);
+        barColour_[key][1] = Ui::NearestColour(fb, r / 2, g / 2, b / 2);
+        barColour_[key][2] = Ui::NearestColour(fb, 30, 30, 30);
+        barColour_[key][3] = Ui::NearestColour(fb, 10, 10, 10);
+    }
+    const int fill = int(int64_t(w) * a.hp / maxHp);
+    for (int line = 0; line < 3; ++line)
+    {
+        const int py = y - 4 + line;
+        if (py < 0 || py >= fb.height)
+            continue;
+        for (int i = 0; i < w; ++i)
+        {
+            const int px = x + i;
+            if (px < 0 || px >= fb.width)
+                continue;
+            fb.pixels[size_t(py) * fb.width + px] =
+                i < fill ? barColour_[key][line == 1 ? 0 : 1] : barColour_[key][line == 1 ? 3 : 2];
+        }
+    }
+}
+
+void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
+{
+    const int x0 = kMapViewW;
+    ui_.Image(fb, "sidebar-top", x0, 0);
+    // Without a radar-providing building OpenRA shows the faction insignia in the radar frame
+    // (IngameRadarDisplayLogic; 01a starts without an outpost).
+    char name[32];
+    snprintf(name, sizeof(name), "insignia-%s", localPlayer_ == "Harkonnen" ? "harkonnen" :
+             localPlayer_ == "Ordos" ? "ordos" : "atreides");
+    ui_.Image(fb, name, x0 + 63, 88);
+    // Production (ClassicProductionLogic) from y 279: icon rows of 48 px and the bottom cap. At
+    // 480 lines four rows fit (OpenRA asks for MinimumRows 5 on taller screens).
+    const int py = 279;
+    for (int r = 0; r < 4; ++r)
+        ui_.Image(fb, "sidebar-iconrow", x0, py + r * 48);
+    ui_.Image(fb, "sidebar-bottom", x0, py + 4 * 48);
+    // ProductionTypeButtons (x 6, y 2 + Y); the starport tab (Y 186) would not fit.
+    static const struct { const char* icon; int y; } kTabs[] = {
+        { "building", 0 }, { "upgrade", 31 }, { "infantry", 62 }, { "vehicle", 93 }, { "armor", 124 },
+        { "aircraft", 155 },
+    };
+    for (int t = 0; t < int(sizeof(kTabs) / sizeof(kTabs[0])); ++t)
+    {
+        const int bx = x0 + 6, by = py + 2 + kTabs[t].y;
+        // shortcut: every tab is disabled until the production queues exist in the simulation (P6).
+        const bool enabled = false;
+        ui_.Image(fb, !enabled ? "sidebar-button-disabled" : t == productionTab_ ? "sidebar-button-pressed" :
+                                                             "sidebar-button", bx, by);
+        snprintf(name, sizeof(name), "prod-%s%s", kTabs[t].icon, enabled ? "" : "-disabled");
+        ui_.Image(fb, name, bx + 5, by + 5);
+        if (enabled && in.mouseReleased[MOUSE_LEFT] && in.mouseX >= bx && in.mouseX < bx + 25 &&
+            in.mouseY >= by && in.mouseY < by + 25)
+            productionTab_ = t;
+    }
+}
+
 void Game::DrawActors(FrameBuffer& fb)
 {
     // Back to front by world y, as OpenRA sorts renderables.
@@ -589,6 +678,7 @@ void Game::DrawActors(FrameBuffer& fb)
                     if (qx[c] >= 0 && qx[c] < fb.width && qy[c] >= 0 && qy[c] < fb.height)
                         fb.pixels[size_t(qy[c]) * fb.width + qx[c]] = white;
                 }
+            DrawHealthBar(fb, a, x, y, w);
         }
     }
 }
@@ -637,19 +727,71 @@ void Game::OrderMove(const InputState& in)
     const int cx = (in.mouseX + camera_.x) / 32 + world_->BoundsX();
     const int cy = (in.mouseY + camera_.y) / 32 + world_->BoundsY();
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    const int hover = ActorUnderMouse(in);
+    const bool enemy = hover >= 0 && IsEnemy(actors[size_t(hover)]);
     bool voiced = false;
     for (size_t i = 0; i < actors.size(); ++i)
-        if (unitSelected_[i] && actors[i].inWorld && !actors[i].name.empty())
+    {
+        if (!unitSelected_[i] || !actors[i].inWorld)
+            continue;
+        // Units that cannot attack ignore an attack click, as OpenRA's targeters offer them none.
+        const bool attack = enemy && world_->HasAttack(actors[i]);
+        if (!attack && (enemy || actors[i].mobileType < 0))
+            continue;
+        if (!voiced)
+            sounds_.PlayVoice(actors[i].type, actors[i].owner, "Action"); // AttackBase/Mobile Voice: Action
+        voiced = true;
+        PendingOrder o;
+        o.tick = SimWorld::OrderTick(simTick_);
+        o.actor = int(i);
+        o.target = attack ? hover : -1;
+        o.cell = CPos::Make(cx, cy, 0);
+        orders_.push_back(o);
+    }
+}
+
+int Game::ActorUnderMouse(const InputState& in) const
+{
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    int best = -1;
+    for (size_t i = 0; i < actors.size(); ++i)
+    {
+        int x, y, w, h;
+        // shortcut: the sprite rectangle, not OpenRA's HitShape / selection bounds.
+        if (!ActorRect(actors[i], &x, &y, &w, &h) || in.mouseX < x || in.mouseX >= x + w || in.mouseY < y ||
+            in.mouseY >= y + h)
+            continue;
+        if (best < 0 || actors[i].pos.y >= actors[size_t(best)].pos.y) // drawn last = on top
+            best = int(i);
+    }
+    return best;
+}
+
+bool Game::IsEnemy(const SimWorld::Actor& a) const
+{
+    // shortcut: player relationships as 01a sets them (everyone but Neutral is hostile to us).
+    return a.inWorld && a.hp > 0 && a.owner != localPlayer_ && a.owner != "Neutral";
+}
+
+int Game::OrderCursor(const InputState& in)
+{
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    bool any = false, armed = false;
+    for (size_t i = 0; i < actors.size(); ++i)
+        if (unitSelected_[i] && actors[i].inWorld)
         {
-            if (!voiced)
-                sounds_.PlayVoice(actors[i].type, actors[i].owner, "Action");
-            voiced = true;
-            PendingOrder o;
-            o.tick = SimWorld::OrderTick(simTick_);
-            o.name = actors[i].name;
-            o.cell = CPos::Make(cx, cy, 0);
-            orders_.push_back(o);
+            any = true;
+            armed = armed || world_->HasAttack(actors[i]);
         }
+    const int hover = ActorUnderMouse(in);
+    if (hover >= 0 && actors[size_t(hover)].owner == localPlayer_ && actors[size_t(hover)].mobileType >= 0)
+        return CURSOR_SELECT;
+    if (!any)
+        return CURSOR_DEFAULT;
+    if (hover >= 0 && IsEnemy(actors[size_t(hover)]))
+        return armed ? int(CURSOR_ATTACK) : int(CURSOR_GENERIC_BLOCKED);
+    // shortcut: no move-blocked check against the terrain under the pointer yet.
+    return CURSOR_MOVE;
 }
 
 void Game::PauseMenu(InputState& in, FrameBuffer& fb)

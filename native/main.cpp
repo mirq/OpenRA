@@ -1021,9 +1021,10 @@ int RunSimWorldMode(int argc, char** argv)
         StopWaker();
         return 1;
     }
-    // Orders, applied before that tick: "<tick> <map actor name> Move <cell x> <cell y>",
+    // Orders, applied before that tick (OpenRA.WorldHarness's format): "<tick> <map actor name> Move
+    // <cell x> <cell y>", "<tick> <map actor name> Attack <target map actor name>",
     // "<tick> @<player> StartProduction <type> <count>", "<tick> @<player> PlaceBuilding <type> <x> <y>".
-    struct Order { long tick; char name[48]; char verb[24]; char type[48]; int x, y; };
+    struct Order { long tick; char name[48]; char verb[24]; char type[48]; int x, y; int target; };
     std::vector<Order> orders;
     FILE* of = fopen(ordersPath, "r");
     char line[160];
@@ -1031,12 +1032,22 @@ int RunSimWorldMode(int argc, char** argv)
     {
         Order o;
         memset(&o, 0, sizeof(o));
+        o.target = -1;
+        char targetName[48];
         if (line[0] == '#')
             continue;
         if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
             continue;
         if (strcmp(o.verb, "Move") == 0 && sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
             orders.push_back(o);
+        else if (strcmp(o.verb, "Attack") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
+        {
+            o.target = world.FindMapActor(targetName);
+            if (o.target < 0)
+                fprintf(stderr, "simworld: no map actor %s\n", targetName);
+            else
+                orders.push_back(o);
+        }
         else if (strcmp(o.verb, "StartProduction") == 0 &&
                  sscanf(line, "%ld %47s %23s %47s %d", &o.tick, o.name, o.verb, o.type, &o.x) == 5)
             orders.push_back(o);
@@ -1070,9 +1081,12 @@ int RunSimWorldMode(int argc, char** argv)
                                                                        : world.PlaceBuilding(player, o.type, CPos::Make(o.x, o.y, 0));
                 if (!ok)
                     fprintf(stderr, "simworld: order %s %s %s refused\n", o.name, o.verb, o.type);
+                continue;
             }
-            else if (!world.IssueMove(o.name, CPos::Make(o.x, o.y, 0)))
-                fprintf(stderr, "simworld: no mobile map actor %s\n", o.name);
+            const bool ok = o.target >= 0 ? world.IssueAttack(o.name, o.target, false)
+                                          : world.IssueMove(o.name, CPos::Make(o.x, o.y, 0));
+            if (!ok)
+                fprintf(stderr, "simworld: no map actor %s for its order\n", o.name);
         }
         world.Tick();
         world.WriteTrace(tf, int(t));

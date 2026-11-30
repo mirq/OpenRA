@@ -1,0 +1,8 @@
+# attack orders (AttackBase.ResolveOrder) onto Harkonnen infantry under fog, 800 ticks (gate 27):
+# Target.Recalculate ends attacks on targets the attacker's owner cannot see.
+5 Actor0 Attack Actor2
+8 Actor4 Attack Actor10
+12 Actor1 Attack Actor12
+200 Actor7 Attack Actor11
+260 Actor3 Move 20 12
+300 Actor3 Attack Actor11

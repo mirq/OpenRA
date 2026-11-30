@@ -104,8 +104,9 @@ namespace OpenRA.WorldHarness
 
 		// IWorldLoaded hooks that only set up drawing (checked: TerrainSpriteLayer, palettes, widgets);
 		// they get a null WorldRenderer and may fail. Any other hook failing is a harness error.
-		// shortcut: BuildableTerrainLayer/SmudgeLayer keep a null render layer; placing concrete or a
-		// smudge in the sim will then fail -- give them a stand-in layer when P6 needs it.
+		// BuildableTerrainLayer keeps a null render layer: AddTile only marks the cell for TickRender
+		// (never called here), so concrete works. shortcut: SmudgeLayer too; adding a smudge in the
+		// sim would fail -- give it a stand-in layer when craters matter.
 		static readonly string[] DrawOnlyHooks =
 		[
 			"TerrainRenderer", "ShroudRenderer", "SmudgeLayer", "LoadWidgetAtGameStart",

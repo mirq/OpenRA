@@ -455,7 +455,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
-- Last updated: 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
+- Last updated: 2026-12-01 session 30 (shroud and fog). Before: 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
   Atreides 01a playable; strict C# parity; Lua 5.1; D2k look) replaces the milestone order above
   as P0..P9 (see `next_steps.md`). Done: P0; P1 (mouse, software cursor, edge/drag scroll, board
   verified); P2 (D2k-look main menu over the live map, mission browser with the real campaign
@@ -468,12 +468,38 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Parity on 01a: every actor identical to OpenRA on every tick (positions, facings, activities,
   health, SharedRandom draw count) for 400 ticks of `orders-01a.txt` and 1000 ticks of
   `orders-01a-combat.txt` (gate 27; Linux PASS, WarpOS PASS 2026-11-30: both board traces identical to C#).
+- 2026-12-01 (worktree agent): P6 economy and base building on 01a, strict parity -- player cash /
+  resources / storage (PlayerResources), PowerManager + Power + ScalePowerWithHealth,
+  ClassicProductionQueue@Building (start, progress, cost per tick, low-power slowdown, speed-up,
+  cancel of unbuildable items, tech-tree prerequisites), PlaceBuilding (CanPlaceBuilding,
+  IsCloseEnoughToBase), D2kBuilding (concrete via BuildableTerrainLayer, rock damage), concrete
+  changing locomotor costs (path finders rebuilt), StoresPlayerResources, the refinery's
+  FreeActorWithDelivery (carryall: Fly, Land, TakeOff, DeliverUnit, RemoveSelf), the harvester loop
+  (FindAndDeliverResources, HarvestResource, MoveToDock, MoveOntoAndTurn, GenericDockSequence with
+  the dock animation, Refinery.AcceptResources), ResourceLayer removal, the spice bloom spawn point
+  (KillsSelf via GrantConditionOnTerrain, SpawnActorOnDeath, SpiceBloom's lifetime draw)
+  (`engine/economy.*`, `aircraft.cpp`, `harvest.cpp`, `ecoact.h`). New pack entry `economy` (`ECO1`,
+  PackBuilder `D2kEconomy.cs`); `combat` is now `CMB2` and `shroud` v2 (both + template records).
+  Traces gained `P`/`Q`/`R` lines; harness orders `@Player StartProduction` / `PlaceBuilding`.
+  Gate 28 (`orders-01a-base.txt`, 4000 ticks: 3 full unloads): Linux PASS; WarpOS NOT RUN.
+  Not modelled (shortcuts in code): the bloom bursting (aborts; ~5000+ ticks), ActorSpawnManager
+  (worms after 5000 ticks), several refineries (dock occupancy cost), Aircraft landing search /
+  holding pattern, InfiniteBuildLimit, cliff avalanches.
+- 2026-12-01 (worktree agent): P8 simulation part, shroud and fog -- per-player Shroud with fog,
+  RevealsShroud (footprint / center sources, tick-order of the updates), RevealOnDeath,
+  HiddenUnderFog, FrozenUnderFog + FrozenActorLayer, Target.Recalculate in Attack / MoveWithinRange,
+  AutoTarget seeing only visible actors (+ frozen actors when it may move) and AutoTarget.Damaged's
+  visibility check (`engine/shroud.cpp`); new pack entry `shroud` (`SHR1` v1, PackBuilder
+  `D2kShroud.cs`); traces gained `S` (per player) and `F` (per frozen actor) lines. Gate 27 now runs
+  4 fixtures (`orders-01a` 400, `-combat` 1000, `-attack` 800, `-fog` 800): Linux PASS, WarpOS NOT
+  RUN. Frozen-actor targeting is ported but no fixture exercises it (Harkonnen units cannot be
+  ordered from the harness, and never see the Atreides base).
 - 2026-11-30 (worktree agent): world parity slice -- OpenRA's activity scheduler, Move with
   sub-cells (infantry share cells), Turn, MoveWithinRange, Attack, AutoTarget (scan timing,
   priorities, return fire), AttackFrontal/Armament, InstantHit, SpreadDamage, Health, TakeCover,
   TerrainModifiesDamage and WithInfantryBody's SharedRandom use ported (`engine/activity.*`,
   `engine/simworld.*`); new pack entry `combat` (`CMB1`, PackBuilder `D2kCombat.cs`). Not modelled
-  (documented as shortcuts): shroud/fog (everything visible), frozen actors, NotifyBlocker/Nudge,
+  (documented as shortcuts): shroud/fog and frozen actors (done 2026-12-01), NotifyBlocker/Nudge,
   crushing, temporary blockers, veterancy, the ActorMap bin order of scan/impact candidates.
 - Earlier status (2026-11-28): M3 exit test passed on the A4000 (2500 frames / 50.01 s, 1 late).
 - 2026-11-30: M4 slice 11, the real path finder (HierarchicalPathFinder) parity-verified on

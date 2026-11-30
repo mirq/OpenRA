@@ -6,7 +6,9 @@
 // Ported traits (only the parts the 01a parity run exercises; each function cites its C# file):
 //   Mobile (sub-cells, influence, movement types, speed), Health, AutoTarget, AttackFrontal /
 //   AttackBase, Armament, InstantHit, SpreadDamage, TakeCover, TerrainModifiesDamage,
-//   WithInfantryBody + its Animation (both draw from World.SharedRandom).
+//   WithInfantryBody + its Animation (both draw from World.SharedRandom); Shroud (fog),
+//   RevealsShroud, HiddenUnderFog, FrozenUnderFog + FrozenActorLayer (engine/shroud.cpp, "shroud"
+//   entry).
 //
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
@@ -157,9 +159,6 @@ public:
 
     // ---- plan P6: players, production and base building (economy.cpp) ----
     // Orders are resolved like OpenRA resolves them before World.Tick: call them before Tick().
-    int PlayerCount() const { return int(players_.size()); }
-    int PlayerIndex(const char* internalName) const;            // -1: none
-    const char* PlayerName(int player) const;
     int PlayerCash(int player) const;                           // PlayerResources.Cash
     int PlayerResources(int player) const;                      // PlayerResources.Resources
     int PlayerResourceCapacity(int player) const;               // PlayerResources.ResourceCapacity
@@ -180,6 +179,16 @@ public:
     int ItemCost(int player, const char* type) const;           // GetProductionCost, -1: not an item
     // World.CanPlaceBuilding + BuildingInfo.IsCloseEnoughToBase for `type` at `topLeft`.
     bool CanPlaceBuilding(int player, const char* type, CPos topLeft) const;
+    // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
+    // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
+    bool IssueAttack(const char* mapName, int target, bool forceAttack);
+    // The same orders for the actor at `index` (the UI's handle; actors without a map name too).
+    bool IssueMoveAt(int index, CPos cell);
+    bool IssueAttackAt(int index, int target, bool forceAttack);
+    // Health.MaxHP of an actor (0: no health).
+    int MaxHp(const Actor& a) const;
+    // Index of the map actor `name` (map.yaml key), -1 if none.
+    int FindMapActor(const char* name) const;
     // PathFinder.FindPathToTargetCell(actor, [Mobile.ToCell], target, check) as Move calls it
     // (lane bias on). False if `actorId` is not a mobile actor.
     bool FindPath(uint32_t actorId, CPos target, BlockedByActor check, CPos* source, std::vector<CPos>* path);
@@ -187,6 +196,8 @@ public:
     // OpenRA.WorldHarness trace lines for the tick just run ("T <tick> - <SharedRandom draws>": no
     // sync hash yet).
     void WriteTrace(FILE* f, int tick) const;
+    // The trace's "S" (per player) and "F" (per frozen actor) lines (engine/shroud.cpp).
+    void WriteShroudTrace(FILE* f) const;
 
     int MapWidth() const { return mapW_; }
     // The map's Bounds origin in cells: world px (x,y) - origin * TileSize is the pack's view space.
@@ -195,6 +206,26 @@ public:
     int MapHeight() const { return mapH_; }
 
     const std::vector<Actor>& Actors() const { return actors_; }
+
+    // ---- visibility (OpenRA's Shroud with fog, RevealsShroud, HiddenUnderFog, FrozenUnderFog +
+    // FrozenActorLayer; engine/shroud.cpp). Players are World.Players (Actor::ownerIndex). The
+    // state is the one OpenRA's activities see: cells resolve once per tick (Shroud.Tick, between the
+    // activity pass and the trait pass), so a unit's move shows on the next query after that.
+    int PlayerCount() const { return int(shroud_.size()); }
+    const char* PlayerName(int player) const { return shroud_[size_t(player)].name.c_str(); }
+    int PlayerIndex(const char* name) const;           // -1 if none
+    bool IsVisible(int player, CPos cell) const;       // [Shroud.IsVisible]: inside the map bounds and seen now
+    bool IsExplored(int player, CPos cell) const;      // [Shroud.IsExplored]: seen at some time
+    // [Actor.CanBeViewedByPlayer]: the actor itself is shown to `player` (own / allied units always;
+    // enemies under fog are hidden; a building under fog is shown as its frozen image instead).
+    bool CanBeViewedByPlayer(const Actor& a, int player) const;
+    // The frozen image of actor `a` for `player` (FrozenActorLayer.FromID): false if it has none.
+    // *visible: FrozenActor.Visible (the image is what the player sees: the actor is under fog);
+    // *valid: seen at least once (IsValid); *hp: health when last seen.
+    bool FrozenState(int player, const Actor& a, bool* visible, bool* valid, int* hp) const;
+    // Cells whose resolved state (shroud / fog / visible) changed for `player` in the last Tick() --
+    // what a renderer redraws (Shroud.OnShroudChanged). Before the first Tick: empty (all shroud).
+    const std::vector<CPos>& ShroudChanges(int player) const { return shroud_[size_t(player)].changes; }
 
     // ---- the simulation API the activities use (C# member they port in brackets) ----
     enum { SUBCELL_INVALID = 255, SUBCELL_ANY = 254, SUBCELL_FULL = 0 };
@@ -228,6 +259,10 @@ public:
     bool TargetValid(const SimTarget& t) const;              // [Target.Type != Invalid]
     bool TargetValidFor(const SimTarget& t) const;           // [Target.IsValidFor]
     WPos TargetCenter(const SimTarget& t) const;             // [Target.CenterPosition]
+    // [TargetExtensions.Recalculate(viewer, out targetIsHiddenActor)] (engine/shroud.cpp)
+    SimTarget RecalculateTarget(const SimTarget& t, int viewer, bool* targetIsHiddenActor) const;
+    // The largest RevealsShroud range, 2 cells without one (Attack.TickAttack on frozen targets).
+    int SightRange(const Actor& a) const;
     bool TargetInRange(const SimTarget& t, WPos origin, int range) const; // [Target.IsInRange]
 
     // ---- plan P6 helpers the activities use (economy.cpp, aircraft.cpp, harvest.cpp) ----
@@ -291,7 +326,8 @@ public:
         FT_RELEASE_CARGO = 5,  // DeliverUnit.ReleaseUnit's World.Add(cargo)
         FT_KILL_SELF = 6,      // KillsSelf.Kill
         FT_SPAWN = 7,          // SpawnActorOnDeath's CreateActor (actor = the dead one, arg = template)
-        FT_REMOVE = 8          // Actor.Dispose (RemoveSelf)
+        FT_REMOVE = 8,         // Actor.Dispose (RemoveSelf)
+        FT_FROZEN_REFRESH = 9  // FrozenUnderFog.Created (actor)
     };
 
 private:
@@ -384,6 +420,7 @@ private:
 
     bool LoadPathing(const PackFile& pack, char* err, size_t errLen);
     bool LoadCombat(const PackFile& pack, char* err, size_t errLen);
+    bool LoadShroud(const PackFile& pack, char* err, size_t errLen);
     void InitCtx(Actor& a);
     const CombatInfo& CombatOf(const Actor& a) const { return combat_[size_t(a.info)]; }
     const Weapon* ActorWeapon(const Actor& a) const;
@@ -492,6 +529,70 @@ private:
     mutable bool tracedResourcesValid_;
     std::vector<std::vector<int> > buildingInfluence_; // per cell: building actor indices
     std::vector<FrameTask> frameTasks_;
+    // ---- shroud / fog (engine/shroud.cpp)
+    struct PlayerShroud
+    {
+        std::string name;
+        bool isBot;
+        std::vector<int16_t> visibleCount; // per cell (mapW * mapH)
+        std::vector<uint8_t> explored;
+        std::vector<uint8_t> resolved;     // Shroud.resolvedType: 0 shroud, 1 fog, 2 visible
+        std::vector<CPos> changes;
+    };
+    struct Reveal // per actor: RevealsShroud + default visibility (the "shroud" entry) and state
+    {
+        bool reveals;
+        int range, minRange, threshold, type, relationships;
+        bool onDeath;                 // RevealOnDeath
+        int deathDuration, deathRadius, deathRelationships;
+        int visibility; // 0 always visible, 1 HiddenUnderFog, 2 FrozenUnderFog
+        int visRelationships, visType;
+        std::vector<CPos> footprint;  // FrozenUnderFog
+        std::vector<int> cells;       // the source's cells (indices), added to the players in addedTo
+        uint32_t addedTo;
+        WPos cachedPos;
+        CPos cachedLocation;
+    };
+    struct Frozen // FrozenActor, one per (FrozenUnderFog actor, player)
+    {
+        bool visible, removed;
+        int owner;   // -1: never seen or invalidated (IsValid false)
+        int hp;
+        uint32_t targetTypes;
+        WPos center;
+        std::vector<WPos> positions;
+    };
+    void AddShroudSources(Actor& a);       // [AffectsShroud.AddedToWorld / UpdateShroudCells]
+    void RemoveShroudSources(Actor& a);    // [AffectsShroud.RemovedFromWorld]
+    void ShroudActorCreated(Actor& a, int tmpl, CPos location); // plan P6: runtime actors (economy.cpp)
+    void ShroudAddedToWorld(Actor& a);
+    void ShroudRemovedFromWorld(Actor& a);
+    void ShroudRefreshFrozen(const Actor& a);
+    void ShroudCenterPositionChanged(Actor& a);
+    void ShroudMovementStopped(Actor& a);
+    void ShroudTick();                     // the player actors' Shroud + FrozenActorLayer ticks
+    void ShroudActorKilled(const Actor& a); // RevealOnDeath's frame-end task (adds the effect)
+    void TickRevealEffects();              // RevealShroudEffect.Tick (the effect pass)
+    struct RevealEffect
+    {
+        WPos pos;
+        int owner, radius, relationships, duration, ticks;
+        std::vector<int> cells;
+        uint32_t addedTo;
+    };
+    std::vector<RevealEffect> revealEffects_;
+    void ProjectedCellsInRange(WPos pos, int minRange, int maxRange, std::vector<int>* out) const;
+    const Frozen* FrozenOf(int player, int actor) const;
+    const Frozen& FrozenAt(const SimTarget& t) const { return frozen_[size_t(t.actor) * shroud_.size() + size_t(t.viewer)]; }
+    // Target.Positions for actor / frozen targets (NULL: the CenterPosition alone).
+    const std::vector<WPos>* TargetPositions(const SimTarget& t) const;
+    // WeaponInfo.IsValidAgainst(target, world, firedBy) for actor / frozen targets.
+    bool WeaponValidAgainstTarget(const Actor& a, const Weapon& w, const SimTarget& t) const;
+    bool HiddenUnderFogVisible(const Actor& a, int player) const;
+    std::vector<PlayerShroud> shroud_;
+    std::vector<Reveal> reveal_; // one per actor: an actor added after Load needs its entry + AddShroudSources
+    std::vector<Reveal> templateReveal_; // per economy template (footprints relative to cell 0,0)
+    std::vector<Frozen> frozen_; // [actor * PlayerCount() + player], only for FrozenUnderFog actors
 
     int mapW_, mapH_;
     int bounds_[4];

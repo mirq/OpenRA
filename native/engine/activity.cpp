@@ -529,10 +529,10 @@ MoveWithinRangeActivity::MoveWithinRangeActivity(SimWorld& w, SimActor& self, co
       useLastVisibleTarget_(false), minRange_(minRange), maxRange_(maxRange), minCells_(minRange / 1024),
       maxCells_((maxRange + 1023) / 1024), searchCellsTick_(-1)
 {
-    (void)self;
     childHasPriority_ = false;
-    // shortcut: every target is visible to every player (no shroud / fog model yet).
-    if ((target.type == SimTarget::ACTOR && w.TargetValid(target)) || target.type == SimTarget::TERRAIN)
+    // The target may become hidden between the initial order request and the first tick (C#)
+    if ((target.type == SimTarget::ACTOR && w.TargetValid(target) && w.CanBeViewedByPlayer(w.Actors()[size_t(target.actor)], self.ownerIndex)) ||
+        target.type == SimTarget::FROZEN || target.type == SimTarget::TERRAIN)
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target));
         lastVisibleTargetLocation_ = CellContaining(w.TargetCenter(target));
@@ -599,8 +599,9 @@ void MoveWithinRangeActivity::OnFirstRun(SimWorld& w, SimActor& self)
 bool MoveWithinRangeActivity::Tick(SimWorld& w, SimActor& self)
 {
     const CPos oldTargetLocation = lastVisibleTargetLocation_;
-    // Target.Recalculate: visible always (see the constructor).
-    if (w.TargetValid(target_) && target_.type == SimTarget::ACTOR)
+    bool targetIsHiddenActor;
+    target_ = w.RecalculateTarget(target_, self.ownerIndex, &targetIsHiddenActor);
+    if (!targetIsHiddenActor && w.TargetValid(target_) && target_.type == SimTarget::ACTOR)
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target_)); // FromTargetPositions: one position
         lastVisibleTargetLocation_ = CellContaining(w.TargetCenter(target_));
@@ -608,7 +609,7 @@ bool MoveWithinRangeActivity::Tick(SimWorld& w, SimActor& self)
 
     // `Target` still reads the previous tick's useLastVisibleTarget here.
     const bool targetIsValid = w.TargetValidFor(CheckTarget());
-    useLastVisibleTarget_ = !targetIsValid;
+    useLastVisibleTarget_ = targetIsHiddenActor || !targetIsValid;
     const bool noTarget = useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_);
 
     if (ShouldStop(w, self) || noTarget)
@@ -639,8 +640,9 @@ AttackActivity::AttackActivity(SimWorld& w, SimActor& self, const SimTarget& tar
       attackStatus_(UNABLE), wasMoving_(false), hasRunCooldown_(false), cooldownTicks_(0)
 {
     childHasPriority_ = false;
-    // shortcut: targets are always visible (no shroud / fog model).
-    if ((target.type == SimTarget::ACTOR && w.TargetValid(target)) || target.type == SimTarget::TERRAIN)
+    // The target may become hidden between the initial order request and the first tick (C#)
+    if ((target.type == SimTarget::ACTOR && w.TargetValid(target) && w.CanBeViewedByPlayer(w.Actors()[size_t(target.actor)], self.ownerIndex)) ||
+        target.type == SimTarget::FROZEN || target.type == SimTarget::TERRAIN)
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target));
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target);
@@ -706,9 +708,9 @@ bool AttackActivity::Tick(SimWorld& w, SimActor& self)
     if (IsCanceling())
         return true;
 
-    // Target.Recalculate: never hidden (no shroud / fog model).
-    const bool targetIsHiddenActor = false;
-    if (w.TargetValid(target_) && target_.type == SimTarget::ACTOR)
+    bool targetIsHiddenActor;
+    target_ = w.RecalculateTarget(target_, self.ownerIndex, &targetIsHiddenActor);
+    if (!targetIsHiddenActor && w.TargetValid(target_) && target_.type == SimTarget::ACTOR)
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target_));
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target_);
@@ -755,6 +757,18 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
 {
     if (!w.TargetValidFor(target_))
         return UNABLE;
+
+    // !TargetFrozenActors (every supported attack, PackBuilder) && !forceAttack && frozen target:
+    // move within sight range to reveal it.
+    if (!forceAttack_ && target_.type == SimTarget::FROZEN)
+    {
+        if (!allowMove_)
+            return UNABLE;
+        attackStatus_ |= NEEDS_MOVE;
+        wasMoving_ = true;
+        QueueChild(w.Own(self, new MoveWithinRangeActivity(w, self, target_, 0, w.SightRange(self), w.TargetCenter(target_))));
+        return NEEDS_MOVE;
+    }
 
     // Drop the target once none of the weapons are effective against it.
     if (!w.ArmamentValidFor(self, target_, forceAttack_))

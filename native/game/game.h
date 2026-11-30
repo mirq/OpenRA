@@ -80,16 +80,28 @@ private:
     bool StartMission(int index, FrameBuffer& fb);
     void PackPath(int index, char* out, size_t outLen) const;
     bool LoadImages(const PackFile& pack);
+    void DrawHealthBar(FrameBuffer& fb, const SimWorld::Actor& a, int x, int y, int w);
+    // OpenRA's D2k sidebar (ingame-player.yaml) at the right edge, kSidebarW wide.
+    void DrawSidebar(InputState& in, FrameBuffer& fb);
+    enum { kSidebarW = 226, kMapViewW = 640 - kSidebarW };
     void DrawActors(FrameBuffer& fb);
     void Select(const InputState& in);
+    // Right click: attack the enemy under the pointer, else move (Attack / Move orders).
     void OrderMove(const InputState& in);
+    // The topmost drawn actor under the pointer, -1 if none.
+    int ActorUnderMouse(const InputState& in) const;
+    // Another player's actor our units may be ordered to attack.
+    bool IsEnemy(const SimWorld::Actor& a) const;
+    // The pointer while playing and not scrolling (OpenRA's order targeter cursors).
+    int OrderCursor(const InputState& in);
     // Screen rectangle of an actor's sprite at the current camera; false if it draws nothing.
     bool ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) const;
 
     struct PendingOrder
     {
         long tick;        // SimWorld::OrderTick of the tick it was given
-        std::string name; // map actor name (SimWorld::IssueMove)
+        int actor;        // world actor index
+        int target;       // actor index of an Attack order, -1 for a Move
         CPos cell;
     };
 
@@ -104,6 +116,9 @@ private:
     std::string localPlayer_;
     std::vector<PendingOrder> orders_;
     long simTick_;
+    int productionTab_;                       // the open ProductionTypeButton
+    uint8_t barColour_[3][4];                  // health bar slots per colour (palette generation)
+    uint32_t barCacheGen_;
     int pressX_, pressY_;                     // where the left / right button went down
     int rightX_, rightY_;
     Camera camera_;

@@ -25,7 +25,8 @@ namespace OpenRA.PackBuilder
 			"default",
 			"scroll-t", "scroll-tr", "scroll-r", "scroll-br", "scroll-b", "scroll-bl", "scroll-l", "scroll-tl",
 			"scroll-t-blocked", "scroll-tr-blocked", "scroll-r-blocked", "scroll-br-blocked",
-			"scroll-b-blocked", "scroll-bl-blocked", "scroll-l-blocked", "scroll-tl-blocked"
+			"scroll-b-blocked", "scroll-bl-blocked", "scroll-l-blocked", "scroll-tl-blocked",
+			"select", "move", "move-blocked", "attack", "generic-blocked"
 		];
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }

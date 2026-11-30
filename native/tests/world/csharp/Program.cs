@@ -10,6 +10,7 @@
 // renderer, then per logic frame: TickImmediate, TryTick, World.Tick (Game.LogicTick order).
 // ORDERS: one per line, issued before that tick, as the real UI issues them:
 //   "<tick> <map actor name> Move <cell x> <cell y>"
+//   "<tick> <map actor name> Attack <target map actor name>"
 //   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
 //     actor, queued, as ProductionPaletteWidget does)
 //   "<tick> @<player> PlaceBuilding <actor type> <cell x> <cell y>"  (PlaceBuildingOrderGenerator:
@@ -17,7 +18,9 @@
 //     actor (the player actor for ClassicProductionQueue), ExtraLocation (0, 0))
 // The trace has one line per tick: "T <tick> <World.SyncHash> <World.SharedRandom.TotalCount>", then
 // per actor (ActorID order) "A <id> <type> <owner> <x> <y> <z> <facing> <activity chain> <hp>"
-// (hp: IHealth.HP, -1 if none; the chain is empty when idle, so the line has a double space), then
+// (hp: IHealth.HP, -1 if none; the chain is empty when idle, so the line has a double space),
+// then per player "S <player> <visible cells> <explored cells> <hash of the visible cells>" and per
+// frozen actor "F <viewer> <actor id> <Visible> <IsValid> <HP>" (see Write), then
 // per player with PlayerResources (World.Players order)
 //   "P <player> <Cash> <Resources> <ResourceCapacity> <PowerProvided> <PowerDrained>",
 // per item of that player's production queues (trait order, queue order)
@@ -120,7 +123,8 @@ namespace OpenRA.WorldHarness
 					}
 
 					var subject = mapActors[o[1]];
-					var target = Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
+					var target = o[2] == "Attack" ? Target.FromActor(mapActors[o[3]])
+						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));
 				}
 
@@ -202,7 +206,40 @@ namespace OpenRA.WorldHarness
 					chain.Add(act.GetType().Name);
 				var hp = a.TraitOrDefault<IHealth>()?.HP ?? -1;
 				t.WriteLine($"A {a.ActorID} {a.Info.Name} {a.Owner.InternalName} {p.X} {p.Y} {p.Z} {facing} {string.Join('>', chain)} {hp}");
+				SeenActors.Add(a.ActorID);
 			}
+
+			// Per player (World.Players order): Shroud.IsVisible / IsExplored over the map bounds and an
+			// FNV-1a hash of the visible cells' indices (v * MapSize.Width + u, row-major); then per frozen
+			// actor (FrozenActorLayer.FromID, actor ID order) its Visible, IsValid and HP.
+			var map = world.Map;
+			foreach (var pl in world.Players)
+			{
+				int visible = 0, explored = 0;
+				var hash = 2166136261u;
+				for (var v = map.Bounds.Top; v < map.Bounds.Bottom; v++)
+					for (var u = map.Bounds.Left; u < map.Bounds.Right; u++)
+					{
+						var puv = new PPos(u, v);
+						if (pl.Shroud.IsExplored(puv))
+							explored++;
+						if (pl.Shroud.IsVisible(puv))
+						{
+							visible++;
+							hash = (hash ^ (uint)(v * map.MapSize.Width + u)) * 16777619u;
+						}
+					}
+
+				t.WriteLine($"S {pl.InternalName} {visible} {explored} {hash}");
+			}
+
+			foreach (var pl in world.Players)
+				foreach (var id in SeenActors)
+				{
+					var fa = pl.FrozenActorLayer?.FromID(id);
+					if (fa != null)
+						t.WriteLine($"F {pl.InternalName} {id} {(fa.Visible ? 1 : 0)} {(fa.IsValid ? 1 : 0)} {(fa.IsValid ? fa.HP : -1)}");
+				}
 
 			// Mod traits are reached by name (only OpenRA.Game is referenced).
 			foreach (var pl in world.Players)
@@ -219,7 +256,6 @@ namespace OpenRA.WorldHarness
 
 			dynamic layer = world.WorldActor.TraitsImplementing<IWorldLoaded>().First(x => x.GetType().GetInterfaces().Any(i => i.Name == "IResourceLayer"));
 			var getResource = ((object)layer).GetType().GetInterfaces().First(i => i.Name == "IResourceLayer").GetMethod("GetResource");
-			var map = world.Map;
 			for (var y = 0; y < map.MapSize.Height; y++)
 			{
 				for (var x = 0; x < map.MapSize.Width; x++)
@@ -236,5 +272,7 @@ namespace OpenRA.WorldHarness
 				}
 			}
 		}
+
+		static readonly SortedSet<uint> SeenActors = [];
 	}
 }

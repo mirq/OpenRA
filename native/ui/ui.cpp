@@ -82,6 +82,11 @@ void TileBlit(FrameBuffer& fb, const uint8_t* src, int stride, int sw, int sh, i
 
 } // namespace
 
+uint8_t Ui::NearestColour(const FrameBuffer& fb, int r, int g, int b)
+{
+    return Nearest(fb, r, g, b);
+}
+
 Ui::Ui() : blob_(NULL), panelCount_(0), keys_(NULL), values_(NULL), stringCount_(0), pressX_(-1), pressY_(-1),
            loaded_(false)
 {
@@ -103,16 +108,27 @@ bool Ui::Load(const char* packPath, char* err, size_t errLen)
 {
     static const char* const kPanels[] = {
         "dialog", "button", "button-hover", "button-pressed", "button-disabled", "button-highlighted",
-        "checkbox-hover", "dialog4", "checked"
+        "checkbox-hover", "dialog4", "checked",
+        // the in-game sidebar (PackBuilder D2kUi Images)
+        "sidebar-top", "sidebar-iconrow", "sidebar-bottom", "sidebar-button", "sidebar-button-pressed",
+        "sidebar-button-disabled", "insignia-atreides", "insignia-ordos", "insignia-harkonnen", "power-normal",
+        "power-critical", "prod-building", "prod-building-disabled", "prod-upgrade", "prod-upgrade-disabled",
+        "prod-infantry", "prod-infantry-disabled", "prod-vehicle", "prod-vehicle-disabled", "prod-armor",
+        "prod-armor-disabled", "prod-aircraft", "prod-aircraft-disabled"
     };
     const int panelNames = int(sizeof(kPanels) / sizeof(kPanels[0]));
 
+    if (panelNames > kMaxPanels)
+    {
+        snprintf(err, errLen, "ui: %d panels, room for %d", panelNames, int(kMaxPanels));
+        return false;
+    }
     PackFile pack;
     if (!pack.Load(packPath, err, errLen, 64))
         return false;
 
     // One block for every payload we keep (+1 each: the strings payload gets a terminator).
-    int wanted[16 + FONT_COUNT + 1];
+    int wanted[kMaxPanels + FONT_COUNT + 1];
     int n = 0;
     char name[32];
     for (int i = 0; i < panelNames; ++i)
@@ -140,7 +156,7 @@ bool Ui::Load(const char* packPath, char* err, size_t errLen)
         return false;
     }
     uint8_t* at = blob_;
-    uint8_t* payload[16 + FONT_COUNT + 1];
+    uint8_t* payload[kMaxPanels + FONT_COUNT + 1];
     for (int i = 0; i < n; ++i)
     {
         const uint32_t size = pack.EntrySize(wanted[i]);
@@ -387,6 +403,15 @@ void Ui::Panel(FrameBuffer& fb, const char* name, int x, int y, int w, int h) co
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 3; ++c)
             TileBlit(fb, p->px + sys[r] * p->w + sxs[c], p->w, sws[c], shs[r], xs[c], ys[r], ws[c], hs[r]);
+}
+
+bool Ui::Image(FrameBuffer& fb, const char* name, int x, int y) const
+{
+    const PanelImage* p = FindPanel(name);
+    if (!p)
+        return false;
+    Panel(fb, name, x, y, p->w, p->h);
+    return true;
 }
 
 bool Ui::Hit(const InputState& in, int x, int y, int w, int h) const
