@@ -160,6 +160,10 @@ fi
 step "24 embedded Lua 5.1.5 == OpenRA's lua51.so"
 r=$(python3 tests/lua/check_lua.py build/linux/openra_native ../bin/lua51.so 2>&1) && ok "$r" || bad "$r"
 
+step "25 audio mixer (OpenCMR2's) host test"
+g++ -std=c++11 -O1 -Wall -I. audio/mixer.cpp tests/audio/mixer_test.cpp -o /tmp/opencode/mixtest >/dev/null 2>&1 \
+	&& r=$(/tmp/opencode/mixtest 2>&1) && ok "$r" || bad "$r"
+
 if [ "${1:-}" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
 	# A user-local SDK 10 where the system one is too old.
