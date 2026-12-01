@@ -1163,3 +1163,7 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - SimWorld API (simworld.h): CargoOf(carrier), CarrierOf(actor); the header lists the orders the game must not offer.
 - Outside the repo: `~/d2k-agent05/` (rebuilt packs in `out/` for gates 15-35, scripts packs.sh / runn.sh / ana.py /
   cmp.sh / gen04.py / gen04c.py, gate.log; traces in `tr/` deleted). Remove with `rm -rf ~/d2k-agent05`. `bin/` outputs.
+- Final `D2K_OUT=~/d2k-agent05/out native/tests/run_host_tests.sh --csharp` (build 68d81bc812): C# NUnit baseline PASS
+  (509/0/2), gates 1-35 PASS incl. gate 3 (WarpOS build) -- Linux parity; WarpOS parity NOT RUN (gate 34's win run, gate 35).
+- 06a / 06b (PackBuilder probe only): stop at siege_tank (AttackFrontal settings) and large_gun_turret (AttackTurreted
+  settings); their AI scripts set PatrolPoints (campaign.lua SendPatrol -> actor.Patrol, not ported).
