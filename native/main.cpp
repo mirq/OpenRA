@@ -900,7 +900,7 @@ int RunD2kRenderMode(int argc, char** argv)
     StartWaker();
     char err[128];
     PackFile pack;
-    if (!pack.Load(packPath, err, sizeof(err), 512))
+    if (!pack.Load(packPath, err, sizeof(err), 2048))
     {
         fprintf(stderr, "d2krender: %s\n", err);
         StopWaker();
@@ -964,7 +964,7 @@ int RunD2kSpritesMode(int argc, char** argv)
     PackFile pack;
     FrameBuffer fb;
     SpriteSet set;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !fb.Init(640, 480) ||
+    if (!pack.Load(packPath, err, sizeof(err), 2048) || !fb.Init(640, 480) ||
         !LoadPaletteFromPack(pack, fb, err, sizeof(err)) || !set.Load(pack, err, sizeof(err)))
     {
         fprintf(stderr, "d2ksprites: %s\n", err);
@@ -1029,7 +1029,7 @@ int RunSimWorldMode(int argc, char** argv)
     PackFile pack;
     char err[160];
     static SimWorld world;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)) ||
+    if (!pack.Load(packPath, err, sizeof(err), 2048) || !world.Load(pack, err, sizeof(err)) ||
         (lua && !world.StartScript(pack, err, sizeof(err))))
     {
         fprintf(stderr, "simworld: %s\n", err);
@@ -1138,7 +1138,7 @@ int RunHpfTestMode(int argc, char** argv)
     PackFile pack;
     char err[160];
     static SimWorld world;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)))
+    if (!pack.Load(packPath, err, sizeof(err), 2048) || !world.Load(pack, err, sizeof(err)))
     {
         fprintf(stderr, "hpftest: %s\n", err);
         return 1;

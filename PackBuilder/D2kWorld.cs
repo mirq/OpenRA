@@ -178,6 +178,26 @@ namespace OpenRA.PackBuilder
 			}
 
 			entries.Add(("world", TypeWLD1, ms.ToArray()));
+
+			// "camera" CAM1: the viewport centre at game start, as OpenRA resolves it: the local
+			// player's HomeLocation (MapStartingLocations.WorldLoaded) or else the map bounds' centre
+			// (Viewport ctor). i32 x, i32 y world units, big-endian.
+			{
+				var local = world.LocalPlayer;
+				var centre = world.WorldActor.Info.TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "MapStartingLocationsInfo") &&
+					local != null && local.Playable
+					? world.Map.CenterOfCell(local.HomeLocation)
+					: world.Map.CenterOfCell(new CPos(world.Map.Bounds.Left + world.Map.Bounds.Width / 2, world.Map.Bounds.Top + world.Map.Bounds.Height / 2));
+				var cam = new byte[8];
+				for (var k = 0; k < 4; k++)
+				{
+					cam[k] = (byte)(centre.X >> (24 - 8 * k));
+					cam[4 + k] = (byte)(centre.Y >> (24 - 8 * k));
+				}
+
+				entries.Add(("camera", 0x43414D31, cam));
+				Console.WriteLine($"  camera: centre {centre} (home {local?.HomeLocation})");
+			}
 			entries.Add(("pathing", TypePTH1, Pathing(world, locomotors)));
 			// Template actors (created outside the world) change the PackBuilder world's next ActorID
 			// and SharedRandom (a carryall delivery queued by the refinery template, the bloom's
