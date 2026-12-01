@@ -1258,3 +1258,11 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   AutoTarget on frozen actors when not allowed to move, artillery), 06b at large_gun_turret (AttackTurreted PauseOnCondition
   `disabled || build-incomplete`: paused at low power), 07 at missile_tank (AttackFrontal settings). Lua beyond the native
   API: Map.ClosestEdgeCell (06a, 06b, 07), Map.CenterOfCell (07). Their AI scripts use SendPatrol (actor.Patrol, now ported).
+- Final checks (procedure change from the user: the full run_host_tests.sh runs on the user's faster machine, not here):
+  gate 2 (`make -B -f Makefile.linux`: 0 warnings) PASS, gate 3 (`make -f Makefile.wos`, ET_REL / elf2warpos OK) PASS.
+  Fixture comparisons, each one fresh C# harness run + native run + compare_world, packs rebuilt into ~/d2k-agent06/out,
+  all identical: orders-05-win 10500, -starport 9500, -sell 1200, -repair 1500, -lose 8500, -prod 20000, -normal 20000,
+  -hard 20000; orders-04-prod 20000, -04-win 15500; orders-03a-hard 16000; orders-03b-normal 20000; orders-02a-prod 20000;
+  orders-01a-win 4990. C# NUnit baseline: NOT RUN here. WarpOS parity: NOT RUN.
+- Outside the repo: `~/d2k-agent06/` (packs, scripts, logs; traces deleted). Remove with `rm -rf ~/d2k-agent06`. `bin/` in
+  the worktree (PackBuilder / WorldHarness builds). No processes left running.
