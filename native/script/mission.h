@@ -104,12 +104,13 @@ public:
     // Properties' handlers of player.Build).
     // factory: -1 when it is dead (no INotifyProduction); producer: the factory either way.
     void OnProduced(int factory, int unit, const char* queueType, int producer);
+    void OnBuildingPlaced(int player, int building); // PlaceBuilding's INotifyBuildingPlaced (player actor)
     int Flags(int actor) const;        // PackBuilder D2kScript flags of the actor's type
     // Trace lines "M", "N", "X", "W", "O" (native/tests/world/csharp/Program.cs WriteScript).
     void WriteTrace(FILE* f) const;
 
     enum { F_TRIGGERS = 1, F_HUNTABLE = 2, F_MUSTBEDESTROYED = 4, F_COMBAT = 8, F_AUTOTARGET = 16, F_ATTACKMOVE = 32,
-           F_MOBILE = 64, F_HEALTH = 128, F_REPAIRABLE = 256 };
+           F_MOBILE = 64, F_HEALTH = 128, F_REPAIRABLE = 256, F_PRODUCTION = 512 };
 
     // Lua bindings (script/mission.cpp) reach the state through these.
     struct Trig

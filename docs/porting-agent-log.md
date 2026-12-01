@@ -972,3 +972,37 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   production replay: work ~10.7 ms, present 3-5 ms, late frames <1 per 250, late sim 0.
 - Disk: / was at 99%; removed finished agents' scratch dirs and old traces (~1 GB). Traces are now
   gzipped / deleted right after comparison.
+
+
+## Session 36 — 2026-12-01 (worktree agent; Atreides 03a / 03b, strict parity)
+- Worktree branch reset to `amiga` (43bd70b74d) before any work.
+- Ported (C# file per function in the code): FreeActorWithDelivery.TraitEnabled of a MAP refinery (runs in
+  the constructor during the map load: carrier ActorID+1, cargo +2, carrier added at the first tick's frame
+  end; PackBuilder D2kEconomy.LoadDeliveries, the records keep their ActorID places, native
+  SimWorld::Load + DoDelivery(refinery, edge, carrier, cargo)); Production.Produce without an exit for
+  producees without IOccupySpace (upgrade.*; Exits(productionType null)); ProductionProperties.Produce
+  (ScriptProduceActivity "WaitFor"); PlayerProperties.HasPrerequisites (TechTree); TriggerGlobal.OnBuildingPlaced
+  (PlaceBuilding's INotifyBuildingPlaced); Armament.FireBarrel with a Bullet projectile (Bazooka, Rocket:
+  MakeBullet with InaccuracyModifiers, the impact with the DamageModifiers); StoresPlayerResources.Killed
+  (TakeResources(Stored)); Crate occupied cell / AddToMaps for runtime crates (carryall.debris'
+  SpawnActorOnDeath); AffectsShroud.Tick's first update (cachedRange starts at WDist.Zero: a unit that
+  starts moving before its first trait tick reveals its two-cell footprint).
+- Found beyond the task's list: the AffectsShroud first tick (shroud diff at tick 4 of 03a), StoresPlayerResources
+  losing stored spice when a silo dies, runtime crates missing from the ActorMap. Not needed: no Missile
+  projectile is reachable (TowerMissile only on turrets not buildable here).
+- Pack format: `world` WLD1 -> WLD2 (u8 IsInWorld per actor), `economy` ECO2 -> ECO3 (u8 no-IOccupySpace per
+  actor record; load deliveries at the end), `script` flag 512 (ProductionProperties); old packs are refused.
+  PackBuilder also accepts template actors without IOccupySpace (D2kCombat) and WithWallSpriteBody (cosmetic).
+  Regenerate every pack: `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-<01a|01b|02a|02b|03a|03b>
+  ~/d2k-content/base OUT[/01b|/02a|/02b|/03a|/03b]/mission.pack OUT[...]/mission.render mission ~/d2k-support`
+  (needs mission.palette{,.map}). `~/d2k-out` was NOT regenerated: the game needs all six packs rebuilt.
+- UI: SimWorld::HasPosition(a) -- false for upgrade actors (in the world, no position: do not draw them).
+- Debug aids (additive): harness WORLDHARNESS_CELLS=1 writes "V" (visible cells) and "VS" (shroud sources)
+  lines, the native writes "V" lines too (not on WarpOS); `--simworld` logs SimAbort reasons to $SIMWORLD_LOG.
+- Fixtures (WITH Lua; build orders generated, PlaceBuilding repeated every 100 ticks): orders-03a-prod 20000
+  (lost 18191), -win 7500 (won 7276), -lose 13800 (no orders, lost 13481), -debris 5000; orders-03b-prod 20000
+  (won 16915), -win 6500 (won 6216), -lose 16500 (lost 16206). Gate 32 (7 runs).
+- Not ported, Lua error when reached: player.GrantCondition (difficulty above easy: BaseBuilderBotModule),
+  03b HarvesterDebris.Deploy (Transforms -> sandworm.script).
+- Outside the repo: only `scratchpad/m03-agent/` (packs kept; traces / tools deleted). `bin/` build outputs.
+  No processes left running.

@@ -265,6 +265,29 @@ namespace OpenRA.WorldHarness
 					}
 
 				t.WriteLine($"S {pl.InternalName} {visible} {explored} {hash}");
+
+				// Debug aid: WORLDHARNESS_CELLS=1 also lists the visible cells ("V <player> u,v ...", not compared).
+				if (Environment.GetEnvironmentVariable("WORLDHARNESS_CELLS") != null)
+				{
+					var cells = new List<string>();
+					for (var v = map.Bounds.Top; v < map.Bounds.Bottom; v++)
+						for (var u = map.Bounds.Left; u < map.Bounds.Right; u++)
+							if (pl.Shroud.IsVisible(new PPos(u, v)))
+								cells.Add($"{u},{v}");
+					t.WriteLine($"V {pl.InternalName} {string.Join(' ', cells)}");
+
+					// ... and the shroud sources: "VS <player> <actor id or the key's type> <type> <cell count> <first cell>"
+					var sources = (System.Collections.IDictionary)typeof(Shroud).GetField("sources",
+						System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(pl.Shroud);
+					foreach (System.Collections.DictionaryEntry kv in sources)
+					{
+						var owner = world.Actors.Concat(world.ActorsWithTrait<IOccupySpace>().Select(p => p.Actor)).FirstOrDefault(a => a.TraitsImplementing<object>().Contains(kv.Key));
+						var src = kv.Value;
+						var srcType = src.GetType().GetProperty("Type").GetValue(src);
+						var pc = (PPos[])src.GetType().GetProperty("ProjectedCells").GetValue(src);
+						t.WriteLine($"VS {pl.InternalName} {(owner != null ? owner.ActorID + ":" + owner.Info.Name : kv.Key.GetType().Name)} {srcType} {pc.Length} {string.Join(" ", pc.Select(c => c.U + "," + c.V))}");
+					}
+				}
 			}
 
 			foreach (var pl in world.Players)

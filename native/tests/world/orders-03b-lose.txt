@@ -1,0 +1,10 @@
+# Atreides 03b lost (gate 32, run WITH Lua): the Atreides units attack-move into the Ordos base and fall
+# there (troopers' Bazooka Bullets, the Ordos scouts' OnKilled -> CheckArea, DefendAndRepairBase); the Ordos
+# AI (player.Build, SendAttack / IdleHunt, the defence perimeter's patrols) and the carryall waves destroy
+# the Atreides construction yard: no refinery, KillAtreides completes, the Atreides lose (EarlyGameOver).
+10 #10 AttackMove 16 20
+10 #11 AttackMove 16 20
+10 #12 AttackMove 16 20
+10 #13 AttackMove 16 20
+10 #14 AttackMove 16 20
+10 #15 AttackMove 16 20

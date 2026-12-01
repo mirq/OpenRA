@@ -1,0 +1,5 @@
+# Atreides 03a lost (gate 32, run WITH Lua): no orders. The Ordos AI (actor.Produce of both upgrades,
+# player.Build at the barracks and light factory: troopers with Bazooka Bullets, raiders, quads with
+# Rocket Bullets; SendAttack / IdleHunt), the map refinery's load delivery (FreeActorWithDelivery while the
+# map loads) and the carryall waves; the Atreides construction yard falls at 13481 (no refinery:
+# KillAtreides completes, EarlyGameOver, "Lose").

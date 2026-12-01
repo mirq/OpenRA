@@ -365,7 +365,8 @@ namespace OpenRA.PackBuilder
 
 				// Mobile actors target their CenterPosition; others list their (static) positions.
 				var mobile = a.TraitsImplementing<IOccupySpace>().FirstOrDefault(t => t.GetType().Name == "Mobile");
-				var positions = a.GetTargetablePositions().ToList();
+				// No IOccupySpace (upgrade.*: produced into the world without a position): nothing targetable.
+				var positions = a.OccupiesSpace == null ? [] : a.GetTargetablePositions().ToList();
 				if (mobile != null || Traits(a, "Aircraft").Any())
 				{
 					if (positions.Count != 1 || positions[0] != a.CenterPosition)

@@ -24,7 +24,7 @@ namespace {
 enum
 {
     T_IDLE, T_ADDED, T_REMOVED, T_PLAYER_WON, T_PLAYER_LOST, T_OBJ_ADDED, T_OBJ_COMPLETED, T_OBJ_FAILED,
-    T_DAMAGED, T_KILLED, T_PRODUCTION, T_OTHER_PRODUCTION
+    T_DAMAGED, T_KILLED, T_PRODUCTION, T_OTHER_PRODUCTION, T_BUILDING_PLACED
 };
 
 const char* const kActorMeta = "ora.Actor";
@@ -204,6 +204,8 @@ int ActorHasProperty(lua_State* L)
         has = true;
     if (strcmp(name, "StartBuildingRepairs") == 0 && (f & MissionScript::F_REPAIRABLE))
         has = true;
+    if (strcmp(name, "Produce") == 0 && (f & MissionScript::F_PRODUCTION))
+        has = true;
     lua_pushboolean(L, has);
     return 1;
 }
@@ -292,6 +294,22 @@ int ActorStartBuildingRepairs(lua_State* L)
     return 0;
 }
 
+// ProductionProperties.Produce(actorType, factionVariant = nil, productionType = nil):
+// QueueActivity(new WaitFor(() => a Production trait produced it)).
+int ActorProduce(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    const char* type = luaL_checkstring(L, 1);
+    if (lua_gettop(L) >= 2 && !(lua_isnil(L, 2) && (lua_gettop(L) < 3 || lua_isnil(L, 3))))
+        return luaL_error(L, "Produce with a faction variant or production type is not supported");
+    const int tmpl = m->world_.TemplateIndex(type);
+    if (tmpl < 0) // shortcut: only the exported types (PackBuilder templates)
+        return luaL_error(L, "Unknown actor type '%s' (not exported)", type);
+    m->world_.QueueActivity(a, true, m->world_.Own(a, new ScriptProduceActivity(tmpl)));
+    return 0;
+}
+
 int ActorIndex(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -334,6 +352,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorKill, idx);
     else if (strcmp(k, "StartBuildingRepairs") == 0 && (m->Flags(idx) & MissionScript::F_REPAIRABLE) && !Destroyed(a))
         Closure(L, m, ActorStartBuildingRepairs, idx);
+    else if (strcmp(k, "Produce") == 0 && (m->Flags(idx) & MissionScript::F_PRODUCTION) && !Destroyed(a))
+        Closure(L, m, ActorProduce, idx);
     else
         return luaL_error(L, "Actor '%s%s' does not define a property '%s'", a.type.c_str(), IsDead(a) ? " (dead)" : "", k);
     return 1;
@@ -555,6 +575,32 @@ int PlayerBuild(lua_State* L)
     return 1;
 }
 
+// PlayerProperties.HasPrerequisites(type): TechTree.HasPrerequisites (owned prerequisites; "!" negates)
+int PlayerHasPrerequisites(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    std::vector<int> refs;
+    TableValues(L, 1, &refs);
+    std::vector<std::string> prereqs;
+    for (size_t i = 0; i < refs.size(); ++i)
+    {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+        prereqs.push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "");
+        lua_pop(L, 1);
+    }
+    Unref(L, refs);
+    lua_pushboolean(L, m->world_.PlayerHasPrerequisites(Up2(L), prereqs));
+    return 1;
+}
+
+// PlayerProperties.GrantCondition(condition, duration = 0): ExternalCondition on the player actor.
+// shortcut: no player-actor condition consumer is modelled (03a / 03b grant "base-rebuilder", the
+// BaseBuilderBotModule, only above easy): a Lua error instead of a silent difference.
+int PlayerGrantCondition(lua_State* L)
+{
+    return luaL_error(L, "GrantCondition('%s') on a player is not modelled (BaseBuilderBotModule)", luaL_checkstring(L, 1));
+}
+
 int PlayerNewIndex(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -618,6 +664,10 @@ int PlayerIndex(lua_State* L)
         Closure(L, m, PlayerGroundAttackers, p);
     else if (strcmp(k, "Build") == 0)
         Closure(L, m, PlayerBuild, p);
+    else if (strcmp(k, "HasPrerequisites") == 0)
+        Closure(L, m, PlayerHasPrerequisites, p);
+    else if (strcmp(k, "GrantCondition") == 0)
+        Closure(L, m, PlayerGrantCondition, p);
     else
         return luaL_error(L, "Player '%s' does not define a property '%s'", m->players_[size_t(p)].name.c_str(), k);
     return 1;
@@ -935,6 +985,8 @@ int TriggerOnPlayerLost(lua_State* L) { return RegisterPlayerTrigger(L, T_PLAYER
 int TriggerOnObjectiveAdded(lua_State* L) { return RegisterPlayerTrigger(L, T_OBJ_ADDED); }
 int TriggerOnObjectiveCompleted(lua_State* L) { return RegisterPlayerTrigger(L, T_OBJ_COMPLETED); }
 int TriggerOnObjectiveFailed(lua_State* L) { return RegisterPlayerTrigger(L, T_OBJ_FAILED); }
+// TriggerGlobal.OnBuildingPlaced(player, func(player, building)): the player actor's ScriptTriggers
+int TriggerOnBuildingPlaced(lua_State* L) { return RegisterPlayerTrigger(L, T_BUILDING_PLACED); }
 
 // TriggerGlobal.OnAllRemovedFromWorld: OnRemovedInternal / OnAddedInternal of every member.
 int TriggerOnAllRemovedFromWorld(lua_State* L)
@@ -1795,6 +1847,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "OnObjectiveAdded", TriggerOnObjectiveAdded);
     Field(L, this, "OnObjectiveCompleted", TriggerOnObjectiveCompleted);
     Field(L, this, "OnObjectiveFailed", TriggerOnObjectiveFailed);
+    Field(L, this, "OnBuildingPlaced", TriggerOnBuildingPlaced);
     lua_setglobal(L, "Trigger");
 
     lua_newtable(L);
@@ -2030,6 +2083,25 @@ void MissionScript::RunPlayerTriggers(int player, int kind, bool withId, int id)
 
 void MissionScript::OnIdle(int actor) { RunActorTriggers(actor, T_IDLE); }
 
+// PlaceBuilding.ResolveOrder: the player actor's INotifyBuildingPlaced (ScriptTriggers.BuildingPlaced:
+// func(self.Owner, building)). The producer's (the conyard's) own triggers: none can be registered.
+void MissionScript::OnBuildingPlaced(int player, int building)
+{
+    if (fatal_)
+        return;
+    const size_t n = players_[size_t(player)].triggers.size();
+    for (size_t i = 0; i < n && !fatal_; ++i)
+    {
+        const Trig t = players_[size_t(player)].triggers[i];
+        if (t.kind != T_BUILDING_PLACED)
+            continue;
+        lua_rawgeti(L_, LUA_REGISTRYINDEX, t.func);
+        PushPlayer(L_, player);
+        PushActor(L_, building);
+        Call(2);
+    }
+}
+
 void MissionScript::ClearActorTriggers(int actor)
 {
     if (actorTriggers_.size() <= size_t(actor))
@@ -2148,8 +2220,10 @@ void MissionScript::OnProduced(int factory, int unit, const char* queueType, int
         BuildHandler& b = buildHandlers_[h];
         if (b.player != owner)
             continue;
+        // shortcut: matched by the production type; OpenRA uses the unit's first Buildable queue (equal for
+        // queue-produced units; actor.Produce passes none: no player.Build handler waits for those here).
         bool match = false;
-        for (size_t q = 0; q < b.queues.size(); ++q)
+        for (size_t q = 0; q < b.queues.size() && queueType; ++q)
             match |= b.queues[q] == queueType;
         if (!match)
             continue;

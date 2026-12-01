@@ -455,6 +455,19 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-01 session 36 (worktree agent): **Atreides 03a and 03b, strict parity** -- both maps run
+  identically to OpenRA with their Lua scripts (the Ordos campaign AI included) for 20000-tick games, a
+  win and a loss each, plus debris / crates (gate 32, 7 runs, Linux PASS; WarpOS parity NOT RUN; gates
+  27-31 still identical). Ported: a map refinery's FreeActorWithDelivery run in its constructor while the
+  map loads (carrier + cargo are pack records in ActorID order, WLD2 in-world flag, ECO3 load deliveries),
+  the Upgrade queue and its actors without IOccupySpace (never in the ActorMap or the trace; Production.Produce
+  without an exit), ProductionProperties.Produce (WaitFor), player.HasPrerequisites, Trigger.OnBuildingPlaced,
+  armaments firing Bullets (Bazooka / Rocket: troopers, quads; inaccuracy and firepower modifiers),
+  StoresPlayerResources.Killed, runtime crates in the ActorMap (SpawnActorOnDeath of the debris),
+  AffectsShroud's first-tick update (cachedRange starts at zero). Packs: WLD2, ECO3 (all six maps must be
+  rebuilt). Not ported (Lua error, not silent): player.GrantCondition (03a/03b above easy: the
+  BaseBuilderBotModule), 03b's HarvesterDebris.Deploy (Transforms into sandworm.script when damaged below
+  half). New UI API: SimWorld::HasPosition (false for upgrades).
 - 2026-12-01 session 35 (worktree agent): **Atreides 02a and 02b, strict parity** -- both maps run
   identically to OpenRA with their Lua scripts (campaign.lua, utils.lua, the map script and its
   campaign AI) for 20000-tick games, a win and a loss each (gate 31, 7 runs, Linux PASS; WarpOS parity

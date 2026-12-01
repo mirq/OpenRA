@@ -329,6 +329,7 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         e.passengerFacing = r.S16();
         e.ejectOnDeath = r.U8() != 0;
     }
+    e.noSpace = r.U8() != 0; // ECO3
 }
 
 } // namespace
@@ -375,7 +376,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO2)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO3)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -506,6 +507,18 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
     ecoInfo_.resize(actors_.size());
     for (size_t i = 0; i < actors_.size() && r.ok; ++i)
         ReadEcoInfo(r, ecoInfo_[i]);
+    loadDeliveries_.resize(size_t(r.U8())); // ECO3
+    for (size_t i = 0; i < loadDeliveries_.size() && r.ok; ++i)
+    {
+        LoadDelivery& d = loadDeliveries_[i];
+        d.refinery = r.U16();
+        d.carrierId = uint32_t(r.S32());
+        d.cargoId = uint32_t(r.S32());
+        const int x = r.S16(), y = r.S16();
+        d.edge = CPos::Make(x, y, 0);
+        if (d.refinery >= int(actors_.size()) || d.cargoId != d.carrierId + 1)
+            r.ok = false;
+    }
     if (!r.ok || r.p != r.end || templateCombatBase_ + templates != int(combat_.size()) ||
         templates != int(templateReveal_.size()))
     {
@@ -591,7 +604,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         a.ksLifetime = e.ksLifetime;
         for (size_t k = 0; k < e.rallyPath.size(); ++k) // RallyPoint.ResetPath
             a.rallyPath.push_back(a.cell + e.rallyPath[k]);
-        if (e.aircraft || e.harvester || e.refinery || e.bloom)
+        if (((e.aircraft || e.harvester) && a.inWorld) || e.bloom) // not in the world: a load delivery (Load)
         {
             snprintf(err, errLen, "economy: map actor %lu (%s) of a kind only created at runtime", (unsigned long)a.id,
                      a.type.c_str());
@@ -1206,6 +1219,8 @@ void SimWorld::DoPlaceBuilding(int player, int tmpl, CPos topLeft)
     if (e.freeActor)
         DoDelivery(idx);
     AddToWorld(idx);
+    if (script_)
+        script_->OnBuildingPlaced(player, idx);
     p.queue.erase(p.queue.begin() + long(item)); // EndProduction
 }
 
@@ -1296,9 +1311,9 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         // Immobile: OccupiedCells = its location
         a.pos = hasCenter ? center : CenterOfCell(location);
         a.facing = -1;
-        if (unitInfo_[size_t(a.eco)].immobileOccupies)
+        if (unitInfo_[size_t(a.eco)].immobileOccupies || c.crate)
         {
-            a.occupied.push_back(location); // Immobile.OccupiedCells (the spice bloom)
+            a.occupied.push_back(location); // Immobile.OccupiedCells (the spice bloom); Crate.OccupiedCells (FullCell)
             a.occupiedSubCell.push_back(0);
         }
     }
@@ -1372,7 +1387,8 @@ void SimWorld::AddToWorld(int index)
         return;
     const EcoInfo& e = EcoOf(a);
     a.inWorld = true;
-    MapsAddPosition(index); // World.AddToMaps (Mobile / Building / Aircraft / Immobile / Husk AddedToWorld)
+    if (!e.noSpace)
+        MapsAddPosition(index); // World.AddToMaps (Mobile / Building / Aircraft / Immobile / Husk AddedToWorld)
     if (script_)
         script_->OnAddedToWorld(index); // ScriptTriggers: the first INotifyAddedToWorld (plan P7)
     ShroudAddedToWorld(a); // RevealsShroud.AddedToWorld
@@ -1388,7 +1404,7 @@ void SimWorld::AddToWorld(int index)
     }
     else if (a.mobileType >= 0)
         AddInfluence(a);
-    else if (UnitOf(a).husk || UnitOf(a).immobileOccupies)
+    else if (UnitOf(a).husk || UnitOf(a).immobileOccupies || CombatOf(a).crate)
     {
         // Husk.AddedToWorld: World.AddToMaps (ActorMap influence); an immovable blocker for the path finders
         map_.AddInfluence(a.mapSlot, a.occupied[0], 0);
@@ -1425,7 +1441,8 @@ void SimWorld::RemoveFromWorld(int index)
         a.inWorld = true;
     }
     RemoveInfluence(a); // World.Remove
-    MapsRemovePosition(index); // World.RemoveFromMaps
+    if (!e.noSpace)
+        MapsRemovePosition(index); // World.RemoveFromMaps
     ShroudRemovedFromWorld(a);
     for (size_t k = 0; k < a.buildingTiles.size(); ++k)
         if (InMap(a.buildingTiles[k]))
