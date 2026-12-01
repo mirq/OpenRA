@@ -664,6 +664,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         loco.name = r.Str();
         loco.hpfNone = NULL;
         loco.hpfImmovable = NULL;
+        loco.costsChanged = false;
         loco.cost.resize(cells);
         loco.speed.resize(cells);
         for (size_t c = 0; c < cells; ++c)
@@ -871,9 +872,14 @@ void SimWorld::RebuildPathFinders()
                         blocking.push_back(actors_[i].occupied[c]);
         PathMapInfo m = { mapW_, mapH_, bounds_[0], bounds_[1], bounds_[2], bounds_[3], &loco.cost[0], loco.cheapestCost };
         loco.pathMap = m;
-        delete loco.hpfNone;
+        // BlockedByActor.None ignores actors: a blocker change (building, landed aircraft) leaves it as it is.
+        if (loco.hpfNone == NULL || loco.costsChanged)
+        {
+            delete loco.hpfNone;
+            loco.hpfNone = new HierarchicalPathFinder(loco.pathMap, NULL);
+            loco.costsChanged = false;
+        }
         delete loco.hpfImmovable;
-        loco.hpfNone = new HierarchicalPathFinder(loco.pathMap, NULL);
         loco.hpfImmovable = new HierarchicalPathFinder(loco.pathMap, &blocking);
     }
     for (size_t i = 0; i < actors_.size(); ++i)

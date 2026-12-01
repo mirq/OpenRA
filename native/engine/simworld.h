@@ -635,6 +635,7 @@ private:
         PathMapInfo pathMap;
         HierarchicalPathFinder* hpfNone;
         HierarchicalPathFinder* hpfImmovable;
+        bool costsChanged;            // since hpfNone was built (it ignores actors: rebuilt only for this)
     };
     struct MobileType
     {

@@ -1739,6 +1739,8 @@ void SimWorld::SetCustomTerrain(CPos cell, int index)
     for (size_t l = 0; l < locomotors_.size(); ++l)
     {
         const LocoTerrain& lt = locoTerrain_[l][terrain_[c]];
+        if (locomotors_[l].cost[c] != lt.cost)
+            locomotors_[l].costsChanged = true;
         locomotors_[l].cost[c] = lt.cost;
         locomotors_[l].speed[c] = uint16_t(lt.speed);
     }
