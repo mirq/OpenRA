@@ -826,18 +826,28 @@ void SimWorld::TransformTask(int index)
     const EcoInfo& ne = EcoOf(n);
     if (ne.makePause)
     {
-        // WithMakeAnimation.Forward: GrantCondition, WithSpriteBody.PlayCustomAnimation(Sequence)
-        n.mobilePaused = true;
-        n.body.hasTickFunc = true;
-        n.body.then = true;
-        n.body.frame = 0;
-        n.body.length = ne.makeLength;
-        n.body.tick = ne.makeTick;
-        n.body.timeUntilNextFrame = ne.makeTick;
-        n.bodyAfter = NULL;
-        n.bodyAfterKind = BODY_MAKE;
+        n.mobilePaused = true; // WithMakeAnimation.Forward: GrantCondition, WithSpriteBody.PlayCustomAnimation(Sequence)
+        StartBodyMake(n, BODY_MAKE);
     }
     AddToWorld(idx);
+}
+
+} // namespace openra_port
+
+namespace openra_port {
+
+// WithSpriteBody.PlayCustomAnimation(make) / PlayCustomAnimationBackwards (same timing): `kind` runs at its last frame.
+void SimWorld::StartBodyMake(Actor& n, int kind)
+{
+    const EcoInfo& ne = EcoOf(n);
+    n.body.hasTickFunc = true;
+    n.body.then = true;
+    n.body.frame = 0;
+    n.body.length = ne.makeLength;
+    n.body.tick = ne.makeTick;
+    n.body.timeUntilNextFrame = ne.makeTick;
+    n.bodyAfter = NULL;
+    n.bodyAfterKind = kind;
 }
 
 } // namespace openra_port

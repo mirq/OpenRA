@@ -2319,7 +2319,7 @@ void SimWorld::TraitTicks(Actor& a)
     const CombatInfo& c = CombatOf(a);
     const EcoInfo& e = EcoOf(a);
 
-    if (e.harvester || e.makePause)
+    if (e.harvester || e.makePause || e.makeBuilding)
         BodyAnimTick(a); // RenderSprites
     if (!a.overlays.empty())
         OverlaysAnimTick(a); // RenderSprites (the overlays' animations)
@@ -2656,6 +2656,10 @@ void SimWorld::RunFrameTask(FrameTask t)
         break;
     case FT_MAKE_DONE:
         actors_[size_t(t.actor)].mobilePaused = false; // RevokeCondition (Mobile resumes: no ActorMap change)
+        actors_[size_t(t.actor)].buildIncomplete = false;
+        break;
+    case FT_SELL_REVERSED:
+        SellReversed(actors_[size_t(t.actor)]); // capture.cpp
         break;
     case FT_CARGO_INIT:
     {

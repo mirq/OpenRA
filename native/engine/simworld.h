@@ -262,6 +262,7 @@ struct SimActor
     int captureDelay;    // CaptureManager.currentTargetDelay
     std::vector<int> captors; // CaptureManager.currentCaptors (HashSet: insertion order)
     bool beingCaptured;  // CaptureManager.BeingCaptured (until the frame end of a capture)
+    bool buildIncomplete; // WithMakeAnimation's build-incomplete (a runtime building's make animation, a sale's reverse)
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -362,6 +363,17 @@ public:
     // husks -- capturing a husk, a refinery, a silo or a runtime-built building aborts: not ported). After a capture
     // the actor keeps its index with Actor::owner / ownerIndex changed; Actor::generation counts the owner changes.
     bool IssueCaptureAt(int index, int target);
+    // Sellable.Sell (the "Sell" order, the script's actor.Sell): a building plays its make animation backwards (owner's
+    // cash refunded and the building gone a tick after it ends). CanSell: Sellable and not build-incomplete (a building
+    // still playing its make animation or already being sold). Selling a refinery / repair pad / starport aborts.
+    bool CanSell(const Actor& a) const { return a.inWorld && !a.isDead && !a.disposing && a.eco >= 0 && EcoOf(a).sellable && !a.buildIncomplete; }
+    void Sell(int index);
+    // Repairable.ResolveOrder "Repair" (Resupply at a repair pad: the unit drives onto the pad, is repaired step by step
+    // for its owner's cash, then leaves by the pad's rally point). CanRepairAt: a damaged unit that lists the host type.
+    bool CanRepairAt(const Actor& a, const Actor& host) const;
+    bool IssueRepairAt(int index, int host);
+    void HealActor(Actor& a, int healer, int hp);
+    bool TakeCashPublic(int player, int amount) { return TakeCash(player, amount); }
     bool CanCapture(const Actor& captor, const Actor& t) const;
     // Health.MaxHP of an actor (0: no health).
     int MaxHp(const Actor& a) const;
@@ -687,8 +699,12 @@ public:
         FT_MAKE_DONE = 28,     // WithMakeAnimation.Forward's completion: RevokeCondition (actor)
         FT_ATTACH_UNIT = 29,   // PickupUnit.AttachUnit's task (actor = carryall, arg = cargo)
         FT_CAPTURE = 30,       // CaptureActor.DoCapture's task (actor = captor, arg = target, owner = old owner, facing = Captures)
-        FT_CAPTURED_RESET = 31 // CaptureManager.OnCapture's task: BeingCaptured = false (actor)
+        FT_CAPTURED_RESET = 31, // CaptureManager.OnCapture's task: BeingCaptured = false (actor)
+        FT_SELL_REVERSED = 32  // WithMakeAnimation.Reverse's task: QueueActivity(false, Sell) (actor)
     };
+    enum { BODY_SELL = 4 }; // the body's backwards make animation of a sale (harvest.cpp: 1 dock, 2 undock, 3 make)
+    void StartBodyMake(Actor& a, int kind);                                           // [WithSpriteBody.PlayCustomAnimation(make)]
+    void SellReversed(Actor& a);
 
     // ---- capturing (engine/capture.cpp; "units" UNT3)
     uint32_t CapturableTypes(const Actor& t) const;                                   // [CaptureManager.capturableTypes]

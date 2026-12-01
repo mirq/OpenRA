@@ -354,12 +354,43 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         const int ox = r.S16();
         e.transformOffset = CVec::Make(ox, r.S16());
     }
-    e.makePause = r.U8() != 0; // ECO4: WithMakeAnimation pausing Mobile
+    const int makeKind = r.U8(); // ECO4: WithMakeAnimation pausing Mobile; ECO7: 2 a building's (build-incomplete)
+    e.makePause = makeKind == 1;
+    e.makeBuilding = makeKind == 2;
     e.makeLength = e.makeTick = 0;
-    if (e.makePause)
+    if (makeKind != 0)
     {
         e.makeLength = r.S32();
         e.makeTick = r.S32();
+    }
+    e.sellable = r.U8() != 0; // ECO7: Sellable
+    e.refundPercent = e.sellRefundValue = 0;
+    e.skipMakeOnSell = e.sellUnsupported = false;
+    if (e.sellable)
+    {
+        e.refundPercent = r.S32();
+        e.skipMakeOnSell = r.U8() != 0;
+        e.sellRefundValue = r.S32();
+        e.sellUnsupported = r.U8() != 0;
+    }
+    e.repairsUnits = r.U8() != 0; // ECO7: RepairsUnits
+    e.ruValuePercentage = e.ruHpPerStep = e.ruInterval = 0;
+    if (e.repairsUnits)
+    {
+        e.ruValuePercentage = r.S32();
+        e.ruHpPerStep = r.S32();
+        e.ruInterval = r.S32();
+    }
+    e.unitRepairable = r.U8() != 0; // ECO7: Repairable
+    e.repairActors.clear();
+    e.repairableHpPerStep = e.unitCost = 0;
+    if (e.unitRepairable)
+    {
+        const int n = r.U8();
+        for (int i = 0; i < n && r.ok; ++i)
+            e.repairActors.push_back(r.Str());
+        e.repairableHpPerStep = r.S32();
+        e.unitCost = r.S32();
     }
     e.lineBuildRange = 0; // ECO5: LineBuild, LineBuildNode, WithWallSpriteBody
     e.lineBuildNodeTypes.clear();
@@ -382,6 +413,7 @@ void SimWorld::InitEcoFields(Actor& a)
 {
     a.eco = -1;
     a.mobilePaused = false;
+    a.buildIncomplete = false;
     a.tmpl = -1;
     a.buildingTiles.clear();
     a.powerTracked = false;
@@ -423,7 +455,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO6)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO7)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -1525,6 +1557,11 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         const Locomotor& l = locomotors_[size_t(mobileTypes_[size_t(added.mobileType)].locomotor)];
         added.ctx->hpfNone = l.hpfNone;
         added.ctx->hpfImmovable = l.hpfImmovable;
+    }
+    if (EcoOf(added).makeBuilding)
+    {
+        added.buildIncomplete = true; // WithMakeAnimation.Created -> Forward (runtime actors: no SkipMakeAnimsInit)
+        StartBodyMake(added, BODY_MAKE);
     }
     if (CombatOf(added).pausedByMake)
     {

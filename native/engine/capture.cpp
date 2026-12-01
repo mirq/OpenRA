@@ -1,14 +1,18 @@
-// engine/capture.cpp -- capturing (Atreides 05: the engineer capturing the Harkonnen barracks / the starport).
+// engine/capture.cpp -- capturing (Atreides 05: the engineer capturing the Harkonnen barracks / the starport),
+// selling and the repair pad (Repairable / RepairsUnits / Activities/Resupply.cs).
 //   OpenRA.Mods.Common/Traits/CaptureManager.cs, Captures.cs, Capturable.cs, Activities/CaptureActor.cs,
 //   Activities/Enter.cs, Activities/Move/MoveAdjacentTo.cs, Activities/Move/LocalMoveIntoTarget.cs,
 //   OpenRA.Game/Actor.cs (ChangeOwnerSync) and the INotifyOwnerChanged / INotifyCapture traits of the
 //   supported actors (named where they act). Pack data: "units" UNT3 (PackBuilder D2kUnits.WriteCapture).
 //
+// Also selling (Sellable.cs, Activities/Sell.cs, WithMakeAnimation.Reverse): buildings change hands or go.
+//
 // Not ported (SimAbort with a log line): capturing an actor whose capture or owner change the pack marks as
-// unsupported (TransformOnCapture: husks; StoresPlayerResources; DockHost; Cargo; Carryall), a runtime-built
-// actor whose Capturable waits for its make animation (!build-incomplete), Captures with sabotage / conditions
-// (PackBuilder refuses them).
+// unsupported (TransformOnCapture: husks; StoresPlayerResources; DockHost; Cargo; Carryall), the owner change of an
+// actor with AutoTarget (its stance), selling an actor with an INotifySold the pack marks (refinery, repair pad,
+// starport, ...), Captures with sabotage / conditions (PackBuilder refuses them).
 #include <stdio.h>
+#include <string>
 
 #include "activity.h"
 #include "ecoact.h"
@@ -428,12 +432,8 @@ uint32_t SimWorld::CapturableTypes(const Actor& t) const
     uint32_t types = 0;
     for (size_t i = 0; i < u.capturables.size(); ++i)
     {
-        if (u.capturables[i].buildIncomplete && t.tmpl >= 0)
-        {
-            // RequiresCondition !build-incomplete: a runtime building's WithMakeAnimation is not modelled
-            LogLine("simworld: capture of a runtime-built %s (Capturable waits for build-incomplete, not ported)", t.type.c_str());
-            SimAbort();
-        }
+        if (u.capturables[i].buildIncomplete && t.buildIncomplete)
+            continue; // RequiresCondition !build-incomplete (the make animation plays, or the building is being sold)
         types |= u.capturables[i].types;
     }
     return types;
@@ -662,10 +662,251 @@ bool SimWorld::CanCapture(const Actor& captor, const Actor& t) const
 {
     if (captor.eco < 0 || UnitOf(captor).captures.empty() || !t.inWorld || t.isDead || t.eco < 0 || UnitOf(t).captureUnsupported)
         return false;
-    for (size_t i = 0; i < UnitOf(t).capturables.size(); ++i)
-        if (UnitOf(t).capturables[i].buildIncomplete && t.tmpl >= 0)
-            return false; // not ported (CapturableTypes would abort)
     return CaptureCanTarget(captor, t);
 }
+
+// ------------------------------------------------------------------ selling
+
+// OpenRA.Mods.Common/Activities/Sell.cs: the refund, INotifySold.Sold (ScriptTriggers: no OnSold here), Dispose.
+class SellActivity : public Activity
+{
+public:
+    SellActivity() { isInterruptible_ = false; }
+    const char* Name() const { return "Sell"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self)
+    {
+        const EcoInfo& e = w.EcoOf(self);
+        const int64_t hp = w.MaxHp(self) > 0 ? self.hp : 1, maxHp = w.MaxHp(self) > 0 ? w.MaxHp(self) : 1;
+        const int refund = int(int64_t(e.sellRefundValue) * e.refundPercent * hp / (100 * maxHp));
+        if (refund >= 0)
+            w.SetCash(self.ownerIndex, w.PlayerCash(self.ownerIndex) + refund); // PlayerResources.ChangeCash -> GiveCash
+        else
+        {
+            LogLine("simworld: a negative sale refund (not ported)");
+            SimAbort();
+        }
+        w.DisposeActor(self);
+        return false;
+    }
+};
+
+// Sellable.Sell
+void SimWorld::Sell(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    if (!CanSell(a))
+        return; // IsTraitDisabled (build-incomplete; being-demolished is never granted here)
+    const EcoInfo& e = EcoOf(a);
+    if (e.sellUnsupported)
+    {
+        LogLine("simworld: selling %s (an INotifySold not ported)", a.type.c_str());
+        SimAbort();
+    }
+    a.current = Activity::SkipDoneActivities(a.current);
+    if (a.current != NULL)
+        a.current->Cancel(*this, a); // self.CancelActivity()
+    // INotifySold.Selling: Building (smudges), ScriptTriggers / ProductionQueue (nothing until Sold)
+    if (!e.skipMakeOnSell && e.makeBuilding)
+    {
+        // WithMakeAnimation.Reverse: GrantCondition, PlayCustomAnimationBackwards (the frame end task: SellReversed)
+        a.buildIncomplete = true;
+        StartBodyMake(a, BODY_SELL);
+        return;
+    }
+    QueueActivity(a, false, Own(a, new SellActivity()));
+}
+
+// WithMakeAnimation.Reverse's frame end task: RevokeCondition, then the HACK regrants it; QueueActivity(false, Sell).
+void SimWorld::SellReversed(Actor& a)
+{
+    if (a.isDead || a.disposing)
+        return; // (C# queues the activity on a disposed actor: it never ticks)
+    a.buildIncomplete = true;
+    QueueActivity(a, false, Own(a, new SellActivity()));
+}
+
+
+// ------------------------------------------------------------------ the repair pad (Resupply)
+
+// OpenRA.Mods.Common/Activities/Resupply.cs for a ground unit with Repairable at a RepairsUnits host (no Rearmable,
+// no RepairableNear: PackBuilder refuses them; aircraft repair is not ported).
+class ResupplyActivity : public Activity
+{
+public:
+    ResupplyActivity(SimWorld& w, SimActor& self, int host)
+        : host_(w.ActorTarget(host)), remainingTicks_(0), actualStarted_(false), repair_(false), cooldown_(true)
+    {
+        const SimActor& h = w.Actors()[size_t(host)];
+        const EcoInfo& e = w.EcoOf(self);
+        bool listed = false;
+        for (size_t i = 0; i < e.repairActors.size() && !listed; ++i)
+            listed = e.repairActors[i] == h.type;
+        // cannotRepairAtHost: no health, undamaged, no RepairsUnits, not one of the RepairActors
+        repair_ = w.MaxHp(self) > 0 && self.hp < w.MaxHp(self) && h.eco >= 0 && w.EcoOf(h).repairsUnits && e.unitRepairable && listed;
+    }
+    const char* Name() const { return "Resupply"; }
+
+    void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false)
+    {
+        // HACK (C#): child moves ignore the transit-only cells when cancelling (Move.Cancel(self, false, true))
+        if (ChildActivity() != NULL)
+            CancelMoves(w, self, ChildActivity());
+        w.TransportMovementCancelled(self); // ICallForTransport.MovementCancelled
+        Activity::Cancel(w, self, keepQueue);
+    }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self)
+    {
+        // Wait for the cooldown to expire before releasing the unit if this was cancelled
+        if (IsCanceling() && remainingTicks_ > 0)
+        {
+            remainingTicks_--;
+            return false;
+        }
+        const bool isHostInvalid = !w.TargetValid(host_);
+        bool isCloseEnough = false;
+        if (!isHostInvalid)
+            isCloseEnough = WPos::Diff(w.ActorAt(host_.actor).pos, self.pos).HorizontalLengthSquared() <= int64_t(512) * 512;
+        if (!IsCanceling() && isHostInvalid)
+            Cancel(w, self, true);
+        if (IsCanceling() || isHostInvalid)
+        {
+            if (isCloseEnough || isHostInvalid)
+                OnResupplyEnding(w, self, isHostInvalid);
+            return true;
+        }
+        const int r = cooldown_.Tick(w, self);
+        if (r >= 0)
+            return r != 0;
+        const SimActor& host = w.ActorAt(host_.actor);
+        if (repair_ && !isCloseEnough)
+        {
+            const CPos targetCell = CellContaining(host.pos);
+            cooldown_.NotifyMoveQueued();
+            QueueChild(w.Own(self, new MoveOntoAndTurnActivity(w, host_.actor, WVec::Make(0, 0, 0), WAngle::Make(0), false)));
+            // transportCallers.FirstOrDefault(t => t.MinimumDistance.LengthSquared < delta)?.RequestTransport
+            const int64_t delta = WPos::Diff(self.pos, host.pos).LengthSquared();
+            const int64_t min = w.EcoOf(self).autoCarryMinDistance;
+            if (w.EcoOf(self).autoCarryable && min * min < delta)
+                w.RequestTransport(self, targetCell);
+            return false;
+        }
+        if (!actualStarted_ && repair_)
+        {
+            actualStarted_ = true;
+            w.TransportMovementCancelled(self);
+            // BeforeResupply (WithRepairOverlay: presentation), no dock notifications
+        }
+        if (repair_)
+            RepairTick(w, self);
+        if (!repair_)
+        {
+            OnResupplyEnding(w, self, false);
+            return true;
+        }
+        return false;
+    }
+
+private:
+    void RepairTick(SimWorld& w, SimActor& self)
+    {
+        const SimActor& host = w.ActorAt(host_.actor);
+        const EcoInfo& he = w.EcoOf(host);
+        if (self.hp >= w.MaxHp(self)) // DamageState.Undamaged
+        {
+            repair_ = false; // PlayerExperience (score) and the notifications: not simulated
+            return;
+        }
+        if (remainingTicks_ == 0)
+        {
+            const EcoInfo& e = w.EcoOf(self);
+            const int hpToRepair = e.repairableHpPerStep > 0 ? e.repairableHpPerStep : he.ruHpPerStep;
+            const int64_t value = int64_t(e.unitCost) * he.ruValuePercentage;
+            int cost = 0;
+            if (value != 0)
+            {
+                const int c = int(hpToRepair * value / (int64_t(w.MaxHp(self)) * 100));
+                cost = c > 1 ? c : 1;
+            }
+            if (!w.TakeCashPublic(self.ownerIndex, cost))
+            {
+                remainingTicks_ = 1;
+                return;
+            }
+            w.HealActor(self, host_.actor, hpToRepair); // InflictDamage(host, -hpToRepair)
+            remainingTicks_ = he.ruInterval;
+        }
+        else
+            --remainingTicks_;
+    }
+
+    void OnResupplyEnding(SimWorld& w, SimActor& self, bool isHostInvalid)
+    {
+        if (isHostInvalid)
+            return; // (ground units: nothing; no dock notifications)
+        const SimActor& host = w.ActorAt(host_.actor);
+        cooldown_.NotifyMoveQueued();
+        Activity* cur = Activity::SkipDoneActivities(self.current);
+        Activity* next = cur != NULL ? cur->NextActivity() : NULL;
+        if (next == NULL)
+        {
+            const std::vector<CPos>& rp = w.RallyPath(host);
+            if (!rp.empty())
+            {
+                // AttackMoveActivity(() => MoveTo(cell, 1, ignoreActor: host, evaluateNearestMovableCell: true))
+                for (size_t i = 0; i < rp.size(); ++i)
+                    QueueChild(w.Own(self, new AttackMoveActivity(w, self, rp[i], 1, true)));
+            }
+            else
+                QueueChild(w.Own(self, new MoveAdjacentToActivity(w, self, host_, false, WPos::Make(0, 0, 0))));
+        }
+        else if (std::string(next->Name()) != "Move")
+            QueueChild(w.Own(self, new MoveAdjacentToActivity(w, self, host_, false, WPos::Make(0, 0, 0))));
+    }
+
+    // Activity.ActivitiesImplementing<Move>() (children first, then itself, then the next ones) -> Cancel(self, false, true)
+    static void CancelMoves(SimWorld& w, SimActor& self, Activity* a)
+    {
+        if (a->ChildActivity() != NULL)
+            CancelMoves(w, self, a->ChildActivity());
+        if (std::string(a->Name()) == "Move") // no RTTI: MoveActivity2 is the only "Move"
+            static_cast<MoveActivity2*>(a)->CancelForceClearPath(w, self);
+        if (a->NextActivity() != NULL)
+            CancelMoves(w, self, a->NextActivity());
+    }
+
+    SimTarget host_;
+    int remainingTicks_;
+    bool actualStarted_;
+    bool repair_; // activeResupplyTypes has Repair
+    MoveCooldown cooldown_;
+};
+
+// Repairable.ResolveOrder("Repair"): the target is one of RepairActors and the unit is damaged.
+bool SimWorld::CanRepairAt(const Actor& a, const Actor& host) const
+{
+    if (a.eco < 0 || !EcoOf(a).unitRepairable || a.mobileType < 0 || !host.inWorld || host.isDead)
+        return false;
+    bool listed = false;
+    for (size_t i = 0; i < EcoOf(a).repairActors.size() && !listed; ++i)
+        listed = EcoOf(a).repairActors[i] == host.type;
+    return listed && MaxHp(a) > 0 && a.hp < MaxHp(a);
+}
+
+bool SimWorld::IssueRepairAt(int index, int host)
+{
+    if (index < 0 || host < 0)
+        return false;
+    Actor& a = actors_[size_t(index)];
+    if (!a.inWorld || a.isDead || !CanRepairAt(a, actors_[size_t(host)]))
+        return false;
+    QueueActivity(a, false, Own(a, new ResupplyActivity(*this, a, host)));
+    return true;
+}
+
+void SimWorld::HealActor(Actor& a, int healer, int hp) { InflictDamage(a, healer, -hp, 0, false); }
 
 } // namespace openra_port

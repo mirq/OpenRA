@@ -212,6 +212,13 @@ void MoveActivity2::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
     Activity::Cancel(w, self, keepQueue);
 }
 
+void MoveActivity2::CancelForceClearPath(SimWorld& w, SimActor& self)
+{
+    if (pathValid)
+        path.clear();
+    Activity::Cancel(w, self, false);
+}
+
 bool MoveActivity2::UnblockDestination(SimWorld& w, SimActor& self, CPos* cell, int* subCell)
 {
     CPos adjacent;

@@ -12,7 +12,8 @@
 // ORDERS: "lobby <option id> <value>" lines set lobby options before the world exists (e.g. "lobby difficulty
 // hard"); every other line is one order, issued before that tick, as the real UI issues them:
 //   "<tick> <map actor name> Move <cell x> <cell y>"
-//   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire; CaptureActor: Captures)
+//   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire; CaptureActor: Captures; Repair: Repairable)
+//   "<tick> <actor> Sell" (SellOrderGenerator), "<tick> <actor> PrimaryProducer"
 //   (an actor name "#<ActorID>" names an actor created during the run)
 //   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
 //     actor, queued, as ProductionPaletteWidget does)
@@ -144,15 +145,15 @@ namespace OpenRA.WorldHarness
 					// "#<ActorID>" names an actor created during the run (a delivered harvester, a husk).
 					Actor ActorRef(string n) => n.StartsWith('#') ? world.GetActorById(uint.Parse(n[1..])) : mapActors[n];
 					var subject = ActorRef(o[1]);
-					if (o[2] == "PrimaryProducer")
+					if (o[2] is "PrimaryProducer" or "Sell")
 					{
-						// PrimaryBuilding's deploy order (no target), as its order targeter issues it
-						world.IssueOrder(new Order("PrimaryProducer", subject, false));
+						// PrimaryBuilding's deploy order / SellOrderGenerator's order (no target)
+						world.IssueOrder(new Order(o[2], subject, false));
 						continue;
 					}
 
 					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.
-					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" ? Target.FromActor(ActorRef(o[3]))
+					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" or "Repair" ? Target.FromActor(ActorRef(o[3]))
 						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));
 				}

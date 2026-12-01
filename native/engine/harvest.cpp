@@ -117,6 +117,11 @@ void SimWorld::BodyAnimTick(Actor& a)
                 QueueFrameTask(FT_MAKE_DONE, a.index, 0); // WithMakeAnimation: the frame end RevokeCondition
                 return;
             }
+            if (kind == BODY_SELL)
+            {
+                QueueFrameTask(FT_SELL_REVERSED, a.index, 0); // WithMakeAnimation.Reverse: the frame end task
+                return;
+            }
             bool alive = false;
             for (size_t i = 0; i < a.activities.size(); ++i)
                 if (a.activities[i] == after)
@@ -620,8 +625,8 @@ bool GenericDockSequenceActivity::Tick(SimWorld& w, SimActor& self)
 
 // ------------------------------------------------------------------ MoveOnto(AndTurn)
 
-MoveOntoAndTurnActivity::MoveOntoAndTurnActivity(SimWorld& w, int host, const WVec& offset, WAngle facing)
-    : host_(host), offset_(offset), facing_(facing)
+MoveOntoAndTurnActivity::MoveOntoAndTurnActivity(SimWorld& w, int host, const WVec& offset, WAngle facing, bool hasFacing)
+    : host_(host), offset_(offset), facing_(facing), hasFacing_(hasFacing)
 {
     childHasPriority_ = false;
     location_ = CellContaining(WPos::Add(w.ActorAt(host).pos, offset)); // SetVisibleTargetLocation
@@ -664,7 +669,7 @@ bool MoveOntoAndTurnActivity::Tick(SimWorld& w, SimActor& self)
 {
     if (MoveOntoTick(w, self))
     {
-        if (!IsCanceling() && facing_.angle != self.facing)
+        if (!IsCanceling() && hasFacing_ && facing_.angle != self.facing)
         {
             QueueChild(w.Own(self, new TurnActivity(facing_)));
             return false;

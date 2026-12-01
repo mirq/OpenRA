@@ -125,6 +125,7 @@ public:
     const char* Name() const { return "Move"; }
 
     void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
+    void CancelForceClearPath(SimWorld& w, SimActor& self); // Move.Cancel(self, false, forceClearPath: true)
 
     // Shared with the move parts (Move.cs keeps them as fields of the parent).
     std::vector<CPos> path;

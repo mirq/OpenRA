@@ -198,7 +198,7 @@ int ActorHasProperty(lua_State* L)
         if (strcmp(name, kGeneral[i]) == 0)
             has = true;
     const int f = Destroyed(a) ? 0 : m->Flags(idx);
-    if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0) && (f & MissionScript::F_COMBAT))
+    if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0 || strcmp(name, "Patrol") == 0) && (f & MissionScript::F_COMBAT))
         has = true;
     if (strcmp(name, "Move") == 0 && (f & MissionScript::F_MOBILE))
         has = true;
@@ -277,6 +277,55 @@ int ActorAttackMove(lua_State* L)
     const CPos cell = CPosArg(L, 1);
     const int closeEnough = lua_gettop(L) >= 2 && !lua_isnil(L, 2) ? IntArg(L, 2) : 0;
     m->world_.QueueActivity(a, true, m->world_.Own(a, new AttackMoveActivity(m->world_, a, cell, closeEnough)));
+    return 0;
+}
+
+// CombatProperties.Patrol(waypoints, loop = true, wait = 0): per waypoint QueueActivity(AttackMoveActivity(() =>
+// move.MoveTo(wpt, 2))) and QueueActivity(Wait(wait)); loop: QueueActivity(CallFunc(() => Patrol(...))).
+class PatrolLoopActivity : public Activity
+{
+public:
+    PatrolLoopActivity(const std::vector<CPos>& cells, int wait) : cells_(cells), wait_(wait) {}
+    const char* Name() const { return "CallFunc"; }
+    static void QueuePatrol(SimWorld& w, SimActor& a, const std::vector<CPos>& cells, bool loop, int wait)
+    {
+        for (size_t i = 0; i < cells.size(); ++i)
+        {
+            w.QueueActivity(a, true, w.Own(a, new AttackMoveActivity(w, a, cells[i], 2, false)));
+            w.QueueActivity(a, true, w.Own(a, new WaitActivity(wait, true)));
+        }
+        if (loop)
+            w.QueueActivity(a, true, w.Own(a, new PatrolLoopActivity(cells, wait)));
+    }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self)
+    {
+        QueuePatrol(w, self, cells_, true, wait_); // CallFunc.Tick: the action, then done
+        return true;
+    }
+
+private:
+    std::vector<CPos> cells_;
+    int wait_;
+};
+
+int ActorPatrol(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    luaL_checktype(L, 1, LUA_TTABLE);
+    std::vector<CPos> cells;
+    const int n = int(lua_objlen(L, 1));
+    for (int i = 1; i <= n; ++i)
+    {
+        lua_rawgeti(L, 1, i);
+        cells.push_back(CPosArg(L, lua_gettop(L)));
+        lua_pop(L, 1);
+    }
+    const bool loop = lua_gettop(L) >= 2 && !lua_isnil(L, 2) ? lua_toboolean(L, 2) != 0 : true;
+    const int wait = lua_gettop(L) >= 3 && !lua_isnil(L, 3) ? IntArg(L, 3) : 0;
+    PatrolLoopActivity::QueuePatrol(m->world_, a, cells, loop, wait);
     return 0;
 }
 
@@ -374,6 +423,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorWait, idx);
     else if (strcmp(k, "Hunt") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorHunt, idx);
+    else if (strcmp(k, "Patrol") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
+        Closure(L, m, ActorPatrol, idx);
     else if (strcmp(k, "AttackMove") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttackMove, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
@@ -1153,12 +1204,16 @@ int ColorFromHex(lua_State* L)
     return 1;
 }
 
-// SellableProperties.Sell (05's SmugglersAttack, after the starport is killed or captured): not ported.
+// SellableProperties.Sell (05's SmugglersAttack, after the starport is killed or captured): Sellable.Sell.
 int ActorSell(lua_State* L)
 {
-    (void)L;
-    LogLine("simworld: actor.Sell (Sellable) not ported");
-    SimAbort();
+    MissionScript* m = Self(L);
+    const int idx = Up2(L);
+    const SimActor& a = m->world_.Actors()[size_t(idx)];
+    if (a.eco < 0 || !m->world_.EcoOf(a).sellable)
+        return luaL_error(L, "Actor '%s' has no property Sell", a.type.c_str());
+    m->world_.Sell(idx);
+    return 0;
 }
 
 // ActorGlobal.Create(type, addToWorld, initTable): World.CreateActor(addToWorld, type, inits) -- World.Add

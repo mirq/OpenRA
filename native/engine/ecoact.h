@@ -258,7 +258,8 @@ private:
 class MoveOntoAndTurnActivity : public Activity, public MovePathProvider
 {
 public:
-    MoveOntoAndTurnActivity(SimWorld& w, int host, const WVec& offset, WAngle facing);
+    // hasFacing false: Mobile.MoveOntoTarget(.., facing: null) (Resupply: no turn at the end)
+    MoveOntoAndTurnActivity(SimWorld& w, int host, const WVec& offset, WAngle facing, bool hasFacing = true);
     const char* Name() const { return "MoveOntoAndTurn"; }
     bool CalculatePath(SimWorld& w, SimActor& self, BlockedByActor check, std::vector<CPos>* path);
 
@@ -272,6 +273,7 @@ private:
     int host_;
     WVec offset_;
     WAngle facing_;
+    bool hasFacing_;
     CPos location_; // lastVisibleTargetLocation
 };
 
