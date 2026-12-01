@@ -254,6 +254,48 @@ private:
 // ---- plan P7: the activities the mission script queues (Hunt, CallFunc) and their children
 // (Wait: engine/ecoact.h).
 
+// OpenRA.Mods.Common/Activities/Move/Nudge.cs: an idle unit in the way of a friendly mover steps aside
+// (Mobile.GetAdjacentCell(nudger.Location) -> MoveTo(cell, 0) as its child).
+class NudgeActivity : public Activity
+{
+public:
+    explicit NudgeActivity(int nudger) : nudger_(nudger) {}
+    const char* Name() const { return "Nudge"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+
+private:
+    int nudger_;
+};
+
+// OpenRA.Mods.Common/Traits/Husk.cs DragAndCrush (dragSpeed 0: no Drag): crushes what lies under the
+// husk on its first run, then completes.
+class DragAndCrushActivity : public Activity
+{
+public:
+    const char* Name() const { return "DragAndCrush"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+};
+
+// OpenRA.Mods.Common/Activities/Move/Drag.cs (no facing): the husk slides from where the unit died to
+// its cell's centre over `length` ticks (Husk.SetCenterPosition).
+class DragActivity : public Activity
+{
+public:
+    DragActivity(WPos start, WPos end, int length) : start_(start), end_(end), length_(length), ticks_(0) { isInterruptible_ = false; }
+    const char* Name() const { return "Drag"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    WPos start_, end_;
+    int length_, ticks_;
+};
+
 // OpenRA.Game/Activities/CallFunc.cs: calls a Lua function (a registry reference of the mission
 // script) with the actor, once.
 class CallFuncActivity : public Activity
@@ -271,9 +313,9 @@ private:
 
 // OpenRA.Mods.Common/Activities/Move/AttackMoveActivity.cs with Hunt's move: MoveWithinRange(
 // Target.FromCell(target actor's Location, read when the move is created), 2 cells).
-// shortcut: only Hunt's getMove (no Lua AttackMove, no assault move). The attack-move condition it
-// grants is not modelled: in d2k it only matters for bot owners (GrantCondition@IGNORECREEPS turns
-// off AutoTargetPriority@CREEPS), i.e. only against Creep targets (sandworms, not in the fixtures).
+// shortcut: only Hunt's getMove (no Lua AttackMove, no assault move: 01a / 01b call neither). The
+// attack-move condition it grants (OnFirstRun .. OnLastRun) turns off the priorities PackBuilder marked
+// (GrantCondition@IGNORECREEPS for the campaign bot: AutoTargetPriority@CREEPS, i.e. sandworms).
 class AttackMoveActivity : public Activity
 {
 public:
@@ -282,6 +324,7 @@ public:
 
 protected:
     void OnFirstRun(SimWorld& w, SimActor& self);
+    void OnLastRun(SimWorld& w, SimActor& self);
     bool Tick(SimWorld& w, SimActor& self);
 
 private:
@@ -290,6 +333,7 @@ private:
     int huntTarget_;
     bool hasAttackMove_; // AttackMove && AutoTarget traits
     bool runningMoveActivity_;
+    bool token_;         // the AttackMoveCondition granted (OnFirstRun .. OnLastRun)
 };
 
 // OpenRA.Mods.Common/Activities/Hunt.cs

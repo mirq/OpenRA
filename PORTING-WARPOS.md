@@ -462,6 +462,21 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Open: the remaining unported paths a human game can reach (husks, crushing, second refinery,
   carryall landing search, terrain damage, self-repair, concrete damage) -- agent at work;
   the later campaign missions (02a+), radar (needs an outpost, not in 01a), music.
+- 2026-12-01 session 34 (worktree agent): **the rest of a game of 01a / 01b, strict parity** --
+  new pack entry `units` (UNT1, PackBuilder `D2kUnits.cs`, native `engine/units.cpp`); `combat` CMB4
+  (DamagesConcrete, death traits with condition truth tables, attack-move flags on priorities);
+  `script` SCR2. Ported: concrete damage (BuildableTerrainLayer.HitTile/RemoveTile), veterancy
+  (GivesExperience, GainsExperience and the rank modifiers; found unlisted: infantry rank up after
+  two kills), GrantConditionOnDamageState speed, ChangesHealth (harvester, carryall, elite, husks),
+  husks (SpawnActorOnDeath with harvester-empty, Husk, Drag, DragAndCrush, GrantRandomCondition),
+  conditional FireProjectilesOnDeath (full harvester shrapnel), ScalePowerWithHealth on damage,
+  crushing (blooms in the ActorMap, Crushable per locomotor, Mobile FinishedMoving/EnteringCell),
+  Target.RequiresForceFire, DockExts.ClosestDock occupancy cost, Aircraft.FindLandingLocation and the
+  Land holding pattern (FlyIdle), NotifyBlocker / Nudge / CellIsEvacuating (found unlisted: units
+  bumping into each other), D2kBuilding kills via Health, the campaign bot's attack-move
+  ignore-creeps. Gate 30 (6 runs: veteran, husk, crush, tworef, carryall, 01b-rest) Linux PASS;
+  WarpOS parity NOT RUN. Still not modelled: a carryall killed (aircraft husks, only while landed;
+  aborts), SpreadDamage victim order (ActorMap bins), see the session 34 log.
 
 - Last updated: 2026-12-01 session 33 (worktree agent: P9 long game -- bloom, worms, building deaths). Before: 2026-12-01 session 31, 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
   Atreides 01a playable; strict C# parity; Lua 5.1; D2k look) replaces the milestone order above

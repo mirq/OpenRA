@@ -1,0 +1,24 @@
+# A harvester killed empty (gate 30, run WITH Lua, 3500 ticks): the base of orders-01a-win.txt; the
+# delivered harvester (#36) is sent onto the rock north-east before it harvests and every Atreides unit
+# force-fires on it (the Harkonnen of a real game would do the same). It heals below 50% (ChangesHealth),
+# dies empty at ~2110 (GivesExperience, SpawnActorOnDeath's draw with its harvester-empty condition) and
+# leaves a harvester.husk owned by Neutral (Husk, DragAndCrush, GrantRandomCondition's draw, HiddenUnderFog,
+# RequiresForceFire: the idle units around it never auto-target it); ChangesHealth burns it down and it
+# explodes at ~3290 (FireWarheadsOnDeath UnitExplodeMed).
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 14 13
+81 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 8 7
+301 @Atreides StartProduction refinery 1
+940 @Atreides PlaceBuilding refinery 5 8
+960 @Atreides StartProduction silo 1
+1140 @Atreides PlaceBuilding silo 14 13
+1100 #36 Move 18 6
+1150 Actor0 ForceAttack #36
+1150 Actor4 ForceAttack #36
+1150 Actor7 ForceAttack #36
+1150 Actor1 ForceAttack #36
+1150 Actor3 ForceAttack #36
+1150 Actor6 ForceAttack #36
+1150 Actor8 ForceAttack #36
+1150 Actor9 ForceAttack #36

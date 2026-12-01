@@ -147,9 +147,33 @@ bool SimWorld::CanDockAt(const Actor& client, const Actor& host, bool ignoreOccu
         (ignoreOccupancy && Relationship(client.ownerIndex, host.ownerIndex) == 4);
 }
 
-// DockClientManager.ClosestDock(null) -> DockExts.ClosestDock for a Mobile client.
-// shortcut: the occupancy custom cost of the path search is left out; it cannot change the
-// answer with one refinery -- add it to the HPF search before a player has two.
+namespace {
+
+// DockExts.ClosestDock's customCost: a dock cell costs its host's ReservationCount * the client's
+// OccupancyCostModifier (prefer docks with less occupancy); every other cell 0.
+class DockOccupancyCost : public PathCellCallback
+{
+public:
+    DockOccupancyCost(const std::vector<CPos>& cells, const std::vector<int>& costs) : cells_(cells), costs_(costs) {}
+    bool IsTarget(CPos cell) { (void)cell; return false; }
+    int32_t CustomCost(CPos cell)
+    {
+        for (size_t k = 0; k < cells_.size(); ++k)
+            if (cells_[k].bits == cell.bits)
+                return costs_[k];
+        return 0;
+    }
+
+private:
+    const std::vector<CPos>& cells_;
+    const std::vector<int>& costs_;
+};
+
+} // namespace
+
+// DockClientManager.ClosestDock(null) -> DockExts.ClosestDock for a Mobile client: a path search
+// from every dock cell (AggregateBy: the last host of a cell) to the client, each dock costing its
+// occupancy.
 int SimWorld::ClosestDock(Actor& client)
 {
     std::vector<int> hosts;
@@ -173,14 +197,13 @@ int SimWorld::ClosestDock(Actor& client)
             cells.push_back(c);
         }
     }
-    if (cells.size() > 1)
-    {
-        LogLine("simworld: ClosestDock over several docks (occupancy cost not ported)");
-        SimAbort();
-    }
     if (cells.empty())
         return -1;
-    const std::vector<CPos> path = FindPathToTargetCells(client, client.cell, cells, BLOCK_NONE);
+    std::vector<int> costs;
+    for (size_t k = 0; k < hosts.size(); ++k)
+        costs.push_back(int(actors_[size_t(hosts[k])].dockReservations.size()) * UnitOf(client).occupancyCostModifier);
+    DockOccupancyCost custom(cells, costs);
+    const std::vector<CPos> path = FindPathToTargetCells(client, client.cell, cells, BLOCK_NONE, &custom);
     if (path.empty())
         return -1;
     for (size_t k = 0; k < cells.size(); ++k)

@@ -91,7 +91,10 @@ CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell, boo
         if (a.hasCrushable)
         {
             cellFlag |= CELLFLAG_CRUSHABLE;
-            actorCrushable |= a.crushableMask;
+            if (a.crushClasses == 0)
+                actorCrushable |= a.crushableMask;
+            else if ((a.crushClasses & w.crushes) != 0) // Crushable.CrushableBy(self, Info.Crushes)
+                actorCrushable |= a.crushedByFriendlies ? w.allPlayersMask : w.allPlayersMask & ~w.players[a.owner].allied;
         }
 
         cellFlag |= isMoving ? CELLFLAG_MOVING : CELLFLAG_STATIONARY;
@@ -135,6 +138,8 @@ bool IsBlockedByActor(const World& w, const Actor& mover, const Actor& other, ui
     if (!(cellFlag & CELLFLAG_CRUSHABLE) || w.locomotorCrushesEmpty)
         return true;
 
+    if (other.hasCrushable && other.crushClasses != 0) // Crushable.CrushableInner
+        return !((other.crushClasses & w.crushes) != 0 && (other.crushedByFriendlies || !IsAlly(w, mover.owner, other.owner)));
     if (other.hasCrushable && other.crushableResult)
         return false;
 

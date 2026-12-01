@@ -45,7 +45,8 @@ public:
     }
     const char* Name() const { return "Fly"; }
 
-    static void FlyTick(SimWorld& w, SimActor& self, WAngle desiredFacing, int desiredAltitude, const WVec& moveOverride);
+    static void FlyTick(SimWorld& w, SimActor& self, WAngle desiredFacing, int desiredAltitude, const WVec& moveOverride,
+                        bool idleTurn = false);
     static bool VerticalTakeOffOrLandTick(SimWorld& w, SimActor& self, WAngle desiredFacing, int desiredAltitude);
 
 protected:
@@ -56,6 +57,21 @@ private:
     int nearEnough_, minRange_, maxRange_;
     WPos previous_[5]; // RingBuffer<WPos>(5)
     int count_, head_;
+};
+
+// OpenRA.Mods.Common/Activities/Air/FlyIdle.cs (idleTurn): circle at IdleSpeed for `ticks` ticks (the
+// Land holding pattern), ticking the INotifyIdle traits (ScriptTriggers).
+class FlyIdleActivity : public Activity
+{
+public:
+    explicit FlyIdleActivity(int ticks) : remainingTicks_(ticks) {}
+    const char* Name() const { return "FlyIdle"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int remainingTicks_;
 };
 
 class TakeOffActivity : public Activity

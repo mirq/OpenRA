@@ -12,6 +12,7 @@
 // ORDERS: one per line, issued before that tick, as the real UI issues them:
 //   "<tick> <map actor name> Move <cell x> <cell y>"
 //   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire)
+//   (an actor name "#<ActorID>" names an actor created during the run)
 //   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
 //     actor, queued, as ProductionPaletteWidget does)
 //   "<tick> @<player> PlaceBuilding <actor type> <cell x> <cell y>"  (PlaceBuildingOrderGenerator:
@@ -131,8 +132,10 @@ namespace OpenRA.WorldHarness
 						continue;
 					}
 
-					var subject = mapActors[o[1]];
-					var target = o[2] is "Attack" or "ForceAttack" ? Target.FromActor(mapActors[o[3]])
+					// "#<ActorID>" names an actor created during the run (a delivered harvester, a husk).
+					Actor ActorRef(string n) => n.StartsWith('#') ? world.GetActorById(uint.Parse(n[1..])) : mapActors[n];
+					var subject = ActorRef(o[1]);
+					var target = o[2] is "Attack" or "ForceAttack" ? Target.FromActor(ActorRef(o[3]))
 						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));
 				}
@@ -295,10 +298,37 @@ namespace OpenRA.WorldHarness
 				}
 			}
 
+			// BuildableTerrainLayer strength per cell that changed since the last tick ("C <x> <y> <strength>",
+			// row-major; concrete laid, damaged by DamagesConcreteWarhead, removed), then per actor with
+			// GainsExperience and experience (ActorID order) "E <id> <Experience> <Level>".
+			var btl = world.WorldActor.TraitsImplementing<object>().FirstOrDefault(x => x.GetType().Name == "BuildableTerrainLayer");
+			if (btl != null)
+			{
+				dynamic strength = btl.GetType().GetField("strength", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(btl);
+				for (var y = 0; y < map.MapSize.Height; y++)
+					for (var x = 0; x < map.MapSize.Width; x++)
+					{
+						var c = new CPos(x, y);
+						var now = (int)strength[c];
+						if (Concrete.GetValueOrDefault(c) == now)
+							continue;
+						Concrete[c] = now;
+						t.WriteLine($"C {x} {y} {now}");
+					}
+			}
+
+			foreach (var a in world.Actors.Where(a => a.IsInWorld).OrderBy(a => a.ActorID))
+			{
+				dynamic ge = a.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "GainsExperience");
+				if (ge != null && ge.Experience > 0)
+					t.WriteLine($"E {a.ActorID} {ge.Experience} {ge.Level}");
+			}
+
 			WriteScript(t, world);
 		}
 
 		static readonly SortedSet<uint> SeenActors = [];
+		static readonly Dictionary<CPos, int> Concrete = [];
 
 		// The mission script's speech notifications (Media.PlaySpeechNotification), recorded by a Lua
 		// stand-in for the Media table that forwards every member to the real one. The sandbox has no

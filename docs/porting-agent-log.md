@@ -872,3 +872,42 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   Accomplished panel. Phone video recorded (the speech is audible: CA0106 output confirmed).
 - A gate 29 FAIL ("tick 3000 missing") was a concurrent gate run of an agent sharing
   /tmp/opencode; rerun alone: PASS. Don't run the gate script in parallel.
+
+## Session 34 — 2026-12-01 (worktree agent; the rest of a game of 01a / 01b, strict parity)
+- Worktree branch reset to `amiga` (274f19e705); `amiga` (a9671dcd3b: order files, worm/bloom art)
+  merged in at the end (`#<ActorID>` order names moved into `engine/orderfile.cpp`).
+- Ported (C# file cited per function; `native/engine/units.cpp` + hooks in simworld/activity/
+  aircraft/harvest/economy/creeps/hpf/actormap): BuildableTerrainLayer HitTile/RemoveTile +
+  DamagesConcreteWarhead; GivesExperience, GainsExperience (rank modifiers: Damage/Firepower/Speed/
+  ReloadDelay/InaccuracyMultiplier read per level from PackBuilder probe actors);
+  GrantConditionOnDamageState (+SpeedMultiplier); ChangesHealth; SpawnActorOnDeath of killed units
+  (truth table over harvester-empty / cruising, draw position in the INotifyKilled order), Husk,
+  Drag, DragAndCrush, GrantRandomCondition; conditional FireProjectilesOnDeath/FireWarheadsOnDeath;
+  ScalePowerWithHealth on damage (was missing); Crushable + Locomotor.Crushes per locomotor (one
+  blocking World per locomotor), Mobile.FinishedMoving/EnteringCell crush, HPF ActorIsBlocking for
+  crushables, Immobile.OccupiesSpace (the bloom is in the ActorMap); Target.RequiresForceFire;
+  DockExts.ClosestDock occupancy customCost (HPF multi-source FindPath gained `custom`);
+  Aircraft.FindLandingLocation search, Land's fly-on / holding pattern (FlyIdle with IdleSpeed /
+  IdleTurnSpeed, NotifyBlocker); Move.PopPath NotifyBlocker, Mobile.OnNotifyBlockingMove, Nudge,
+  GetAdjacentCell, CellIsEvacuating, influence removal around the repath; D2kBuilding damage via
+  Health (kills); AttackMoveActivity's condition -> ignore-creeps (campaign-rules makes the
+  campaign bot "bot-owned"); ReleaseUnit's cargo footprint for RevealsShroud (was missing).
+- Found beyond the task's list (were silent divergences): veterancy, units nudging each other,
+  ScalePowerWithHealth on damage, the released harvester's reveal footprint. Trikes have no
+  ChangesHealth (the list was wrong): harvester, carryall, elite ranks and husks have.
+- Pack format: new `units` UNT1 (D2kUnits.cs header documents it), `combat` CMB3 -> CMB4, `script`
+  SCR1 -> SCR2; old packs are refused. Templates gained `harvester.husk` (D2kEconomy.AddHusks; also
+  its images). Regenerate: `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-01a
+  ~/d2k-content/base OUT/mission.pack OUT/mission.render mission ~/d2k-support` (and atreides-01b
+  into OUT/01b/). `~/d2k-out` was NOT regenerated: the game needs both packs rebuilt.
+- Harness / compare (additive): trace lines `C <x> <y> <concrete strength>` and `E <id> <exp>
+  <level>`; order names `#<ActorID>`.
+- Fixtures (WITH Lua): orders-01a-veteran 3000, -husk 3500, -crush 3800, -tworef 7000, -carryall 3600,
+  orders-01b-rest 4500 (01b pack): gate 30. Gates 27/28/29 still identical.
+- Remaining reachable: a carryall killed while landed (~25 ticks per delivery, 20000 HP: aborts;
+  aircraft husks / FallsToEarth not ported); SpreadDamage victims in actor order instead of ActorMap
+  bin order (draw order when one impact damages two idle units); FindPathToTargetCells from an
+  inaccessible source returns no path; Harvester unblock NearestMoveableCell(1,5) approximated by
+  (1,10). Exercised but not decisive in a fixture: ClosestDock occupancy, the attack-move
+  ignore-creeps (no Harkonnen hunter met a worm), infantry crushing (only one bloom per game).
+- Outside the repo: only `scratchpad/rest-agent/` (packs, traces, edit scripts). `bin/` outputs.

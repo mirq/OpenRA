@@ -134,6 +134,7 @@ public:
         int stance;
         std::vector<int> prioPriority, prioRelationships;
         std::vector<uint32_t> prioValid, prioInvalid;
+        std::vector<uint8_t> prioAttackMoveOff;
     };
     struct ActorFlags
     {

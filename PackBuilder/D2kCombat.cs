@@ -7,7 +7,8 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB3 (CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
+// "combat" CMB4 (CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
+// conditional death effects, SpawnActorOnDeath moved to "units"), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
 //   i32 ActorMap.LargestActorRadius; i32 lobby RandomSeed; i32 SharedRandom.TotalCount at export
 //   u8 nameCount; str name (target, damage and armor type names; bit i of a mask = name i)
@@ -23,9 +24,10 @@
 //         mask DamageTypes; u8 DamageCalculationType (0 HitShape, 1 ClosestTargetablePosition,
 //         2 CenterPosition); mask ValidTargets, InvalidTargets; u8 ValidRelationships;
 //         u8 AffectsParent; u8 n; per versus: u8 armor name index, i32 percent
-//       kind 2: no simulation effect here (CreateEffect without Inaccuracy, LeaveSmudge, DamagesConcrete,
-//         TargetDamage of a weapon without projectile)
+//       kind 2: no simulation effect here (CreateEffect without Inaccuracy, LeaveSmudge, TargetDamage of
+//         a weapon without projectile)
 //       kind 3 CreateResource: i32 Size outer, inner; str AddsResourceType
+//       kind 4 DamagesConcrete: i32 Damage
 //   u16 actorCount (the "world" entry's actors, same order), then u8 templateCount (the "economy"
 //   entry's templates, created at cell 0,0: positions are relative to that); per actor, then per template:
 //     i32 HP, MaxHP (-1: no Health); u8 hit shape (0 none, 1 circle); i32 circle radius
@@ -36,7 +38,7 @@
 //     u8 AutoTarget; if 1: u8 Stance, u8 allowMovement, u8 AllowTurning, u8 ScanOnIdle,
 //       i32 ScanRadius, i32 MinimumScanTimeInterval, MaximumScanTimeInterval;
 //       u8 n; per active AutoTargetPriority (priority order): i32 Priority, mask ValidTargets,
-//       mask InvalidTargets, u8 ValidRelationships
+//       mask InvalidTargets, u8 ValidRelationships, u8 off while attack-moving (AttackMoveCondition)
 //     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow); if not 0: i16 FacingTolerance;
 //       (2: i32 AttackDelay, ReturnDelay); u8 armamentCount; per armament: u8 weapon index,
 //       u8 n, per barrel i32 x, y, z; u8 TargetRelationships; i32 FireDelay; u8 turret is TakeCover
@@ -46,15 +48,14 @@
 //     u8 WithInfantryBody; if 1: i32 MinIdleDelay, MaxIdleDelay; u8 n; per idle sequence i32 length,
 //       tick; then the attack sequence standing and prone: u8 exists, i32 length, tick (twice)
 //     u8 SpiceBloom; if 1: u8 weapon index, i32 Bursts[2], Range[2], BurstInterval
-//     u8 n FireWarheadsOnDeath (enabled); per: u8 weapon, empty weapon (255: none); i32 Chance,
+//     u8 n FireWarheadsOnDeath (can fire); per: u8 truth table (bit harvester-empty + 2 * cruising); u8 weapon, empty weapon (255: none); i32 Chance,
 //       LoadedChance; u8 footprint (Footprint on a building); u8 damage source (0 self, 1 killer)
 //     u8 n HitShapes; per: u8 type (1 circle: i32 Radius; 2 rectangle: i32 center x, y, quadrant
 //       x, y); i32 VerticalTopOffset, VerticalBottomOffset
 //     u8 n WithDamageOverlay (enabled); per: u8 Minimum/MaximumDamageState; u8 n, i32 InitialDelay[n];
 //       u8 n, i32 LoopCount[n]; Start, Loop, End sequence: u8 exists, i32 length, tick
-//     u8 n FireProjectilesOnDeath (enabled); per: u8 n, u8 weapon index[n]; u8 n, i32 Pieces[n];
+//     u8 n FireProjectilesOnDeath (can fire); per: u8 truth table; u8 n, u8 weapon index[n]; u8 n, i32 Pieces[n];
 //       i32 Range min, max; i32 MinimumDamage, MaximumDamage
-//     u8 SpawnActorOnDeath count of a unit killed by damage (husks; the native world refuses them)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -63,13 +64,14 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using OpenRA.GameRules;
+using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.PackBuilder
 {
 	static class D2kCombat
 	{
-		public const uint TypeCMB3 = 0x434D4233;
+		public const uint TypeCMB4 = 0x434D4234;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -133,8 +135,8 @@ namespace OpenRA.PackBuilder
 		}
 
 		// Modifiers the native sim does not model must be neutral (100%) for the whole run: checked at
-		// tick 0. shortcut: conditional multipliers (veterancy ranks, heavy damage) are assumed to stay
-		// disabled; model them when a mission promotes a unit or damages a vehicle below 50%.
+		// tick 0. The conditional ones (veterancy ranks, damage state) are exported per level and damage
+		// state by D2kUnits (probe actors); range modifiers must stay 100% there too.
 		static void CheckNeutral(Actor a, string iface, string method, Func<object, object[]> args, params string[] modelled)
 		{
 			foreach (var t in Implementing(a, iface))
@@ -277,9 +279,8 @@ namespace OpenRA.PackBuilder
 						s.WriteByte(2);
 						break;
 					case "DamagesConcreteWarhead":
-						// shortcut: concrete damage (BuildableTerrainLayer.HitTile) is not modelled: a debris or
-						// shell landing on concrete keeps it intact here; port it when a fixture hits concrete.
-						s.WriteByte(2);
+						s.WriteByte(4);
+						Be32(s, (int)d.Damage);
 						break;
 					default:
 						throw new InvalidDataException($"weapon {name}: warhead {wh.GetType().Name} not supported");
@@ -402,13 +403,14 @@ namespace OpenRA.PackBuilder
 					body.WriteByte((byte)((bool)info.ScanOnIdle ? 1 : 0));
 					Be32(body, (int)info.ScanRadius);
 					Be32(body, (int)info.MinimumScanTimeInterval); Be32(body, (int)info.MaximumScanTimeInterval);
-					var prios = Field<IEnumerable>((object)at, "activeTargetPriorities").Cast<dynamic>().ToList();
+					var prios = D2kUnits.Priorities(a);
 					body.WriteByte((byte)prios.Count);
-					foreach (var p in prios)
+					foreach (var (p, off) in prios)
 					{
-						Be32(body, (int)p.Priority);
-						Be32(body, names.Mask((IEnumerable)p.ValidTargets)); Be32(body, names.Mask((IEnumerable)p.InvalidTargets));
+						Be32(body, p.Priority);
+						Be32(body, names.Mask(p.ValidTargets)); Be32(body, names.Mask(p.InvalidTargets));
 						body.WriteByte((byte)(int)p.ValidRelationships);
+						body.WriteByte((byte)(off ? 1 : 0));
 					}
 
 					if (Implementing(a, "IOverrideAutoTarget").Any())
@@ -544,15 +546,17 @@ namespace OpenRA.PackBuilder
 					Be32(body, (int)bi.BurstInterval);
 				}
 
-				// FireWarheadsOnDeath (INotifyKilled, in trait order), the enabled ones (no conditions).
-				var fwods = Traits(a, "FireWarheadsOnDeath").Cast<dynamic>().Where(t => !(bool)t.IsTraitDisabled).ToList();
+				// FireWarheadsOnDeath (INotifyKilled, in trait order) that can fire: their condition as a truth
+				// table over harvester-empty / cruising (D2kUnits.TruthTable).
+				var fwods = Traits(a, "FireWarheadsOnDeath").Cast<dynamic>().Where(t => D2kUnits.TruthTable(a, (BooleanExpression)t.Info.RequiresCondition) != 0).ToList();
 				body.WriteByte((byte)fwods.Count);
 				foreach (var f in fwods)
 				{
 					dynamic fi = f.Info;
-					if (fi.RequiresCondition != null || ((IEnumerable)fi.DeathTypes).Cast<object>().Any() || (int)fi.DamageThreshold != 0 ||
+					if (((IEnumerable)fi.DeathTypes).Cast<object>().Any() || (int)fi.DamageThreshold != 0 ||
 						(WVec)fi.Offset != WVec.Zero)
 						throw new InvalidDataException($"{a.Info.Name}: FireWarheadsOnDeath settings not modelled");
+					body.WriteByte((byte)D2kUnits.TruthTable(a, (BooleanExpression)fi.RequiresCondition));
 					body.WriteByte((byte)(fi.WeaponInfo == null ? 255 : Weapon((WeaponInfo)fi.WeaponInfo, ((string)fi.Weapon).ToLowerInvariant())));
 					body.WriteByte((byte)(fi.EmptyWeaponInfo == null ? 255 : Weapon((WeaponInfo)fi.EmptyWeaponInfo, ((string)fi.EmptyWeapon).ToLowerInvariant())));
 					Be32(body, (int)fi.Chance); Be32(body, (int)fi.LoadedChance);
@@ -612,14 +616,16 @@ namespace OpenRA.PackBuilder
 					WriteSequence(body, map.Sequences, oimage, string.IsNullOrEmpty((string)oi.EndSequence) ? null : (string)oi.EndSequence);
 				}
 
-				// FireProjectilesOnDeath (debris), the enabled ones, in trait order (all before FireWarheadsOnDeath).
-				var fpods = Traits(a, "FireProjectilesOnDeath").Cast<dynamic>().Where(t => !(bool)t.IsTraitDisabled).ToList();
+				// FireProjectilesOnDeath (debris) that can fire, in trait order (all before FireWarheadsOnDeath),
+				// with their condition's truth table.
+				var fpods = Traits(a, "FireProjectilesOnDeath").Cast<dynamic>().Where(t => D2kUnits.TruthTable(a, (BooleanExpression)t.Info.RequiresCondition) != 0).ToList();
 				body.WriteByte((byte)fpods.Count);
 				foreach (var f in fpods)
 				{
 					dynamic fi = f.Info;
-					if (fi.RequiresCondition != null || ((IEnumerable)fi.DeathTypes).Cast<object>().Any())
+					if (((IEnumerable)fi.DeathTypes).Cast<object>().Any())
 						throw new InvalidDataException($"{a.Info.Name}: FireProjectilesOnDeath settings not modelled");
+					body.WriteByte((byte)D2kUnits.TruthTable(a, (BooleanExpression)fi.RequiresCondition));
 					var names2 = ((IEnumerable)fi.Weapons).Cast<string>().ToList();
 					var infos = ((IEnumerable)fi.WeaponInfos).Cast<WeaponInfo>().ToList();
 					body.WriteByte((byte)infos.Count);
@@ -638,9 +644,7 @@ namespace OpenRA.PackBuilder
 				if (killedOrder.LastIndexOf("FireProjectilesOnDeath") > killedOrder.IndexOf("FireWarheadsOnDeath") && killedOrder.Contains("FireWarheadsOnDeath"))
 					throw new InvalidDataException($"{a.Info.Name}: FireProjectilesOnDeath after FireWarheadsOnDeath not modelled");
 
-				// SpawnActorOnDeath on a unit killed by damage (husks): not modelled, the native world refuses it.
-				body.WriteByte((byte)(a.Info.HasTraitInfo<OpenRA.Mods.D2k.Traits.SpiceBloomInfo>() || Traits(a, "KillsSelf").Any() ? 0 :
-					a.TraitsImplementing<OpenRA.Mods.Common.Traits.SpawnActorOnDeath>().Count(t => !t.IsTraitDisabled)));
+				// SpawnActorOnDeath of a unit killed by damage (husks): the "units" entry (D2kUnits).
 
 				// The native world calls these traits in a fixed order (SimWorld::TraitTicks, TickIdle,
 				// InflictDamage): the actor's trait order must agree.

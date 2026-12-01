@@ -5,7 +5,7 @@
 // FluentProvider with placeholder arguments; the lobby options (ScriptLobbyDropdown values) and per
 // actor the script-visible traits.
 //
-// "script" SCR1, big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
+// "script" SCR2, big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
 //   u8 version (1)
 //   i32 DateTime ticks per second (1000 / the default game speed's Timestep)
 //   u8 local player (World.Players order: the harness / game client's slot)
@@ -21,7 +21,8 @@
 //     u8 present (AutoTarget and a combatant owner); if 1: u8 AutoTarget.Stance (InitialStanceAI for
 //     bots and non-playable owners), u8 n, per active AutoTargetPriority (priority order, with the
 //     conditions this owner gives: stance, bot-owned) i32 Priority, u8 n + str ValidTargets,
-//     u8 n + str InvalidTargets, u8 ValidRelationships. (The "combat" record is the local player's.)
+//     u8 n + str InvalidTargets, u8 ValidRelationships, u8 off while attack-moving (SCR2: the bot-owned
+//     ignore-creeps condition). (The "combat" record is the local player's.)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,7 +38,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kScript
 	{
-		public const uint TypeSCR1 = 0x53435231;
+		public const uint TypeSCR2 = 0x53435232;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -226,12 +227,11 @@ namespace OpenRA.PackBuilder
 					var variant = world.CreateActor(false, a.Info.Name,
 						[new LocationInit(new CPos(0, 0)), new OwnerInit(owner), new FactionInit(owner.Faction.InternalName)]);
 					var at = variant.Trait<AutoTarget>();
-					var prios = ((IEnumerable<AutoTargetPriorityInfo>)typeof(AutoTarget).GetField("activeTargetPriorities",
-						System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(at)).ToList();
+					var prios = D2kUnits.Priorities(variant);
 					s.WriteByte(1);
 					s.WriteByte((byte)(int)at.Stance);
 					s.WriteByte((byte)prios.Count);
-					foreach (var p in prios)
+					foreach (var (p, off) in prios)
 					{
 						Be32(s, p.Priority);
 						s.WriteByte((byte)p.ValidTargets.Count());
@@ -241,6 +241,7 @@ namespace OpenRA.PackBuilder
 						foreach (var t in p.InvalidTargets)
 							Str(s, t);
 						s.WriteByte((byte)(int)p.ValidRelationships);
+						s.WriteByte((byte)(off ? 1 : 0));
 					}
 				}
 			}

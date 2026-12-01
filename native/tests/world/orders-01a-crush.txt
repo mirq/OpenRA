@@ -1,0 +1,6 @@
+# Crushing (gate 30, run WITH Lua, 3800 ticks): the spice bloom grows at 24,20 (Immobile, in the ActorMap,
+# Crushable: every unit locomotor crushes "spicebloom"; the worm locomotor does not); trike Actor0 drives
+# onto it (the path finders treat the crushable cell as free), Mobile.FinishedMoving crushes it at 3450:
+# the burst (SpawnActorOnDeath, SeedResources' bullets, BloomExplosion damaging the trike).
+3300 Actor0 Move 24 20
+3600 Actor0 Move 20 14

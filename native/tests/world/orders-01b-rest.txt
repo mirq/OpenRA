@@ -1,0 +1,27 @@
+# Atreides 01b (gate 30, run WITH Lua, its own pack): the rest of a game on the second map. Concrete,
+# wind trap, refinery (cells found by probing OpenRA's placement), silo; the delivered harvester (#37) is
+# sent to the rock east of the base and force-fired by the Atreides units until it dies empty: a
+# harvester.husk (Drag / DragAndCrush, GrantRandomCondition, ChangesHealth burning it down, UnitExplodeMed).
+# Infantry hunt the Harkonnen infantry (veterancy); units get in each other's way (NotifyBlocker).
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 13 10
+81 @Atreides StartProduction wind_trap 1
+304 @Atreides PlaceBuilding wind_trap 9 7
+312 @Atreides StartProduction refinery 1
+1100 @Atreides PlaceBuilding refinery 15 9
+1180 @Atreides PlaceBuilding refinery 15 9
+1190 @Atreides StartProduction silo 1
+5 Actor4 Attack Actor0
+5 Actor5 Attack Actor0
+5 Actor9 Attack Actor3
+5 Actor11 Attack Actor3
+5 Actor12 Attack Actor3
+1310 #37 Move 19 4
+1330 Actor7 ForceAttack #37
+1330 Actor10 ForceAttack #37
+1330 Actor4 ForceAttack #37
+1330 Actor5 ForceAttack #37
+1330 Actor9 ForceAttack #37
+1330 Actor11 ForceAttack #37
+1330 Actor12 ForceAttack #37
+1400 @Atreides PlaceBuilding silo 13 10

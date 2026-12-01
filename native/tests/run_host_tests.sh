@@ -210,6 +210,31 @@ else
 	echo "NOT RUN (no mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# The rest of a game (WITH Lua, "units" UNT1 entry): veterancy, concrete damage, damage-state speed,
+# NotifyBlocker / Nudge (orders-01a-veteran); a harvester killed empty and its husk (orders-01a-husk);
+# a unit crushing the spice bloom (orders-01a-crush); two refineries, dock occupancy, a full harvester's
+# shrapnel (orders-01a-tworef); the carryall's landing search and holding pattern (orders-01a-carryall);
+# Atreides 01b with its own pack ($D2K_OUT/01b/mission.pack: base, husk, veterancy; orders-01b-rest).
+step "30 01a / 01b rest of a game (6 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run in "orders-01a-veteran 3000 01a" "orders-01a-husk 3500 01a" "orders-01a-crush 3800 01a" \
+		"orders-01a-tworef 7000 01a" "orders-01a-carryall 3600 01a" "orders-01b-rest 4500 01b"; do
+		set -- $run
+		o=$1; n=$2; m=$3
+		p="$D2K_OUT/mission.pack"; [ "$m" = 01b ] && p="$D2K_OUT/01b/mission.pack"
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
+			native/tests/world/$o.txt $n /tmp/opencode/rest-cs.trace >/tmp/opencode/rest-cs.log 2>&1 )
+		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$p" \
+			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/rest-n.trace >/tmp/opencode/rest-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/rest-cs.trace /tmp/opencode/rest-n.trace 2>&1) \
+			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no mission.pack / 01b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"
