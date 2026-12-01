@@ -56,6 +56,10 @@ public:
                                BlockedByActor check, int heuristicWeightPercentage, bool laneBias,
                                bool inReverse = false) const;
 
+    // HierarchicalPathFinder.PathExists(source, target): target reachable from source (or from a
+    // reachable neighbour of an unreachable source), by the abstract domains.
+    bool PathExists(CPos source, CPos target) const;
+
     const PathMapInfo& Map() const { return map_; }
 
     // --- internals shared with the heuristic (hpf.cpp) ---

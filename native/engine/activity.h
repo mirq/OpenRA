@@ -232,6 +232,58 @@ private:
     int cooldownTicks_;
 };
 
+// ---- plan P7: the activities the mission script queues (Hunt, CallFunc) and their children
+// (Wait: engine/ecoact.h).
+
+// OpenRA.Game/Activities/CallFunc.cs: calls a Lua function (a registry reference of the mission
+// script) with the actor, once.
+class CallFuncActivity : public Activity
+{
+public:
+    explicit CallFuncActivity(int ref) : ref_(ref) {}
+    const char* Name() const { return "CallFunc"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int ref_;
+};
+
+// OpenRA.Mods.Common/Activities/Move/AttackMoveActivity.cs with Hunt's move: MoveWithinRange(
+// Target.FromCell(target actor's Location, read when the move is created), 2 cells).
+// shortcut: only Hunt's getMove (no Lua AttackMove, no assault move). The attack-move condition it
+// grants is not modelled: in d2k it only matters for bot owners (GrantCondition@IGNORECREEPS turns
+// off AutoTargetPriority@CREEPS), i.e. only against Creep targets (sandworms, not in the fixtures).
+class AttackMoveActivity : public Activity
+{
+public:
+    AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget);
+    const char* Name() const { return "AttackMoveActivity"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    Activity* GetMove(SimWorld& w, SimActor& self);
+
+    int huntTarget_;
+    bool hasAttackMove_; // AttackMove && AutoTarget traits
+    bool runningMoveActivity_;
+};
+
+// OpenRA.Mods.Common/Activities/Hunt.cs
+class HuntActivity : public Activity
+{
+public:
+    HuntActivity() {}
+    const char* Name() const { return "Hunt"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+};
+
 } // namespace openra_port
 
 #endif

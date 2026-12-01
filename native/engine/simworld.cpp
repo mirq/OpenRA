@@ -6,6 +6,7 @@
 
 #include "log.h"
 #include "movestep.h"
+#include "../script/mission.h"
 
 namespace openra_port {
 
@@ -124,12 +125,14 @@ SimWorld::SimWorld()
     : mapW_(0), mapH_(0), heuristicWeight_(100), subCellCount_(0), defaultSubCell_(0), largestActorRadius_(0),
       worldTick_(0), sharedRandom_(0)
 {
+    script_ = NULL;
     memset(&world_, 0, sizeof(world_));
     memset(bounds_, 0, sizeof(bounds_));
 }
 
 SimWorld::~SimWorld()
 {
+    delete script_; // first: closing the Lua state releases nothing of the world
     for (size_t i = 0; i < actors_.size(); ++i)
     {
         for (size_t k = 0; k < actors_[i].activities.size(); ++k)
@@ -1514,12 +1517,13 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
 bool SimWorld::AllowMove(const Actor& a) const { return CombatOf(a).atAllowMovement && a.stance > 2; }
 
 // AutoTarget.ScanForTarget(self, allowMove, allowTurn, ignoreScanInterval: false)
-SimTarget SimWorld::ScanForTarget(Actor& a, bool allowMove, bool allowTurn)
+SimTarget SimWorld::ScanForTarget(Actor& a, bool allowMove, bool allowTurn, bool ignoreScanInterval)
 {
-    if (a.nextScanTime <= 0 && HasAttack(a))
+    if ((ignoreScanInterval || a.nextScanTime <= 0) && HasAttack(a))
     {
         const CombatInfo& c = CombatOf(a);
-        a.nextScanTime = sharedRandom_.Next(c.atMinScan, c.atMaxScan);
+        if (!ignoreScanInterval)
+            a.nextScanTime = sharedRandom_.Next(c.atMinScan, c.atMaxScan);
         if (c.targetRelationships != 0) // UnforcedAttackTargetStances
         {
             const SimTarget t = ChooseTarget(a, allowMove, allowTurn);
@@ -1699,6 +1703,9 @@ void SimWorld::ActorTick(Actor& a)
 
 void SimWorld::TickIdle(Actor& a)
 {
+    // ScriptTriggers.TickIdle: the first INotifyIdle of every actor that has it (plan P7)
+    if (script_)
+        script_->OnIdle(a.index);
     const CombatInfo& c = CombatOf(a);
     // WithInfantryBody.TickIdle
     if (c.hasInfantryBody && !c.idleLength.empty() && !IsModifyingSequence(a))
@@ -1751,7 +1758,7 @@ void SimWorld::TraitTicks(Actor& a)
         AircraftTick(a);
     if (e.bloom)
         BloomTick(a);
-    if (!a.inWorld)
+    if (!a.inWorld && Disposed(a))
         return;
 
     if (c.hasInfantryBody)
@@ -1860,20 +1867,31 @@ void SimWorld::SweepActivities(Actor& a)
 // World.Tick
 void SimWorld::Tick()
 {
+    if (script_)
+        ReserveScriptActors();
     ++worldTick_;
 
     for (size_t i = 0; i < actors_.size(); ++i)
         if (actors_[i].inWorld)
             ActorTick(actors_[i]);
 
+    // The world actor's ITick traits come before the player actors': LuaScript (plan P7).
+    if (script_)
+        script_->Tick();
     ShroudTick();
     // The player actors' ITick traits: Shroud (above) and ClassicProductionQueue (no interplay).
     PlayerTicks();
 
+    // World.ApplyToActorsWithTrait<ITick>: every actor not disposed, also one created but not yet in
+    // the world (a Reinforcements actor waiting for its SpawnActorEffect, carried cargo).
     for (size_t i = 0; i < actors_.size(); ++i)
-        if (actors_[i].inWorld)
+        if (actors_[i].inWorld || !Disposed(actors_[i]))
             TraitTicks(actors_[i]);
 
+    // Effects in World.effects order: the script's DelayedAction / SpawnActorEffect are always older
+    // than this tick's InstantHits; RevealShroudEffect commutes with them (no frame end task order).
+    if (script_)
+        script_->TickEffects();
     for (size_t i = 0; i < effects_.size(); ++i)
         if (!effects_[i].removed)
             TickInstantHit(effects_[i]);
@@ -1930,6 +1948,10 @@ void SimWorld::RunFrameTask(FrameTask t)
         break;
     case FT_FROZEN_REFRESH:
         ShroudRefreshFrozen(actors_[size_t(t.actor)]);
+        break;
+    case FT_SCRIPT:
+        if (script_)
+            script_->RunTask(t.arg);
         break;
     case FT_RELEASE_CARGO:
     {
@@ -2002,6 +2024,8 @@ void SimWorld::WriteTrace(FILE* f, int tick) const
     }
     WriteShroudTrace(f);
     WriteEconomyTrace(f);
+    if (script_)
+        script_->WriteTrace(f);
 }
 
 } // namespace openra_port

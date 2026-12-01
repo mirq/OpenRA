@@ -1,0 +1,12 @@
+# Mission script (plan P7, gate 29, run WITH Lua; the orders of orders-01a-base.txt): concrete, wind
+# trap, refinery, silo; the harvester stores spice until Atreides.Resources reaches the easy goal
+# (2500): the primary objective completes, the Atreides win, the Harkonnen objective fails
+# (EarlyGameOver) and the mission text counts the harvest. The Harkonnen wave dies at the base.
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 14 13
+81 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 8 7
+301 @Atreides StartProduction refinery 1
+940 @Atreides PlaceBuilding refinery 5 8
+960 @Atreides StartProduction silo 1
+1140 @Atreides PlaceBuilding silo 14 13

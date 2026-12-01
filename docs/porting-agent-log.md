@@ -775,3 +775,40 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   TCP/IP was down): orders-01a 400, -combat 1000, -attack 800, -fog 800, -base 4000 ticks all
   identical to fresh C# traces (actors, shroud, frozen actors, economy). Gates 27 and 28:
   C# baseline PASS / Linux parity PASS / WarpOS parity PASS.
+
+
+## Session 31 — 2026-12-01 (worktree agent; plan P7: the mission script, strict parity)
+- Worktree branch reset to `amiga` (3f620b93b1) before any work.
+- Harness (additive): runs WITH Lua (no `nolua`): `HeadlessWorld` installs a stand-in
+  INGAME_ROOT/MISSION_TEXT label (UserInterface.SetMissionText) and drops `ShakeOnDeath` (ScreenShaker
+  reads the WorldRenderer when a building dies; camera only). Trace gained per tick `M <prefix>: <text>`
+  (mission-pool chat lines), `N <player> <notification>` (the script's PlaySpeechNotification, recorded
+  by a Lua stand-in for the Media table), `X <text>` (mission text when changed), `W <player>
+  <WinState>` and `O <player> <id> <type> <required> <state>`. Orders accept `ForceAttack`.
+  `WORLDHARNESS_RNGLOG` now also logs WorldLoaded draws and the activity tree with children.
+  `compare_world.py` compares the new lines.
+- Found: Lua-created actors tick their ITick traits before they are in the world
+  (World.ApplyToActorsWithTrait covers every undisposed actor: Mobile.UpdateMovement sees the jump
+  from 0,0, WithInfantryBody goes Moving -> Waiting before the first idle tick); WithInfantryBody.Created
+  draws idleDelay; Mobile with LocationInit has OccupiedCells before AddedToWorld (RevealsShroud's
+  footprint); the Harkonnen of 01a are a `campaign` bot (bot-owned conditions: AutoTarget priorities
+  per owner are exported); LuaScript's WorldLoaded draws SharedRandom after SpawnMapActors' 10 draws.
+- Native: `script/mission.*` (MissionScript), Hunt / AttackMoveActivity / CallFunc (`activity.*`),
+  `HierarchicalPathFinder::PathExists`, SimWorld hooks (TickIdle, AddToWorld, RemoveFromWorld, the
+  world actor's tick, the effect pass, FT_SCRIPT frame end tasks, trace). `--simworld --lua` (default
+  nolua). SimWorld::StartScript / Script() for the UI (messages, speech, mission text, objectives,
+  win states, GameOver). `game.cpp` untouched.
+- Pack format: new `script` entry (`SCR1` v1, PackBuilder `D2kScript.cs`); the types the map's own
+  scripts name (light_inf, trike) became economy templates (`ECO1` content, same format). Regenerate:
+  `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-01a ~/d2k-content/base
+  OUT/mission.pack OUT/mission.render mission ~/d2k-support` (needs `OUT/mission.palette{,.map}`).
+  Packs without the entry still load (Lua off); `StartScript` refuses them.
+- Gates with `D2K_OUT` = scratch: all PASS incl. 27, 28 unchanged and new 29 (orders-01a-lua 3000,
+  orders-01a-win 4990); C# baseline PASS, Linux parity PASS, WarpOS build OK, WarpOS parity NOT RUN.
+  01b (own pack, no orders, 3000 ticks with Lua) identical too (manual, not a gate).
+- First remaining difference (not a gate): `orders-01a-lose.txt` (units force-fire on their conyard)
+  diverges at tick 233: the conyard's WithDamageOverlay / FloatingSpriteEmitter draw SharedRandom when
+  damaged (not ported). The orders file is kept for when they are.
+- Outside the repo: only `scratchpad/lua-agent/` (packs incl. `b/` for 01b, traces). `~/d2k-out` NOT
+  touched: its mission.pack still loads without Lua; StartScript needs a regenerated one. `bin/` build
+  outputs (gitignored).
