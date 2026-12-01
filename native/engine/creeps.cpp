@@ -778,11 +778,12 @@ void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
             for (int i = 0; i < pieces; ++i)
             {
                 const WAngle yaw = WAngle::Make(sharedRandom_.Next(1024));
-                sharedRandom_.Next(1024); // ProjectileArgs.Facing
+                const int facing = WAngle::Make(sharedRandom_.Next(1024)).Facing(); // ProjectileArgs.Facing (a Missile)
                 const WPos source = victim.pos; // DistanceAboveTerrain >= 0 here
                 PendingProjectile p;
                 p.weapon = d.weapons[j];
                 p.firedBy = victim.index;
+                p.facing = facing;
                 p.source = source;
                 p.target = WPos::Add(source, RotateYaw(WVec::Make(range, 0, 0), yaw));
                 pendingProjectiles_.push_back(p);

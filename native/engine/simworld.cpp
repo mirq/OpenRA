@@ -2321,12 +2321,12 @@ void SimWorld::ActorTick(Actor& a)
 
     if (!wasIdle && a.current == NULL)
     {
-        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues nothing unless the unit idles in a transit-only cell;
+        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues a move out of a transit-only cell (the repair pad);
         // Wanders.OnBecomingIdle (the sandworm) draws its countdown; Aircraft + AutoCarryall (engine/carryall.cpp).
         if (a.mobileType >= 0 && a.inWorld && !MobileCanStayInCell(a.cell))
         {
-            LogLine("simworld: %s %lu idle in a transit-only cell (Mobile.OnBecomingIdle's MoveTo not ported)", a.type.c_str(), (unsigned long)a.id);
-            SimAbort();
+            // Mobile.OnBecomingIdle: QueueActivity(MoveTo(self.Location, evaluateNearestMovableCell: true))
+            QueueActivity(a, true, Own(a, new MoveActivity2(a.cell, 0, true)));
         }
         if (a.eco >= 0 && CreepOf(a).worm)
             WormBecomingIdle(a);
@@ -2766,7 +2766,16 @@ void SimWorld::RunFrameTask(FrameTask t)
     case FT_PROJECTILE:
     {
         const PendingProjectile p = pendingProjectiles_[size_t(t.arg)];
-        if (weapons_[size_t(p.weapon)].projectile != 0)
+        if (weapons_[size_t(p.weapon)].projectile == 3)
+        {
+            // A Missile (DebrisMissile): no GuidedTarget; the dead actor's inaccuracy / firepower modifiers
+            const Actor& v = actors_[size_t(p.firedBy)];
+            creepEffects_.push_back(MakeMissile(p.weapon, p.firedBy, p.source, p.target, SimTarget::Invalid(), p.facing,
+                                                &UnitModifiers(v, MOD_INACCURACY)));
+            creepEffects_.back().damageModifiers = UnitModifiers(v, MOD_FIREPOWER);
+            creepEffects_.back().seq = ++effectSeq_;
+        }
+        else if (weapons_[size_t(p.weapon)].projectile != 0)
         {
             creepEffects_.push_back(MakeBullet(p.weapon, p.firedBy, p.source, p.target)); // Create + World.Add
             creepEffects_.back().seq = ++effectSeq_;

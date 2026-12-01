@@ -1,0 +1,2 @@
+# Atreides 06a hard (gate 36, run WITH Lua): no orders; defense-rebuilder, the starport frigates from 5 minutes.
+lobby difficulty hard

@@ -1165,7 +1165,7 @@ private:
     void OnKilled(Actor& victim, int attacker, int damage);
     void LaunchBullet(int weapon, int firedBy, WPos source, WPos passiveTarget);
     bool AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int relationships) const;
-    struct PendingProjectile { int weapon, firedBy; WPos source, target; };
+    struct PendingProjectile { int weapon, firedBy, facing; WPos source, target; };
     std::vector<PendingProjectile> pendingProjectiles_;
     std::vector<CreepInfo> creepInfo_;
     SpawnManager spawnManager_;

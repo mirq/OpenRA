@@ -1,0 +1,11 @@
+# Atreides 06a lost (gate 36, run WITH Lua, easy): the whole army and the mcv drive into the Ordos base.
+10 #154 Move 46 14
+10 #155 Move 46 14
+10 #156 Move 46 14
+10 #157 Move 46 14
+10 #158 Move 46 14
+10 #159 Move 46 14
+10 #160 Move 46 14
+10 #161 Move 46 14
+10 #162 Move 46 14
+10 #163 Move 46 14
