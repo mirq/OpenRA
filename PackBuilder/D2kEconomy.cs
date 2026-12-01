@@ -73,7 +73,8 @@
 //   (ECO3) u8 no IOccupySpace (the upgrades: World.Add without the ActorMap)
 //   (ECO4) u8 Transforms; if 1: u8 IntoActor template (255: none); i16 Facing; i16 Offset x, y
 //   (ECO4) u8 WithMakeAnimation: 0 none, 1 pausing Mobile, (ECO7) 2 a building's (build-incomplete); if not 0: i32 sequence Length, Tick
-//   (ECO7) u8 Sellable; if 1: i32 RefundPercent; u8 SkipMakeAnimation; i32 sell value; u8 INotifySold not modelled
+//   (ECO7) u8 Sellable; if 1: i32 RefundPercent; u8 SkipMakeAnimation; i32 sell value; u8 INotifySold not modelled;
+//     u8 SpawnActorsOnSell; if 1: i32 ValuePercent, MinHpPercent, cost; u8 n + (u8 template, i32 cost) guaranteed, then types
 //   (ECO7) u8 RepairsUnits; if 1: i32 ValuePercentage, HpPerStep, Interval
 //   (ECO7) u8 Repairable; if 1: u8 n + str RepairActors; i32 HpPerStep; i32 Valued.Cost
 //   (ECO5) u8 LineBuild; if 1: i32 Range, u8 n + str NodeTypes; u8 LineBuildNode; if 1: u8 n + str Types;
@@ -594,8 +595,37 @@ namespace OpenRA.PackBuilder
 				Be32(s, a.GetSellValue());
 				// INotifySold with a simulation effect the native world does not model: selling one aborts
 				var sold = a.TraitsImplementing<INotifySold>().Select(t => t.GetType().Name)
-					.Where(n => n is not "Building" and not "D2kBuilding" and not "ScriptTriggers" and not "ProductionQueue");
+					.Where(n => n is not "Building" and not "D2kBuilding" and not "ScriptTriggers" and not "ProductionQueue" and not "SpawnActorsOnSell");
+				if (sold.Any() && Environment.GetEnvironmentVariable("PACKBUILDER_TRAITS") != null)
+					Console.WriteLine($"  {a.Info.Name}: INotifySold {string.Join(",", sold)}");
 				s.WriteByte((byte)(sold.Any() ? 1 : 0));
+
+				// SpawnActorsOnSell (Emit on Sold): u8 enabled (trait enabled, the owner's faction listed); i32 ValuePercent,
+				// MinHpPercent, the building's cost; u8 n + (u8 template, i32 cost) GuaranteedActorTypes, then ActorTypes
+				var sas = a.TraitsImplementing<SpawnActorsOnSell>().ToList();
+				if (sas.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: several SpawnActorsOnSell not modelled");
+				var sai = sas.Count == 1 ? sas[0].Info : null;
+				var spawns = sai != null && !sas[0].IsTraitDisabled && sai.RequiresCondition == null &&
+					(sai.Factions.Count == 0 || sai.Factions.Contains(a.Owner.Faction.InternalName)) && a.Info.HasTraitInfo<BuildingInfo>();
+				if (sai != null && sai.RequiresCondition != null)
+					throw new InvalidDataException($"{a.Info.Name}: conditional SpawnActorsOnSell not modelled");
+				s.WriteByte((byte)(spawns ? 1 : 0));
+				if (spawns)
+				{
+					Be32(s, sai.ValuePercent); Be32(s, sai.MinHpPercent);
+					Be32(s, a.Info.TraitInfoOrDefault<CustomSellValueInfo>()?.Value ?? a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+					foreach (var list in new[] { sai.GuaranteedActorTypes, sai.ActorTypes })
+					{
+						s.WriteByte((byte)list.Length);
+						foreach (var t in list)
+						{
+							var index = templateNames.IndexOf(t);
+							s.WriteByte((byte)(index < 0 ? 255 : index));
+							Be32(s, world.Map.Rules.Actors[t].TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+						}
+					}
+				}
 			}
 
 			// ECO7: RepairsUnits (the repair pad) and Repairable (the units it repairs; Resupply, engine/resupply.cpp)

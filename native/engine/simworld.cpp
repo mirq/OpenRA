@@ -2658,6 +2658,9 @@ void SimWorld::RunFrameTask(FrameTask t)
         actors_[size_t(t.actor)].mobilePaused = false; // RevokeCondition (Mobile resumes: no ActorMap change)
         actors_[size_t(t.actor)].buildIncomplete = false;
         break;
+    case FT_SPAWN_SOLD:
+        SpawnSoldTask(t.arg, t.owner, t.cell); // capture.cpp
+        break;
     case FT_SELL_REVERSED:
         SellReversed(actors_[size_t(t.actor)]); // capture.cpp
         break;

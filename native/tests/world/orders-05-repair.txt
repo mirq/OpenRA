@@ -1,0 +1,5 @@
+# Atreides 05 repair pad (gate 35, WITH Lua, easy): the quad damages the trike (force fire), the trike is ordered to the
+# repair pad (Repairable "Repair" -> Resupply: MoveOnto the pad, RepairsUnits steps paid in cash, leave by its rally point).
+100 #55 ForceAttack #54
+200 #55 Move 48 50
+230 #54 Repair Actor0

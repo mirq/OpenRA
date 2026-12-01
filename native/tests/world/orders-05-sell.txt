@@ -1,0 +1,5 @@
+# Atreides 05 selling (gate 35, WITH Lua, easy): a wind trap and the barracks sold (Sellable.Sell: the make animation
+# backwards, then Sell: refund, SpawnActorsOnSell's infantry); the second barracks sale arrives while it is build-incomplete.
+200 #57 Sell
+300 #53 Sell
+310 #53 Sell

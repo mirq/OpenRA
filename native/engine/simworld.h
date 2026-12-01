@@ -700,8 +700,12 @@ public:
         FT_ATTACH_UNIT = 29,   // PickupUnit.AttachUnit's task (actor = carryall, arg = cargo)
         FT_CAPTURE = 30,       // CaptureActor.DoCapture's task (actor = captor, arg = target, owner = old owner, facing = Captures)
         FT_CAPTURED_RESET = 31, // CaptureManager.OnCapture's task: BeingCaptured = false (actor)
-        FT_SELL_REVERSED = 32  // WithMakeAnimation.Reverse's task: QueueActivity(false, Sell) (actor)
+        FT_SELL_REVERSED = 32, // WithMakeAnimation.Reverse's task: QueueActivity(false, Sell) (actor)
+        FT_SPAWN_SOLD = 33     // SpawnActorsOnSell's CreateActor (arg = template, cell, owner)
     };
+    void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
+    void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
+    void SpawnSoldTask(int tmpl, int owner, CPos loc);
     enum { BODY_SELL = 4 }; // the body's backwards make animation of a sale (harvest.cpp: 1 dock, 2 undock, 3 make)
     void StartBodyMake(Actor& a, int kind);                                           // [WithSpriteBody.PlayCustomAnimation(make)]
     void SellReversed(Actor& a);

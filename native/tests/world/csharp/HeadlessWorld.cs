@@ -152,6 +152,11 @@ namespace OpenRA.WorldHarness
 				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "GiveCashCrateActionInfo"))
 					t.GetType().GetField("UseCashTick").SetValue(t, false);
 
+			// Sellable.ShowTicks: the same FloatingText, after the refund (Sell.Tick).
+			foreach (var info in map.Rules.Actors.Values)
+				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "SellableInfo"))
+					t.GetType().GetField("ShowTicks").SetValue(t, false);
+
 			for (var attempt = 0; attempt < 50; attempt++)
 			{
 				try

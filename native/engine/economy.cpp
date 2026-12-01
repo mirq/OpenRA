@@ -365,13 +365,33 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
     }
     e.sellable = r.U8() != 0; // ECO7: Sellable
     e.refundPercent = e.sellRefundValue = 0;
-    e.skipMakeOnSell = e.sellUnsupported = false;
+    e.skipMakeOnSell = e.sellUnsupported = e.sellSpawns = false;
+    e.sellSpawnValuePercent = e.sellSpawnMinHpPercent = e.sellSpawnCost = 0;
+    e.sellGuaranteed.clear();
+    e.sellTypes.clear();
     if (e.sellable)
     {
         e.refundPercent = r.S32();
         e.skipMakeOnSell = r.U8() != 0;
         e.sellRefundValue = r.S32();
         e.sellUnsupported = r.U8() != 0;
+        e.sellSpawns = r.U8() != 0; // SpawnActorsOnSell
+        if (e.sellSpawns)
+        {
+            e.sellSpawnValuePercent = r.S32();
+            e.sellSpawnMinHpPercent = r.S32();
+            e.sellSpawnCost = r.S32();
+            for (int list = 0; list < 2 && r.ok; ++list)
+            {
+                const int n = r.U8();
+                for (int i = 0; i < n && r.ok; ++i)
+                {
+                    const int t = r.U8();
+                    const int c = r.S32();
+                    (list == 0 ? e.sellGuaranteed : e.sellTypes).push_back(std::make_pair(t, c));
+                }
+            }
+        }
     }
     e.repairsUnits = r.U8() != 0; // ECO7: RepairsUnits
     e.ruValuePercentage = e.ruHpPerStep = e.ruInterval = 0;

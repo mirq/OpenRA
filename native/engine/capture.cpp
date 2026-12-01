@@ -687,6 +687,7 @@ protected:
             LogLine("simworld: a negative sale refund (not ported)");
             SimAbort();
         }
+        w.SpawnActorsOnSell(self); // INotifySold.Sold
         w.DisposeActor(self);
         return false;
     }
@@ -908,5 +909,89 @@ bool SimWorld::IssueRepairAt(int index, int host)
 }
 
 void SimWorld::HealActor(Actor& a, int healer, int hp) { InflictDamage(a, healer, -hp, 0, false); }
+
+// SpawnActorsOnSell.Emit (INotifySold.Sold): infantry at the building's tiles, World.SharedRandom picks; each CreateActor
+// (LocationInit, OwnerInit) is a frame end task (FT_SPAWN_SOLD).
+void SimWorld::SpawnActorsOnSell(Actor& self)
+{
+    const EcoInfo& e = EcoOf(self);
+    if (!e.sellSpawns)
+        return;
+    int dudesValue = e.sellSpawnValuePercent * e.sellSpawnCost / 100;
+    if (MaxHp(self) > 0)
+    {
+        if (int64_t(100) * self.hp >= int64_t(e.sellSpawnMinHpPercent) * MaxHp(self))
+            dudesValue = int(int64_t(self.hp) * dudesValue / MaxHp(self));
+        else
+            dudesValue = 0;
+    }
+    std::vector<CPos> eligible = self.buildingTiles;
+    if (eligible.empty())
+        return;
+    std::vector<std::pair<int, int> > guaranteed = e.sellGuaranteed;
+    while (!eligible.empty() && !guaranteed.empty())
+    {
+        const size_t at = size_t(sharedRandom_.Next(int(guaranteed.size())));
+        const std::pair<int, int> g = guaranteed[at];
+        const size_t li = size_t(sharedRandom_.Next(int(eligible.size())));
+        const CPos loc = eligible[li];
+        eligible.erase(eligible.begin() + long(li)); // List.Remove: the first equal (tiles are distinct)
+        for (size_t k = 0; k < guaranteed.size(); ++k)
+            if (guaranteed[k] == g)
+            {
+                guaranteed.erase(guaranteed.begin() + long(k)); // anonymous types compare by value: the first equal
+                break;
+            }
+        dudesValue -= g.second;
+        QueueSellSpawn(self, g.first, loc);
+    }
+    if (eligible.empty())
+        return;
+    for (;;)
+    {
+        std::vector<std::pair<int, int> > candidates;
+        for (size_t k = 0; k < e.sellTypes.size(); ++k)
+            if (e.sellTypes[k].second <= dudesValue)
+                candidates.push_back(e.sellTypes[k]);
+        if (eligible.empty() || candidates.empty())
+            break;
+        const std::pair<int, int> at = candidates[size_t(sharedRandom_.Next(int(candidates.size())))];
+        const size_t li = size_t(sharedRandom_.Next(int(eligible.size())));
+        const CPos loc = eligible[li];
+        eligible.erase(eligible.begin() + long(li));
+        dudesValue -= at.second;
+        QueueSellSpawn(self, at.first, loc);
+    }
+}
+
+void SimWorld::QueueSellSpawn(Actor& self, int tmpl, CPos loc)
+{
+    if (tmpl == 255)
+    {
+        LogLine("simworld: SpawnActorsOnSell of a type the pack does not have");
+        SimAbort();
+    }
+    FrameTask t;
+    t.kind = FT_SPAWN_SOLD;
+    t.actor = self.index;
+    t.arg = tmpl;
+    t.cell = loc;
+    t.pos = WPos::Make(0, 0, 0);
+    t.owner = self.ownerIndex;
+    t.facing = -1;
+    t.speed = 0;
+    frameTasks_.push_back(t);
+}
+
+void SimWorld::SpawnSoldTask(int tmpl, int owner, CPos loc)
+{
+    if (!HasActorCapacity(1))
+    {
+        LogLine("simworld: actor capacity exhausted (SpawnActorsOnSell)");
+        SimAbort();
+    }
+    const int idx = CreateActor(tmpl, owner, loc, false, WPos::Make(0, 0, 0), -1, true); // World.CreateActor(addToWorld)
+    AddToWorld(idx);
+}
 
 } // namespace openra_port
