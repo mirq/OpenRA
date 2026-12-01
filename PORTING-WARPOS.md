@@ -456,7 +456,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 ## 10. Current status
 
 - 2026-12-01 session 37 (worktree agent): **Atreides 03a / 03b above easy, strict parity** -- the three gaps
-  session 36 left are closed (gate 33, 4 runs, Linux PASS; WarpOS parity NOT RUN; gates 27-32 still
+  session 36 left are closed (gate 33, 4 runs, Linux PASS; WarpOS parity PASS on the A4000, session 38; gates 27-32 still
   identical). (1) The campaign bot: the harness client is now the host (IsAdmin), so OpenRA activates the
   map's bot players as the real single-player game does (before, no ModularBot ever ticked in the harness);
   the bot modules draw from their own MersenneTwister(0) in place of the clock-seeded World.LocalRandom
@@ -473,7 +473,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   log: turrets, walls, capture, repair pad, starport, player carryalls, proximity / footprint triggers).
 - 2026-12-01 session 36 (worktree agent): **Atreides 03a and 03b, strict parity** -- both maps run
   identically to OpenRA with their Lua scripts (the Ordos campaign AI included) for 20000-tick games, a
-  win and a loss each, plus debris / crates (gate 32, 7 runs, Linux PASS; WarpOS parity NOT RUN; gates
+  win and a loss each, plus debris / crates (gate 32, 7 runs, Linux PASS; WarpOS parity PASS on the A4000, session 38; gates
   27-31 still identical). Ported: a map refinery's FreeActorWithDelivery run in its constructor while the
   map loads (carrier + cargo are pack records in ActorID order, WLD2 in-world flag, ECO3 load deliveries),
   the Upgrade queue and its actors without IOccupySpace (never in the ActorMap or the trace; Production.Produce

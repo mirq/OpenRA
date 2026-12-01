@@ -1057,3 +1057,24 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   BulkProductionQueue + ProductionStarport, AutoCarryall.
 - Outside the repo: only `scratchpad/m04-agent/` (packs kept; traces, logs and scripts deleted). `bin/` build
   outputs. No processes left running.
+
+## Session 38 (main session) — merge of session 37, board parity of gates 32/33, PC out-of-memory hangs
+
+- Merged session 37 (03a/03b difficulties, debris transform; gate 33). `bin/OpenRA.WorldHarness.dll` in the
+  main tree was stale (it did not know `lobby` lines and aborted); rebuilt with
+  `dotnet build -c Release native/tests/world/csharp/WorldHarness.csproj`. After merging an agent's harness
+  changes, rebuild the harness in the main tree before running the gates.
+- Game: the mission browser's difficulty is now passed to the world (`SetLobbyOption("difficulty", ...)`);
+  before, every mission played on easy. (`--replay` still ignores a `lobby` line in the order file.)
+- compare_world.py: fails on an empty or short trace (a crashed C# harness used to give "0 ticks identical"
+  and pass), and streams both traces tick by tick. The old version held both traces in dicts, about 17x the
+  trace size (470 MB for a 27 MB trace, ~2 GB for 20000 ticks); together with an agent's dotnet runs and
+  `make -j8` this ran the 7.7 GB PC out of memory twice ("Under memory pressure" in the journal, then a
+  hang; /tmp was wiped by the reboot). Now 11 MB. Rule: one heavy process at a time on this PC; keep
+  traces that must survive a reboot outside /tmp (gzipped; compare_world reads .gz).
+- WarpOS parity, gates 32 and 33 (11 runs: 03a prod/win/lose/debris/normal/hard, 03b
+  prod/win/lose/normal/debris): all identical to OpenRA on the A4000, build 397bd9a597. Runs from `RAM:b`
+  via an Execute script on the TF Pi share; traces copied to `PI0:openra/tr/` and fetched with scp. A 20000-tick
+  trace is ~110 MB; the copy to PI0: takes minutes (do not mistake it for a hang).
+- Outside the repo: `~/d2k-traces/` (empty, for reference traces), on the Pi share `openra/run32*`,
+  `openra/p3a`, `openra/p3b`, `openra/orders-03*.txt`, `openra/oraN` (delete with `rm` on a314.local).
