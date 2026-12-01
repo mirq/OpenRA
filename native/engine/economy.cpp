@@ -1612,12 +1612,14 @@ void SimWorld::AddToWorld(int index)
     if (e.isBuilding)
     {
         for (size_t c = 0; c < a.occupied.size(); ++c)
+        {
             map_.AddInfluence(a.mapSlot, a.occupied[c], 0);
+            PathCellUpdated(a.occupied[c]);
+        }
         for (size_t k = 0; k < a.buildingTiles.size(); ++k)
             if (InMap(a.buildingTiles[k]))
                 buildingInfluence_[CellIndex(a.buildingTiles[k])].push_back(index);
         BuildingAddedToWorld(a);
-        RebuildPathFinders();
     }
     else if (a.mobileType >= 0)
         AddInfluence(a);
@@ -1625,7 +1627,7 @@ void SimWorld::AddToWorld(int index)
     {
         // Husk.AddedToWorld: World.AddToMaps (ActorMap influence); an immovable blocker for the path finders
         map_.AddInfluence(a.mapSlot, a.occupied[0], 0);
-        RebuildPathFinders();
+        PathCellUpdated(a.occupied[0]);
     }
     else if (e.aircraft)
     {
@@ -1660,6 +1662,9 @@ void SimWorld::RemoveFromWorld(int index, bool ownerChange)
         a.inWorld = true;
     }
     RemoveInfluence(a); // World.Remove
+    if (a.mobileType < 0)
+        for (size_t c = 0; c < a.occupied.size(); ++c)
+            PathCellUpdated(a.occupied[c]);
     if (!e.noSpace)
         MapsRemovePosition(index); // World.RemoveFromMaps
     if (ownerChange)
@@ -1678,7 +1683,10 @@ void SimWorld::RemoveFromWorld(int index, bool ownerChange)
                 }
         }
     for (size_t c = 0; c < a.landingCells.size(); ++c)
+    {
         map_.RemoveInfluence(a.mapSlot, a.landingCells[c]);
+        PathCellUpdated(a.landingCells[c]);
+    }
     a.landingCells.clear();
     PowerRemoveActor(a);
     if (e.storage != 0)
@@ -1697,7 +1705,6 @@ void SimWorld::RemoveFromWorld(int index, bool ownerChange)
     }
     if (e.harvester)
         UnreserveHost(a);
-    const bool wasBuilding = e.isBuilding || !a.occupied.empty();
     if (!ownerChange)
     {
         a.occupied.clear();
@@ -1709,8 +1716,6 @@ void SimWorld::RemoveFromWorld(int index, bool ownerChange)
         a.current = NULL;
         SweepActivities(a);
     }
-    if (wasBuilding && a.mobileType < 0)
-        RebuildPathFinders();
 }
 
 void SimWorld::DisposeActor(Actor& a)
@@ -1829,11 +1834,18 @@ void SimWorld::SetCustomTerrain(CPos cell, int index)
     terrain_[c] = uint8_t(index != 255 ? index : baseTerrain_[c]);
     for (size_t l = 0; l < locomotors_.size(); ++l)
     {
+        Locomotor& loco = locomotors_[l];
         const LocoTerrain& lt = locoTerrain_[l][terrain_[c]];
-        if (locomotors_[l].cost[c] != lt.cost)
-            locomotors_[l].costsChanged = true;
-        locomotors_[l].cost[c] = lt.cost;
-        locomotors_[l].speed[c] = uint16_t(lt.speed);
+        const int16_t oldCost = loco.cost[c];
+        loco.cost[c] = lt.cost;
+        loco.speed[c] = uint16_t(lt.speed);
+        if (oldCost != lt.cost) // Locomotor.UpdateCellCost -> CellCostChanged
+        {
+            if (loco.hpfNone)
+                loco.hpfNone->RequireCostRefreshInCell(cell, oldCost, lt.cost);
+            if (loco.hpfImmovable)
+                loco.hpfImmovable->RequireCostRefreshInCell(cell, oldCost, lt.cost);
+        }
     }
 }
 
@@ -1853,14 +1865,7 @@ int SimWorld::RemoveResource(CPos cell)
     resources_[c]--;
     if (resources_[c] == 0)
     {
-        bool changed = false;
-        const int old = terrain_[c];
         SetCustomTerrain(cell, 255);
-        for (size_t l = 0; l < locomotors_.size(); ++l)
-            if (locoTerrain_[l][size_t(old)].cost != locoTerrain_[l][terrain_[c]].cost)
-                changed = true;
-        if (changed)
-            RebuildPathFinders();
     }
     return 1;
 }

@@ -556,14 +556,7 @@ void SimWorld::HitTile(WPos pos, int damage)
     {
         // RemoveTile: CustomTerrain back to the map's tile, strength 0; Locomotor.UpdateCellCost
         s = 0;
-        const int old = terrain_[CellIndex(cell)];
         SetCustomTerrain(cell, 255);
-        bool changed = false;
-        for (size_t l = 0; l < locomotors_.size(); ++l)
-            if (locoTerrain_[l][size_t(old)].cost != locoTerrain_[l][terrain_[CellIndex(cell)]].cost)
-                changed = true;
-        if (changed)
-            RebuildPathFinders();
     }
 }
 

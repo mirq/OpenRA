@@ -665,7 +665,6 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         loco.name = r.Str();
         loco.hpfNone = NULL;
         loco.hpfImmovable = NULL;
-        loco.costsChanged = false;
         loco.cost.resize(cells);
         loco.speed.resize(cells);
         for (size_t c = 0; c < cells; ++c)
@@ -848,39 +847,58 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         }
     }
 
-    RebuildPathFinders();
+    BuildPathFinders();
     return true;
 }
 
-// PathFinder.WorldLoaded: per locomotor a HierarchicalPathFinder for BlockedByActor.None and one
-// for Immovable, whose cellsWithBlockingActor are the cells of actors that are not Mobile
-// (ActorIsBlocking) unless the locomotor can share the cell (ActorCellIsBlocking).
-// No temporary-blocker / transit-only immovable actors are exported (PackBuilder); crushable ones
-// (the spice bloom) do not block a locomotor that crushes them.
-// shortcut: rebuilt from scratch whenever a cell cost or an immovable actor changes (OpenRA
-// rebuilds only the dirty grids); equal unless the order of an abstract node's edges decides a tie.
-void SimWorld::RebuildPathFinders()
+// HierarchicalPathFinder.ActorIsBlocking && ActorCellIsBlocking for any actor in the ActorMap at
+// `cell` (ids: scratch). Blocking: actors that are not Mobile; crushable ones (the spice bloom) do not
+// block a locomotor that crushes them; transit-only cells (repair pad) do not block. No temporary blockers are exported
+// (PackBuilder). Every such actor holds SubCell.FullCell, so a Mobile entering or leaving the cell
+// (ActorMap.CellUpdated in C#) cannot change the answer: only immovable influence changes notify.
+bool SimWorld::CellBlocksPath(const Locomotor& loco, CPos cell, std::vector<uint32_t>* ids) const
 {
+    ids->clear();
+    map_.GetActorsAt(cell, ids);
+    for (size_t k = 0; k < ids->size(); ++k)
+    {
+        const Actor& a = actors_[size_t((*ids)[k] - 1)];
+        if (a.mobileType < 0 && (unitInfo_.empty() || a.eco < 0 || CrushablePlayers(a, loco.crushes) == 0) &&
+            !map_.IsTransit(a.mapSlot, cell)) // ActorCellIsBlocking: transit-only cells (repair pad) do not block
+            return !(loco.sharesCell && map_.HasFreeSubCell(cell, subCellCount_));
+    }
+    return false;
+}
+
+// HierarchicalPathFinder.RequireBlockingRefreshInCell of every locomotor's Immovable finder.
+void SimWorld::PathCellUpdated(CPos cell)
+{
+    if (!InMap(cell))
+        return;
+    std::vector<uint32_t> ids;
+    for (size_t l = 0; l < locomotors_.size(); ++l)
+        if (locomotors_[l].hpfImmovable)
+            locomotors_[l].hpfImmovable->SetCellBlocking(cell, CellBlocksPath(locomotors_[l], cell, &ids));
+}
+
+// PathFinder.WorldLoaded: per locomotor a HierarchicalPathFinder for BlockedByActor.None and one
+// for Immovable (cellsWithBlockingActor: CellBlocksPath). Afterwards they update incrementally:
+// PathCellUpdated for immovable influence, SetCustomTerrain for costs.
+void SimWorld::BuildPathFinders()
+{
+    std::vector<uint32_t> ids;
     for (size_t l = 0; l < locomotors_.size(); ++l)
     {
         Locomotor& loco = locomotors_[l];
         std::vector<CPos> blocking;
-        for (size_t i = 0; i < actors_.size(); ++i)
-            if (actors_[i].mobileType < 0 && actors_[i].inWorld &&
-                (unitInfo_.empty() || actors_[i].eco < 0 || CrushablePlayers(actors_[i], loco.crushes) == 0)) // ActorIsBlocking: crushables
-                for (size_t c = 0; c < actors_[i].occupied.size(); ++c)
-                    if (!(loco.sharesCell && map_.HasFreeSubCell(actors_[i].occupied[c], subCellCount_)) &&
-                        !map_.IsTransit(actors_[i].mapSlot, actors_[i].occupied[c])) // ActorCellIsBlocking: transit-only
-                        blocking.push_back(actors_[i].occupied[c]);
+        for (int y = 0; y < mapH_; ++y)
+            for (int x = 0; x < mapW_; ++x)
+                if (CellBlocksPath(loco, CPos::Make(x, y, 0), &ids))
+                    blocking.push_back(CPos::Make(x, y, 0));
         PathMapInfo m = { mapW_, mapH_, bounds_[0], bounds_[1], bounds_[2], bounds_[3], &loco.cost[0], loco.cheapestCost };
         loco.pathMap = m;
-        // BlockedByActor.None ignores actors: a blocker change (building, landed aircraft) leaves it as it is.
-        if (loco.hpfNone == NULL || loco.costsChanged)
-        {
-            delete loco.hpfNone;
-            loco.hpfNone = new HierarchicalPathFinder(loco.pathMap, NULL);
-            loco.costsChanged = false;
-        }
+        delete loco.hpfNone;
+        loco.hpfNone = new HierarchicalPathFinder(loco.pathMap, NULL);
         delete loco.hpfImmovable;
         loco.hpfImmovable = new HierarchicalPathFinder(loco.pathMap, &blocking);
     }

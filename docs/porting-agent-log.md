@@ -1194,3 +1194,30 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   (509/0/2), gates 1-35 PASS incl. gate 3 (WarpOS build) -- Linux parity; WarpOS parity NOT RUN (gate 34's win run, gate 35).
 - 06a / 06b (PackBuilder probe only): stop at siege_tank (AttackFrontal settings) and large_gun_turret (AttackTurreted
   settings); their AI scripts set PatrolPoints (campaign.lua SendPatrol -> actor.Patrol, not ported).
+
+## Session 39 (worktree agent) — HierarchicalPathFinder incremental update (RebuildDirtyGrids)
+
+- Ported OpenRA's incremental HPF update (`OpenRA.Mods.Common/Pathfinder/HierarchicalPathFinder.cs`):
+  `SetCellBlocking` (RequireBlockingRefreshInCell's set update), `RequireCostRefreshInCell` (reachability
+  flip), dirty grid list in insertion order, lazy `RebuildDirtyGrids` at the next FindPath / PathExists in the
+  C# places (BuildGrid of the dirty grid, `RebuildCostTable`: drop old nodes, add the grid's edges, recompute
+  the 8 neighbours' edges and drop nodes left without edges), then the domains. Edge lists reuse freed slots.
+- SimWorld: `RebuildPathFinders` replaced by `BuildPathFinders` (load only) + `PathCellUpdated(cell)` after
+  every immovable ActorMap influence change (building / husk / immobile add, RemoveFromWorld, carryall
+  landing add / remove) with `CellBlocksPath` (the old blocking rule: not Mobile, crushable rule,
+  sharesCell + HasFreeSubCell) evaluated from the ActorMap cell as ActorMap.CellUpdated does. Mobile moves do
+  not notify (every immovable blocker holds FullCell, so they cannot change a cell's answer). Cost changes:
+  `SetCustomTerrain` notifies both finders; the concrete / spice full rebuilds are gone.
+- Behaviour fix as a side effect: a landed aircraft now blocks its cell in the Immovable finder (as in C#;
+  the old rebuild only looked at `occupied`, empty for aircraft). All traces unchanged.
+- Verification: a temporary self-check (not committed) compared the incremental state after every rebuild
+  with a fresh build (grids, local->abstract map, every edge list in order, domain partition): 87 rebuilds
+  on orders-04-prod 20000, 0 differences; the 04-prod native trace was byte-identical to d1de14a06f.
+- Timing on Linux (temporary per-tick timing, not committed), orders-04-prod `--simworld --lua`: carryall
+  landing ticks 128 / 191: 2477 / 2367 us -> 189 / 113 us; ticks over 1.5 ms: 81 -> 10; total user time
+  20000 ticks ~11.5 s -> ~10.45 s (two runs each, noisy machine).
+- Final `run_host_tests.sh --csharp` (D2K_OUT=~/d2k-out): C# baseline PASS (509/0/2), gates 1-34 PASS incl.
+  gate 3 (Linux parity); WarpOS parity NOT RUN. No C# fixture for incremental updates (gate 26's format has no
+  world changes); gates 28-34 place / remove buildings and land carryalls against OpenRA.
+- Outside the repo: `~/d2k-hpf/` (baseline source export + build, gate.log, timing.py). Remove with
+  `rm -rf ~/d2k-hpf`. `bin/` in the worktree (WorldHarness build). No processes left running.

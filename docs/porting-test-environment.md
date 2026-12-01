@@ -325,3 +325,24 @@ Traps on the real board (all found 2026-11-28):
   `Copy PI0:openra/FILE RAM:d/` (68k copies from PI0: work; PPC fopen from PI0: does not).
 - Getting a file back from the board (e.g. a trace): run a tiny HTTP POST receiver on the PC
   and `System:C/wget -q -O RAM:up.txt --post-file=RAM:FILE http://<pc>:<port>/NAME`.
+
+## Running every gate on another Linux PC
+
+The real Dune 2000 data is not in the repository. On the dev PC:
+
+```sh
+native/tests/make_test_bundle.sh ~/openra-amiga-testdata.tar.gz   # ~27 MB: d2k-content, d2k-support, palettes, old-gate packs
+```
+
+Copy the bundle privately (it holds copyrighted game files; never commit or publish it). On the other PC
+(Linux with dotnet SDK 10, g++, make, pkg-config, libsdl2-dev, python3):
+
+```sh
+git clone -b amiga git@github.com:mirq/OpenRA.git && cd OpenRA
+native/tests/run_all_tests.sh ~/openra-amiga-testdata.tar.gz
+```
+
+It unpacks the bundle into `$HOME` (existing directories are kept), builds OpenRA, the WorldHarness and
+the PackBuilder, rebuilds the mission packs (atreides-01a .. 05) and ui.pack into `~/d2k-out`, and runs
+`run_host_tests.sh --csharp` (log `~/openra-gates.log`, exit 0 only without FAIL). Gate 3 (WarpOS build)
+reports NOT RUN without the Amiga cross toolchain.

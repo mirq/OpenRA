@@ -7,8 +7,8 @@
 //     Locomotor.MovementCostToEnterCell (cost + actor blocking), lane bias, inReverse targets.
 //
 // Scope: rectangular flat map (MaximumTerrainHeight 0), ground layer only (no custom movement
-// layers). shortcut: the abstract graph is built once (no dirty-grid rebuild): only immovable
-// actors change it and none are created or destroyed yet -- port RebuildDirtyGrids with buildings.
+// layers). Blocker and cost changes mark grids dirty; the next query rebuilds only those
+// (RequireBlockingRefreshInCell, RequireCostRefreshInCell, RebuildDirtyGrids, RebuildCostTable).
 //
 // Parity: native/tests/hpf (the real PathFinder on atreides-01a at tick 0).
 #ifndef OPENRA_NATIVE_ENGINE_HPF_H
@@ -63,6 +63,14 @@ public:
 
     const PathMapInfo& Map() const { return map_; }
 
+    // HierarchicalPathFinder.RequireBlockingRefreshInCell after the caller evaluated the cell's actors
+    // (ActorIsBlocking && ActorCellIsBlocking): cellsWithBlockingActor.Add / Remove, the cell's grid
+    // dirty when the set changed. BlockedByActor.Immovable finders only.
+    void SetCellBlocking(CPos cell, bool blocking);
+    // HierarchicalPathFinder.RequireCostRefreshInCell (Locomotor.CellCostChanged): the grid is dirty
+    // when the cell's reachability flipped. map.costs must already hold the new cost.
+    void RequireCostRefreshInCell(CPos cell, int16_t oldCost, int16_t newCost);
+
     // --- internals shared with the heuristic (hpf.cpp) ---
     static const int kGridSize = 10;
     static const int32_t kNone = -1; // "CPos? == null" in the cell lookups below
@@ -84,8 +92,15 @@ private:
     int GridIndex(CPos c) const { return c.Y() / kGridSize * gridXs_ + c.X() / kGridSize; }
     bool IsBlocking(CPos c) const { return !blocking_.empty() && blocking_[size_t(c.Y()) * map_.width + c.X()] != 0; }
     void BuildGrid(int gridX, int gridY);
-    void AddAbstractEdgesForGrid(int gridX, int gridY);
+    void AddAbstractEdgesForGrid(int gridX, int gridY, std::vector<int32_t>* keys);
     void BuildDomains();
+    void GridNodes(int gridIndex, std::vector<int32_t>* out) const; // GridInfo.CopyAbstractCellsInto
+    void SetEdges(CPos key, const std::vector<GraphConnection>& list);
+    void RemoveEdges(int32_t key);
+    void RebuildCostTable(int gridX, int gridY, const std::vector<int32_t>& oldNodes);
+    // Queries are const; the lazy rebuild (C# RebuildDirtyGrids + RebuildDomains) is not.
+    void RebuildDirtyGrids() const { if (!dirtyGrids_.empty()) const_cast<HierarchicalPathFinder*>(this)->RebuildDirty(); }
+    void RebuildDirty();
 
     PathMapInfo map_;
     std::vector<uint8_t> blocking_;   // per cell, empty for BlockedByActor.None
@@ -94,6 +109,9 @@ private:
     std::vector<int32_t> localToAbstract_; // per cell: localCellToAbstractCell, kNone if absent
     std::vector<int32_t> edgeSlot_;        // per cell: index into edges_, -1 = no entry in abstractGraph
     std::vector<std::vector<GraphConnection> > edges_;
+    std::vector<int32_t> freeSlots_;       // edges_ entries of removed abstract nodes
+    std::vector<int32_t> dirtyGrids_;      // dirtyGridIndexes (HashSet<int>: insertion order)
+    std::vector<uint8_t> gridDirty_;       // per grid: in dirtyGrids_
     std::vector<int32_t> domain_;          // per cell: abstractDomains of an abstract node
 };
 
