@@ -586,6 +586,8 @@ void Game::SimTick()
 {
     if (!world_ || screen_ != PLAYING)
         return; // the pause menu stops the simulation, like OpenRA's single-player pause
+    if (world_->Script() && world_->Script()->FatalError())
+        return; // ScriptContext.FatalError: the game is stopped
     for (size_t i = 0; i < orders_.size();)
     {
         if (orders_[i].tick > simTick_)
@@ -802,6 +804,8 @@ int Game::LoadImageEntry(const PackFile& pack, const std::string& image, std::ve
 int Game::ImageFor(size_t index) const
 {
     const SimWorld::Actor& a = world_->Actors()[index];
+    if (!world_->HasPosition(a))
+        return -1; // upgrade.* actors: in the world, nowhere on the map
     // SpiceBloom: its growth sequence by stage ("<type>@<stage>" in typeimg).
     const int stage = world_->BloomStage(a);
     if (stage >= 0)
@@ -921,6 +925,17 @@ void Game::DrawScriptUi(InputState& in, FrameBuffer& fb)
     // MISSION_TEXT (UserInterface.SetMissionText): centred at the top of the map view.
     if (!script->MissionText().empty())
         ui_.Text(fb, FONT_BOLD, script->MissionText().c_str(), 0, 30, COLOUR_WHITE, ALIGN_CENTER, kMapViewW);
+    // ScriptContext.FatalError: OpenRA stops the game and shows the error.
+    if (script->FatalError())
+    {
+        const int w = 360, h = 150, x = (kMapViewW - w) / 2, py = (kH - h) / 2;
+        ui_.Panel(fb, "dialog", x, py, w, h);
+        ui_.Text(fb, FONT_BOLD, "Mission script error", x, py + 16, COLOUR_RED, ALIGN_CENTER, w);
+        ui_.WrappedText(fb, FONT_SMALL, script->Error().c_str(), x + 14, py + 44, w - 28, COLOUR_WHITE, 0, kH);
+        if (ui_.Button(fb, in, ui_.Str("button-leave", "Leave"), x + (w - 140) / 2, py + h - 45, 140, 30))
+            screen_ = MISSIONS;
+        return;
+    }
     // The result: once the local player's WinState is decided, after OpenRA's GameOverDelay.
     if (localIndex_ < 0 || script->WinState(localIndex_) == MissionScript::WIN_UNDEFINED)
         return;
@@ -1402,7 +1417,7 @@ void Game::DrawRadar(InputState& in, FrameBuffer& fb, int x, int y, int w, int h
     for (size_t i = 0; i < actors.size(); ++i)
     {
         const SimWorld::Actor& a = actors[i];
-        if (!a.inWorld || !Seen(a))
+        if (!a.inWorld || !world_->HasPosition(a) || !Seen(a))
             continue;
         int bank = -1;
         for (int b = 0; b < 3; ++b)

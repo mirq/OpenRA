@@ -19,6 +19,8 @@ EXPECTED=tests/traces/expected/mt_seed42_1000.bin
 fail=0
 # Per-machine cross-toolchain paths (WOS_TOOLCHAIN_BIN, MOS2WOS_ROOT), when present.
 [ -f "$HOME/amiga/env.sh" ] && . "$HOME/amiga/env.sh"
+# The option, kept: later gates reuse the positional parameters (set -- $run).
+CSHARP="${1:-}"
 step() { printf '%-44s' "$1"; }
 ok() { echo "PASS${1:+ ($1)}"; }
 bad() { echo "FAIL${1:+ ($1)}"; fail=1; }
@@ -321,7 +323,7 @@ step "25 audio mixer (OpenCMR2's) host test"
 g++ -std=c++11 -O1 -Wall -I. audio/mixer.cpp tests/audio/mixer_test.cpp -o /tmp/opencode/mixtest >/dev/null 2>&1 \
 	&& r=$(/tmp/opencode/mixtest 2>&1) && ok "$r" || bad "$r"
 
-if [ "${1:-}" = "--csharp" ]; then
+if [ "$CSHARP" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
 	# A user-local SDK 10 where the system one is too old.
 	[ -d "$HOME/.dotnet10" ] && export DOTNET_ROOT="$HOME/.dotnet10" PATH="$HOME/.dotnet10:$PATH"
