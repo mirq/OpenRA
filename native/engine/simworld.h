@@ -831,6 +831,7 @@ private:
         std::vector<WPos> targetablePositions; // empty: CenterPosition
         int armor;
         uint32_t targetTypes;
+        uint32_t landedTargetTypes; // the record's targetTypes (Targetable without !airborne-type conditions)
         bool alwaysTurnInPlace;
         int quantizedFacings, cameraPitch;
         bool classicFudge;

@@ -1636,7 +1636,7 @@ void SimWorld::AddToWorld(int index)
             a.airborne = true;
         if (altitude == e.cruiseAltitude)
             a.cruising = true;
-        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(templateCombatBase_ + a.tmpl)].targetTypes;
+        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(a.info)].landedTargetTypes; // (map aircraft: their own record)
     }
     if (e.storage != 0)
         players_[size_t(a.ownerIndex)].capacity += e.storage; // StoresPlayerResources.AddedToWorld

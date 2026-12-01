@@ -82,7 +82,7 @@ void SimWorld::SetAirPosition(Actor& a, WPos pos)
     if (isAirborne != a.airborne)
     {
         a.airborne = isAirborne;
-        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(templateCombatBase_ + a.tmpl)].targetTypes;
+        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(a.info)].landedTargetTypes; // (map aircraft: their own record)
     }
     a.cruising = altitude == e.cruiseAltitude;
     // FinishedMoving: crushing not modelled (nothing crushable under the carryall's landing cell).

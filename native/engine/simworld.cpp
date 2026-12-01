@@ -320,6 +320,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         }
         c.armor = r.S16();
         c.targetTypes = uint32_t(r.S32());
+        c.landedTargetTypes = c.targetTypes; // an aircraft switches between these and its airborne ones
         c.alwaysTurnInPlace = r.U8() != 0;
         c.quantizedFacings = r.S16();
         c.cameraPitch = r.S16();
