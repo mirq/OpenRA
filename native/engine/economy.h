@@ -121,6 +121,10 @@ struct EcoInfo
     CVec transformOffset;
     bool makePause;
     int makeLength, makeTick;
+    // ECO5: LineBuild (Range 0: none) and its NodeTypes; LineBuildNode Types; WithWallSpriteBody "wall"
+    int lineBuildRange;
+    std::vector<std::string> lineBuildNodeTypes, lineNodeTypes;
+    bool wallConnector;
 
     // RepairableBuilding
     bool repairable;

@@ -545,6 +545,11 @@ public:
     // facing (Turreted.WorldOrientation's yaw, quantized to the turret sprite's facings as OpenRA draws it;
     // -1: no turret) -- combat tanks and the gun turrets.
     int TurretFacing(const Actor& a) const { return a.turretLocal < 0 ? -1 : TurretWorldYaw(a); }
+    // Walls (type "wall", and the gun turrets they join): WithWallSpriteBody's connection mask, the sprite frame
+    // index (bit 1 a connector above, 2 right, 4 below, 8 left; -1: not a wall connector). A PlaceBuilding of a
+    // LineBuild type (the wall) runs PlaceBuilding's "LineBuild" order: no placement check, segments up to the
+    // next wall / turret within LineBuild.Range -- check CanPlaceBuilding in the UI before sending it.
+    int WallConnections(const Actor& a) const;
     int TurretWorldYaw(const Actor& a) const;
     WVec TurretPosition(const Actor& a) const;                              // [Turreted.Position]
     bool TurretReady(const Actor& a) const;                                 // [Turreted.HasAchievedDesiredFacing]
@@ -914,6 +919,8 @@ private:
     int ProducerCount(int player, const char* type) const;
     void DoPlaceBuilding(int player, int tmpl, CPos topLeft);
     bool CanPlaceBuildingAt(int tmpl, CPos topLeft) const;
+    bool IsCellBuildable(int tmpl, CPos cell) const;            // [BuildingUtils.IsCellBuildable]
+    void LineBuildPlace(int player, int tmpl, CPos topLeft);    // [PlaceBuilding.ResolveOrder "LineBuild"]
     bool IsCloseEnoughToBase(int player, int tmpl, CPos topLeft) const;
     bool AnyBuildingAt(CPos cell, int except) const;
     void BuildingAddedToWorld(Actor& a);

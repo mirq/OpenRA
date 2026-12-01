@@ -128,7 +128,8 @@ namespace OpenRA.WorldHarness
 						if (o[2] == "StartProduction")
 							world.IssueOrder(Order.StartProduction(player, o[3], int.Parse(o[4])));
 						else if (o[2] == "PlaceBuilding")
-							world.IssueOrder(new Order("PlaceBuilding", player, Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false)
+							world.IssueOrder(new Order(world.Map.Rules.Actors[o[3]].TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "LineBuildInfo") ? "LineBuild" : "PlaceBuilding", player, // PlaceBuildingOrderGenerator: walls send LineBuild
+								 Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false)
 							{
 								TargetString = o[3],
 								ExtraData = player.ActorID,
