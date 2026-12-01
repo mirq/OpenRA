@@ -107,6 +107,11 @@ struct EcoInfo
     bool primaryBuilding;
     std::vector<std::string> primaryQueues;
 
+    // Cargo
+    bool cargo;
+    int beforeUnload, afterUnload, betweenUnload, passengerFacing;
+    bool ejectOnDeath;
+
     // RepairableBuilding
     bool repairable;
     int repairPercent, repairInterval, repairStep, sellValue;

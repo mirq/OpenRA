@@ -318,6 +318,17 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         for (int i = 0; i < n; ++i)
             e.repairBonuses.push_back(r.S32());
     }
+    e.cargo = r.U8() != 0;
+    e.beforeUnload = e.afterUnload = e.betweenUnload = e.passengerFacing = 0;
+    e.ejectOnDeath = false;
+    if (e.cargo)
+    {
+        e.beforeUnload = r.S32();
+        e.afterUnload = r.S32();
+        e.betweenUnload = r.S32();
+        e.passengerFacing = r.S16();
+        e.ejectOnDeath = r.U8() != 0;
+    }
 }
 
 } // namespace
@@ -353,6 +364,9 @@ void SimWorld::InitEcoFields(Actor& a)
     a.repairers.clear();
     a.repairTicks = 0;
     a.repairActive = false;
+    a.passengers.clear();
+    a.transport = -1;
+    a.cargoInitialised = false;
     InitCreepFields(a, false);
 }
 

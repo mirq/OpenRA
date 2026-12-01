@@ -100,6 +100,22 @@ private:
     bool landingInitiated_;
 };
 
+// OpenRA.Mods.Common/Activities/UnloadCargo.cs (unloadAll, the destination = the transport's cell)
+class UnloadCargoActivity : public Activity
+{
+public:
+    explicit UnloadCargoActivity(int range) : range_(range), delayBetweenUnloads_(0), takeOffAfterUnload_(false) {}
+    const char* Name() const { return "UnloadCargo"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int range_, delayBetweenUnloads_;
+    bool takeOffAfterUnload_;
+};
+
 class DeliverUnitActivity : public Activity
 {
 public:

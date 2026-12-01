@@ -60,6 +60,8 @@
 //     if 1: u8 n, str ProductionQueues[n]
 //   u8 RepairableBuilding; if 1: i32 RepairPercent, RepairInterval, RepairStep, sell value (GetSellValue);
 //     u8 n, i32 RepairBonuses[n]
+//   u8 Cargo; if 1: i32 BeforeUnloadDelay, AfterUnloadDelay, BetweenUnloadDelay; i16 PassengerFacing;
+//     u8 EjectOnDeath
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -460,6 +462,20 @@ namespace OpenRA.PackBuilder
 				s.WriteByte((byte)ri.RepairBonuses.Length);
 				foreach (var b in ri.RepairBonuses)
 					Be32(s, b);
+			}
+
+			var cargo = a.TraitOrDefault<Cargo>();
+			if (cargo != null && (cargo.IsTraitDisabled || cargo.Info.UnloadTerrainTypes.Count > 0 || cargo.Info.InitialUnits.Length > 0 ||
+				cargo.Info.LoadingCondition != null || cargo.Info.LoadedCondition != null || cargo.Info.PassengerConditions.Count > 0 ||
+				a.TraitsImplementing<Cargo>().Count() > 1))
+				throw new InvalidDataException($"{a.Info.Name}: Cargo settings not modelled");
+			s.WriteByte((byte)(cargo != null ? 1 : 0));
+			if (cargo != null)
+			{
+				var ci = cargo.Info;
+				Be32(s, ci.BeforeUnloadDelay); Be32(s, ci.AfterUnloadDelay); Be32(s, ci.BetweenUnloadDelay);
+				Be16(s, ci.PassengerFacing.Angle);
+				s.WriteByte((byte)(ci.EjectOnDeath ? 1 : 0));
 			}
 		}
 

@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include "ecoact.h"
+#include "log.h"
 #include "../script/mission.h"
 
 namespace openra_port {
@@ -370,6 +371,147 @@ void SimWorld::ScriptKill(int index)
 {
     Actor& a = actors_[size_t(index)];
     InflictDamage(a, index, MaxHp(a), 0, true);
+}
+
+// ---------------------------------------------------------------- Cargo.cs
+
+// Cargo.Load (before Created's frame end task: no notifications yet)
+void SimWorld::CargoLoad(int transport, int passenger)
+{
+    Actor& t = actors_[size_t(transport)];
+    t.passengers.push_back(passenger);
+    if (t.cargoInitialised)
+    {
+        Actor& p = actors_[size_t(passenger)];
+        p.transport = transport;
+        if (p.current == NULL && p.mobileType >= 0)
+            QueueActivity(p, true, Own(p, new ReturnToCellActivity(0, false)));
+    }
+}
+
+void SimWorld::QueueCargoInit(int transport) { QueueFrameTask(FT_CARGO_INIT, transport, 0); }
+
+// Cargo.CurrentAdjacentCells: Util.AdjacentCells(Target.FromActor(self)) minus the location
+// (the aircraft's one targetable position: its CenterPosition).
+void SimWorld::CargoAdjacentCells(const Actor& t, std::vector<CPos>* out) const
+{
+    out->clear();
+    const CPos c = CellContaining(t.pos);
+    const int dx[9] = { 0, -1, 1, 0, 0, -1, 1, -1, 1 };
+    const int dy[9] = { 0, 0, 0, -1, 1, -1, -1, 1, 1 };
+    for (int i = 0; i < 9; ++i)
+    {
+        const CPos n = CPos::Make(c.X() + dx[i], c.Y() + dy[i], 0);
+        if (n.bits != t.cell.bits)
+            out->push_back(n);
+    }
+}
+
+// Cargo.CanUnload(None): not empty, the aircraft can land here, a passenger can enter an adjacent cell.
+bool SimWorld::CargoCanUnload(Actor& t)
+{
+    if (t.passengers.empty())
+        return false;
+    if (EcoOf(t).aircraft && !CanLand(t, t.cell, false))
+        return false;
+    std::vector<CPos> cells;
+    CargoAdjacentCells(t, &cells);
+    for (size_t c = 0; c < cells.size(); ++c)
+        for (size_t i = 0; i < t.passengers.size(); ++i)
+        {
+            const Actor& p = actors_[size_t(t.passengers[i])];
+            if (!p.isDead && p.mobileType >= 0 && CanEnterCell(p, cells[c], BLOCK_NONE))
+                return true;
+        }
+    return false;
+}
+
+// Cargo.Unload(self): the last passenger out, facing the transport's facing + PassengerFacing.
+int SimWorld::CargoUnload(Actor& t)
+{
+    const int p = t.passengers.back();
+    t.passengers.pop_back();
+    Actor& a = actors_[size_t(p)];
+    if (t.facing >= 0 && a.facing >= 0)
+        a.facing = (t.facing + EcoOf(t).passengerFacing) & 1023;
+    a.transport = -1; // INotifyExitedCargo: Passenger's cargo conditions only
+    return p;
+}
+
+void SimWorld::QueueUnloaded(int passenger, CPos cell, int sub, WPos spawn)
+{
+    FrameTask t;
+    t.kind = FT_UNLOADED;
+    t.actor = passenger;
+    t.arg = sub;
+    t.cell = cell;
+    t.pos = spawn;
+    t.owner = t.facing = -1;
+    t.speed = 0;
+    frameTasks_.push_back(t);
+}
+
+void UnloadCargoActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    // destination = Target.FromCell(self.Location); the aircraft lands there (within the range)
+    if (w.EcoOf(self).aircraft)
+    {
+        QueueChild(w.Own(self, new LandActivity(self.cell, range_)));
+        takeOffAfterUnload_ = !w.AtLandAltitude(self);
+    }
+    QueueChild(w.Own(self, new WaitActivity(w.EcoOf(self).beforeUnload, true)));
+}
+
+bool UnloadCargoActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (IsCanceling() || self.passengers.empty())
+        return true;
+    const EcoInfo& e = w.EcoOf(self);
+    if (w.CargoCanUnload(self))
+    {
+        if (delayBetweenUnloads_ > 0)
+        {
+            delayBetweenUnloads_--;
+            return false;
+        }
+        delayBetweenUnloads_ = e.betweenUnload;
+        const int passenger = self.passengers.back(); // Peek
+        const WPos spawn = self.pos;
+        // ChooseExitSubCell: CurrentAdjacentCells shuffled (lazy Fisher-Yates), the first with a free sub-cell
+        std::vector<CPos> cells;
+        w.CargoAdjacentCells(self, &cells);
+        int found = -1, sub = SimWorld::SUBCELL_INVALID;
+        for (size_t i = 0; i < cells.size() && found < 0; ++i)
+        {
+            if (i + 1 < cells.size())
+            {
+                const int j = w.SharedRandom().Next(int(cells.size() - i));
+                const CPos tmp = cells[i];
+                cells[i] = cells[i + size_t(j)];
+                cells[i + size_t(j)] = tmp;
+            }
+            sub = w.GetAvailableSubCell(w.ActorAt(passenger), cells[i], SimWorld::SUBCELL_ANY, BLOCK_ALL);
+            if (sub != SimWorld::SUBCELL_INVALID)
+                found = int(i);
+        }
+        if (found < 0)
+        {
+            // shortcut: NotifyBlocker(BlockedExitCells) is not ported (aborts): no exit was blocked so far
+            LogLine("simworld: UnloadCargo with every exit cell blocked (not ported)");
+            SimAbort();
+        }
+        w.CargoUnload(self);
+        w.QueueUnloaded(passenger, cells[size_t(found)], sub, spawn);
+    }
+    if (!w.CargoCanUnload(self)) // unloadAll
+    {
+        if (e.afterUnload > 0)
+            QueueChild(w.Own(self, new WaitActivity(e.afterUnload, false)));
+        if (takeOffAfterUnload_)
+            QueueChild(w.Own(self, new TakeOffActivity()));
+        return true;
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------- activities (Mobile.cs)

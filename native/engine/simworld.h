@@ -167,6 +167,10 @@ struct SimActor
     std::vector<int> repairers;
     int repairTicks;
     bool repairActive;
+    // Cargo (transports: passenger actor indices, loading order) / Passenger.Transport (-1: none)
+    std::vector<int> passengers;
+    int transport;
+    bool cargoInitialised;
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -491,7 +495,9 @@ public:
         FT_PROJECTILE = 18,    // FireProjectilesOnDeath: Projectile.Create + World.Add (arg = pendingProjectiles_ index)
         FT_HUSK = 19,          // SpawnActorOnDeath's CreateActor of a killed unit (arg = template, owner, facing)
         FT_BUILD_UNIT = 20,    // ProductionItem.OnComplete of a unit (actor = player, owner = queue, arg = template)
-        FT_PRODUCE = 21        // Production.DoProduction's CreateActor (actor = factory, arg = pendingUnits_ index)
+        FT_PRODUCE = 21,       // Production.DoProduction's CreateActor (actor = factory, arg = pendingUnits_ index)
+        FT_CARGO_INIT = 22,    // Cargo.Created's frame end task (actor = transport)
+        FT_UNLOADED = 23       // UnloadCargo's frame end task (actor = passenger, cell, arg = sub-cell, pos = spawn)
     };
 
 private:
@@ -721,6 +727,23 @@ private:
     void DoProduction(int factory, int tmpl, const EcoExit& exit, const char* type, int player);
     void ProduceTask(int pending);
     void RepairTick(Actor& a);
+  public:
+    // Cargo (production.cpp): Cargo.Load (scripted cargo), the transport's ReinforceWithTransport frame end
+    // (Cargo.Created), UnloadCargo's helpers.
+    void CargoLoad(int transport, int passenger);
+    void QueueCargoInit(int transport);
+    bool CargoCanUnload(Actor& transport);
+    void CargoAdjacentCells(const Actor& transport, std::vector<CPos>* out) const;
+    int CargoUnload(Actor& transport); // Cargo.Unload(self): the last passenger
+    void QueueUnloaded(int passenger, CPos cell, int sub, WPos spawn);
+    bool AtLandAltitude(const Actor& a) const { return a.pos.z == LandAltitude(a); }
+    const EcoInfo& TemplateEco(int tmpl) const { return ecoInfo_[size_t(templateEcoBase_ + tmpl)]; }
+    bool HasActorCapacity(size_t n) const { return actors_.size() + n <= actors_.capacity() && combat_.size() + n <= combat_.capacity(); }
+    int CreateTemplateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing)
+    {
+        return CreateActor(tmpl, owner, location, hasCenter, center, facing);
+    }
+  private:
     void RefundItem(int player, ProductionItem& item);
     bool TakeCash(int player, int amount);
     void GiveResources(int player, int amount);

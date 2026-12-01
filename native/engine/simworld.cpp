@@ -2258,6 +2258,33 @@ void SimWorld::RunFrameTask(FrameTask t)
     case FT_PRODUCE:
         ProduceTask(t.arg);
         break;
+    case FT_CARGO_INIT:
+    {
+        // Cargo.Created's task: initialised; per passenger Passenger.Transport, INotifyEnteredCargo
+        // (Passenger: an idle passenger queues Mobile.ReturnToCell), INotifyPassengerEntered (no listener).
+        Actor& tr = actors_[size_t(t.actor)];
+        tr.cargoInitialised = true;
+        for (size_t i = 0; i < tr.passengers.size(); ++i)
+        {
+            Actor& p = actors_[size_t(tr.passengers[i])];
+            p.transport = t.actor;
+            if (p.current == NULL && p.mobileType >= 0)
+                QueueActivity(p, true, Own(p, new ReturnToCellActivity(0, false)));
+        }
+        break;
+    }
+    case FT_UNLOADED:
+    {
+        Actor& p = actors_[size_t(t.actor)];
+        if (Disposed(p))
+            break;
+        SetPosition(p, t.cell, t.arg); // IPositionable.SetPosition(actor, cell, subCell)
+        SetCenterPosition(p, t.pos);
+        if (p.current) // Passenger.OnBeforeAddedToWorld: CancelActivity
+            p.current->Cancel(*this, p);
+        AddToWorld(t.actor);
+        break;
+    }
     case FT_PROJECTILE:
     {
         const PendingProjectile p = pendingProjectiles_[size_t(t.arg)];

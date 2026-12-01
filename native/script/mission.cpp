@@ -1144,6 +1144,110 @@ int ReinforcementsReinforce(lua_State* L)
     return 1;
 }
 
+// ReinforcementsGlobal.ReinforceWithTransport(owner, actorType, cargoTypes, entryPath, exitPath = nil,
+// actionFunc = nil, exitFunc = nil, dropRange = 3). shortcut: aircraft transports without actionFunc /
+// exitFunc (the d2k campaign's carryall.reinforce); others raise a Lua error.
+int ReinforcementsReinforceWithTransport(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimWorld& w = m->world_;
+    const int owner = PlayerArg(L, 1);
+    const char* type = luaL_checkstring(L, 2);
+    std::vector<std::string> cargoTypes;
+    if (!lua_isnil(L, 3))
+    {
+        std::vector<int> refs;
+        TableValues(L, 3, &refs);
+        for (size_t i = 0; i < refs.size(); ++i)
+        {
+            lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+            cargoTypes.push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "");
+            lua_pop(L, 1);
+        }
+        Unref(L, refs);
+    }
+    std::vector<CPos> entry, exitPath;
+    std::vector<int> refs;
+    TableValues(L, 4, &refs);
+    for (size_t i = 0; i < refs.size(); ++i)
+    {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+        entry.push_back(CPosArg(L, -1));
+        lua_pop(L, 1);
+    }
+    Unref(L, refs);
+    const bool hasExit = lua_gettop(L) >= 5 && !lua_isnil(L, 5);
+    if (hasExit)
+    {
+        refs.clear();
+        TableValues(L, 5, &refs);
+        for (size_t i = 0; i < refs.size(); ++i)
+        {
+            lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+            exitPath.push_back(CPosArg(L, -1));
+            lua_pop(L, 1);
+        }
+        Unref(L, refs);
+    }
+    if ((lua_gettop(L) >= 6 && !lua_isnil(L, 6)) || (lua_gettop(L) >= 7 && !lua_isnil(L, 7)))
+        return luaL_error(L, "ReinforceWithTransport: actionFunc / exitFunc are not supported");
+    const int dropRange = lua_gettop(L) >= 8 && !lua_isnil(L, 8) ? IntArg(L, 8) : 3;
+    if (entry.empty())
+        return luaL_error(L, "entryPath is empty");
+
+    const int tmpl = w.TemplateIndex(type);
+    if (tmpl < 0 || !w.TemplateEco(tmpl).aircraft || !w.TemplateEco(tmpl).cargo)
+        return luaL_error(L, "ReinforceWithTransport: %s is not an exported aircraft transport", type);
+    // CreateActor(owner, actorType, true, entryPath[0], entryPath[1]): CenterPositionInit at cruise altitude,
+    // FacingInit towards the next cell; added at the frame end (Cargo.Created's task comes first).
+    const EcoInfo& e = w.TemplateEco(tmpl);
+    int facing = -1;
+    if (entry.size() > 1)
+        facing = FacingBetween(CPos::Make(0, 0, 0), CPos::Make(entry[1].X() - entry[0].X(), entry[1].Y() - entry[0].Y(), 0),
+                               WAngle::Make(0)).angle;
+    if (!w.HasActorCapacity(1 + cargoTypes.size()))
+        return luaL_error(L, "too many actors created in one tick");
+    const WPos center = WPos::Add(CenterOfCell(entry[0]), WVec::Make(0, 0, e.cruiseAltitude));
+    const int transport = w.CreateTemplateActor(tmpl, owner, entry[0], true, center, facing);
+    w.QueueCargoInit(transport);
+    w.QueueFrameTask(SimWorld::FT_ADD_ACTOR, transport, 0);
+
+    std::vector<int> passengers;
+    for (size_t i = 0; i < cargoTypes.size(); ++i)
+    {
+        const char* error = NULL;
+        const int p = m->CreateScriptActor(cargoTypes[i], owner, entry[0], -1, &error);
+        if (p < 0)
+            return luaL_error(L, "%s '%s'", error, cargoTypes[i].c_str());
+        passengers.push_back(p);
+        w.CargoLoad(transport, p);
+    }
+
+    SimActor& t = w.ActorAt(transport);
+    for (size_t i = 1; i < entry.size(); ++i) // Move(transport, cell): Aircraft.MoveTo(cell, 2) = Fly(.., 2 cells)
+        w.QueueActivity(t, true, w.Own(t, new FlyActivity(CenterOfCell(entry[i]), 2 * 1024, 0, 0)));
+    w.QueueActivity(t, true, w.Own(t, new LandActivity(entry.back(), dropRange * 1024)));
+    w.QueueActivity(t, true, w.Own(t, new UnloadCargoActivity(dropRange * 1024)));
+    if (hasExit)
+    {
+        for (size_t i = 0; i < exitPath.size(); ++i)
+            w.QueueActivity(t, true, w.Own(t, new FlyActivity(CenterOfCell(exitPath[i]), 2 * 1024, 0, 0)));
+        w.QueueActivity(t, true, w.Own(t, new RemoveSelfActivity()));
+    }
+
+    lua_newtable(L);
+    m->PushActor(L, transport);
+    lua_rawseti(L, -2, 1);
+    lua_newtable(L);
+    for (size_t i = 0; i < passengers.size(); ++i)
+    {
+        m->PushActor(L, passengers[i]);
+        lua_rawseti(L, -2, int(i) + 1);
+    }
+    lua_rawseti(L, -2, 2);
+    return 1;
+}
+
 // ------------------------------------------------------------------ Utils (UtilsGlobal.cs)
 
 int UtilsDo(lua_State* L)
@@ -1707,6 +1811,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 
     lua_newtable(L);
     Field(L, this, "Reinforce", ReinforcementsReinforce);
+    Field(L, this, "ReinforceWithTransport", ReinforcementsReinforceWithTransport);
     lua_setglobal(L, "Reinforcements");
 
     lua_newtable(L);
