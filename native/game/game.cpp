@@ -234,8 +234,11 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     PackFile pack;
     delete world_;
     world_ = new SimWorld();
-    if (!pack.Load(path, err, sizeof(err), 2048) || !world_->Load(pack, err, sizeof(err)) ||
-        !world_->StartScript(pack, err, sizeof(err)) || !LoadImages(pack))
+    static const char* const kDifficultyIds[3] = { "easy", "normal", "hard" };
+    bool ok = pack.Load(path, err, sizeof(err), 2048) && world_->Load(pack, err, sizeof(err));
+    if (ok)
+        world_->SetLobbyOption("difficulty", kDifficultyIds[settings_.difficulty]);
+    if (!ok || !world_->StartScript(pack, err, sizeof(err)) || !LoadImages(pack))
     {
         snprintf(status_, sizeof(status_), "%.90s", err[0] ? err : "actor images unreadable");
         LogLine("game: mission %s world: %s", path, status_);
