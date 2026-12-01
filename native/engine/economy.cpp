@@ -1311,9 +1311,9 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         // Immobile: OccupiedCells = its location
         a.pos = hasCenter ? center : CenterOfCell(location);
         a.facing = -1;
-        if (unitInfo_[size_t(a.eco)].immobileOccupies)
+        if (unitInfo_[size_t(a.eco)].immobileOccupies || c.crate)
         {
-            a.occupied.push_back(location); // Immobile.OccupiedCells (the spice bloom)
+            a.occupied.push_back(location); // Immobile.OccupiedCells (the spice bloom); Crate.OccupiedCells (FullCell)
             a.occupiedSubCell.push_back(0);
         }
     }
@@ -1404,7 +1404,7 @@ void SimWorld::AddToWorld(int index)
     }
     else if (a.mobileType >= 0)
         AddInfluence(a);
-    else if (UnitOf(a).husk || UnitOf(a).immobileOccupies)
+    else if (UnitOf(a).husk || UnitOf(a).immobileOccupies || CombatOf(a).crate)
     {
         // Husk.AddedToWorld: World.AddToMaps (ActorMap influence); an immovable blocker for the path finders
         map_.AddInfluence(a.mapSlot, a.occupied[0], 0);

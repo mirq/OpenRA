@@ -780,6 +780,14 @@ void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
         }
     }
     FireDeathWeapons(victim, attacker);
+    if (victim.eco >= 0 && EcoOf(victim).storage != 0)
+    {
+        // StoresPlayerResources.Killed: player.TakeResources(Stored) (no draws: its INotifyKilled order is free)
+        EcoPlayer& p = players_[size_t(victim.ownerIndex)];
+        const int stored = p.capacity == 0 ? 0 : int(int64_t(EcoOf(victim).storage) * p.resources / p.capacity);
+        if (p.resources >= stored)
+            p.resources -= stored;
+    }
 }
 
 // ------------------------------------------------------------------ ActorSpawnManager

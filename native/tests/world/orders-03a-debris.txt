@@ -1,0 +1,10 @@
+# Atreides 03a debris and crates (gate 32, run WITH Lua): a trike drives onto the crate_explosion crate
+# (ExplodeCrateAction: CrateExplosion's SpreadDamage, AffectsParent); quads (Rocket: two barrels, Burst 2,
+# Bullet projectiles with PerCellIncrement inaccuracy) and a trike force-fire on the carryall.debris
+# (RequiresForceFire, Husk): it dies, SpawnActorOnDeath creates a crate and debris.large (Immobile without
+# OccupiesSpace, ThrowsParticle); the light infantry walks onto the new crate.
+5 Actor1 Move 17 5
+5 Actor2 ForceAttack Actor4
+5 Actor8 ForceAttack Actor4
+5 Actor5 ForceAttack Actor4
+1500 Actor0 Move 44 14

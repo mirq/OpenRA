@@ -29,6 +29,15 @@
 //   * the mission script's camera requests: Script()->CameraRequests() (a counter, 0: none yet) and
 //     Script()->CameraPosition() (Camera.Position = ..., a WPos): centre the view when the counter changes.
 //
+// Atreides 03a / 03b ("world" WLD2, "economy" ECO3): a map refinery's FreeActorWithDelivery (the carrier
+// and cargo are pack records, not in the world at load), the Upgrade queue's actors, actor.Produce,
+// player.HasPrerequisites, Trigger.OnBuildingPlaced, armaments firing Bullets (troopers, quads),
+// StoresPlayerResources.Killed, AffectsShroud's first-tick update. For the UI:
+//   * upgrades (type "upgrade.barracks", "upgrade.light", ...) are actors in the world WITHOUT a position:
+//     HasPosition(a) is false for them -- never draw, select or target them (OpenRA keeps them out of the
+//     ActorMap; the trace omits them). Their queue is the player's "Upgrade" queue (QueueType); an upgrade
+//     is a prerequisite of its units (quad, trooper) once built.
+//
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
 #ifndef OPENRA_NATIVE_ENGINE_SIMWORLD_H
@@ -313,6 +322,8 @@ public:
     // attack (Sandworm.IsAttacking: WithAttackOverlay mouth/sand, no idle lightning). Sandworms are
     // ordinary actors (type "sandworm", owner Creeps, HiddenUnderFog: CanBeViewedByPlayer).
     int BloomStage(const Actor& a) const;
+    // The actor has a position (IOccupySpace): false for upgrades (03a / 03b; see the header).
+    bool HasPosition(const Actor& a) const { return a.eco < 0 || !EcoOf(a).noSpace; }
     bool WormAttacking(const Actor& a) const { return a.wormAttacking; }
     bool IsSwallowAttack(const Actor& a) const { return CombatOf(a).swallow; }
     // Hooks for the sandworm's activities (SwallowActor, AttackSwallow's SwallowTarget).
