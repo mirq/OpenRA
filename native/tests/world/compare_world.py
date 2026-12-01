@@ -59,6 +59,9 @@ def load(path):
 
 def main():
     (exp, exp_draws, exp_o), (act, act_draws, act_o) = load(sys.argv[1]), load(sys.argv[2])
+    if not exp or len(exp) != len(act):
+        print(f'compare_world: C# trace has {len(exp)} ticks, native {len(act)} (a run crashed or stopped early)')
+        return 1
     first = {}
     first_o = {}
     first_draw = None
