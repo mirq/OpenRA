@@ -68,6 +68,38 @@ namespace OpenRA.PackBuilder
 				entries.Add(("voice." + key, TypeVOI1, ms.ToArray()));
 			}
 
+			// Speech notifications for the local player's faction ("speech.<notification>", same VOI1
+			// layout with one definition), resolved like Sound.PlayNotification(.., "Speech", name,
+			// faction): prefix (faction variant) + clip + DefaultVariant.
+			var local = world.LocalPlayer ?? world.Players.First(p => p.PlayerReference.Playable);
+			var localFaction = local.Faction.InternalName;
+			var speech = world.Map.Rules.Notifications["speech"];
+			var speechCount = 0;
+			foreach (var (notification, clips) in speech.Notifications)
+			{
+				if (clips.Length == 0)
+					continue;
+				using var ms = new MemoryStream();
+				ms.WriteByte(1);
+				Str(ms, notification);
+				var prefix = speech.DefaultPrefix;
+				var suffix = speech.DefaultVariant;
+				if (speech.Prefixes.TryGetValue(localFaction, out var pf) && !speech.DisablePrefixes.Contains(notification))
+					prefix = pf[0];
+				if (speech.Variants.TryGetValue(localFaction, out var vf) && !speech.DisableVariants.Contains(notification))
+					suffix = vf[0];
+				ms.WriteByte((byte)clips.Length);
+				foreach (var clip in clips)
+				{
+					var name = prefix + clip + suffix;
+					Str(ms, name);
+					files.Add(name);
+				}
+
+				entries.Add(("speech." + notification, TypeVOI1, ms.ToArray()));
+				speechCount++;
+			}
+
 			var bytes = 0L;
 			foreach (var name in files.OrderBy(f => f, StringComparer.Ordinal))
 			{
@@ -96,7 +128,7 @@ namespace OpenRA.PackBuilder
 				}
 			}
 
-			Console.WriteLine($"  sounds: {done.Count} voice sets, {files.Count} files, {bytes / 1024} KB PCM");
+			Console.WriteLine($"  sounds: {done.Count} voice sets, {speechCount} speech notifications, {files.Count} files, {bytes / 1024} KB PCM");
 		}
 	}
 }

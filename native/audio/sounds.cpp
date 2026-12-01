@@ -45,7 +45,9 @@ bool Sounds::Load(const PackFile& pack)
         std::vector<uint8_t> b(pack.EntrySize(int(e)));
         if (b.empty() || !pack.ReadEntryConst(int(e), &b[0], b.size()))
             return false;
-        const std::string key = pack.EntryName(int(e)) + 6; // after "voice."
+        // "voice.<type>.<owner>" -> "<type>.<owner>"; "speech.<notification>" -> "speech"
+        const std::string name = pack.EntryName(int(e));
+        const std::string key = name.compare(0, 7, "speech.") == 0 ? std::string("speech") : name.substr(6);
         size_t p = 0;
         const int definitions = b[p++];
         for (int d = 0; d < definitions; ++d)
@@ -130,6 +132,19 @@ void Sounds::PlayVoice(const std::string& type, const std::string& owner, const 
                     samples_[size_t(clip)].name.c_str(), int(peak_));
             peak_ = 0;
             Play(clip);
+            return;
+        }
+}
+
+void Sounds::PlaySpeech(const char* notification)
+{
+    if (!ready_)
+        return;
+    for (size_t i = 0; i < voices_.size(); ++i)
+        if (voices_[i].key == "speech" && voices_[i].definition == notification && !voices_[i].clips.empty())
+        {
+            LogLine("sound: speech %s -> %s", notification, samples_[size_t(voices_[i].clips[0])].name.c_str());
+            Play(voices_[i].clips[0]);
             return;
         }
 }

@@ -121,7 +121,9 @@ private:
     // The mission script's lines (TextNotificationsDisplay: 8 lines, 10 s), the mission text and
     // the result once the local player has won or lost.
     void DrawScriptUi(InputState& in, FrameBuffer& fb);
-    long resultTick_;   // sim tick the local player's WinState became decided, -1 while undecided
+    long resultTick_;
+    size_t speechSeen_;                // MissionScript::Speech() entries already played
+    std::vector<std::string> readyTypes_; // building items already announced as ready   // sim tick the local player's WinState became decided, -1 while undecided
     void DrawPlacement(FrameBuffer& fb, const InputState& in);
     std::vector<std::pair<std::string, int> > typeImage_; // actor type -> images_ index
     std::vector<std::pair<std::string, Icon> > icons_;    // actor type -> production icon

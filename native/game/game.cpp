@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    speechSeen_ = 0;
     resultTick_ = -1;
     concreteTiles_ = 0;
     spiceVariants_ = spiceFrames_ = 0;
@@ -276,6 +277,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     orders_.clear();
     placing_.clear();
     resultTick_ = -1;
+    speechSeen_ = 0;
+    readyTypes_.clear();
     displayCash_ = localIndex_ >= 0 ? world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_) : 0;
     simTick_ = 0;
     camera_.x = 100;
@@ -485,6 +488,8 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
                 orders_.push_back(o);
                 placing_.clear();
             }
+            else if (in.mouseReleased[MOUSE_LEFT] && in.mouseX < kMapViewW)
+                sounds_.PlaySpeech("BuildingCannotPlaceAudio"); // PlaceBuildingOrderGenerator
             else if (in.mouseReleased[MOUSE_RIGHT])
                 placing_.clear();
         }
@@ -563,6 +568,48 @@ void Game::SimTick()
     UpdateSpice(false);
     SyncActors();
     SpawnDeaths();
+    // Media.PlaySpeechNotification: the script's speech for the local player (or everyone).
+    if (const MissionScript* script = world_->Script())
+        for (; speechSeen_ < script->Speech().size(); ++speechSeen_)
+        {
+            const ScriptSpeech& sp = script->Speech()[speechSeen_];
+            if (sp.player < 0 || sp.player == localIndex_)
+                sounds_.PlaySpeech(sp.notification.c_str());
+        }
+    // ProductionQueue.Tick: ReadyAudio once an item is done (the UI's side of it); an item is
+    // forgotten once it has left the queue.
+    if (localIndex_ >= 0)
+    {
+        std::vector<std::string> done;
+        for (int q = 0, n = world_->QueueItemCount(localIndex_); q < n; ++q)
+        {
+            SimQueueItem it;
+            if (world_->QueueItem(localIndex_, q, &it) && it.done)
+                done.push_back(it.type);
+        }
+        for (size_t k = 0; k < readyTypes_.size(); ++k)
+        {
+            bool still = false;
+            for (size_t d = 0; d < done.size(); ++d)
+                still = still || done[d] == readyTypes_[k];
+            if (!still)
+                readyTypes_.erase(readyTypes_.begin() + long(k--));
+        }
+        for (int q = 0, n = world_->QueueItemCount(localIndex_); q < n; ++q)
+        {
+            SimQueueItem it;
+            if (!world_->QueueItem(localIndex_, q, &it) || !it.done)
+                continue;
+            bool known = false;
+            for (size_t k = 0; k < readyTypes_.size(); ++k)
+                known = known || readyTypes_[k] == it.type;
+            if (!known)
+            {
+                readyTypes_.push_back(it.type);
+                sounds_.PlaySpeech("BuildingReady");
+            }
+        }
+    }
 }
 
 bool Game::LoadImages(const PackFile& pack)
@@ -934,6 +981,7 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0)
                 o.kind = ORDER_PRODUCE;
                 o.type = items[i];
                 orders_.push_back(o);
+                sounds_.PlaySpeech("Building"); // ClassicProductionQueue QueuedAudio
             }
         }
     }
