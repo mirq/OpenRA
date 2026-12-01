@@ -737,6 +737,23 @@ int Game::LoadImageEntry(const PackFile& pack, const std::string& image, std::ve
     return int(images_.size()) - 1;
 }
 
+int Game::ImageFor(size_t index) const
+{
+    const SimWorld::Actor& a = world_->Actors()[index];
+    // SpiceBloom: its growth sequence by stage ("<type>@<stage>" in typeimg).
+    const int stage = world_->BloomStage(a);
+    if (stage >= 0)
+    {
+        char key[64];
+        snprintf(key, sizeof(key), "%s@%d", a.type.c_str(), stage);
+        for (size_t t = 0; t < typeImage_.size(); ++t)
+            if (typeImage_[t].first == key)
+                return typeImage_[t].second;
+        return -1;
+    }
+    return index < actorImage_.size() ? actorImage_[index] : -1;
+}
+
 void Game::SyncActors()
 {
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
@@ -754,9 +771,10 @@ void Game::SyncActors()
 bool Game::ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) const
 {
     const size_t index = size_t(&a - &world_->Actors()[0]);
-    if (actorImage_[index] < 0 || !a.inWorld)
+    const int image = ImageFor(index);
+    if (image < 0 || !a.inWorld)
         return false;
-    const std::vector<int>& facings = images_[size_t(actorImage_[index])];
+    const std::vector<int>& facings = images_[size_t(image)];
     const int n = int(facings.size());
     // Util.IndexFacing: the sprite whose facing is nearest.
     const int step = 1024 / n;
@@ -1029,7 +1047,7 @@ void Game::DrawActors(FrameBuffer& fb)
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     std::vector<size_t> order;
     for (size_t i = 0; i < actors.size(); ++i)
-        if (actorImage_[i] >= 0 && actors[i].inWorld && Seen(actors[i]))
+        if (ImageFor(i) >= 0 && actors[i].inWorld && Seen(actors[i]))
             order.push_back(i);
     for (size_t i = 1; i < order.size(); ++i)
         for (size_t j = i; j > 0 && actors[order[j]].pos.y < actors[order[j - 1]].pos.y; --j)
@@ -1046,7 +1064,7 @@ void Game::DrawActors(FrameBuffer& fb)
         const SimWorld::Actor& a = actors[order[o]];
         int x, y, w, h;
         ActorRect(a, &x, &y, &w, &h);
-        const std::vector<int>& facings = images_[size_t(actorImage_[order[o]])];
+        const std::vector<int>& facings = images_[size_t(ImageFor(order[o]))];
         const int step = 1024 / int(facings.size());
         const int k = a.facing < 0 ? 0 : ((a.facing + step / 2) & 1023) / step;
         const SpriteFrame& f = mission_->Sprites().frames[facings[size_t(k) % facings.size()]];

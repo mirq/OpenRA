@@ -116,6 +116,7 @@ private:
     struct Icon { int w, h; std::vector<uint8_t> px; };
     // Actors created by the simulation since the last call get their image (typeimg) and selection slot.
     void SyncActors();
+    int ImageFor(size_t index) const; // images_ index for the actor now (blooms by growth stage)
     int LoadImageEntry(const PackFile& pack, const std::string& image, std::vector<std::string>* names);
     void DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0);
     // The mission script's lines (TextNotificationsDisplay: 8 lines, 10 s), the mission text and
