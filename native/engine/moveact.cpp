@@ -60,6 +60,34 @@ WVec RotateYaw(const WVec& v, WAngle yaw)
                       int32_t((lx * m13 + ly * m23 + lz * m33) / m44));
 }
 
+// WVec.Rotate(new WRot(roll, pitch, yaw)): the WRot constructor's quaternion, WRot.AsMatrix, WVec.Rotate (Missile).
+WVec RotateEuler(const WVec& v, WAngle roll, WAngle pitch, WAngle yaw)
+{
+    const WAngle qr = WAngle::Make(-roll.angle / 2), qp = WAngle::Make(-pitch.angle / 2), qy = WAngle::Make(-yaw.angle / 2);
+    const int64_t cr = qr.Cos(), sr = qr.Sin(), cp = qp.Cos(), sp = qp.Sin(), cy = qy.Cos(), sy = qy.Sin();
+    const int32_t x = int32_t((sr * cp * cy - cr * sp * sy) / 1048576);
+    const int32_t y = int32_t((cr * sp * cy + sr * cp * sy) / 1048576);
+    const int32_t z = int32_t((cr * cp * sy - sr * sp * cy) / 1048576);
+    const int32_t w = int32_t((cr * cp * cy + sr * sp * sy) / 1048576);
+
+    const int32_t lsq = WAdd(WAdd(WMul(x, x), WMul(y, y)), WAdd(WMul(z, z), WMul(w, w)));
+    const int32_t m11 = WSub(lsq, WMul(2, WAdd(WMul(y, y), WMul(z, z))));
+    const int32_t m12 = WMul(2, WAdd(WMul(x, y), WMul(z, w)));
+    const int32_t m13 = WMul(2, WSub(WMul(x, z), WMul(y, w)));
+    const int32_t m21 = WMul(2, WSub(WMul(x, y), WMul(z, w)));
+    const int32_t m22 = WSub(lsq, WMul(2, WAdd(WMul(x, x), WMul(z, z))));
+    const int32_t m23 = WMul(2, WAdd(WMul(y, z), WMul(x, w)));
+    const int32_t m31 = WMul(2, WAdd(WMul(x, z), WMul(y, w)));
+    const int32_t m32 = WMul(2, WSub(WMul(y, z), WMul(x, w)));
+    const int32_t m33 = WSub(lsq, WMul(2, WAdd(WMul(x, x), WMul(y, y))));
+    const int32_t m44 = lsq;
+
+    const int64_t lx = v.x, ly = v.y, lz = v.z;
+    return WVec::Make(int32_t((lx * m11 + ly * m21 + lz * m31) / m44),
+                      int32_t((lx * m12 + ly * m22 + lz * m32) / m44),
+                      int32_t((lx * m13 + ly * m23 + lz * m33) / m44));
+}
+
 WPos MoveActivity::BetweenCells(CPos a, CPos b)
 {
     return WPos::Lerp(CenterOfCell(a), CenterOfCell(b), 1, 2); // Util.BetweenCells

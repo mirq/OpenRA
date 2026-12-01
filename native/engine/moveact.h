@@ -21,6 +21,7 @@ namespace openra_port {
 
 // WVec.Rotate(WRot.FromYaw(yaw)) -- the yaw-only quaternion path of WRot.
 WVec RotateYaw(const WVec& v, WAngle yaw);
+WVec RotateEuler(const WVec& v, WAngle roll, WAngle pitch, WAngle yaw); // WVec.Rotate(new WRot(roll, pitch, yaw))
 
 // Optional world context enabling the blocked-path branches of Move.PopPath (Move.cs):
 // waiting on movable blockers, repath via A* over the cost+blocking graph, avoid-fight near the

@@ -95,10 +95,17 @@ bool SimWorld::TurretReady(const Actor& a) const
     return desired == a.turretLocal;
 }
 
-// Turreted.Tick (its AttackTurreted always exists: PackBuilder)
+// Turreted.Tick
 void SimWorld::TurretTick(Actor& a)
 {
     const CombatInfo& c = CombatOf(a);
+    if (!c.attackFollow)
+    {
+        // No AttackTurreted (siege_tank's AttackFrontal): nothing ever sets a desired direction.
+        a.realignTick = 0;
+        MoveTurret(a);
+        return;
+    }
     // Only realign while not attacking anything
     if (a.isAiming)
     {
@@ -115,9 +122,21 @@ void SimWorld::TurretTick(Actor& a)
     MoveTurret(a);
 }
 
-// Turreted.FaceTarget (never disabled or paused: no conditions, PackBuilder)
+// AttackBase.IsTraitPaused: PauseOnCondition "build-incomplete" (WithMakeAnimation) and / or "disabled"
+// (^DisableOnLowPowerOrPowerDown: GrantConditionOnPowerState Low|Critical; PowerDown is never ordered). The
+// condition follows PowerManager.UpdatePowerState at once (INotifyPowerLevelChanged), so it equals the
+// current power state.
+bool SimWorld::AttackPaused(const Actor& a) const
+{
+    const CombatInfo& c = CombatOf(a);
+    return (c.pausedByMake && a.buildIncomplete) || (c.pausedByLowPower && PowerState(a.ownerIndex) != 0);
+}
+
+// Turreted.FaceTarget (the Turreted itself has no conditions: PackBuilder; its AttackTurreted may be paused)
 bool SimWorld::FaceTarget(Actor& a, const SimTarget& t)
 {
+    if (AttackPaused(a))
+        return false;
     if (!TargetValid(t)) // target.Type == TargetType.Invalid
     {
         a.turretDesired = WVec::Make(0, 0, 0);
@@ -319,6 +338,9 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
     if (hasTicked_ && !w.TargetValid(self.requestedTarget))
         return true;
 
+    if (w.AttackPaused(self))
+        return false;
+
     bool targetIsHiddenActor = false;
     target_ = w.RecalculateTarget(target_, self.ownerIndex, &targetIsHiddenActor);
     w.SetRequestedTarget(self, target_, forceAttack_, NULL);
@@ -356,8 +378,8 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
     const int minRange = lastVisibleMinimumRange_;
     useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_);
 
-    // Most actors want to be able to see their target before shooting (TargetFrozenActors is false)
-    if (target_.type == SimTarget::FROZEN && !forceAttack_)
+    // Most actors want to be able to see their target before shooting
+    if (target_.type == SimTarget::FROZEN && !w.TargetsFrozenActors(self) && !forceAttack_)
     {
         const int sightRange = w.SightRange(self);
         if (sightRange < maxRange)

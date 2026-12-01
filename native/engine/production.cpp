@@ -675,6 +675,13 @@ void SimWorld::CrateCrush(Actor& crate, Actor& collector)
             QueueFrameTask(FT_CRATE_CASH, collector.ownerIndex, c.amount);
         else if (c.kind == 2)
             WeaponImpact(c.weapon, collector.pos, collector.index); // ExplodeCrateAction
+        else if (c.kind == 6)
+        {
+            // RevealMapCrateAction.Activate: Shroud.ExploreAll of the collector's owner (or its allies) at once
+            for (size_t p = 0; p < shroud_.size(); ++p)
+                if (c.includeAllies ? (Relationship(collector.ownerIndex, int(p)) & 4) != 0 : int(p) == collector.ownerIndex)
+                    ExploreAll(int(p));
+        }
         else if (c.kind == 3)
         {
             // FindActorsInCircle(crate, Range): the collector's own units that can gain a level, at most

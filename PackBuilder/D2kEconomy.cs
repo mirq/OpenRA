@@ -199,7 +199,9 @@ namespace OpenRA.PackBuilder
 			Strs(s, prereqs);
 			// ProductionBulkAirdrop (the starport) serves only a BulkProductionQueue ("Starport"), which no exported
 			// ClassicProductionQueue builds: the native world models no starport production (left out here).
-			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name != "ProductionBulkAirdrop").ToList();
+			// ProductionFromMapEdge (high_tech_factory, Aircraft): left out as well; its items are unexported (Templates).
+			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name != "ProductionBulkAirdrop" &&
+				p.GetType().Name != "ProductionFromMapEdge").ToList();
 			if (a.TraitsImplementing<Production>().Any(p => p.GetType().Name == "ProductionBulkAirdrop" &&
 				world.Players.Any(pl => pl.PlayerActor.TraitsImplementing<ClassicProductionQueue>().Any(q => p.Info.Produces.Contains(q.Info.Type)))))
 				throw new InvalidDataException($"{a.Info.Name}: ProductionBulkAirdrop for a ClassicProductionQueue not modelled");
@@ -687,7 +689,7 @@ namespace OpenRA.PackBuilder
 		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "missile_tank", "high_tech_factory", "research_centre"];
+		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
@@ -704,8 +706,13 @@ namespace OpenRA.PackBuilder
 						if (!reached.Contains(r))
 							reached.Add(r);
 
-			unexported = reached.Where(Unexported.Contains).ToList();
-			reached.RemoveAll(Unexported.Contains);
+			// ProductionFromMapEdge (the high tech factory's carryalls) is not modelled: what only it produces is unexported.
+			var prod = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^').SelectMany(x => x.TraitInfos<ProductionInfo>()).ToList();
+			var edgeOnly = prod.Where(pi => pi.GetType().Name == "ProductionFromMapEdgeInfo").SelectMany(pi => pi.Produces)
+				.Except(prod.Where(pi => pi.GetType().Name != "ProductionFromMapEdgeInfo").SelectMany(pi => pi.Produces)).ToHashSet();
+			bool Skip(string n) => Unexported.Contains(n) || world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.All(edgeOnly.Contains);
+			unexported = reached.Where(Skip).ToList();
+			reached.RemoveAll(Skip);
 			var all = reached.Where(n => world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))
 				.Concat(reached.Where(n => !world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))).ToList();
 			return MoreTemplates(world, all);

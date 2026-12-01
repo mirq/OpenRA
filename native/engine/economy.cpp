@@ -710,11 +710,11 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         a.bloomTicks = e.bloomTicks0;
         for (size_t k = 0; k < e.rallyPath.size(); ++k) // RallyPoint.ResetPath
             a.rallyPath.push_back(a.cell + e.rallyPath[k]);
-        if (e.harvester && a.inWorld) // not in the world: a load delivery (Load); map aircraft: AircraftCreationActivity
+        if (e.harvester && a.inWorld) // not in the world: a load delivery (Load, Carryall.cs)
         {
-            snprintf(err, errLen, "economy: map actor %lu (%s) of a kind only created at runtime", (unsigned long)a.id,
-                     a.type.c_str());
-            return false;
+            // A map harvester (Atreides 06a): CreateActor's body animation, Harvester.Created (SearchOnCreation)
+            PlayBodyRepeating(a);
+            QueueActivity(a, true, Own(a, new FindAndDeliverResourcesActivity()));
         }
     }
     tracedResourcesValid_ = false;
@@ -1583,10 +1583,10 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         added.buildIncomplete = true; // WithMakeAnimation.Created -> Forward (runtime actors: no SkipMakeAnimsInit)
         StartBodyMake(added, BODY_MAKE);
     }
-    if (CombatOf(added).pausedByMake)
+    if (CombatOf(added).pausedByMake && !EcoOf(added).makeBuilding)
     {
-        // AttackTurreted.PauseOnCondition build-incomplete: a runtime turret's make animation (not ported)
-        LogLine("simworld: %s created with a paused AttackTurreted (make animation, not ported)", added.type.c_str());
+        // AttackTurreted.PauseOnCondition build-incomplete without a WithMakeAnimation granting it (not exported)
+        LogLine("simworld: %s: a paused AttackTurreted without a make animation (not ported)", added.type.c_str());
         SimAbort();
     }
     if (script_)

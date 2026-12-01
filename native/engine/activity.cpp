@@ -788,9 +788,8 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
     if (swallow_ && !w.SwallowCanEnter(self, target_.actor))
         return UNABLE;
 
-    // !TargetFrozenActors (every supported attack, PackBuilder) && !forceAttack && frozen target:
-    // move within sight range to reveal it.
-    if (!forceAttack_ && target_.type == SimTarget::FROZEN)
+    // !TargetFrozenActors && !forceAttack && frozen target: move within sight range to reveal it.
+    if (!w.TargetsFrozenActors(self) && !forceAttack_ && target_.type == SimTarget::FROZEN)
     {
         if (!allowMove_)
             return UNABLE;

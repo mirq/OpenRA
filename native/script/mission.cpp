@@ -960,6 +960,33 @@ int MapTerrainType(lua_State* L)
     return 1;
 }
 
+// MapGlobal.ClosestEdgeCell(cell): Map.ChooseClosestEdgeCell on a flat rectangular map (every cell projects onto
+// itself; PackBuilder refuses terrain height): the nearer bound in u or v, ties to the vertical bound.
+int MapClosestEdgeCell(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const SimWorld& w = m->world_;
+    const CPos c = CPosArg(L, 1);
+    const int left = w.BoundsX(), top = w.BoundsY(), right = left + w.BoundsW(), bottom = top + w.BoundsH();
+    int u = left, v = top; // a cell outside the map has no projected cells: (Bounds.Left, Bounds.Top)
+    if (c.X() >= 0 && c.Y() >= 0 && c.X() < w.MapWidth() && c.Y() < w.MapHeight())
+    {
+        const int hb = c.X() - left < w.BoundsW() / 2 ? left : right;
+        const int vb = c.Y() - top < w.BoundsH() / 2 ? top : bottom;
+        const int du = hb > c.X() ? hb - c.X() : c.X() - hb;
+        const int dv = vb > c.Y() ? vb - c.Y() : c.Y() - vb;
+        u = du < dv ? hb : c.X();
+        v = du < dv ? c.Y() : vb;
+    }
+    if (u >= w.MapWidth() || v >= w.MapHeight())
+    {
+        m->PushCPos(L, c); // Unproject found nothing and MaximumTerrainHeight is 0: the given cell
+        return 1;
+    }
+    m->PushCPos(L, CPos::Make(u, v, 0));
+    return 1;
+}
+
 // ------------------------------------------------------------------ Trigger (TriggerGlobal.cs)
 
 // TriggerGlobal.AfterDelay: World.AddFrameEndTask(w => w.Add(new DelayedAction(delay, DoCall)))
@@ -2249,6 +2276,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     lua_newtable(L);
     Field(L, this, "ActorsInCircle", MapActorsInCircle);
     Field(L, this, "TerrainType", MapTerrainType);
+    Field(L, this, "ClosestEdgeCell", MapClosestEdgeCell);
     Field(L, this, "LobbyOptionOrDefault", MapLobbyOptionOrDefault);
     Field(L, this, "LobbyOption", MapLobbyOptionOnly);
     lua_newtable(L);

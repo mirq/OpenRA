@@ -437,6 +437,19 @@ void SimWorld::TickCreepEffect(size_t i)
             pendingEffects_.push_back(MakeBullet(e.weapon, e.firedBy, e.source, target));
             QueueFrameTask(FT_ADD_EFFECT, e.firedBy, int(pendingEffects_.size()) - 1);
         }
+        else if (creepEffects_[i].kind == 2)
+        {
+            // Missile.Tick -> Explode (removed at the frame end; no impact while ticks <= Arm)
+            WPos pos;
+            if (!TickMissile(creepEffects_[i], &pos))
+                return;
+            creepEffects_[i].removed = true;
+            if (creepEffects_[i].ticks <= weapons_[size_t(creepEffects_[i].weapon)].mArm)
+                return;
+            const int weapon = creepEffects_[i].weapon, firedBy = creepEffects_[i].firedBy;
+            const std::vector<int> mods = creepEffects_[i].damageModifiers; // copy: impacts may add effects
+            WeaponImpact(weapon, pos, firedBy, &mods);
+        }
         else
         {
             WPos pos;
