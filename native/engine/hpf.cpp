@@ -1,7 +1,6 @@
 // engine/hpf.cpp -- see hpf.h. Each piece cites its C# source; statement order follows it wherever
 // the order decides which equal-cost node is expanded or which edge comes first.
 #include "hpf.h"
-#include <stdio.h> // TEMP
 
 #include "log.h"
 #include "moveact.h"
@@ -495,59 +494,6 @@ void HierarchicalPathFinder::RebuildDirty()
     }
     dirtyGrids_.clear();
     BuildDomains();
-    SelfCheck(); // TEMP
-}
-
-// TEMP: the incremental state equals a fresh build
-void HierarchicalPathFinder::SelfCheck() const
-{
-    static long checks = 0, bad = 0;
-    std::vector<CPos> cells;
-    for (int y = 0; y < map_.height; ++y)
-        for (int x = 0; x < map_.width; ++x)
-            if (IsBlocking(CPos::Make(x, y, 0)))
-                cells.push_back(CPos::Make(x, y, 0));
-    HierarchicalPathFinder f(map_, blocking_.empty() ? NULL : &cells);
-    bool ok = true;
-    for (size_t g = 0; g < grids_.size(); ++g)
-        if (grids_[g].hasSingle != f.grids_[g].hasSingle || (grids_[g].hasSingle && grids_[g].single.bits != f.grids_[g].single.bits))
-            ok = false;
-    std::vector<int32_t> dmap(f.domain_.size() + 1, -2), rmap(f.domain_.size() + 1, -2);
-    for (size_t c = 0; c < localToAbstract_.size(); ++c)
-    {
-        if (localToAbstract_[c] != f.localToAbstract_[c])
-            ok = false;
-        const std::vector<GraphConnection>* a = (edgeSlot_[c] < 0) ? NULL : &edges_[size_t(edgeSlot_[c])];
-        const std::vector<GraphConnection>* b = (f.edgeSlot_[c] < 0) ? NULL : &f.edges_[size_t(f.edgeSlot_[c])];
-        if ((a == NULL) != (b == NULL))
-            ok = false;
-        else if (a)
-        {
-            if (a->size() != b->size())
-                ok = false;
-            else
-                for (size_t e = 0; e < a->size(); ++e)
-                    if ((*a)[e].destination.bits != (*b)[e].destination.bits || (*a)[e].cost != (*b)[e].cost)
-                        ok = false;
-        }
-        if ((domain_[c] < 0) != (f.domain_[c] < 0))
-            ok = false;
-        else if (domain_[c] >= 0)
-        {
-            if (dmap[size_t(domain_[c])] == -2)
-                dmap[size_t(domain_[c])] = f.domain_[c];
-            else if (dmap[size_t(domain_[c])] != f.domain_[c])
-                ok = false;
-            if (rmap[size_t(f.domain_[c])] == -2)
-                rmap[size_t(f.domain_[c])] = domain_[c];
-            else if (rmap[size_t(f.domain_[c])] != domain_[c])
-                ok = false;
-        }
-    }
-    ++checks;
-    if (!ok)
-        ++bad;
-    fprintf(stderr, "HPFCHECK %ld checks %ld bad\n", checks, bad);
 }
 
 // HierarchicalPathFinder.RebuildCostTable: drop the grid's old abstract nodes, add the grid's edges,

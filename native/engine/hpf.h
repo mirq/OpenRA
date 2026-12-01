@@ -101,7 +101,6 @@ private:
     // Queries are const; the lazy rebuild (C# RebuildDirtyGrids + RebuildDomains) is not.
     void RebuildDirtyGrids() const { if (!dirtyGrids_.empty()) const_cast<HierarchicalPathFinder*>(this)->RebuildDirty(); }
     void RebuildDirty();
-    void SelfCheck() const; // TEMP
 
     PathMapInfo map_;
     std::vector<uint8_t> blocking_;   // per cell, empty for BlockedByActor.None
