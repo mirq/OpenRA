@@ -69,11 +69,19 @@
 // the frigate (a non-sliding, hovering Cargo transport). For the UI:
 //   * CargoOf(carrier): the actor a carryall carries (out of the world; draw it under the carryall), -1 none;
 //     CarrierOf(a): the carryall carrying `a`, -1 none. Carryalls are ordinary aircraft actors (type "carryall").
-//   * not ported (no order exists for them; the game must not offer them): capturing (engineers: Captures /
-//     CaptureActor; the script's Trigger.OnCapture never fires), the repair pad (RepairsUnits / Resupply; it is a
-//     map actor without a Repair order), starport purchases (BulkProductionQueue / ProductionStarport: the
-//     Smugglers' starport is exported without production), selling (actor.Sell aborts), player-built carryalls
+//   * not ported (no order exists for them; the game must not offer them): starport purchases (BulkProductionQueue /
+//     ProductionStarport: the Smugglers' starport is exported without production), player-built carryalls
 //     (high_tech_factory is not exported).
+//
+// Atreides 05 win and the rest of 05 ("units" UNT3, "economy" ECO7; engine/capture.cpp): capturing, selling, the repair
+// pad, actor.Patrol, a runtime building's make animation. For the UI (orders resolved before Tick(), like the others):
+//   * "CaptureActor": IssueCaptureAt(engineer, target); CanCapture(engineer, target) is the order targeter's test (enemy /
+//     neutral buildings; the target must have been seen: an engineer ordered onto a never-seen building gives up at once).
+//     A capture changes Actor::owner / ownerIndex in place (same index); Actor::generation counts the owner changes.
+//   * "Sell": Sell(index) / CanSell(a) (Sellable, not build-incomplete). The building plays its make animation backwards
+//     (Actor::buildIncomplete is true meanwhile -- also while a newly placed building plays its make animation: draw the
+//     body's "make" frame then), refunds and leaves infantry (SpawnActorsOnSell).
+//   * "Repair": IssueRepairAt(unit, repairPad) / CanRepairAt(unit, pad) (Repairable: a damaged vehicle; Resupply).
 //
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.

@@ -551,10 +551,12 @@ namespace OpenRA.PackBuilder
 			{
 				var ti = tr[0].Info;
 				var into = world.Map.Rules.Actors[ti.IntoActor];
-				if (into.HasTraitInfo<BuildingInfo>() || a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
-					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "INotifyTransform")))
-					throw new InvalidDataException($"{a.Info.Name}: Transforms into a building / with a make animation / notifications not modelled");
-				var index = templateNames.IndexOf(ti.IntoActor);
+				// Transforms into a building (the mcv deploying): exported with template 255, the native world aborts on Deploy.
+				var intoBuilding = into.HasTraitInfo<BuildingInfo>();
+				if (!intoBuilding && (a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
+					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "INotifyTransform"))))
+					throw new InvalidDataException($"{a.Info.Name}: Transforms with a make animation / notifications not modelled");
+				var index = intoBuilding ? -1 : templateNames.IndexOf(ti.IntoActor);
 				s.WriteByte((byte)(index < 0 ? 255 : index));
 				Be16(s, ti.Facing.Angle);
 				Be16(s, ti.Offset.X); Be16(s, ti.Offset.Y);
@@ -682,10 +684,10 @@ namespace OpenRA.PackBuilder
 		// (fixed point); items never reachable are left out. Building items first (the ECO1 order).
 		// Producible types the native world does not model (their records would be refused): left out of the
 		// templates and the queues' items, listed in the ECO5 entry so that ordering one aborts the native run.
-		// repair_pad: transit-only footprint cells + RepairsUnits; mcv: Transforms into a construction yard (both reachable in Atreides 04);
+		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "mcv", "missile_tank", "high_tech_factory", "research_centre"];
+		static readonly string[] Unexported = ["repair_pad", "missile_tank", "high_tech_factory", "research_centre"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
