@@ -45,7 +45,7 @@ void BuildPlayerLutRange(int player, int first, int count, int bankBase, uint8_t
 // Opaque copy of the visible part of a tile map scrolled by (scrollX, scrollY) pixels (may be
 // negative / past the edge; uncovered pixels keep the destination). map = cols*rows tile indices.
 void DrawTileMap(FrameBuffer& fb, const uint8_t* const* tiles, int tileW, int tileH,
-                 const uint8_t* map, int cols, int rows, int scrollX, int scrollY);
+                 const uint16_t* map, int cols, int rows, int scrollX, int scrollY);
 
 // Sprite blit at (x, y), clipped to the framebuffer; index 0 transparent; lut may be NULL.
 void BlitSprite(FrameBuffer& fb, const uint8_t* pixels, int w, int h, int x, int y, const uint8_t* lut);
@@ -58,7 +58,7 @@ struct TerrainMap
 {
     int cols, rows, tileW, tileH, tileCount;
     uint8_t* tilePixels;   // tileCount * tileW * tileH, malloc'd
-    uint8_t* cells;        // cols * rows tile slots (byte map: <= 255 unique tiles in this slice)
+    uint16_t* cells;       // cols * rows tile slots (<= 4096 unique tiles)
     const uint8_t** tilePtrs; // tileCount pointers into tilePixels
 
     TerrainMap() : cols(0), rows(0), tileW(0), tileH(0), tileCount(0), tilePixels(NULL), cells(NULL), tilePtrs(NULL) {}

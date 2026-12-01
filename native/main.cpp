@@ -820,9 +820,9 @@ int RunSpriteTestMode(int argc, char** argv)
             tiles[t][i] = uint8_t(1 + NEXT() % 15);
         tiles[t][5] = 0;
     }
-    uint8_t map[Cols * Rows];
+    uint16_t map[Cols * Rows];
     for (int i = 0; i < Cols * Rows; ++i)
-        map[i] = uint8_t(NEXT() % 6);
+        map[i] = uint16_t(NEXT() % 6);
 
     static uint8_t sprites[3][16 * 16];
     const int spriteW[3] = { 12, 9, 16 };

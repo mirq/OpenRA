@@ -226,6 +226,22 @@ namespace OpenRA.PackBuilder
 
 				var gains = a.TraitOrDefault<GainsExperience>();
 				var damageState = a.TraitsImplementing<GrantConditionOnDamageState>().ToList();
+				if (damageState.Count > 1 && a.TraitOrDefault<Mobile>() == null)
+				{
+					// Buildings (the outpost: heavy-damage smoke, severe-damaged dish): their damage-state
+					// conditions may only drive rendering, never a modifier the native world reads.
+					var conds = damageState.Select(d => Field<GrantConditionOnDamageStateInfo>(d, "info").Condition).ToHashSet();
+					foreach (var iface in ModIfaces)
+						foreach (var m in Implementing(a, iface))
+						{
+							var rc = m.GetType().GetField("Info")?.GetValue(m)?.GetType().GetField("RequiresCondition")?.GetValue(m.GetType().GetField("Info").GetValue(m)) as BooleanExpression;
+							if (rc != null && rc.Variables.Any(conds.Contains))
+								throw new InvalidDataException($"{a.Info.Name}: a modifier on a damage-state condition not modelled");
+						}
+
+					damageState.Clear();
+				}
+
 				if (damageState.Count > 1)
 					throw new InvalidDataException($"{a.Info.Name}: more than one GrantConditionOnDamageState");
 				var gcds = damageState.Count == 1 ? Field<GrantConditionOnDamageStateInfo>(damageState[0], "info") : null;

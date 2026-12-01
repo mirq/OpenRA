@@ -5,7 +5,7 @@
 // FluentProvider with placeholder arguments; the lobby options (ScriptLobbyDropdown values) and per
 // actor the script-visible traits.
 //
-// "script" SCR2, big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
+// "script" SCR3, big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
 //   u8 version (1)
 //   i32 DateTime ticks per second (1000 / the default game speed's Timestep)
 //   u8 local player (World.Players order: the harness / game client's slot)
@@ -15,9 +15,10 @@
 //   u8 script count; per script: str name, text source
 //   u16 message count; per message: str key, text formatted message, in which each argument `name`
 //     reads "\u0001name\u0001" (UserInterface.GetFluentMessage substitutes the Lua values)
-//   u16 actorCount ("world" order); per actor u8 flags: 1 ScriptTriggers, 2 Huntable, 4 MustBeDestroyed,
-//     8 CombatProperties (AttackBase + IMove: Hunt), 16 AutoTarget, 32 AttackMove
-//   u8 templateCount ("economy" order); per template: u8 flags; u8 playerCount; per player (as owner)
+//   u16 actorCount ("world" order); per actor u16 flags (SCR3; SCR2: u8): 1 ScriptTriggers, 2 Huntable,
+//     4 MustBeDestroyed, 8 CombatProperties (AttackBase + IMove: Hunt), 16 AutoTarget, 32 AttackMove,
+//     64 MobileProperties (Mobile), 128 HealthProperties (IHealth), 256 RepairableBuildingProperties
+//   u8 templateCount ("economy" order); per template: u16 flags; u8 playerCount; per player (as owner)
 //     u8 present (AutoTarget and a combatant owner); if 1: u8 AutoTarget.Stance (InitialStanceAI for
 //     bots and non-playable owners), u8 n, per active AutoTargetPriority (priority order, with the
 //     conditions this owner gives: stance, bot-owned) i32 Priority, u8 n + str ValidTargets,
@@ -38,7 +39,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kScript
 	{
-		public const uint TypeSCR2 = 0x53435232;
+		public const uint TypeSCR3 = 0x53435233;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -148,6 +149,12 @@ namespace OpenRA.PackBuilder
 				f |= 16;
 			if (ai.HasTraitInfo<AttackMoveInfo>())
 				f |= 32;
+			if (ai.HasTraitInfo<MobileInfo>())
+				f |= 64;
+			if (ai.HasTraitInfo<IHealthInfo>())
+				f |= 128;
+			if (ai.HasTraitInfo<RepairableBuildingInfo>())
+				f |= 256;
 			return f;
 		}
 
@@ -207,11 +214,11 @@ namespace OpenRA.PackBuilder
 
 			Be16(s, actors.Count);
 			foreach (var a in actors)
-				s.WriteByte((byte)Flags(a.Info));
+				Be16(s, Flags(a.Info));
 			s.WriteByte((byte)templates.Count);
 			foreach (var a in templates)
 			{
-				s.WriteByte((byte)Flags(a.Info));
+				Be16(s, Flags(a.Info));
 				s.WriteByte((byte)players.Count);
 				foreach (var owner in players)
 				{

@@ -50,7 +50,7 @@ namespace openra_port {
 #define PACK_TYPE_CMB4 0x434D4234u // 'CMB4' (combat rules + state + templates, PackBuilder D2kCombat)
 #define PACK_TYPE_UNT1 0x554E5431u // 'UNT1' (concrete, veterancy, husks, crushing, PackBuilder D2kUnits)
 #define PACK_TYPE_CRP1 0x43525031u // 'CRP1' (worms, spawners, bloom spawns, PackBuilder D2kCreeps)
-#define PACK_TYPE_ECO1 0x45434F31u // 'ECO1' (economy and base building, PackBuilder D2kEconomy)
+#define PACK_TYPE_ECO2 0x45434F32u // 'ECO2' (economy, base building, all production queues, PackBuilder D2kEconomy)
 #define PACK_TYPE_SHR1 0x53485231u // 'SHR1' (shroud / fog rules, PackBuilder D2kShroud)
 
 class PackFile

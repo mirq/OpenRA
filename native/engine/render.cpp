@@ -150,7 +150,7 @@ void BuildPlayerLut(int player, uint8_t lut[256])
 }
 
 void DrawTileMap(FrameBuffer& fb, const uint8_t* const* tiles, int tileW, int tileH,
-                 const uint8_t* map, int cols, int rows, int scrollX, int scrollY)
+                 const uint16_t* map, int cols, int rows, int scrollX, int scrollY)
 {
     const int worldW = cols * tileW;
     const int worldH = rows * tileH;
@@ -257,7 +257,7 @@ bool TerrainMap::Load(const PackFile& pack, char* err, size_t errLen)
     tileW = ReadU16At(mbuf + 4);
     tileH = ReadU16At(mbuf + 6);
     tileCount = ReadU16At(mbuf + 8);
-    if (cols <= 0 || rows <= 0 || tileW <= 0 || tileH <= 0 || tileCount <= 0 || tileCount > 255 ||
+    if (cols <= 0 || rows <= 0 || tileW <= 0 || tileH <= 0 || tileCount <= 0 || tileCount > 4096 ||
         msize != 10u + 2u * uint32_t(cols) * uint32_t(rows))
     {
         free(mbuf);
@@ -265,7 +265,7 @@ bool TerrainMap::Load(const PackFile& pack, char* err, size_t errLen)
         return false;
     }
 
-    cells = static_cast<uint8_t*>(malloc(size_t(cols) * rows));
+    cells = static_cast<uint16_t*>(malloc(sizeof(uint16_t) * size_t(cols) * rows));
     const size_t tileBytes = size_t(tileW) * tileH;
     tilePixels = static_cast<uint8_t*>(malloc(tileBytes * tileCount));
     tilePtrs = static_cast<const uint8_t**>(malloc(sizeof(uint8_t*) * tileCount));
@@ -284,7 +284,7 @@ bool TerrainMap::Load(const PackFile& pack, char* err, size_t errLen)
             SetErr(err, errLen, "terrain map references a missing tile");
             return false;
         }
-        cells[i] = uint8_t(slot);
+        cells[i] = uint16_t(slot);
     }
     free(mbuf);
 

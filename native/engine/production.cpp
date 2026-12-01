@@ -1,0 +1,410 @@
+// engine/production.cpp -- units leaving their factory (SimWorld members).
+//   OpenRA.Mods.Common/Traits/Player/ClassicProductionQueue.cs (BuildUnit), Player/ProductionQueue.cs
+//   (the OnComplete frame end task, CancelProduction), Traits/Production.cs (Produce, SelectExit,
+//   CanUseExit, DoProduction), Traits/Buildings/Exit.cs (RandomExitOrDefault, NearestExitOrDefault),
+//   Traits/Buildings/RallyPoint.cs, Traits/Buildings/PrimaryBuilding.cs, Util.Shuffle,
+//   Traits/Mobile.cs (CenterPositionInit, LeaveProductionActivity, ReturnToCellActivity, LocalMove),
+//   Traits/World/ActorMap.cs (FreeSubCell).
+#include "simworld.h"
+
+#include <algorithm>
+
+#include "ecoact.h"
+#include "../script/mission.h"
+
+namespace openra_port {
+
+namespace {
+
+bool Has(const std::vector<std::string>& v, const std::string& s)
+{
+    for (size_t i = 0; i < v.size(); ++i)
+        if (v[i] == s)
+            return true;
+    return false;
+}
+
+} // namespace
+
+bool SimWorld::IsPrimaryBuilding(const Actor& a) const { return a.isPrimary; }
+
+// PrimaryBuilding.SetPrimaryProducer (the UI's "PrimaryProducer" order toggles it).
+void SimWorld::SetPrimaryBuilding(int index, bool primary)
+{
+    Actor& self = actors_[size_t(index)];
+    const EcoInfo& e = EcoOf(self);
+    if (!e.primaryBuilding)
+        return;
+    self.isPrimary = primary;
+    if (!primary)
+        return;
+    // Cancel existing primaries of the same queues (ProductionQueues is never empty: PackBuilder).
+    for (size_t q = 0; q < e.primaryQueues.size(); ++q)
+        for (size_t i = 0; i < actors_.size(); ++i)
+        {
+            Actor& b = actors_[i];
+            if (int(i) == index || b.ownerIndex != self.ownerIndex || !b.isPrimary || b.eco < 0 || Disposed(b))
+                continue;
+            if (Has(EcoOf(b).produces, e.primaryQueues[q]))
+                SetPrimaryBuilding(int(i), false);
+        }
+}
+
+// RallyPoint.ResolveOrder "SetRallyPoint" (not queued: the path becomes this one cell).
+bool SimWorld::SetRallyPoint(int index, CPos cell)
+{
+    if (index < 0 || index >= int(actors_.size()) || actors_[size_t(index)].eco < 0 || !EcoOf(actors_[size_t(index)]).rallyPoint)
+        return false;
+    Actor& a = actors_[size_t(index)];
+    a.rallyPath.assign(1, cell);
+    return true;
+}
+
+// The ProductionItem's OnComplete frame end task for a unit (ProductionQueue.ResolveOrder's lambda):
+// nothing when the done item has gone meanwhile, else ClassicProductionQueue.BuildUnit.
+void SimWorld::BuildUnitTask(int player, int queue, int tmpl)
+{
+    EcoQueue& q = players_[size_t(player)].queues[size_t(queue)];
+    bool any = false;
+    for (size_t i = 0; i < q.queue.size() && !any; ++i)
+        any = q.queue[i].done && q.queue[i].tmpl == tmpl;
+    if (any)
+        BuildUnit(player, queue, tmpl);
+}
+
+// ClassicProductionQueue.BuildUnit: the producers (enabled Production of the queue's type) by
+// IsPrimaryBuilding, then ActorID, both descending; the first that produces ends the item.
+bool SimWorld::BuildUnit(int player, int queue, int tmpl)
+{
+    EcoQueue& q = players_[size_t(player)].queues[size_t(queue)];
+    std::vector<int> producers;
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& a = actors_[i];
+        if (a.ownerIndex == player && a.inWorld && a.eco >= 0 && Has(EcoOf(a).produces, q.type))
+            producers.push_back(int(i));
+    }
+    struct Order
+    {
+        const SimWorld* w;
+        bool operator()(int x, int y) const
+        {
+            const Actor& a = w->actors_[size_t(x)];
+            const Actor& b = w->actors_[size_t(y)];
+            if (a.isPrimary != b.isPrimary)
+                return a.isPrimary;
+            return a.id > b.id;
+        }
+    };
+    Order order = { this };
+    std::stable_sort(producers.begin(), producers.end(), order);
+
+    for (size_t k = 0; k < producers.size(); ++k)
+    {
+        // No Production trait is paused in the supported rules (PackBuilder).
+        if (Produce(producers[k], tmpl, q.type.c_str(), player))
+        {
+            for (size_t i = 0; i < q.queue.size(); ++i)
+                if (q.queue[i].done && q.queue[i].tmpl == tmpl)
+                {
+                    q.queue.erase(q.queue.begin() + long(i)); // EndProduction (not Infinite)
+                    break;
+                }
+            return true;
+        }
+    }
+
+    if (producers.empty())
+    {
+        // CancelProduction(unit, 1): the last item of that type, refunded
+        for (int i = int(q.queue.size()) - 1; i >= 0; --i)
+            if (q.queue[size_t(i)].tmpl == tmpl)
+            {
+                RefundItem(player, q.queue[size_t(i)]);
+                q.queue.erase(q.queue.begin() + i);
+                break;
+            }
+    }
+    return false;
+}
+
+// Production.CanUseExit: NotifyBlocker on the exit cell, then MobileInfo.CanEnterCell(world, self,
+// cell, FullCell, ignoreActor: self) for the producee's locomotor.
+bool SimWorld::CanUseExit(Actor& factory, int tmpl, const EcoExit& exit)
+{
+    const CPos cell = factory.cell + exit.exitCell;
+    NotifyBlocker(factory, cell);
+    const int mt = templateMobileType_[size_t(tmpl)];
+    if (mt < 0)
+        return true;
+    const Locomotor& l = locomotors_[size_t(mobileTypes_[size_t(mt)].locomotor)];
+    if (!InMap(cell) || l.cost[CellIndex(cell)] == kUnreachableCellCost)
+        return false;
+    const CellCache cache = UpdateCellBlocking(l.world, map_, cell, l.sharesCell, subCellCount_);
+    return !IsBlockedForEntrySub(l.world, map_, cache, cell, map_.Get(factory.mapSlot), BLOCK_ALL, factory.mapSlot, 0, false);
+}
+
+// Production.Produce: SelectExit (RallyPoint path empty: RandomExitOrDefault, else
+// NearestExitOrDefault to the first rally cell), then DoProduction.
+bool SimWorld::Produce(int factoryIndex, int tmpl, const char* type, int player)
+{
+    Actor& factory = actors_[size_t(factoryIndex)];
+    const EcoInfo& fe = EcoOf(factory);
+    // Exits(actor, productionType): none unless in the world and not disposed
+    std::vector<int> exits;
+    if (factory.inWorld && !factory.disposing)
+        for (size_t k = 0; k < fe.exits.size(); ++k)
+            if (fe.exits[k].types.empty() || Has(fe.exits[k].types, type))
+                exits.push_back(int(k));
+
+    int chosen = -1;
+    if (factory.rallyPath.empty())
+    {
+        // RandomExitOrDefault: per Priority group (first-appearance order), a lazy Fisher-Yates shuffle
+        // with SharedRandom, the first exit CanUseExit accepts.
+        std::vector<int> groups;
+        for (size_t k = 0; k < exits.size(); ++k)
+            if (std::find(groups.begin(), groups.end(), fe.exits[size_t(exits[k])].priority) == groups.end())
+                groups.push_back(fe.exits[size_t(exits[k])].priority);
+        for (size_t g = 0; g < groups.size() && chosen < 0; ++g)
+        {
+            std::vector<int> items;
+            for (size_t k = 0; k < exits.size(); ++k)
+                if (fe.exits[size_t(exits[k])].priority == groups[g])
+                    items.push_back(exits[k]);
+            for (size_t i = 0; i < items.size() && chosen < 0; ++i)
+            {
+                if (i + 1 < items.size())
+                {
+                    const int j = sharedRandom_.Next(int(items.size() - i));
+                    std::swap(items[i], items[i + size_t(j)]);
+                }
+                if (CanUseExit(factory, tmpl, fe.exits[size_t(items[i])]))
+                    chosen = items[i];
+            }
+        }
+    }
+    else
+    {
+        // NearestExitOrDefault(CenterOfCell(Path[0])): Priority descending, then distance (stable)
+        const WPos to = CenterOfCell(factory.rallyPath[0]);
+        std::vector<int> items(exits);
+        for (size_t i = 1; i < items.size(); ++i)
+            for (size_t j = i; j > 0; --j)
+            {
+                const EcoExit& a = fe.exits[size_t(items[j - 1])];
+                const EcoExit& b = fe.exits[size_t(items[j])];
+                const int64_t da = WPos::Diff(CenterOfCell(factory.cell + a.exitCell), to).LengthSquared();
+                const int64_t db = WPos::Diff(CenterOfCell(factory.cell + b.exitCell), to).LengthSquared();
+                if (b.priority > a.priority || (b.priority == a.priority && db < da))
+                    std::swap(items[j - 1], items[j]);
+                else
+                    break;
+            }
+        for (size_t i = 0; i < items.size() && chosen < 0; ++i)
+            if (CanUseExit(factory, tmpl, fe.exits[size_t(items[i])]))
+                chosen = items[i];
+    }
+
+    if (chosen < 0)
+        return false; // every producee occupies space (mobile units)
+    DoProduction(factoryIndex, tmpl, fe.exits[size_t(chosen)], type, player);
+    return true;
+}
+
+// Production.DoProduction: the inits, then a frame end task creates the unit.
+void SimWorld::DoProduction(int factoryIndex, int tmpl, const EcoExit& exit, const char* type, int player)
+{
+    const Actor& factory = actors_[size_t(factoryIndex)];
+    const CPos cell = factory.cell + exit.exitCell;
+    const WPos spawn = WPos::Add(factory.pos, exit.spawnOffset);
+    const WPos to = CenterOfCell(cell);
+    int facing = exit.facing;
+    if (facing < 0)
+    {
+        const WVec delta = WPos::Diff(to, spawn);
+        facing = delta.HorizontalLengthSquared() == 0 ? ecoInfo_[size_t(templateEcoBase_ + tmpl)].initialFacing : delta.Yaw().angle;
+    }
+    PendingUnit u;
+    u.factory = factoryIndex;
+    u.tmpl = tmpl;
+    u.owner = player;
+    u.cell = cell;
+    u.spawn = spawn;
+    u.facing = facing;
+    u.delay = exit.exitDelay;
+    u.rally = factory.rallyPath.empty() ? std::vector<CPos>(1, cell) : factory.rallyPath;
+    u.type = type;
+    pendingUnits_.push_back(u);
+    QueueFrameTask(FT_PRODUCE, factoryIndex, int(pendingUnits_.size()) - 1);
+}
+
+// DoProduction's frame end task: World.CreateActor (LocationInit, CenterPositionInit, FacingInit,
+// CreationActivityDelayInit, RallyPointInit; added to the world), then the factory's INotifyProduction
+// and every INotifyOtherProduction (the mission script's triggers).
+void SimWorld::ProduceTask(int pending)
+{
+    const PendingUnit u = pendingUnits_[size_t(pending)];
+    const int idx = CreateActor(u.tmpl, u.owner, u.cell, true, u.spawn, u.facing, true);
+    Actor& a = actors_[size_t(idx)];
+    if (a.mobileType >= 0)
+    {
+        // Mobile's constructor: CenterPositionInit -> SetCenterPosition (not yet in the world), oldPos;
+        // returnToCellOnCreation. ICreationActivity: LeaveProductionActivity before World.Add.
+        a.pos = u.spawn;
+        a.oldPos = u.spawn;
+        a.current = Own(a, new LeaveProductionActivity(u.delay, u.rally));
+    }
+    AddToWorld(idx);
+    if (script_)
+        script_->OnProduced(actors_[size_t(u.factory)].isDead ? -1 : u.factory, idx, u.type.c_str(), u.factory);
+    if (pendingUnits_.size() == size_t(pending) + 1)
+        pendingUnits_.clear();
+}
+
+// ActorMap.FreeSubCell(cell, preferred, a => a != self)
+int SimWorld::FreeSubCell(CPos cell, int preferred, int self) const
+{
+    if (!InMap(cell))
+        return preferred != SUBCELL_ANY ? preferred : 1;
+    std::vector<uint32_t> ids;
+    std::vector<int> subs;
+    map_.GetInfluenceAt(cell, &ids, &subs);
+    struct Any
+    {
+        static bool At(const std::vector<uint32_t>& ids, const std::vector<int>& subs, int sub, uint32_t self)
+        {
+            const bool always = sub == SUBCELL_FULL || sub == SUBCELL_ANY;
+            for (size_t k = 0; k < ids.size(); ++k)
+                if ((always || subs[k] == sub || subs[k] == SUBCELL_FULL) && ids[k] != self)
+                    return true;
+            return false;
+        }
+    };
+    const uint32_t slot = actors_[size_t(self)].mapSlot;
+    if (preferred != SUBCELL_ANY && !Any::At(ids, subs, preferred, slot))
+        return preferred;
+    if (ids.empty())
+        return defaultSubCell_;
+    for (int i = 1; i < subCellCount_; ++i)
+        if (i != preferred && !Any::At(ids, subs, i, slot))
+            return i;
+    return SUBCELL_INVALID;
+}
+
+// ---------------------------------------------------------------- RepairableBuilding.cs
+
+void SimWorld::RepairBuilding(int index, int player)
+{
+    Actor& self = actors_[size_t(index)];
+    if (self.eco < 0 || !EcoOf(self).repairable || Relationship(self.ownerIndex, player) != 4) // AppearsFriendlyTo
+        return;
+    for (size_t i = 0; i < self.repairers.size(); ++i)
+        if (self.repairers[i] == player)
+        {
+            self.repairers.erase(self.repairers.begin() + long(i)); // the RepairCondition: no simulation effect
+            return;
+        }
+    if (int(self.repairers.size()) >= int(EcoOf(self).repairBonuses.size()) - 1)
+        return;
+    self.repairers.push_back(player);
+}
+
+// RepairableBuildingProperties.StartBuildingRepairs: only when the player is not repairing yet.
+void SimWorld::StartBuildingRepairs(int index, int player)
+{
+    const Actor& self = actors_[size_t(index)];
+    if (std::find(self.repairers.begin(), self.repairers.end(), player) == self.repairers.end())
+        RepairBuilding(index, player);
+}
+
+// RepairableBuilding.Tick (never disabled: PackBuilder)
+void SimWorld::RepairTick(Actor& a)
+{
+    const EcoInfo& e = EcoOf(a);
+    if (a.repairTicks != 0)
+    {
+        --a.repairTicks;
+        return;
+    }
+    // Repairers.RemoveAll(isNotActiveAlly): decided players, players no longer allied
+    for (size_t i = 0; i < a.repairers.size();)
+    {
+        const int p = a.repairers[i];
+        const bool decided = script_ && script_->WinState(p) != MissionScript::WIN_UNDEFINED;
+        if (decided || Relationship(a.ownerIndex, p) != 4)
+            a.repairers.erase(a.repairers.begin() + long(i));
+        else
+            ++i;
+    }
+    if (a.repairers.empty())
+    {
+        a.repairActive = false;
+        return;
+    }
+    const int maxHp = MaxHp(a);
+    const int hpToRepair = e.repairStep < maxHp - a.hp ? e.repairStep : maxHp - a.hp;
+    int64_t c = int64_t(hpToRepair) * e.repairPercent * e.sellValue / (int64_t(maxHp) * 100);
+    const int cost = int(c) > 1 ? int(c) : 1;
+    int active = 0;
+    for (size_t i = 0; i < a.repairers.size(); ++i)
+        if (TakeCash(a.repairers[i], cost))
+            ++active;
+    a.repairActive = active > 0;
+    if (!a.repairActive)
+    {
+        a.repairTicks = 1;
+        return;
+    }
+    InflictDamage(a, a.index, -(hpToRepair * e.repairBonuses[size_t(active - 1)] / 100), 0);
+    if (a.hp == maxHp) // DamageState.Undamaged (PlayerExperience: no simulation effect here)
+    {
+        a.repairers.clear();
+        a.repairActive = false;
+        return;
+    }
+    a.repairTicks = e.repairInterval;
+}
+
+void SimWorld::ScriptKill(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    InflictDamage(a, index, MaxHp(a), 0, true);
+}
+
+// ---------------------------------------------------------------- activities (Mobile.cs)
+
+void LeaveProductionActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    // ReturnToCell is queued first (it intercepts a cancellation); then attack-moves to the rally cells.
+    QueueChild(w.Own(self, new ReturnToCellActivity(delay_, true)));
+    for (size_t i = 0; i < rally_.size(); ++i)
+        QueueChild(w.Own(self, new AttackMoveActivity(w, self, rally_[i], 1)));
+}
+
+bool ReturnToCellActivity::Tick(SimWorld& w, SimActor& self)
+{
+    const WPos pos = self.pos;
+    const CPos cell = self.toCell;
+    int sub = self.toSub;
+    if (recalculateSubCell_)
+        sub = w.SharesCell(self) ? w.FreeSubCell(cell, sub, self.index) : SimWorld::SUBCELL_FULL;
+    if (sub == SimWorld::SUBCELL_INVALID)
+        sub = w.DefaultSubCell();
+
+    w.SetPosition(self, cell, sub); // reserves the exit cell
+    w.SetCenterPosition(self, pos);
+    if (delay_ > 0)
+        QueueChild(w.Own(self, new WaitActivity(delay_, true)));
+
+    // Mobile.LocalMove(self, pos, CenterOfSubCell(cell, sub)): a Drag over (to - from).Length / speed ticks
+    const WPos to = WPos::Add(CenterOfCell(cell), w.OffsetOfSubCell(sub));
+    const int speed = w.MovementSpeedForCell(self, self.cell);
+    const int length = speed > 0 ? WPos::Diff(to, pos).Length() / speed : 0;
+    const WVec delta = WPos::Diff(to, pos);
+    const int facing = delta.HorizontalLengthSquared() != 0 ? delta.Yaw().angle : self.facing;
+    QueueChild(w.Own(self, new DragActivity(pos, to, length, facing)));
+    return true;
+}
+
+} // namespace openra_port

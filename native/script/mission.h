@@ -73,6 +73,10 @@ public:
     const std::vector<ScriptMessage>& Messages() const { return messages_; } // every line so far
     const std::vector<ScriptSpeech>& Speech() const { return speech_; }       // every notification so far
     const std::string& MissionText() const { return missionText_; }           // UserInterface.SetMissionText
+    // Camera.Position set by the script (CameraGlobal: Viewport.Center): the UI centres its view on
+    // `cameraPos` when `cameraRequests` changed since it last looked (0: never set).
+    int CameraRequests() const { return cameraRequests_; }
+    WPos CameraPosition() const { return cameraPos_; }
     bool HasObjectives(int player) const { return players_[size_t(player)].hasObjectives; }
     const std::vector<ScriptObjective>& Objectives(int player) const { return players_[size_t(player)].objectives; }
     int WinState(int player) const { return players_[size_t(player)].winState; }
@@ -89,12 +93,23 @@ public:
     void OnIdle(int actor);            // ScriptTriggers.TickIdle (first INotifyIdle of every actor)
     void OnAddedToWorld(int actor);    // ScriptTriggers.AddedToWorld (first INotifyAddedToWorld)
     void OnRemovedFromWorld(int actor); // ScriptTriggers.RemovedFromWorld (first INotifyRemovedFromWorld)
-    void CallFunc(int ref, int actor); // CallFunc activity
+    void CallFunc(int ref, int actor); // CallFunc activity (with the actor: Reinforce's actionFunc)
+    void CallLuaFunc(int ref);         // CallLuaFunc activity (actor.CallFunc: no arguments)
+    void ReleaseRef(int ref);          // a canceled CallLuaFunc disposes its function
+    void OnDamaged(int actor, int attacker, int damage); // ScriptTriggers.Damaged (INotifyDamage)
+    void OnKilled(int actor, int attacker);              // ScriptTriggers.Killed (INotifyKilled)
+    void OnDisposing(int actor);       // ScriptTriggers.Disposing: ClearAll
+    // Production.DoProduction's frame end: the factory's INotifyProduction (ScriptTriggers.UnitProduced)
+    // and every INotifyOtherProduction (the world's and players' ScriptTriggers, ClassicProductionQueue-
+    // Properties' handlers of player.Build).
+    // factory: -1 when it is dead (no INotifyProduction); producer: the factory either way.
+    void OnProduced(int factory, int unit, const char* queueType, int producer);
     int Flags(int actor) const;        // PackBuilder D2kScript flags of the actor's type
     // Trace lines "M", "N", "X", "W", "O" (native/tests/world/csharp/Program.cs WriteScript).
     void WriteTrace(FILE* f) const;
 
-    enum { F_TRIGGERS = 1, F_HUNTABLE = 2, F_MUSTBEDESTROYED = 4, F_COMBAT = 8, F_AUTOTARGET = 16, F_ATTACKMOVE = 32 };
+    enum { F_TRIGGERS = 1, F_HUNTABLE = 2, F_MUSTBEDESTROYED = 4, F_COMBAT = 8, F_AUTOTARGET = 16, F_ATTACKMOVE = 32,
+           F_MOBILE = 64, F_HEALTH = 128, F_REPAIRABLE = 256 };
 
     // Lua bindings (script/mission.cpp) reach the state through these.
     struct Trig
@@ -105,6 +120,19 @@ public:
     {
         std::vector<int> actors, group;
         int func;
+    };
+    struct KillGroup // Trigger.OnAllKilled / OnAllKilledOrCaptured (OnKilledInternal)
+    {
+        std::vector<int> group;
+        int func;
+        bool orCaptured, done;
+    };
+    struct BuildHandler // ClassicProductionQueueProperties.Build's ProductionHandler
+    {
+        int player;
+        std::vector<std::string> queues;
+        int func, squadSize;
+        std::vector<int> squad;
     };
     struct Effect // DelayedAction / SpawnActorEffect
     {
@@ -157,6 +185,12 @@ public:
     std::vector<std::vector<Trig> > actorTriggers_;    // per actor index
     std::vector<std::vector<int> > removedGroups_;     // per actor index: OnAllRemovedFromWorld groups
     std::vector<Group> groups_;
+    std::vector<KillGroup> killGroups_;
+    std::vector<std::vector<int> > killedGroups_;      // per actor index: OnAllKilled groups (subscription order)
+    std::vector<BuildHandler> buildHandlers_;
+    std::vector<Trig> worldTriggers_;                  // the world actor's ScriptTriggers (OnAnyProduction)
+    int cameraRequests_;
+    WPos cameraPos_;
     std::vector<Effect> effects_;
     std::vector<Task> tasks_;
     size_t tasksDone_;
@@ -168,6 +202,7 @@ public:
 
     // helpers used by the bindings
     int CreateScriptActor(const std::string& type, int owner, CPos location, int facing, const char** err);
+    void ApplyOwnerAutoTarget(int actor);
     int PowerStateOf(int player) const;
     bool Call(int nargs);                 // pcall with nargs on the stack above the function; error -> fatal
     void Fatal(const char* what);
@@ -180,10 +215,12 @@ public:
     void CheckIfGameIsOver();
     void RunPlayerTriggers(int player, int kind, bool withId, int id);
     void RunActorTriggers(int actor, int kind);
+    void ClearActorTriggers(int actor);
     std::vector<Trig>& ActorTriggers(int actor);
     void PushActor(lua_State* L, int actor);
     void PushPlayer(lua_State* L, int player);
     void PushCPos(lua_State* L, CPos c);
+    void PushWPos(lua_State* L, WPos p);
 };
 
 } // namespace openra_port

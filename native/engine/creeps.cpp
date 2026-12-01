@@ -546,16 +546,16 @@ bool SimWorld::TickBullet(CreepEffect& b, WPos* impact)
 
 // Bullet.AnyValidTargetsInRadius(world, pos, Width, SourceActor, checkTargetType: true): an actor that
 // is a valid target, of a blocking relationship, whose HitShape contains the position.
-// (FindActorsOnCircle order does not matter: the answer is a boolean.)
+// (FindActorsOnCircle: the ActorMap bins decide which actors are seen at all, spatial.cpp.)
 bool SimWorld::AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int relationships) const
 {
-    const int64_t r = int64_t(radius) + largestActorRadius_;
     const int owner = actors_[size_t(firedBy)].ownerIndex;
-    for (size_t i = 0; i < actors_.size(); ++i)
+    std::vector<int> found;
+    FindActorsInCircle(pos, radius + largestActorRadius_, &found);
+    for (size_t n = 0; n < found.size(); ++n)
     {
+        const size_t i = size_t(found[n]);
         const Actor& v = actors_[i];
-        if (!v.inWorld || WPos::Diff(v.pos, pos).HorizontalLengthSquared() > r * r)
-            continue;
         if (!TargetValidFor(SimTarget::FromActor(int(i))))
             continue;
         if ((relationships & Relationship(owner, v.ownerIndex)) == 0)
@@ -736,9 +736,11 @@ void SimWorld::OverlaysAnimTick(Actor& a)
 void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
 {
     const CombatInfo& c = CombatOf(victim);
-    // GivesExperience comes first in every unit's INotifyKilled order (units.cpp)
+    // GivesExperience comes first in every unit's INotifyKilled order (units.cpp), ScriptTriggers next
     if (victim.eco >= 0)
         GivesExperienceKilled(victim, attacker);
+    if (script_)
+        script_->OnKilled(victim.index, attacker);
     for (size_t k = 0; k <= c.deathProjectiles.size(); ++k)
     {
         // SpawnActorOnDeath's draw sits between the FireProjectilesOnDeath traits (PackBuilder: fpodBefore)
@@ -901,21 +903,19 @@ bool SimWorld::SwallowCanEnter(const Actor& self, int target)
     return CanEnterCell(self, actors_[size_t(target)].cell, BLOCK_NONE);
 }
 
-// Sandworm.RescanForTargets. shortcut: FindActorsInCircle visits actors in actor order, not
-// ActorMap bin order: only the FirstOrDefault among several valid victims within 3 cells depends on
-// it (the noise sum does not).
+// Sandworm.RescanForTargets (FindActorsInCircle in ActorMap bin order, spatial.cpp).
 void SimWorld::RescanForTargets(Actor& a)
 {
     const CreepInfo& c = CreepOf(a);
     a.wormCountdown = c.rescan;
 
     // If close enough, we don't care about other actors (C#).
-    const int64_t r1 = int64_t(c.ignoreNoise) * c.ignoreNoise;
-    for (size_t i = 0; i < actors_.size(); ++i)
+    std::vector<int> found;
+    FindActorsInCircle(a.pos, c.ignoreNoise, &found);
+    for (size_t n = 0; n < found.size(); ++n)
     {
+        const size_t i = size_t(found[n]);
         const Actor& t = actors_[i];
-        if (!t.inWorld || WPos::Diff(t.pos, a.pos).HorizontalLengthSquared() > r1)
-            continue;
         if (!WormPathExists(a, CellContaining(t.pos)))
             continue;
         if (!AttackHasAnyValidWeapons(a, int(i), false))
@@ -929,12 +929,13 @@ void SimWorld::RescanForTargets(Actor& a)
     }
 
     // The noise of the AttractsWorms actors in range.
-    const int64_t r2 = int64_t(c.maxSearch) * c.maxSearch;
     WVec noise = WVec::Make(0, 0, 0);
-    for (size_t i = 0; i < actors_.size(); ++i)
+    FindActorsInCircle(a.pos, c.maxSearch, &found);
+    for (size_t n = 0; n < found.size(); ++n)
     {
+        const size_t i = size_t(found[n]);
         const Actor& t = actors_[i];
-        if (!t.inWorld || t.eco < 0 || WPos::Diff(t.pos, a.pos).HorizontalLengthSquared() > r2)
+        if (t.eco < 0)
             continue;
         if (!WormPathExists(a, CellContaining(t.pos)))
             continue;
