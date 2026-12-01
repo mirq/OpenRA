@@ -1,0 +1,15 @@
+# Atreides 04 at hard difficulty (gate 34, run WITH Lua): the orders of orders-04-lose; nine carryall waves at 2:00
+# (the last one six combat tanks), AttackGroupSize 10, ProductionDelays 1-3 s; the Atreides lose at 8818 (9500 ticks).
+lobby difficulty hard
+50 #13 AttackMove 44 46
+50 #14 AttackMove 44 46
+50 #15 AttackMove 44 46
+50 #16 AttackMove 44 46
+50 #18 AttackMove 44 46
+50 #19 AttackMove 44 46
+50 #20 AttackMove 44 46
+50 #21 AttackMove 44 46
+50 #22 AttackMove 44 46
+50 #23 AttackMove 44 46
+50 #24 AttackMove 44 46
+50 #25 AttackMove 44 46

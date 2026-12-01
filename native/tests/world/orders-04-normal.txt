@@ -1,0 +1,16 @@
+# Atreides 04 at normal difficulty (gate 34, run WITH Lua): the orders of orders-04-lose (the Atreides army
+# attack-moves into the Harkonnen base at 50); seven carryall waves at 2:30, AttackGroupSize 8, ProductionDelays
+# 2-5 s, IntegrityLevel 50; the Atreides still stand at 16000.
+lobby difficulty normal
+50 #13 AttackMove 44 46
+50 #14 AttackMove 44 46
+50 #15 AttackMove 44 46
+50 #16 AttackMove 44 46
+50 #18 AttackMove 44 46
+50 #19 AttackMove 44 46
+50 #20 AttackMove 44 46
+50 #21 AttackMove 44 46
+50 #22 AttackMove 44 46
+50 #23 AttackMove 44 46
+50 #24 AttackMove 44 46
+50 #25 AttackMove 44 46
