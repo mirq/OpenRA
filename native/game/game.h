@@ -118,17 +118,19 @@ private:
         int kind;         // ORDER_UNIT (Move/Attack above), ORDER_PRODUCE, ORDER_PLACE
         std::string type; // the actor type of a production / placement order
     };
-    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE };
+    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY };
     struct Icon { int w, h; std::vector<uint8_t> px; };
     // Actors created by the simulation since the last call get their image (typeimg) and selection slot.
     void SyncActors();
     int ImageFor(size_t index) const; // images_ index for the actor now (blooms by growth stage)
     int LoadImageEntry(const PackFile& pack, const std::string& image, std::vector<std::string>* names);
-    void DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0);
+    // One queue's palette; `buildings`: finished items are picked up for placement (Building queue).
+    void DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int queue, bool buildings);
     // The mission script's lines (TextNotificationsDisplay: 8 lines, 10 s), the mission text and
     // the result once the local player has won or lost.
     void DrawScriptUi(InputState& in, FrameBuffer& fb);
     long resultTick_;
+    int cameraSeen_;     // MissionScript::CameraRequests() already applied
     char replayPath_[160];
     OrderFile replay_;
     size_t speechSeen_;                // MissionScript::Speech() entries already played

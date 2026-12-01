@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    cameraSeen_ = 0;
     radarW_ = radarH_ = 0;
     replayPath_[0] = 0;
     speechSeen_ = 0;
@@ -296,6 +297,7 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     orders_.clear();
     placing_.clear();
     resultTick_ = -1;
+    cameraSeen_ = 0;
     if (replayPath_[0])
     {
         if (replay_.Load(replayPath_, *world_))
@@ -592,7 +594,9 @@ void Game::SimTick()
             continue;
         }
         const PendingOrder& o = orders_[i];
-        if (o.kind == ORDER_PRODUCE)
+        if (o.kind == ORDER_RALLY)
+            world_->SetRallyPoint(o.actor, o.cell);
+        else if (o.kind == ORDER_PRODUCE)
             world_->StartProduction(localIndex_, o.type.c_str(), 1);
         else if (o.kind == ORDER_PLACE)
             world_->PlaceBuilding(localIndex_, o.type.c_str(), o.cell);
@@ -603,8 +607,39 @@ void Game::SimTick()
         orders_.erase(orders_.begin() + long(i));
     }
     replay_.Apply(*world_, simTick_);
+    // The item each unit queue is producing: a new own unit of that type after the tick is it
+    // (ProductionQueue ReadyAudio "UnitReady").
+    std::vector<std::string> producing;
+    if (localIndex_ >= 0)
+        for (int q = 0, n = world_->QueueCount(localIndex_); q < n; ++q)
+        {
+            SimQueueItem it;
+            if (strcmp(world_->QueueType(localIndex_, q), "Building") != 0 &&
+                world_->QueueItemAt(localIndex_, q, 0, &it))
+                producing.push_back(it.type);
+        }
+    const size_t before = world_->Actors().size();
     world_->Tick();
     ++simTick_;
+    for (size_t i = before; i < world_->Actors().size(); ++i)
+        for (size_t k = 0; k < producing.size(); ++k)
+            if (world_->Actors()[i].owner == localPlayer_ && world_->Actors()[i].type == producing[k])
+            {
+                sounds_.PlaySpeech("UnitReady");
+                producing[k].clear();
+            }
+    // Camera.Position from the script: centre the view on each new request.
+    if (const MissionScript* script = world_->Script())
+        if (script->CameraRequests() != cameraSeen_)
+        {
+            cameraSeen_ = script->CameraRequests();
+            const WPos p = script->CameraPosition();
+            const int maxX = mission_->WorldW() - kMapViewW, maxY = mission_->WorldH() - kH;
+            camera_.x = (p.x - world_->BoundsX() * 1024) * 32 / 1024 - kW / 2;
+            camera_.y = (p.y - world_->BoundsY() * 1024) * 32 / 1024 - kH / 2;
+            camera_.x = camera_.x < 0 ? 0 : camera_.x > maxX ? maxX : camera_.x;
+            camera_.y = camera_.y < 0 ? 0 : camera_.y > maxY ? maxY : camera_.y;
+        }
     UpdateShroudEdges(false);
     UpdateSpice(false);
     SyncActors();
@@ -944,19 +979,36 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
     for (int r = 0; r < 4; ++r)
         ui_.Image(fb, "sidebar-iconrow", x0, py + r * 48);
     ui_.Image(fb, "sidebar-bottom", x0, py + 4 * 48);
-    std::vector<std::string> buildable;
-    if (localIndex_ >= 0)
-        world_->BuildableItems(localIndex_, &buildable);
-    // ProductionTypeButtons (x 6, y 2 + Y); the starport tab (Y 186) would not fit.
-    static const struct { const char* icon; int y; } kTabs[] = {
-        { "building", 0 }, { "upgrade", 31 }, { "infantry", 62 }, { "vehicle", 93 }, { "armor", 124 },
-        { "aircraft", 155 },
+    // ProductionTypeButtons (x 6, y 2 + Y; ProductionGroup = the queue's Group/Type); the starport tab
+    // (Y 186) would not fit at 480 lines.
+    static const struct { const char* icon; const char* queue; int y; } kTabs[] = {
+        { "building", "Building", 0 }, { "upgrade", "Upgrade", 31 }, { "infantry", "Infantry", 62 },
+        { "vehicle", "Vehicle", 93 }, { "armor", "Armor", 124 }, { "aircraft", "Aircraft", 155 },
     };
-    for (int t = 0; t < int(sizeof(kTabs) / sizeof(kTabs[0])); ++t)
+    const int tabCount = int(sizeof(kTabs) / sizeof(kTabs[0]));
+    int queueOf[8];
+    bool tabEnabled[8];
+    for (int t = 0; t < tabCount; ++t)
+    {
+        queueOf[t] = localIndex_ >= 0 ? world_->QueueIndex(localIndex_, kTabs[t].queue) : -1;
+        std::vector<std::string> items;
+        if (queueOf[t] >= 0 && world_->QueueEnabled(localIndex_, queueOf[t]))
+            world_->BuildableItemsAt(localIndex_, queueOf[t], &items);
+        tabEnabled[t] = !items.empty();
+    }
+    // ClassicProductionLogic: when the open tab has nothing (e.g. its building is gone), the first
+    // enabled one opens.
+    if (productionTab_ < 0 || productionTab_ >= tabCount || !tabEnabled[productionTab_])
+        for (int t = 0; t < tabCount; ++t)
+            if (tabEnabled[t])
+            {
+                productionTab_ = t;
+                break;
+            }
+    for (int t = 0; t < tabCount; ++t)
     {
         const int bx = x0 + 6, by = py + 2 + kTabs[t].y;
-        // shortcut: only the Building queue is simulated (01a); the other tabs stay disabled.
-        const bool enabled = t == 0 && !buildable.empty();
+        const bool enabled = tabEnabled[t];
         ui_.Image(fb, !enabled ? "sidebar-button-disabled" : t == productionTab_ ? "sidebar-button-pressed" :
                                                              "sidebar-button", bx, by);
         snprintf(name, sizeof(name), "prod-%s%s", kTabs[t].icon, enabled ? "" : "-disabled");
@@ -965,17 +1017,17 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
             in.mouseY >= by && in.mouseY < by + 25)
             productionTab_ = t;
     }
-    if (productionTab_ == 0 && !buildable.empty())
-        DrawProduction(in, fb, x0 + 39, py + 1);
+    if (productionTab_ >= 0 && productionTab_ < tabCount && tabEnabled[productionTab_])
+        DrawProduction(in, fb, x0 + 39, py + 1, queueOf[productionTab_], productionTab_ == 0);
 }
 
 // ProductionPaletteWidget (IconSize 58x48, IconMargin 2,0): the Building queue's buildable items,
 // three to a row; the item in production darkens by its remaining time, a finished one says READY.
 // Left click: start one (StartProduction) or, when done, pick it up for placement.
-void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0)
+void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int queue, bool buildings)
 {
     std::vector<std::string> items;
-    world_->BuildableItems(localIndex_, &items);
+    world_->BuildableItemsAt(localIndex_, queue, &items);
     for (size_t i = 0; i < items.size() && i < 12; ++i)
     {
         const int ix = x0 + int(i % 3) * 60, iy = y0 + int(i / 3) * 48;
@@ -996,10 +1048,10 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0)
         SimQueueItem first;
         memset(&first, 0, sizeof(first));
         bool any = false;
-        for (int q = 0, n = world_->QueueItemCount(localIndex_); q < n; ++q)
+        for (int q = 0, n = world_->QueueItemCountAt(localIndex_, queue); q < n; ++q)
         {
             SimQueueItem it;
-            if (world_->QueueItem(localIndex_, q, &it) && items[i] == it.type)
+            if (world_->QueueItemAt(localIndex_, queue, q, &it) && items[i] == it.type)
             {
                 if (!any)
                     first = it;
@@ -1034,7 +1086,7 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0)
         if (in.mouseReleased[MOUSE_LEFT] && in.mouseX >= ix && in.mouseX < ix + 58 && in.mouseY >= iy &&
             in.mouseY < iy + 48 && pressX_ >= ix && pressX_ < ix + 58)
         {
-            if (any && first.done)
+            if (any && first.done && buildings)
                 placing_ = items[i];
             else
             {
@@ -1045,7 +1097,9 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0)
                 o.kind = ORDER_PRODUCE;
                 o.type = items[i];
                 orders_.push_back(o);
-                sounds_.PlaySpeech("Building"); // ClassicProductionQueue QueuedAudio
+                // ClassicProductionQueue QueuedAudio: Training for the Infantry queue, Building otherwise
+                sounds_.PlaySpeech(strcmp(world_->QueueType(localIndex_, queue), "Infantry") == 0 ? "Training"
+                                                                                                    : "Building");
             }
         }
     }
@@ -1134,15 +1188,24 @@ void Game::Select(const InputState& in)
     const int x0 = pressX_ < in.mouseX ? pressX_ : in.mouseX, x1 = pressX_ ^ in.mouseX ^ x0;
     const int y0 = pressY_ < in.mouseY ? pressY_ : in.mouseY, y1 = pressY_ ^ in.mouseY ^ y0;
     // shortcut: hit test on the sprite rectangle, not OpenRA's HitShape / selection bounds.
-    int clicked = -1;
+    // A click picks the own unit under the pointer, else an own building (Selectable buildings);
+    // a box picks units only (OpenRA's selection prefers units).
+    int clicked = -1, clickedBuilding = -1;
     for (size_t i = 0; i < actors.size(); ++i)
     {
         int x, y, w, h;
-        if (actors[i].owner != localPlayer_ || actors[i].mobileType < 0 || !ActorRect(actors[i], &x, &y, &w, &h))
+        if (actors[i].owner != localPlayer_ || !ActorRect(actors[i], &x, &y, &w, &h))
             continue;
         if (!box && in.mouseX >= x && in.mouseX < x + w && in.mouseY >= y && in.mouseY < y + h)
-            clicked = int(i);
+        {
+            if (actors[i].mobileType >= 0)
+                clicked = int(i);
+            else
+                clickedBuilding = int(i);
+        }
     }
+    if (clicked < 0)
+        clicked = clickedBuilding;
     for (size_t i = 0; i < actors.size(); ++i)
     {
         int x, y, w, h;
@@ -1178,6 +1241,21 @@ void Game::OrderMove(const InputState& in)
     {
         if (!unitSelected_[i] || !actors[i].inWorld)
             continue;
+        if (actors[i].mobileType < 0)
+        {
+            // A selected production building: right click sets its rally point ("SetRallyPoint").
+            if (!enemy && !world_->RallyPath(actors[i]).empty())
+            {
+                PendingOrder o;
+                o.tick = SimWorld::OrderTick(simTick_);
+                o.actor = int(i);
+                o.target = -1;
+                o.cell = CPos::Make(cx, cy, 0);
+                o.kind = ORDER_RALLY;
+                orders_.push_back(o);
+            }
+            continue;
+        }
         // Units that cannot attack ignore an attack click, as OpenRA's targeters offer them none.
         const bool attack = enemy && world_->HasAttack(actors[i]);
         if (!attack && (enemy || actors[i].mobileType < 0))
