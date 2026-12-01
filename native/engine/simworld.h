@@ -139,6 +139,16 @@ struct SimActor
     bool wormAttacking;         // Sandworm.IsAttacking (also: the "attacking" condition's body overlay)
     bool wormMovingToTarget;    // Sandworm.IsMovingTowardTarget
     bool wormDisposed;          // Sandworm.disposed (ActorSpawnManager count released)
+    // WithDamageOverlay state, one per overlay of the combat record
+    struct OverlayState
+    {
+        int delay, loopCount, animState;
+        bool playing;
+        bool hasFunc;            // the overlay Animation's tickFunc (PlayThen pending)
+        int callback;            // 0 none, 1 PlayAnimation(animState), 2 stop playing
+        int seq, frame, timeUntilNextFrame;
+    };
+    std::vector<OverlayState> overlays;
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -384,7 +394,8 @@ public:
         FT_SWALLOW = 14,       // SwallowActor.AttackTargets: Dispose (actor = the victim)
         FT_INSURANCE = 15,     // HarvesterInsurance.TryActivate (arg = player)
         FT_REVEAL = 16,        // RevealOnFire's RevealShroudEffect (actor = the attacker, arg = target player)
-        FT_DISPOSE_ACTOR = 17  // a frame end task calling Actor.Dispose (the worm going away)
+        FT_DISPOSE_ACTOR = 17, // a frame end task calling Actor.Dispose (the worm going away)
+        FT_PROJECTILE = 18     // FireProjectilesOnDeath: Projectile.Create + World.Add (arg = pendingProjectiles_ index)
     };
 
 private:
@@ -433,7 +444,8 @@ private:
         bool canTargetSelf;
         int projectile; // 0 none, 1 InstantHit, 2 Bullet
         int inaccuracy, inaccuracyType;
-        int speedMin, speedMax, angleMin, angleMax; // Bullet
+        int speedMin, speedMax, angleMin, angleMax; // Bullet (+ inaccuracy above)
+        int bounceCount, bounceRangeModifier, width, bounceRelationships;
         std::vector<Warhead> warheads;
     };
     struct DeathWeapon // FireWarheadsOnDeath
@@ -441,6 +453,23 @@ private:
         int weapon, emptyWeapon; // 255: none
         int chance, loadedChance;
         bool footprint, killer;
+    };
+    struct Shape // HitShape: 1 circle, 2 rectangle (no LocalYaw); offsets from CenterPosition
+    {
+        int type, radius, cx, cy, qx, qy, top, bottom;
+    };
+    struct Overlay // WithDamageOverlay
+    {
+        int minState, maxState;
+        std::vector<int> initialDelay, loopCount;
+        bool seqExists[3];        // Start, Loop, End
+        int seqLength[3], seqTick[3];
+    };
+    struct DeathProjectiles // FireProjectilesOnDeath
+    {
+        std::vector<int> weapons, pieces;
+        int range[2];
+        int minDamage, maxDamage;
     };
     struct CombatInfo
     {
@@ -483,6 +512,10 @@ private:
         int bloomWeapon;         // SpiceBloom.Weapon (-1: not a bloom)
         int bursts[2], bloomRange[2], burstInterval;
         std::vector<DeathWeapon> deathWeapons;
+        std::vector<Shape> shapes;
+        std::vector<Overlay> overlays;
+        std::vector<DeathProjectiles> deathProjectiles;
+        int deathSpawns;         // SpawnActorOnDeath traits on a unit killed by damage (not modelled)
     };
     struct InstantHit
     {
@@ -616,7 +649,11 @@ private:
         int delay, delayInfo;
         WPos target;
         int ticks, length;
+        WPos pos;                // Bullet
+        int angle, speed, remainingBounces;
     };
+    CreepEffect MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget); // Bullet's constructor
+    bool TickBullet(CreepEffect& b, WPos* impact);                                   // Bullet.Tick: explodes
     bool LoadCreeps(const PackFile& pack, char* err, size_t errLen);
     const CreepInfo& CreepOf(const Actor& a) const { return creepInfo_[size_t(a.eco)]; }
     void InitCreepFields(Actor& a, bool created);
@@ -635,6 +672,19 @@ private:
     bool WormPathExists(const Actor& a, CPos to) const;
     void RevealOnFire(Actor& a, const SimTarget& t);
     void WormDisposing(Actor& a);
+    // plan P9 part 2: damaged / destroyed buildings (creeps.cpp)
+    int DamageStateOf(const Actor& a) const;
+    void OverlaysDamaged(Actor& a, int damage);
+    void OverlaysTick(Actor& a);
+    void OverlaysAnimTick(Actor& a);
+    void OverlayStart(Actor& a, size_t i);
+    void OverlayPlay(Actor& a, size_t i, int state);
+    void OverlayPlayThen(Actor& a, size_t i, int seq, int callback);
+    void OnKilled(Actor& victim, int attacker, int damage);
+    void LaunchBullet(int weapon, int firedBy, WPos source, WPos passiveTarget);
+    bool AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int relationships) const;
+    struct PendingProjectile { int weapon, firedBy; WPos source, target; };
+    std::vector<PendingProjectile> pendingProjectiles_;
     std::vector<CreepInfo> creepInfo_;
     SpawnManager spawnManager_;
     std::vector<uint8_t> insurance_;

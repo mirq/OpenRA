@@ -211,6 +211,15 @@ void SimWorld::InitCreepFields(Actor& a, bool created)
     a.effectiveMoveRadius = 0;
     a.wormCountdown = 0;
     a.wormAttacking = a.wormMovingToTarget = a.wormDisposed = false;
+    a.overlays.clear();
+    if (a.info >= 0 && size_t(a.info) < combat_.size())
+    {
+        Actor::OverlayState o;
+        memset(&o, 0, sizeof(o));
+        o.delay = -1;
+        o.seq = -1;
+        a.overlays.assign(CombatOf(a).overlays.size(), o);
+    }
     if (!created || a.eco < 0 || creepInfo_.empty())
         return;
     const CreepInfo& c = CreepOf(a);
@@ -429,35 +438,330 @@ void SimWorld::TickCreepEffects()
                 LogLine("simworld: a bloom weapon without a Bullet (not ported)");
                 SimAbort();
             }
-            // Bullet's constructor: LaunchAngle, then Speed (Next(low, high) draws only for a range)
-            sharedRandom_.Next(w.angleMin, w.angleMax);
-            const int speed = sharedRandom_.Next(w.speedMin, w.speedMax);
-            CreepEffect b;
-            b.kind = 1;
-            b.removed = false;
-            b.firedBy = e.firedBy;
-            b.weapon = e.weapon;
-            b.source = e.source;
-            b.target = target;
-            b.delay = b.delayInfo = 0;
-            b.ticks = 0;
-            const int len = WPos::Diff(target, e.source).Length() / speed;
-            b.length = len > 1 ? len : 1;
-            pendingEffects_.push_back(b);
+            // Projectile.Create now, World.Add at the frame end
+            pendingEffects_.push_back(MakeBullet(e.weapon, e.firedBy, e.source, target));
             QueueFrameTask(FT_ADD_EFFECT, e.firedBy, int(pendingEffects_.size()) - 1);
         }
         else
         {
-            // Bullet.Tick: explodes when ticks reaches length (the arc ends on the target).
-            CreepEffect& b = creepEffects_[i];
-            if (b.ticks++ < b.length)
+            WPos pos;
+            if (!TickBullet(creepEffects_[i], &pos))
                 continue;
-            b.removed = true;
-            const int weapon = b.weapon, firedBy = b.firedBy;
-            const WPos pos = b.target;
+            creepEffects_[i].removed = true; // Explode: removed at the frame end
+            const int weapon = creepEffects_[i].weapon, firedBy = creepEffects_[i].firedBy;
             WeaponImpact(weapon, pos, firedBy); // may not touch creepEffects_ (adds go to pendingEffects_)
         }
     }
+}
+
+// Bullet's constructor: LaunchAngle, Speed (Next(low, high) draws only for a range), the inaccuracy
+// (WVec.FromPDF, Util.GetProjectileInaccuracy with 100% modifiers), the flight length.
+SimWorld::CreepEffect SimWorld::MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget)
+{
+    const Weapon& w = weapons_[size_t(weapon)];
+    if (w.projectile != 2)
+    {
+        LogLine("simworld: %s is not a Bullet (not ported)", w.name.c_str());
+        SimAbort();
+    }
+    CreepEffect b;
+    b.kind = 1;
+    b.removed = false;
+    b.firedBy = firedBy;
+    b.weapon = weapon;
+    b.source = b.pos = source;
+    b.angle = sharedRandom_.Next(w.angleMin, w.angleMax);
+    b.speed = sharedRandom_.Next(w.speedMin, w.speedMax);
+    b.target = passiveTarget;
+    if (w.inaccuracy > 0)
+    {
+        const int length = WPos::Diff(passiveTarget, source).Length();
+        int maxOffset = w.inaccuracy;
+        if (w.inaccuracyType == 0)
+            maxOffset = w.inaccuracy * length / w.range;
+        else if (w.inaccuracyType == 1)
+            maxOffset = w.inaccuracy * length / 1024;
+        const int x0 = sharedRandom_.Next(-1024, 1024);
+        const int x1 = sharedRandom_.Next(-1024, 1024);
+        const int y0 = sharedRandom_.Next(-1024, 1024);
+        const int y1 = sharedRandom_.Next(-1024, 1024);
+        const int px = (x0 + x1) / 2, py = (y0 + y1) / 2;
+        b.target = WPos::Add(b.target, WVec::Make(px * maxOffset / 1024, py * maxOffset / 1024, 0));
+    }
+    const int len = WPos::Diff(b.target, source).Length() / b.speed;
+    b.length = len > 1 ? len : 1;
+    b.ticks = 0;
+    b.remainingBounces = w.bounceCount;
+    b.delay = b.delayInfo = 0;
+    return b;
+}
+
+// WPos.LerpQuadratic (the decimal arithmetic is exact here: 64-bit, truncated toward zero)
+static WPos LerpQuadratic(const WPos& a, const WPos& b, WAngle pitch, int mul, int div)
+{
+    const WPos ret = WPos::Lerp(a, b, mul, div);
+    if (pitch.angle == 0)
+        return ret;
+    const int64_t num = int64_t(WPos::Diff(b, a).Length()) * pitch.Tan() * mul * (div - mul);
+    const int64_t den = int64_t(1024) * div * div;
+    return WPos::Make(ret.x, ret.y, int32_t((num + int64_t(ret.z) * den) / den));
+}
+
+// Bullet.Tick + ShouldExplode (not blockable, no trail draws: PackBuilder); true: Explode at *impact.
+bool SimWorld::TickBullet(CreepEffect& b, WPos* impact)
+{
+    const Weapon& w = weapons_[size_t(b.weapon)];
+    b.pos = LerpQuadratic(b.source, b.target, WAngle::Make(b.angle), b.ticks, b.length);
+    *impact = b.pos;
+    const bool reached = b.ticks++ >= b.length;
+    const bool bounce = b.remainingBounces > 0;
+    if (reached && bounce)
+    {
+        if (!CanStayInCell(CellContaining(b.pos)))
+            return true;
+        if (AnyValidTargetsInRadius(b.pos, w.width, b.firedBy, w.bounceRelationships))
+            return true;
+        const WVec d = WPos::Diff(b.pos, b.source);
+        b.target = WPos::Add(b.target, WVec::Make(d.x * w.bounceRangeModifier / 100, d.y * w.bounceRangeModifier / 100,
+                                                  d.z * w.bounceRangeModifier / 100));
+        b.target.z = 0; // target -= DistanceAboveTerrain(target) (flat map)
+        const int len = WPos::Diff(b.target, b.pos).Length() / b.speed;
+        b.length = len > 1 ? len : 1;
+        b.ticks = 0;
+        b.source = b.pos;
+        b.remainingBounces--;
+    }
+    if (reached && !bounce)
+        return true;
+    if (b.pos.z < 0) // DistanceAboveTerrain
+        return true;
+    if (b.remainingBounces < w.bounceCount && AnyValidTargetsInRadius(b.pos, w.width, b.firedBy, w.bounceRelationships))
+        return true;
+    return false;
+}
+
+// Bullet.AnyValidTargetsInRadius(world, pos, Width, SourceActor, checkTargetType: true): an actor that
+// is a valid target, of a blocking relationship, whose HitShape contains the position.
+// (FindActorsOnCircle order does not matter: the answer is a boolean.)
+bool SimWorld::AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int relationships) const
+{
+    const int64_t r = int64_t(radius) + largestActorRadius_;
+    const int owner = actors_[size_t(firedBy)].ownerIndex;
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& v = actors_[i];
+        if (!v.inWorld || WPos::Diff(v.pos, pos).HorizontalLengthSquared() > r * r)
+            continue;
+        if (!TargetValidFor(SimTarget::FromActor(int(i))))
+            continue;
+        if ((relationships & Relationship(owner, v.ownerIndex)) == 0)
+            continue;
+        const std::vector<Shape>& shapes = CombatOf(v).shapes;
+        for (size_t k = 0; k < shapes.size(); ++k)
+        {
+            const Shape& h = shapes[k];
+            // HitShape.DistanceFromEdge(victim, pos): origin = CenterPosition (no turrets)
+            WVec d;
+            if (pos.z > v.pos.z + h.top)
+                d = WVec::Make(pos.x - v.pos.x, pos.y - v.pos.y, pos.z - (v.pos.z + h.top));
+            else if (pos.z < v.pos.z + h.bottom)
+                d = WVec::Make(pos.x - v.pos.x, pos.y - v.pos.y, pos.z - (v.pos.z + h.bottom));
+            else
+                d = WVec::Make(pos.x - v.pos.x, pos.y - v.pos.y, 0);
+            if (h.type == 1)
+            {
+                if (d.Length() <= h.radius)
+                    return true;
+            }
+            else
+            {
+                if (v.facing >= 0 && v.facing != 0)
+                {
+                    LogLine("simworld: a rectangle HitShape on a rotated actor (not ported)");
+                    SimAbort();
+                }
+                const int ex = (d.x - h.cx < 0 ? h.cx - d.x : d.x - h.cx) - h.qx;
+                const int ey = (d.y - h.cy < 0 ? h.cy - d.y : d.y - h.cy) - h.qy;
+                if (ex <= 0 && ey <= 0)
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+
+// ------------------------------------------------------------------ damaged and destroyed actors
+
+// Health.DamageState (the C# enum values): 1 Undamaged, 2 Light, 4 Medium, 8 Heavy, 16 Critical, 32 Dead
+int SimWorld::DamageStateOf(const Actor& a) const
+{
+    const int64_t max = CombatOf(a).maxHp, hp = a.hp;
+    if (hp == max)
+        return 1;
+    if (hp <= 0)
+        return 32;
+    if (hp * 100 < max * 25)
+        return 16;
+    if (hp * 100 < max * 50)
+        return 8;
+    if (hp * 100 < max * 75)
+        return 4;
+    return 2;
+}
+
+// Animation.PlayThen for an overlay (its tickFunc and `after` callback)
+void SimWorld::OverlayPlayThen(Actor& a, size_t i, int seq, int callback)
+{
+    Actor::OverlayState& o = a.overlays[i];
+    o.seq = seq;
+    o.timeUntilNextFrame = CombatOf(a).overlays[i].seqTick[seq];
+    o.frame = 0;
+    o.hasFunc = true;
+    o.callback = callback;
+}
+
+// WithDamageOverlay.PlayAnimation(animationState)
+void SimWorld::OverlayPlay(Actor& a, size_t i, int state)
+{
+    const Overlay& info = CombatOf(a).overlays[i];
+    Actor::OverlayState& o = a.overlays[i];
+    if (!o.playing)
+        return;
+    state++;
+    if (state < o.loopCount && info.seqExists[1])
+    {
+        o.animState = state;
+        OverlayPlayThen(a, i, 1, 1);
+    }
+    else if (info.seqExists[2])
+        OverlayPlayThen(a, i, 2, 2);
+    else
+        o.playing = false;
+}
+
+// WithDamageOverlay.StartAnimation
+void SimWorld::OverlayStart(Actor& a, size_t i)
+{
+    const Overlay& info = CombatOf(a).overlays[i];
+    Actor::OverlayState& o = a.overlays[i];
+    o.delay = -1;
+    o.loopCount = RandomInRange(sharedRandom_, info.loopCount);
+    o.playing = true;
+    if (info.seqExists[0])
+    {
+        o.animState = -1;
+        OverlayPlayThen(a, i, 0, 1);
+    }
+    else
+        OverlayPlay(a, i, -1);
+}
+
+// WithDamageOverlay.Damaged (INotifyDamage), every overlay in trait order
+void SimWorld::OverlaysDamaged(Actor& a, int damage)
+{
+    if (a.overlays.empty())
+        return;
+    const int state = DamageStateOf(a);
+    for (size_t i = 0; i < a.overlays.size(); ++i)
+    {
+        const Overlay& info = CombatOf(a).overlays[i];
+        Actor::OverlayState& o = a.overlays[i];
+        if (state < info.minState || state > info.maxState)
+        {
+            o.playing = false;
+            continue;
+        }
+        if (damage < 0)
+            continue;
+        if (!o.playing && o.delay <= -1)
+        {
+            o.delay = RandomInRange(sharedRandom_, info.initialDelay);
+            if (o.delay <= 0)
+                OverlayStart(a, i);
+        }
+    }
+}
+
+// WithDamageOverlay.Tick
+void SimWorld::OverlaysTick(Actor& a)
+{
+    for (size_t i = 0; i < a.overlays.size(); ++i)
+    {
+        const Overlay& info = CombatOf(a).overlays[i];
+        Actor::OverlayState& o = a.overlays[i];
+        if (o.delay < 0)
+            continue;
+        const int state = DamageStateOf(a);
+        if (state < info.minState || state > info.maxState)
+            o.delay = -1;
+        else if (--o.delay <= 0)
+            OverlayStart(a, i);
+    }
+}
+
+// RenderSprites.Tick for the overlays' animations: Animation.Tick(40), callbacks included.
+void SimWorld::OverlaysAnimTick(Actor& a)
+{
+    for (size_t i = 0; i < a.overlays.size(); ++i)
+    {
+        const Overlay& info = CombatOf(a).overlays[i];
+        a.overlays[i].timeUntilNextFrame -= 40;
+        while (a.overlays[i].timeUntilNextFrame <= 0)
+        {
+            Actor::OverlayState& o = a.overlays[i];
+            if (o.hasFunc)
+            {
+                ++o.frame;
+                if (o.frame >= info.seqLength[o.seq])
+                {
+                    o.frame = info.seqLength[o.seq] - 1;
+                    o.hasFunc = false;
+                    if (o.callback == 1)
+                        OverlayPlay(a, i, o.animState);
+                    else if (o.callback == 2)
+                        o.playing = false;
+                }
+            }
+            a.overlays[i].timeUntilNextFrame += a.overlays[i].seq < 0 ? 40 : info.seqTick[a.overlays[i].seq];
+        }
+    }
+}
+
+// INotifyKilled of an actor killed by damage, the simulation ones in trait order (PackBuilder checks
+// FireProjectilesOnDeath before FireWarheadsOnDeath): FireProjectilesOnDeath, FireWarheadsOnDeath.
+void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
+{
+    const CombatInfo& c = CombatOf(victim);
+    if (c.deathSpawns > 0)
+    {
+        LogLine("simworld: %s killed: SpawnActorOnDeath (husk) not ported", victim.type.c_str());
+        SimAbort();
+    }
+    for (size_t k = 0; k < c.deathProjectiles.size(); ++k)
+    {
+        const DeathProjectiles& d = c.deathProjectiles[k];
+        if (damage <= d.minDamage || damage >= d.maxDamage)
+            continue;
+        for (size_t j = 0; j < d.weapons.size(); ++j)
+        {
+            const int pieces = RandomInRange(sharedRandom_, d.pieces);
+            const int range = sharedRandom_.Next(d.range[0], d.range[1]);
+            for (int i = 0; i < pieces; ++i)
+            {
+                const WAngle yaw = WAngle::Make(sharedRandom_.Next(1024));
+                sharedRandom_.Next(1024); // ProjectileArgs.Facing
+                const WPos source = victim.pos; // DistanceAboveTerrain >= 0 here
+                PendingProjectile p;
+                p.weapon = d.weapons[j];
+                p.firedBy = victim.index;
+                p.source = source;
+                p.target = WPos::Add(source, RotateYaw(WVec::Make(range, 0, 0), yaw));
+                pendingProjectiles_.push_back(p);
+                QueueFrameTask(FT_PROJECTILE, victim.index, int(pendingProjectiles_.size()) - 1);
+            }
+        }
+    }
+    FireDeathWeapons(victim, attacker);
 }
 
 // ------------------------------------------------------------------ ActorSpawnManager

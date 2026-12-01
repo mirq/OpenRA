@@ -185,13 +185,16 @@ namespace OpenRA.PackBuilder
 				// decides the impact here (pitch 0..255, flat map), so only the end point matters.
 				var speed = ((IEnumerable)p.Speed).Cast<WDist>().ToList();
 				var angle = ((IEnumerable)p.LaunchAngle).Cast<WAngle>().ToList();
-				if ((bool)p.Blockable || (int)p.BounceCount != 0 || ((WDist)p.AirburstAltitude).Length != 0 ||
-					((WDist)p.Inaccuracy).Length != 0 || angle.Any(x => x.Angle >= 256) || speed.Count > 2 || angle.Count > 2 ||
+				if ((bool)p.Blockable || ((WDist)p.AirburstAltitude).Length != 0 || ((IEnumerable)p.InvalidBounceTerrain).Cast<object>().Any() ||
+					angle.Any(x => x.Angle >= 256) || speed.Count > 2 || angle.Count > 2 ||
 					((IEnumerable)p.Sequences).Cast<object>().Count() > 1 || ((IEnumerable)p.TrailSequences).Cast<object>().Count() > 1)
 					throw new InvalidDataException($"weapon {name}: Bullet settings not modelled");
 				s.WriteByte(2);
 				Be32(s, speed[0].Length); Be32(s, speed[^1].Length);
 				Be32(s, angle[0].Angle); Be32(s, angle[^1].Angle);
+				Be32(s, ((WDist)p.Inaccuracy).Length); s.WriteByte((byte)(int)p.InaccuracyType);
+				Be32(s, (int)p.BounceCount); Be32(s, (int)p.BounceRangeModifier); Be32(s, ((WDist)p.Width).Length);
+				s.WriteByte((byte)(int)p.ValidBounceBlockerRelationships);
 			}
 			else
 				throw new InvalidDataException($"weapon {name}: projectile {w.Projectile.GetType().Name} not supported");
@@ -253,8 +256,13 @@ namespace OpenRA.PackBuilder
 						// never impacts: a weapon without projectile only fires notifications (WormJaw)
 						s.WriteByte(2);
 						break;
+					case "LeaveSmudgeWarhead":
+						// SmudgeLayer: LocalRandom / CosmeticRandom only, no simulation effect
+						s.WriteByte(2);
+						break;
 					case "DamagesConcreteWarhead":
-						// shortcut: concrete is not modelled; BuildableTerrainLayer.HitTile is a no-op without concrete.
+						// shortcut: concrete damage (BuildableTerrainLayer.HitTile) is not modelled: a debris or
+						// shell landing on concrete keeps it intact here; port it when a fixture hits concrete.
 						s.WriteByte(2);
 						break;
 					default:
@@ -536,6 +544,87 @@ namespace OpenRA.PackBuilder
 					body.WriteByte((byte)((int)fi.Type == 0 && a.TraitOrDefault<OpenRA.Mods.Common.Traits.Building>() != null ? 1 : 0));
 					body.WriteByte((byte)((int)fi.DamageSource == 2 ? 1 : 0)); // 0 Self (Parent: self, no parent here), 1 Killer
 				}
+
+				// HitShapes (Bullet bounce checks: AnyValidTargetsInRadius), in trait order.
+				body.WriteByte((byte)shapes.Count);
+				foreach (var hs in shapes)
+				{
+					var shape = (object)((dynamic)hs).Info.Type;
+					if (((dynamic)hs).Info.Turret != null)
+						throw new InvalidDataException($"{a.Info.Name}: turreted HitShape not modelled");
+					if (shape.GetType().Name == "CircleShape")
+					{
+						body.WriteByte(1);
+						Be32(body, Field<WDist>(shape, "Radius").Length);
+						Be32(body, Field<int>(shape, "VerticalTopOffset")); Be32(body, Field<int>(shape, "VerticalBottomOffset"));
+					}
+					else if (shape.GetType().Name == "RectangleShape")
+					{
+						if (Field<WAngle>(shape, "LocalYaw").Angle != 0)
+							throw new InvalidDataException($"{a.Info.Name}: rotated rectangle HitShape not modelled");
+						body.WriteByte(2);
+						var c = Field<int2>(shape, "center");
+						var q = Field<int2>(shape, "quadrantSize");
+						Be32(body, c.X); Be32(body, c.Y); Be32(body, q.X); Be32(body, q.Y);
+						Be32(body, Field<int>(shape, "VerticalTopOffset")); Be32(body, Field<int>(shape, "VerticalBottomOffset"));
+					}
+					else
+						throw new InvalidDataException($"{a.Info.Name}: HitShape {shape.GetType().Name} not modelled");
+				}
+
+				// WithDamageOverlay (fire on damaged buildings): its draws. The enabled ones at tick 0 (faction
+				// conditions). shortcut: their conditions are assumed not to change during a run.
+				var wdos = Traits(a, "WithDamageOverlay").Cast<dynamic>().Where(t => !(bool)t.IsTraitDisabled).ToList();
+				if (Environment.GetEnvironmentVariable("PACKBUILDER_TRAITS") != null)
+					Console.WriteLine($"  overlays {a.Info.Name}: {wdos.Count} enabled of {Traits(a, "WithDamageOverlay").Count()}");
+				body.WriteByte((byte)wdos.Count);
+				foreach (var o in wdos)
+				{
+					dynamic oi = o.Info;
+					var oimage = (string)oi.Image;
+					body.WriteByte((byte)(int)oi.MinimumDamageState); body.WriteByte((byte)(int)oi.MaximumDamageState);
+					var delay = ((IEnumerable)oi.InitialDelay).Cast<int>().ToList();
+					var loops = ((IEnumerable)oi.LoopCount).Cast<int>().ToList();
+					body.WriteByte((byte)delay.Count);
+					foreach (var d in delay)
+						Be32(body, d);
+					body.WriteByte((byte)loops.Count);
+					foreach (var d in loops)
+						Be32(body, d);
+					WriteSequence(body, map.Sequences, oimage, string.IsNullOrEmpty((string)oi.StartSequence) ? null : (string)oi.StartSequence);
+					WriteSequence(body, map.Sequences, oimage, string.IsNullOrEmpty((string)oi.LoopSequence) ? null : (string)oi.LoopSequence);
+					WriteSequence(body, map.Sequences, oimage, string.IsNullOrEmpty((string)oi.EndSequence) ? null : (string)oi.EndSequence);
+				}
+
+				// FireProjectilesOnDeath (debris), the enabled ones, in trait order (all before FireWarheadsOnDeath).
+				var fpods = Traits(a, "FireProjectilesOnDeath").Cast<dynamic>().Where(t => !(bool)t.IsTraitDisabled).ToList();
+				body.WriteByte((byte)fpods.Count);
+				foreach (var f in fpods)
+				{
+					dynamic fi = f.Info;
+					if (fi.RequiresCondition != null || ((IEnumerable)fi.DeathTypes).Cast<object>().Any())
+						throw new InvalidDataException($"{a.Info.Name}: FireProjectilesOnDeath settings not modelled");
+					var names2 = ((IEnumerable)fi.Weapons).Cast<string>().ToList();
+					var infos = ((IEnumerable)fi.WeaponInfos).Cast<WeaponInfo>().ToList();
+					body.WriteByte((byte)infos.Count);
+					for (var i = 0; i < infos.Count; i++)
+						body.WriteByte((byte)Weapon(infos[i], names2[i].ToLowerInvariant()));
+					var pieces = ((IEnumerable)fi.Pieces).Cast<int>().ToList();
+					body.WriteByte((byte)pieces.Count);
+					foreach (var pc in pieces)
+						Be32(body, pc);
+					var franges = ((IEnumerable)fi.Range).Cast<WDist>().ToList();
+					Be32(body, franges[0].Length); Be32(body, franges[1].Length);
+					Be32(body, (int)fi.MinimumDamage); Be32(body, (int)fi.MaximumDamage);
+				}
+
+				var killedOrder = Implementing(a, "INotifyKilled").Select(t => t.GetType().Name).ToList();
+				if (killedOrder.LastIndexOf("FireProjectilesOnDeath") > killedOrder.IndexOf("FireWarheadsOnDeath") && killedOrder.Contains("FireWarheadsOnDeath"))
+					throw new InvalidDataException($"{a.Info.Name}: FireProjectilesOnDeath after FireWarheadsOnDeath not modelled");
+
+				// SpawnActorOnDeath on a unit killed by damage (husks): not modelled, the native world refuses it.
+				body.WriteByte((byte)(a.Info.HasTraitInfo<OpenRA.Mods.D2k.Traits.SpiceBloomInfo>() || Traits(a, "KillsSelf").Any() ? 0 :
+					a.TraitsImplementing<OpenRA.Mods.Common.Traits.SpawnActorOnDeath>().Count(t => !t.IsTraitDisabled)));
 
 				// The native world calls these traits in a fixed order (SimWorld::TraitTicks, TickIdle,
 				// InflictDamage): the actor's trait order must agree.

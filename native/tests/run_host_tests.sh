@@ -189,12 +189,14 @@ fi
 # every tick. orders-01a-lua: the trikes kill the Harkonnen, the secondary objective completes;
 # orders-01a-win: base building until 2500 spice are stored, the Atreides win (4990 ticks: OpenRA's
 # ActorSpawnManager sends a sandworm at 5000); orders-01a-long (plan P9): 20000 ticks with the spice
-# bloom's burst, three sandworms swallowing four harvesters, HarvesterInsurance. Needs a mission pack
+# bloom's burst, three sandworms swallowing four harvesters, HarvesterInsurance; orders-01a-lose: the
+# conyard burns (WithDamageOverlay draws) and dies (FireProjectilesOnDeath debris bullets with bounces,
+# FireWarheadsOnDeath), the Atreides lose at 459. Needs a mission pack
 # with the "script" and "creeps" entries.
-step "29 01a with Lua (3 runs) identical to OpenRA"
+step "29 01a with Lua (4 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run in "orders-01a-lua 3000" "orders-01a-win 4990" "orders-01a-long 20000"; do
+	for run in "orders-01a-lua 3000" "orders-01a-win 4990" "orders-01a-lose 1000" "orders-01a-long 20000"; do
 		o=${run% *}; n=${run#* }
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
 			native/tests/world/$o.txt $n /tmp/opencode/lua-cs.trace >/tmp/opencode/lua-cs.log 2>&1 )

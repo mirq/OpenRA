@@ -230,6 +230,12 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             w.speedMax = r.S32();
             w.angleMin = r.S32();
             w.angleMax = r.S32();
+            w.inaccuracy = r.S32();
+            w.inaccuracyType = r.U8();
+            w.bounceCount = r.S32();
+            w.bounceRangeModifier = r.S32();
+            w.width = r.S32();
+            w.bounceRelationships = r.U8();
         }
         else if (w.projectile != 0)
             r.ok = false;
@@ -434,6 +440,70 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 r.ok = false;
             c.deathWeapons.push_back(d);
         }
+
+        // HitShapes, WithDamageOverlays, FireProjectilesOnDeath, SpawnActorOnDeath count (plan P9)
+        const int ns = r.U8();
+        for (int k = 0; k < ns && r.ok; ++k)
+        {
+            Shape h;
+            h.type = r.U8();
+            h.radius = h.cx = h.cy = h.qx = h.qy = 0;
+            if (h.type == 1)
+                h.radius = r.S32();
+            else if (h.type == 2)
+            {
+                h.cx = r.S32();
+                h.cy = r.S32();
+                h.qx = r.S32();
+                h.qy = r.S32();
+            }
+            else
+                r.ok = false;
+            h.top = r.S32();
+            h.bottom = r.S32();
+            c.shapes.push_back(h);
+        }
+        const int no = r.U8();
+        for (int k = 0; k < no && r.ok; ++k)
+        {
+            Overlay o;
+            o.minState = r.U8();
+            o.maxState = r.U8();
+            const int nd = r.U8();
+            for (int j = 0; j < nd; ++j)
+                o.initialDelay.push_back(r.S32());
+            const int nl = r.U8();
+            for (int j = 0; j < nl; ++j)
+                o.loopCount.push_back(r.S32());
+            for (int j = 0; j < 3; ++j)
+            {
+                o.seqExists[j] = r.U8() != 0;
+                o.seqLength[j] = r.S32();
+                o.seqTick[j] = r.S32();
+            }
+            c.overlays.push_back(o);
+        }
+        const int np2 = r.U8();
+        for (int k = 0; k < np2 && r.ok; ++k)
+        {
+            DeathProjectiles d;
+            const int nw = r.U8();
+            for (int j = 0; j < nw; ++j)
+            {
+                d.weapons.push_back(r.U8());
+                if (d.weapons.back() >= int(weapons_.size()))
+                    r.ok = false;
+            }
+            const int npc = r.U8();
+            for (int j = 0; j < npc; ++j)
+                d.pieces.push_back(r.S32());
+            d.range[0] = r.S32();
+            d.range[1] = r.S32();
+            d.minDamage = r.S32();
+            d.maxDamage = r.S32();
+            c.deathProjectiles.push_back(d);
+        }
+        c.deathSpawns = r.U8();
     }
     if (!r.ok || r.p != r.end)
     {
@@ -1549,6 +1619,9 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         victim.remainingDuration = vc.tcDuration;
     }
 
+    // WithDamageOverlay.Damaged (buildings; units have no AutoTarget overlap)
+    OverlaysDamaged(victim, damage);
+
     // AutoTarget.Damaged
     if (vc.hasAutoTarget && victim.current == NULL && victim.stance >= 1 && damage >= 0)
     {
@@ -1577,6 +1650,7 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     {
         victim.isDead = true;
         victim.deathTypes = damageTypes;
+        OnKilled(victim, attacker, damage); // FireProjectilesOnDeath, FireWarheadsOnDeath (plan P9)
         // INotifyKilled: no simulation effect in the supported rules (WithDeathAnimation picks
         // from a one-element list: no SharedRandom draw). Actor.Dispose: removed at the frame end.
         QueueFrameTask(FT_DISPOSE, victim.index, 0);
@@ -1828,6 +1902,8 @@ void SimWorld::TraitTicks(Actor& a)
 
     if (e.harvester)
         BodyAnimTick(a); // RenderSprites
+    if (!a.overlays.empty())
+        OverlaysAnimTick(a); // RenderSprites (the overlays' animations)
     if (e.d2k)
         BuildingTick(a);
     if (e.killsSelf)
@@ -1836,6 +1912,8 @@ void SimWorld::TraitTicks(Actor& a)
         AircraftTick(a);
     if (e.bloom)
         BloomTick(a);
+    if (!a.overlays.empty())
+        OverlaysTick(a); // WithDamageOverlay (after D2kBuilding in the buildings' trait order)
     if (!a.inWorld && Disposed(a))
         return;
 
@@ -2027,6 +2105,13 @@ void SimWorld::RunFrameTask(FrameTask t)
             RemoveFromWorld(t.actor);
         WormDisposing(actors_[size_t(t.actor)]); // INotifyActorDisposing: Sandworm
         break;
+    case FT_PROJECTILE:
+    {
+        const PendingProjectile p = pendingProjectiles_[size_t(t.arg)];
+        if (weapons_[size_t(p.weapon)].projectile != 0)
+            creepEffects_.push_back(MakeBullet(p.weapon, p.firedBy, p.source, p.target)); // Create + World.Add
+        break;
+    }
     case FT_ADD_EFFECT:
         creepEffects_.push_back(pendingEffects_[size_t(t.arg)]); // World.Add
         break;

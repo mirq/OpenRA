@@ -1337,6 +1337,7 @@ void SimWorld::BuildingAddedToWorld(Actor& a)
         // Health.InflictDamage(ignoreModifiers): INotifyDamage -> ScalePowerWithHealth
         a.hp -= delta;
         PowerUpdateActor(a);
+        OverlaysDamaged(a, delta);
     }
 }
 
@@ -1350,6 +1351,7 @@ void SimWorld::BuildingTick(Actor& a)
     if (a.hp < 0)
         a.hp = 0;
     PowerUpdateActor(a);
+    OverlaysDamaged(a, e.damage); // Health.InflictDamage's INotifyDamage
     if (a.hp == 0)
     {
         LogLine("simworld: a building destroyed by terrain damage (not ported)");
