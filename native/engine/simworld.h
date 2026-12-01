@@ -185,6 +185,8 @@ public:
     // and the resource type's MaxDensity.
     int ResourceDensity(CPos cell) const { return InMap(cell) ? resources_[CellIndex(cell)] : 0; }
     int ResourceMaxDensity() const { return resourceMaxDensity_; }
+    // BuildableTerrainLayer: the cell has concrete (a D2kBuilding laid its concrete terrain there).
+    bool HasConcrete(CPos cell) const;
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);

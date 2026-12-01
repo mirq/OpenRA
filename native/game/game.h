@@ -153,6 +153,11 @@ private:
     std::vector<ShroudSprite> spiceSprites_;      // variant * frames + frame (levels = pixels)
     int spiceVariants_, spiceFrames_;
     std::vector<uint8_t> spiceDensity_, spiceFrame_;
+    // BuildableTerrainLayer: concrete tiles ("concreteart") and the rendered state per cell (as
+    // TickRender: follows the simulation only where the player sees the cell).
+    std::vector<uint8_t> concreteArt_;
+    int concreteTiles_;
+    std::vector<uint8_t> concreteShown_;
     void DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0);
     std::vector<uint8_t> shroudArt_;
     std::vector<ShroudSprite> shroudSprites_[2];    // [0] shroud, [1] fog: variant * perVariant + i

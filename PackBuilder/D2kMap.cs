@@ -194,6 +194,36 @@ namespace OpenRA.PackBuilder
 			return (slotData.ToArray(), cells, bw, bh);
 		}
 
+		// "concreteart" CON1: u8 count, count * 32x32 palette indices -- the tiles of the D2kBuilding
+		// concrete template (ConcreteTemplate, PickAny variants), as LoadTerrain reads terrain tiles.
+		static byte[] ConcreteArt(World world, string contentDir, byte[] indexMap)
+		{
+			var ids = world.Map.Rules.Actors.Values
+				.SelectMany(a => a.TraitInfos<OpenRA.Traits.TraitInfo>().Where(t => t.GetType().Name == "D2kBuildingInfo"))
+				.Select(t => (int)(ushort)((dynamic)t).ConcreteTemplate).Distinct().ToList();
+			if (ids.Count != 1)
+				throw new InvalidDataException("concrete: expected one D2kBuilding.ConcreteTemplate");
+			var yaml = MiniYaml.FromStream(new MemoryStream(File.ReadAllBytes(Path.Combine("mods", "d2k", "tilesets",
+				world.Map.Tileset.ToLowerInvariant() + ".yaml"))), "tileset").ToList();
+			var node = yaml.First(x => x.Key == "Templates").Value.Nodes
+				.First(n => n.Value.Nodes.FirstOrDefault(c => c.Key == "Id")?.Value.Value == ids[0].ToString());
+			string F(string k) => node.Value.Nodes.FirstOrDefault(c => c.Key == k)?.Value.Value;
+			if (F("PickAny")?.ToLowerInvariant() != "true")
+				throw new InvalidDataException("concrete template is not PickAny (not supported)");
+			var frames = LoadR8(contentDir, Path.ChangeExtension(F("Images").Split(',')[0].Trim(), ".R8"));
+			var indices = F("Frames").Split(',').Select(x => int.Parse(x.Trim())).ToArray();
+			using var ms = new MemoryStream();
+			ms.WriteByte((byte)indices.Length);
+			foreach (var i in indices)
+			{
+				if (frames[i] is not R8Loader.Frame f8 || f8.Type != SpriteFrameType.Indexed8 || f8.Size.Width != 32 || f8.Size.Height != 32)
+					throw new InvalidDataException($"concrete tile frame {i} is not a 32x32 indexed frame");
+				ms.Write(f8.Data.Select(p => indexMap[p]).ToArray());
+			}
+
+			return ms.ToArray();
+		}
+
 		public static void WritePackPublic(string outPack, List<(string Name, uint Type, byte[] Data)> entries) => WritePack(outPack, entries);
 
 		static void WritePack(string outPack, List<(string Name, uint Type, byte[] Data)> entries)
@@ -337,6 +367,7 @@ namespace OpenRA.PackBuilder
 					D2kImages.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, imageEntries);
 					D2kShroudArt.Add(world, spriteMap, LoadPaletteRgb(contentDir), imageEntries);
 					D2kImages.AddSpice(world, spriteMap, indexMap, palette, imageEntries);
+					imageEntries.Add(("concreteart", 0x434F4E31, ConcreteArt(world, contentDir, indexMap)));
 				}
 				catch (Exception e)
 				{

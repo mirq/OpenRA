@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    concreteTiles_ = 0;
     spiceVariants_ = spiceFrames_ = 0;
     displayCash_ = 0;
     fullShroudBlack_ = false;
@@ -1030,6 +1031,16 @@ bool Game::Seen(const SimWorld::Actor& a) const
 
 bool Game::LoadSpiceArt(const PackFile& pack)
 {
+    // The concrete tiles come with the spice art (both are terrain overlays).
+    const int ci = pack.FindEntry("concreteart");
+    if (ci < 0 || pack.EntryType(ci) != PACK_TYPE_CON1)
+        return false;
+    concreteArt_.assign(pack.EntrySize(ci), 0);
+    if (concreteArt_.empty() || !pack.ReadEntryConst(ci, &concreteArt_[0], concreteArt_.size()))
+        return false;
+    concreteTiles_ = concreteArt_[0];
+    if (concreteTiles_ == 0 || concreteArt_.size() != 1u + size_t(concreteTiles_) * 32 * 32)
+        return false;
     const int idx = pack.FindEntry("spiceart");
     if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_SPC1)
         return false;
@@ -1127,6 +1138,15 @@ void Game::SpiceFrame(int x, int y)
 void Game::UpdateSpice(bool all)
 {
     const int w = world_->MapWidth(), h = world_->MapHeight();
+    if (all || concreteShown_.size() != size_t(w) * size_t(h))
+        concreteShown_.assign(size_t(w) * h, 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            const CPos cell = CPos::Make(x, y, 0);
+            if (all || localIndex_ < 0 || world_->IsVisible(localIndex_, cell))
+                concreteShown_[size_t(y) * w + x] = world_->HasConcrete(cell) ? 1 : 0;
+        }
     if (all || spiceDensity_.size() != size_t(w) * size_t(h))
     {
         spiceDensity_.assign(size_t(w) * h, 0);
@@ -1165,6 +1185,25 @@ void Game::DrawSpice(FrameBuffer& fb)
             const int x = cx + world_->BoundsX(), y = cy + world_->BoundsY();
             if (x < 0 || y < 0 || x >= w || y >= h)
                 continue;
+            if (concreteShown_[size_t(y) * w + x])
+            {
+                // PickAny: OpenRA picks the tile with Game.CosmeticRandom; here a hash of the cell.
+                const int t = int((unsigned(x) * 5u + unsigned(y) * 11u) % unsigned(concreteTiles_));
+                const uint8_t* tile = &concreteArt_[1 + size_t(t) * 32 * 32];
+                const int x0 = cx * 32 - camera_.x, y0 = cy * 32 - camera_.y;
+                for (int yy = 0; yy < 32; ++yy)
+                {
+                    const int py = y0 + yy;
+                    if (py < 0 || py >= kH)
+                        continue;
+                    for (int xx = 0; xx < 32; ++xx)
+                    {
+                        const int px = x0 + xx;
+                        if (px >= 0 && px < kMapViewW && tile[yy * 32 + xx])
+                            fb.pixels[size_t(py) * fb.width + px] = tile[yy * 32 + xx];
+                    }
+                }
+            }
             const int frame = spiceFrame_[size_t(y) * w + x];
             if (frame == 255)
                 continue;

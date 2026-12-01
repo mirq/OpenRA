@@ -998,6 +998,19 @@ bool SimWorld::CanPlaceBuilding(int player, const char* type, CPos topLeft) cons
     return CanPlaceBuildingAt(tmpl, topLeft) && IsCloseEnoughToBase(player, tmpl, topLeft);
 }
 
+bool SimWorld::HasConcrete(CPos cell) const
+{
+    if (!InMap(cell))
+        return false;
+    const int t = customTerrain_[CellIndex(cell)];
+    if (t == 255)
+        return false;
+    for (size_t k = 0; k < ecoInfo_.size(); ++k)
+        if (ecoInfo_[k].concrete && !ecoInfo_[k].concreteTiles.empty() && ecoInfo_[k].concreteTiles[0] == t)
+            return true;
+    return false;
+}
+
 bool SimWorld::BuildingTiles(const char* type, std::vector<CVec>* tiles) const
 {
     const int tmpl = TemplateIndex(type);
