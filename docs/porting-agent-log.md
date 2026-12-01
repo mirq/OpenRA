@@ -860,3 +860,15 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - PackBuilder `PACKBUILDER_TRAITS=1` also prints killed / disposing / attack trait orders and overlays.
 - Outside the repo: only `scratchpad/worm-agent/` (packs, traces, a throwaway `placemap` tool that
   printed where silos fit). `bin/` build outputs (gitignored).
+- Merged the creeps agent (session 33: bloom bursts, sandworms, damage effects; gate 29 x4 incl.
+  a 20000-tick run and the loss). Board parity (ora33): orders-01a-lose 1000 and orders-01a-long
+  20000 ticks identical to C#. Game: sandworm (RGBA art, nearest colours) and bloom growth stages
+  drawn; a Linux game ran 7000 ticks past the old bloom stop. Objectives panel wraps long lines.
+  Another agent is porting the remaining reachable unported paths (husks, crushing, two
+  refineries, carryall landing search, terrain damage, self-repair, concrete damage).
+- P9 sign-off run of 01a on the board (ora34 = 94fd97229a): `--mission atreides-01a --replay
+  orders-01a-win.txt` plays the parity-checked winning order file through the normal game (UI,
+  Lua script, CA0106 16-bit sound): base built, harvester delivers, "Win" speech at 188 s,
+  Accomplished panel. Phone video recorded (the speech is audible: CA0106 output confirmed).
+- A gate 29 FAIL ("tick 3000 missing") was a concurrent gate run of an agent sharing
+  /tmp/opencode; rerun alone: PASS. Don't run the gate script in parallel.

@@ -11,6 +11,7 @@
 #include "../engine/livescene.h"
 #include "../engine/simworld.h"
 #include "../script/mission.h"
+#include "../engine/orderfile.h"
 #include "../audio/sounds.h"
 #include "../platform/input.h"
 #include "../platform/platform_frame.h"
@@ -50,6 +51,11 @@ public:
     bool Frame(InputState& in, FrameBuffer& fb, uint32_t frame);
 
     const GameSettings& Settings() const { return settings_; }
+
+    // Test aids: play an OpenRA.WorldHarness order file through the game (the local player's orders
+    // at their ticks, on screen with the UI and the script) and start a mission without the menus.
+    void SetReplay(const char* path) { snprintf(replayPath_, sizeof(replayPath_), "%s", path); }
+    bool StartMissionByDir(const char* dir, FrameBuffer& fb);
 
     // Sound output opened by the platform at `rate` (0: none). Call once, before missions start.
     void SetAudio(uint32_t rate);
@@ -116,12 +122,15 @@ private:
     struct Icon { int w, h; std::vector<uint8_t> px; };
     // Actors created by the simulation since the last call get their image (typeimg) and selection slot.
     void SyncActors();
+    int ImageFor(size_t index) const; // images_ index for the actor now (blooms by growth stage)
     int LoadImageEntry(const PackFile& pack, const std::string& image, std::vector<std::string>* names);
     void DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0);
     // The mission script's lines (TextNotificationsDisplay: 8 lines, 10 s), the mission text and
     // the result once the local player has won or lost.
     void DrawScriptUi(InputState& in, FrameBuffer& fb);
     long resultTick_;
+    char replayPath_[160];
+    OrderFile replay_;
     size_t speechSeen_;                // MissionScript::Speech() entries already played
     std::vector<std::string> readyTypes_; // building items already announced as ready   // sim tick the local player's WinState became decided, -1 while undecided
     void DrawPlacement(FrameBuffer& fb, const InputState& in);

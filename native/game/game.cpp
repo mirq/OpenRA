@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    replayPath_[0] = 0;
     speechSeen_ = 0;
     resultTick_ = -1;
     concreteTiles_ = 0;
@@ -196,6 +197,21 @@ bool Game::Init(const char* dataDir, const char* settingsPath, FrameBuffer& fb, 
     return true;
 }
 
+bool Game::StartMissionByDir(const char* dir, FrameBuffer& fb)
+{
+    for (int i = 0; i < missionCount_; ++i)
+        if (int(strlen(dir)) == missions_[i].dirLen && strncmp(dir, missions_[i].dir, size_t(missions_[i].dirLen)) == 0)
+        {
+            selected_ = i;
+            if (!StartMission(i, fb))
+                return false;
+            screen_ = PLAYING;
+            return true;
+        }
+    LogLine("game: no mission %s", dir);
+    return false;
+}
+
 bool Game::StartMission(int index, FrameBuffer& fb)
 {
     char path[192], err[128];
@@ -277,6 +293,13 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     orders_.clear();
     placing_.clear();
     resultTick_ = -1;
+    if (replayPath_[0])
+    {
+        if (replay_.Load(replayPath_, *world_))
+            LogLine("game: replaying %u orders from %s", (unsigned)replay_.Count(), replayPath_);
+        else
+            LogLine("game: cannot read replay %s", replayPath_);
+    }
     speechSeen_ = 0;
     readyTypes_.clear();
     displayCash_ = localIndex_ >= 0 ? world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_) : 0;
@@ -576,6 +599,7 @@ void Game::SimTick()
             world_->IssueMoveAt(o.actor, o.cell);
         orders_.erase(orders_.begin() + long(i));
     }
+    replay_.Apply(*world_, simTick_);
     world_->Tick();
     ++simTick_;
     UpdateShroudEdges(false);
@@ -737,6 +761,23 @@ int Game::LoadImageEntry(const PackFile& pack, const std::string& image, std::ve
     return int(images_.size()) - 1;
 }
 
+int Game::ImageFor(size_t index) const
+{
+    const SimWorld::Actor& a = world_->Actors()[index];
+    // SpiceBloom: its growth sequence by stage ("<type>@<stage>" in typeimg).
+    const int stage = world_->BloomStage(a);
+    if (stage >= 0)
+    {
+        char key[64];
+        snprintf(key, sizeof(key), "%s@%d", a.type.c_str(), stage);
+        for (size_t t = 0; t < typeImage_.size(); ++t)
+            if (typeImage_[t].first == key)
+                return typeImage_[t].second;
+        return -1;
+    }
+    return index < actorImage_.size() ? actorImage_[index] : -1;
+}
+
 void Game::SyncActors()
 {
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
@@ -754,9 +795,10 @@ void Game::SyncActors()
 bool Game::ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) const
 {
     const size_t index = size_t(&a - &world_->Actors()[0]);
-    if (actorImage_[index] < 0 || !a.inWorld)
+    const int image = ImageFor(index);
+    if (image < 0 || !a.inWorld)
         return false;
-    const std::vector<int>& facings = images_[size_t(actorImage_[index])];
+    const std::vector<int>& facings = images_[size_t(image)];
     const int n = int(facings.size());
     // Util.IndexFacing: the sprite whose facing is nearest.
     const int step = 1024 / n;
@@ -1029,7 +1071,7 @@ void Game::DrawActors(FrameBuffer& fb)
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     std::vector<size_t> order;
     for (size_t i = 0; i < actors.size(); ++i)
-        if (actorImage_[i] >= 0 && actors[i].inWorld && Seen(actors[i]))
+        if (ImageFor(i) >= 0 && actors[i].inWorld && Seen(actors[i]))
             order.push_back(i);
     for (size_t i = 1; i < order.size(); ++i)
         for (size_t j = i; j > 0 && actors[order[j]].pos.y < actors[order[j - 1]].pos.y; --j)
@@ -1046,7 +1088,7 @@ void Game::DrawActors(FrameBuffer& fb)
         const SimWorld::Actor& a = actors[order[o]];
         int x, y, w, h;
         ActorRect(a, &x, &y, &w, &h);
-        const std::vector<int>& facings = images_[size_t(actorImage_[order[o]])];
+        const std::vector<int>& facings = images_[size_t(ImageFor(order[o]))];
         const int step = 1024 / int(facings.size());
         const int k = a.facing < 0 ? 0 : ((a.facing + step / 2) & 1023) / step;
         const SpriteFrame& f = mission_->Sprites().frames[facings[size_t(k) % facings.size()]];
@@ -1703,19 +1745,27 @@ void Game::PauseMenu(InputState& in, FrameBuffer& fb)
     if (script && localIndex_ >= 0 && script->HasObjectives(localIndex_))
     {
         const std::vector<ScriptObjective>& obj = script->Objectives(localIndex_);
-        const int ow = 400, oh = 40 + 22 * int(obj.size()), ox = (kW - ow) / 2, oy = 20;
+        const int ow = 560, ox = (kW - ow) / 2, oy = 20, textW = ow - 24 - 120;
+        // Measure the wrapped descriptions first (WrappedText draws nothing outside its clip).
+        std::vector<int> heights;
+        int oh = 44;
+        for (size_t i = 0; i < obj.size(); ++i)
+        {
+            heights.push_back(ui_.WrappedText(fb, FONT_REGULAR, obj[i].description.c_str(), 0, -10000, textW,
+                                              COLOUR_WHITE, 0, 0) + 4);
+            oh += heights.back();
+        }
         ui_.Panel(fb, "dialog", ox, oy, ow, oh);
         ui_.Text(fb, FONT_BOLD, ui_.Str("button-game-info-objectives", "Objectives"), ox, oy + 10, COLOUR_WHITE,
                  ALIGN_CENTER, ow);
-        for (size_t i = 0; i < obj.size(); ++i)
+        for (size_t i = 0, ly = size_t(oy + 34); i < obj.size(); ly += size_t(heights[i]), ++i)
         {
-            const int ly = oy + 34 + 22 * int(i);
             const char* state = obj[i].state == ScriptObjective::COMPLETED ? ui_.Str("label-mission-accomplished", "Accomplished")
                               : obj[i].state == ScriptObjective::FAILED ? ui_.Str("label-mission-failed", "Failed")
                                                                          : ui_.Str("label-mission-in-progress", "In progress");
-            ui_.Text(fb, FONT_REGULAR, obj[i].description.c_str(), ox + 12, ly,
-                     obj[i].required ? COLOUR_WHITE : COLOUR_GREY);
-            ui_.Text(fb, FONT_REGULAR, state, ox + ow - 12 - 110, ly,
+            ui_.WrappedText(fb, FONT_REGULAR, obj[i].description.c_str(), ox + 12, int(ly), textW,
+                            obj[i].required ? COLOUR_WHITE : COLOUR_GREY, 0, kH);
+            ui_.Text(fb, FONT_REGULAR, state, ox + ow - 12 - 110, int(ly),
                      obj[i].state == ScriptObjective::FAILED ? COLOUR_RED : COLOUR_YELLOW, ALIGN_RIGHT, 110);
         }
     }

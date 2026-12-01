@@ -45,13 +45,15 @@ namespace OpenRA.PackBuilder
 			var images = new Dictionary<string, byte[]>();
 
 			// IMG1 for an image's body sequence: its sprites by facing (new ones appended to the pack).
-			bool AddImage(string image, string sequence)
+			// key: the pack name ("img.<key>"), the image by default.
+			bool AddImage(string image, string sequence, bool allowRgba = false, string key = null)
 			{
-				if (images.ContainsKey(image))
+				key ??= image;
+				if (images.ContainsKey(key))
 					return true;
 				var seq = spriteMap.Sequences.GetSequence(image, sequence);
 				for (var k = 0; k < seq.Facings; k++)
-					if (seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings)).Sheet.Type != SheetType.Indexed)
+					if (!allowRgba && seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings)).Sheet.Type != SheetType.Indexed)
 						return false;
 				using var ms = new MemoryStream();
 				Be16(ms, seq.Facings);
@@ -62,7 +64,9 @@ namespace OpenRA.PackBuilder
 					{
 						index = sprites.Count;
 						spriteOf[s] = index;
-						sprites.Add(D2kMission.Pixels(s).Select(p => indexMap[p]).ToArray());
+						// RGBA art (DATA.R16 16-bit frames: the sandworm) takes the nearest base slots.
+						sprites.Add(s.Sheet.Type == SheetType.Indexed ? D2kMission.Pixels(s).Select(p => indexMap[p]).ToArray()
+							: Icon(s, indexMap, palette).Skip(4).ToArray());
 						spriteDims.Add((s.Bounds.Width, s.Bounds.Height));
 						spriteOffsets.Add(((int)s.Offset.X - s.Bounds.Width / 2, (int)s.Offset.Y - s.Bounds.Height / 2));
 					}
@@ -70,7 +74,7 @@ namespace OpenRA.PackBuilder
 					Be16(ms, index);
 				}
 
-				images[image] = ms.ToArray();
+				images[key] = ms.ToArray();
 				return true;
 			}
 
@@ -110,11 +114,31 @@ namespace OpenRA.PackBuilder
 			{
 				var info = world.Map.Rules.Actors[type];
 				dynamic rsi = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "RenderSpritesInfo");
+				dynamic bloom = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "SpiceBloomInfo");
+				if (rsi != null && bloom != null)
+				{
+					// SpiceBloom renders its own growth sequences (GrowthSequences) by stage: one image
+					// per stage, "<image>@<stage>" (SimWorld::BloomStage picks it).
+					var bimage = (string)rsi.GetImage(info, faction);
+					var stages = ((IEnumerable<string>)bloom.GrowthSequences).ToList();
+					for (var k = 0; k < stages.Count; k++)
+						if (AddImage(bimage, stages[k], true, bimage + "@" + k))
+						{
+							Str(typeImages, type + "@" + k);
+							Str(typeImages, bimage + "@" + k);
+							typeCount++;
+						}
+
+					continue;
+				}
+
 				var sequence = D2kMission.IdleSequence(info);
 				if (rsi == null || sequence == null)
 					continue;
 				var image = (string)rsi.GetImage(info, faction);
-				if (AddImage(image, sequence))
+				// shortcut: RGBA bodies are accepted for unowned (Creeps) art only -- the sandworm; player art
+				// must be indexed to keep its colour remap.
+				if (AddImage(image, sequence, info.TraitInfoOrDefault<RequiresSpecificOwnersInfo>() != null))
 				{
 					Str(typeImages, type);
 					Str(typeImages, image);
