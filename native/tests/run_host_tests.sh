@@ -25,6 +25,9 @@ step() { printf '%-44s' "$1"; }
 ok() { echo "PASS${1:+ ($1)}"; }
 bad() { echo "FAIL${1:+ ($1)}"; fail=1; }
 
+# Traces of an earlier run must never stand in for a crashed one (a failed harness leaves no new file).
+mkdir -p /tmp/opencode && rm -f /tmp/opencode/*.trace /tmp/opencode/*.trace.gz
+
 step "1 check-files (SDL exclusion)"
 make -s -f Makefile.wos check-files >/dev/null 2>&1 && ok || bad
 
