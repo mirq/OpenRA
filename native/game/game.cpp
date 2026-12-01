@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    replayPath_[0] = 0;
     speechSeen_ = 0;
     resultTick_ = -1;
     concreteTiles_ = 0;
@@ -196,6 +197,21 @@ bool Game::Init(const char* dataDir, const char* settingsPath, FrameBuffer& fb, 
     return true;
 }
 
+bool Game::StartMissionByDir(const char* dir, FrameBuffer& fb)
+{
+    for (int i = 0; i < missionCount_; ++i)
+        if (int(strlen(dir)) == missions_[i].dirLen && strncmp(dir, missions_[i].dir, size_t(missions_[i].dirLen)) == 0)
+        {
+            selected_ = i;
+            if (!StartMission(i, fb))
+                return false;
+            screen_ = PLAYING;
+            return true;
+        }
+    LogLine("game: no mission %s", dir);
+    return false;
+}
+
 bool Game::StartMission(int index, FrameBuffer& fb)
 {
     char path[192], err[128];
@@ -277,6 +293,13 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     orders_.clear();
     placing_.clear();
     resultTick_ = -1;
+    if (replayPath_[0])
+    {
+        if (replay_.Load(replayPath_, *world_))
+            LogLine("game: replaying %u orders from %s", (unsigned)replay_.Count(), replayPath_);
+        else
+            LogLine("game: cannot read replay %s", replayPath_);
+    }
     speechSeen_ = 0;
     readyTypes_.clear();
     displayCash_ = localIndex_ >= 0 ? world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_) : 0;
@@ -576,6 +599,7 @@ void Game::SimTick()
             world_->IssueMoveAt(o.actor, o.cell);
         orders_.erase(orders_.begin() + long(i));
     }
+    replay_.Apply(*world_, simTick_);
     world_->Tick();
     ++simTick_;
     UpdateShroudEdges(false);

@@ -1,0 +1,32 @@
+// engine/orderfile.h -- OpenRA.WorldHarness order files: read once, applied before each tick.
+//   "<tick> <map actor> Move <x> <y>", "<tick> <map actor> Attack|ForceAttack <target map actor>",
+//   "<tick> @<player> StartProduction <type> <count>", "<tick> @<player> PlaceBuilding <type> <x> <y>"
+// An order given at <tick> takes effect at SimWorld::OrderTick(<tick>), as in the harness. Used by
+// --simworld (parity traces) and by the game's --replay (a parity order file played on screen).
+#ifndef OPENRA_NATIVE_ENGINE_ORDERFILE_H
+#define OPENRA_NATIVE_ENGINE_ORDERFILE_H
+
+#include <stddef.h>
+#include <vector>
+
+namespace openra_port {
+
+class SimWorld;
+
+class OrderFile
+{
+public:
+    // Reads `path`; map actor names are resolved against `world` (loaded). False if unreadable.
+    bool Load(const char* path, const SimWorld& world);
+    // Issues the orders that take effect at tick `t` (call right before SimWorld::Tick).
+    void Apply(SimWorld& world, long t) const;
+    size_t Count() const { return orders_.size(); }
+
+private:
+    struct Order { long tick; char name[48]; char verb[24]; char type[48]; int x, y; int target; };
+    std::vector<Order> orders_;
+};
+
+} // namespace openra_port
+
+#endif

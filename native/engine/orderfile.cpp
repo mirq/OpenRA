@@ -1,0 +1,75 @@
+// engine/orderfile.cpp -- see orderfile.h (moved from main.cpp's --simworld mode).
+#include "orderfile.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "simworld.h"
+
+namespace openra_port {
+
+bool OrderFile::Load(const char* path, const SimWorld& world)
+{
+    orders_.clear();
+    FILE* of = fopen(path, "r");
+    if (!of)
+        return false;
+    char line[160];
+    while (fgets(line, sizeof(line), of))
+    {
+        Order o;
+        memset(&o, 0, sizeof(o));
+        o.target = -1;
+        char targetName[48];
+        if (line[0] == '#')
+            continue;
+        if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
+            continue;
+        if (strcmp(o.verb, "Move") == 0 && sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
+            orders_.push_back(o);
+        else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0) &&
+                 sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
+        {
+            o.target = world.FindMapActor(targetName);
+            if (o.target < 0)
+                fprintf(stderr, "orders: no map actor %s\n", targetName);
+            else
+                orders_.push_back(o);
+        }
+        else if (strcmp(o.verb, "StartProduction") == 0 &&
+                 sscanf(line, "%ld %47s %23s %47s %d", &o.tick, o.name, o.verb, o.type, &o.x) == 5)
+            orders_.push_back(o);
+        else if (strcmp(o.verb, "PlaceBuilding") == 0 &&
+                 sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y) == 6)
+            orders_.push_back(o);
+        else
+            fprintf(stderr, "orders: unknown order line: %s", line);
+    }
+    fclose(of);
+    return true;
+}
+
+void OrderFile::Apply(SimWorld& world, long t) const
+{
+    for (size_t i = 0; i < orders_.size(); ++i)
+    {
+        const Order& o = orders_[i];
+        if (SimWorld::OrderTick(o.tick) != t)
+            continue;
+        if (o.name[0] == '@')
+        {
+            const int player = world.PlayerIndex(o.name + 1);
+            const bool ok = strcmp(o.verb, "StartProduction") == 0 ? world.StartProduction(player, o.type, o.x)
+                                                                   : world.PlaceBuilding(player, o.type, CPos::Make(o.x, o.y, 0));
+            if (!ok)
+                fprintf(stderr, "orders: %s %s %s refused\n", o.name, o.verb, o.type);
+            continue;
+        }
+        const bool ok = o.target >= 0 ? world.IssueAttack(o.name, o.target, strcmp(o.verb, "ForceAttack") == 0)
+                                      : world.IssueMove(o.name, CPos::Make(o.x, o.y, 0));
+        if (!ok)
+            fprintf(stderr, "orders: no map actor %s for its order\n", o.name);
+    }
+}
+
+} // namespace openra_port
