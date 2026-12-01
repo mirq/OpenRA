@@ -1,0 +1,22 @@
+# A long game of 01a (plan P9, gate 29, run WITH Lua, 20000 ticks ~ 13 minutes): the base of
+# orders-01a-win.txt (concrete, wind trap, refinery, silo; the Atreides win at ~4990), then four more
+# silos so the harvester keeps harvesting. On the way: the spice bloom bursts (5362: SeedResources'
+# bullets, BloomExplosion, the new spawn point), sandworms from the ActorSpawnManager (4999, 12303,
+# 19350) wander, follow the harvesters' noise, are shot at by trikes and Harkonnen infantry, swallow
+# four harvesters and leave (ChanceToDisappear); HarvesterInsurance sends a new harvester each time.
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 14 13
+81 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 8 7
+301 @Atreides StartProduction refinery 1
+940 @Atreides PlaceBuilding refinery 5 8
+960 @Atreides StartProduction silo 1
+1140 @Atreides PlaceBuilding silo 14 13
+5000 @Atreides StartProduction silo 1
+5200 @Atreides PlaceBuilding silo 16 13
+5210 @Atreides StartProduction silo 1
+5400 @Atreides PlaceBuilding silo 11 7
+5410 @Atreides StartProduction silo 1
+5600 @Atreides PlaceBuilding silo 15 9
+5610 @Atreides StartProduction silo 1
+5800 @Atreides PlaceBuilding silo 16 11

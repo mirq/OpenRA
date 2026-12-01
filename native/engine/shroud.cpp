@@ -9,6 +9,7 @@
 //
 // The map is flat and rectangular (checked by PackBuilder), so a projected cell (PPos) is the cell.
 #include "simworld.h"
+#include "../script/mission.h"
 
 #include <algorithm>
 #include <string.h>
@@ -448,6 +449,9 @@ void SimWorld::ShroudActorKilled(const Actor& a)
 {
     const Reveal& v = reveal_[size_t(a.index)];
     if (!v.onDeath)
+        return;
+    // RevealOnDeath.Killed: only while the owner's WinState is Undefined.
+    if (script_ && script_->WinState(a.ownerIndex) != MissionScript::WIN_UNDEFINED)
         return;
     RevealEffect e;
     e.pos = a.pos;
