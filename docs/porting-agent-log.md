@@ -860,3 +860,9 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - PackBuilder `PACKBUILDER_TRAITS=1` also prints killed / disposing / attack trait orders and overlays.
 - Outside the repo: only `scratchpad/worm-agent/` (packs, traces, a throwaway `placemap` tool that
   printed where silos fit). `bin/` build outputs (gitignored).
+- Merged the creeps agent (session 33: bloom bursts, sandworms, damage effects; gate 29 x4 incl.
+  a 20000-tick run and the loss). Board parity (ora33): orders-01a-lose 1000 and orders-01a-long
+  20000 ticks identical to C#. Game: sandworm (RGBA art, nearest colours) and bloom growth stages
+  drawn; a Linux game ran 7000 ticks past the old bloom stop. Objectives panel wraps long lines.
+  Another agent is porting the remaining reachable unported paths (husks, crushing, two
+  refineries, carryall landing search, terrain damage, self-repair, concrete damage).

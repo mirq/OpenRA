@@ -1721,19 +1721,27 @@ void Game::PauseMenu(InputState& in, FrameBuffer& fb)
     if (script && localIndex_ >= 0 && script->HasObjectives(localIndex_))
     {
         const std::vector<ScriptObjective>& obj = script->Objectives(localIndex_);
-        const int ow = 400, oh = 40 + 22 * int(obj.size()), ox = (kW - ow) / 2, oy = 20;
+        const int ow = 560, ox = (kW - ow) / 2, oy = 20, textW = ow - 24 - 120;
+        // Measure the wrapped descriptions first (WrappedText draws nothing outside its clip).
+        std::vector<int> heights;
+        int oh = 44;
+        for (size_t i = 0; i < obj.size(); ++i)
+        {
+            heights.push_back(ui_.WrappedText(fb, FONT_REGULAR, obj[i].description.c_str(), 0, -10000, textW,
+                                              COLOUR_WHITE, 0, 0) + 4);
+            oh += heights.back();
+        }
         ui_.Panel(fb, "dialog", ox, oy, ow, oh);
         ui_.Text(fb, FONT_BOLD, ui_.Str("button-game-info-objectives", "Objectives"), ox, oy + 10, COLOUR_WHITE,
                  ALIGN_CENTER, ow);
-        for (size_t i = 0; i < obj.size(); ++i)
+        for (size_t i = 0, ly = size_t(oy + 34); i < obj.size(); ly += size_t(heights[i]), ++i)
         {
-            const int ly = oy + 34 + 22 * int(i);
             const char* state = obj[i].state == ScriptObjective::COMPLETED ? ui_.Str("label-mission-accomplished", "Accomplished")
                               : obj[i].state == ScriptObjective::FAILED ? ui_.Str("label-mission-failed", "Failed")
                                                                          : ui_.Str("label-mission-in-progress", "In progress");
-            ui_.Text(fb, FONT_REGULAR, obj[i].description.c_str(), ox + 12, ly,
-                     obj[i].required ? COLOUR_WHITE : COLOUR_GREY);
-            ui_.Text(fb, FONT_REGULAR, state, ox + ow - 12 - 110, ly,
+            ui_.WrappedText(fb, FONT_REGULAR, obj[i].description.c_str(), ox + 12, int(ly), textW,
+                            obj[i].required ? COLOUR_WHITE : COLOUR_GREY, 0, kH);
+            ui_.Text(fb, FONT_REGULAR, state, ox + ow - 12 - 110, int(ly),
                      obj[i].state == ScriptObjective::FAILED ? COLOUR_RED : COLOUR_YELLOW, ALIGN_RIGHT, 110);
         }
     }
