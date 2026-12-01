@@ -155,7 +155,7 @@ bool SimWorld::Produce(int factoryIndex, int tmpl, const char* type, int player)
     std::vector<int> exits;
     if (factory.inWorld && !factory.disposing)
         for (size_t k = 0; k < fe.exits.size(); ++k)
-            if (fe.exits[k].types.empty() || Has(fe.exits[k].types, type))
+            if (!type || fe.exits[k].types.empty() || Has(fe.exits[k].types, type))
                 exits.push_back(int(k));
 
     int chosen = -1;
@@ -207,16 +207,52 @@ bool SimWorld::Produce(int factoryIndex, int tmpl, const char* type, int player)
                 chosen = items[i];
     }
 
-    if (chosen < 0)
-        return false; // every producee occupies space (mobile units)
-    DoProduction(factoryIndex, tmpl, fe.exits[size_t(chosen)], type, player);
+    // exit != null || self.OccupiesSpace == null || !producee.HasTraitInfo<IOccupySpaceInfo>()
+    if (chosen < 0 && !fe.noSpace && !ecoInfo_[size_t(templateEcoBase_ + tmpl)].noSpace)
+        return false;
+    DoProduction(factoryIndex, tmpl, chosen < 0 ? NULL : &fe.exits[size_t(chosen)], type, player);
     return true;
 }
 
+// ProductionProperties.Produce's WaitFor: every Production trait (one per actor here) tries
+// Produce(self, actorInfo, productionType ?? BuildAtProductionType (both null), inits, 0).
+bool ScriptProduceActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (IsCanceling())
+        return true;
+    return w.ScriptProduce(self.index, tmpl_);
+}
+
+bool SimWorld::ScriptProduce(int factory, int tmpl)
+{
+    // shortcut: a disabled / paused Production trait or a Reservable factory is not modelled (PackBuilder
+    // refuses paused ones; the campaign's factories have no Reservable).
+    return Produce(factory, tmpl, NULL, actors_[size_t(factory)].ownerIndex);
+}
+
 // Production.DoProduction: the inits, then a frame end task creates the unit.
-void SimWorld::DoProduction(int factoryIndex, int tmpl, const EcoExit& exit, const char* type, int player)
+void SimWorld::DoProduction(int factoryIndex, int tmpl, const EcoExit* exitp, const char* type, int player)
 {
     const Actor& factory = actors_[size_t(factoryIndex)];
+    if (!exitp)
+    {
+        // No exit: only the owner / faction inits (an upgrade, no IOccupySpace).
+        PendingUnit u;
+        u.factory = factoryIndex;
+        u.tmpl = tmpl;
+        u.owner = player;
+        u.cell = CPos::Make(0, 0, 0);
+        u.spawn = WPos::Make(0, 0, 0);
+        u.facing = -1;
+        u.delay = 0;
+        u.noExit = true;
+        u.hasType = type != NULL;
+        u.type = type ? type : "";
+        pendingUnits_.push_back(u);
+        QueueFrameTask(FT_PRODUCE, factoryIndex, int(pendingUnits_.size()) - 1);
+        return;
+    }
+    const EcoExit& exit = *exitp;
     const CPos cell = factory.cell + exit.exitCell;
     const WPos spawn = WPos::Add(factory.pos, exit.spawnOffset);
     const WPos to = CenterOfCell(cell);
@@ -235,7 +271,9 @@ void SimWorld::DoProduction(int factoryIndex, int tmpl, const EcoExit& exit, con
     u.facing = facing;
     u.delay = exit.exitDelay;
     u.rally = factory.rallyPath.empty() ? std::vector<CPos>(1, cell) : factory.rallyPath;
-    u.type = type;
+    u.noExit = false;
+    u.hasType = type != NULL;
+    u.type = type ? type : "";
     pendingUnits_.push_back(u);
     QueueFrameTask(FT_PRODUCE, factoryIndex, int(pendingUnits_.size()) - 1);
 }
@@ -246,7 +284,8 @@ void SimWorld::DoProduction(int factoryIndex, int tmpl, const EcoExit& exit, con
 void SimWorld::ProduceTask(int pending)
 {
     const PendingUnit u = pendingUnits_[size_t(pending)];
-    const int idx = CreateActor(u.tmpl, u.owner, u.cell, true, u.spawn, u.facing, true);
+    const int idx = u.noExit ? CreateActor(u.tmpl, u.owner, u.cell, false, u.spawn, -1)
+                             : CreateActor(u.tmpl, u.owner, u.cell, true, u.spawn, u.facing, true);
     Actor& a = actors_[size_t(idx)];
     if (a.mobileType >= 0)
     {
@@ -258,7 +297,7 @@ void SimWorld::ProduceTask(int pending)
     }
     AddToWorld(idx);
     if (script_)
-        script_->OnProduced(actors_[size_t(u.factory)].isDead ? -1 : u.factory, idx, u.type.c_str(), u.factory);
+        script_->OnProduced(actors_[size_t(u.factory)].isDead ? -1 : u.factory, idx, u.hasType ? u.type.c_str() : NULL, u.factory);
     if (pendingUnits_.size() == size_t(pending) + 1)
         pendingUnits_.clear();
 }

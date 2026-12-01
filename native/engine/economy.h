@@ -111,6 +111,7 @@ struct EcoInfo
     bool cargo;
     int beforeUnload, afterUnload, betweenUnload, passengerFacing;
     bool ejectOnDeath;
+    bool noSpace;          // no IOccupySpace (upgrade.*): in the world, not in the ActorMap or the trace
 
     // RepairableBuilding
     bool repairable;

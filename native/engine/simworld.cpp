@@ -589,7 +589,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "world", PACK_TYPE_WLD1, &buf))
+    if (!ReadEntry(pack, "world", PACK_TYPE_WLD2, &buf))
     {
         snprintf(err, errLen, "world entry missing");
         return false;
@@ -681,6 +681,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
             a.occupiedSubCell.push_back(r.U8());
             a.occupied.push_back(CPos::Make(ox, oy, 0));
         }
+        a.inWorld = r.U8() != 0; // WLD2: 0 for a map refinery's load delivery (carrier, cargo)
 
         // Mobile's constructor (no CenterPositionInit: oldPos is WPos.Zero until the first tick).
         a.fromCell = a.toCell = a.cell;
@@ -738,7 +739,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
             snprintf(err, errLen, "world: actor map slots out of order");
             return false;
         }
-        for (size_t c = 0; c < a.occupied.size(); ++c)
+        for (size_t c = 0; c < a.occupied.size() && a.inWorld; ++c)
             map_.AddInfluence(a.mapSlot, a.occupied[c], a.occupiedSubCell[c]);
     }
 
@@ -767,6 +768,35 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
             a.burst = w->burst;
         if (a.mobileType >= 0)
             InitCtx(a);
+    }
+
+    // The map refineries' deliveries (FreeActorWithDelivery in the constructor): carrier and cargo are
+    // records of the actor list (ActorID order, not in the world); DoDelivery attaches them as it does
+    // for runtime refineries. The carrier's World.Add is a load frame end task: it runs at the end of
+    // the first tick (the carrier does not tick before it).
+    if (!loadDeliveries_.empty() && !frameTasks_.empty())
+    {
+        snprintf(err, errLen, "economy: load delivery after other load tasks (order not modelled)");
+        return false;
+    }
+    for (size_t i = 0; i < loadDeliveries_.size(); ++i)
+    {
+        const LoadDelivery& d = loadDeliveries_[i];
+        const int carrier = FindActorById(d.carrierId), cargo = FindActorById(d.cargoId);
+        if (carrier < 0 || cargo < 0 || actors_[size_t(carrier)].inWorld || actors_[size_t(cargo)].inWorld ||
+            !EcoOf(actors_[size_t(carrier)]).aircraft ||
+            EcoOf(actors_[size_t(d.refinery)]).faActor != TemplateIndex(actors_[size_t(cargo)].type.c_str()))
+        {
+            snprintf(err, errLen, "economy: load delivery %lu / %lu inconsistent", (unsigned long)d.carrierId, (unsigned long)d.cargoId);
+            return false;
+        }
+        const size_t tasks = frameTasks_.size();
+        DoDelivery(d.refinery, &d.edge, carrier, cargo);
+        if (frameTasks_.size() != tasks + 1 || frameTasks_.back().kind != FT_ADD_ACTOR)
+        {
+            snprintf(err, errLen, "economy: load delivery queued unexpected tasks");
+            return false;
+        }
     }
 
     RebuildPathFinders();
@@ -1580,14 +1610,9 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
         QueueFrameTask(FT_ATTACKING, a.index, 0);
 
     const Weapon& w = *ActorWeapon(a);
-    if (w.projectile != 1)
+    if (w.projectile == 0)
     {
         // No projectile (WormJaw): only INotifyAttack.Attacking -> RevealOnFire.
-        if (w.projectile != 0)
-        {
-            LogLine("simworld: an armament firing a %s (not ported)", w.name.c_str());
-            SimAbort();
-        }
         RevealOnFire(a, t);
         return;
     }
@@ -1602,6 +1627,22 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
             if (WPos::Diff(ps[i], source).LengthSquared() < WPos::Diff(passiveTarget, source).LengthSquared())
                 passiveTarget = ps[i];
     }
+    if (w.projectile == 2)
+    {
+        // Bullet (the rockets): Projectile.Create (its constructor's draws), World.Add -- ticks in this
+        // tick's effect pass (Bullet.Tick: no impact on its first tick), with the armament's modifiers.
+        CreepEffect b = MakeBullet(CombatOf(a).weapon, a.index, source, passiveTarget, &UnitModifiers(a, MOD_INACCURACY));
+        b.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
+        creepEffects_.push_back(b);
+        RevealOnFire(a, t);
+        return;
+    }
+    if (w.projectile != 1)
+    {
+        LogLine("simworld: an armament firing a %s (not ported)", w.name.c_str());
+        SimAbort();
+    }
+
 
     // InstantHit constructor
     InstantHit p;
@@ -2530,9 +2571,10 @@ void SimWorld::WriteTrace(FILE* f, int tick) const
     for (size_t i = 0; i < actors_.size(); ++i)
     {
         const Actor& a = actors_[i];
-        if (!a.inWorld)
+        if (!a.inWorld || (a.eco >= 0 && EcoOf(a).noSpace))
             continue;
         std::string chain;
+
         for (const Activity* act = a.current; act != NULL; act = act->NextActivity())
         {
             if (!chain.empty())

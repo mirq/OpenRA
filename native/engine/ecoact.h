@@ -26,6 +26,20 @@ private:
     int remaining_;
 };
 
+// ProductionProperties.Produce: new WaitFor(() => any Production trait produces the type) (production.cpp)
+class ScriptProduceActivity : public Activity
+{
+public:
+    explicit ScriptProduceActivity(int tmpl) : tmpl_(tmpl) {}
+    const char* Name() const { return "WaitFor"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int tmpl_;
+};
+
 class RemoveSelfActivity : public Activity
 {
 public:

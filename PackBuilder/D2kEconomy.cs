@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO2, big-endian; str = u8 length + ASCII:
+// "economy" ECO3 (ECO3: + the load deliveries at the end), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -27,6 +27,9 @@
 //       before the ClassicProductionQueue speed-up), i32 BuildLimit, u8 n, str prerequisite[n]
 //   u8 templateCount; per template: str type, then the actor record below
 //   u16 actorCount ("world" actor order); per actor the actor record below
+//   (ECO3) u8 n load deliveries (a map refinery's FreeActorWithDelivery ran in its constructor while the
+//     map loaded: the carrier and its cargo are not in the "world" list, the native world recreates them);
+//     per: u16 refinery "world" index, u32 carrier ActorID, u32 cargo ActorID, i16 Fly edge cell x, y
 // Actor record (templates: positions relative to a template created at cell 0,0):
 //   u8 n, str prerequisites provided (ITechTreePrerequisite); u8 n, str Production.Produces (enabled)
 //   i32 Power amount (sum of enabled Power traits, unmodified); u8 ScalePowerWithHealth
@@ -62,6 +65,7 @@
 //     u8 n, i32 RepairBonuses[n]
 //   u8 Cargo; if 1: i32 BeforeUnloadDelay, AfterUnloadDelay, BetweenUnloadDelay; i16 PassengerFacing;
 //     u8 EjectOnDeath
+//   (ECO3) u8 no IOccupySpace (the upgrades: World.Add without the ActorMap)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -82,7 +86,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO2 = 0x45434F32;
+		public const uint TypeECO3 = 0x45434F33;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -130,6 +134,7 @@ namespace OpenRA.PackBuilder
 			"DockClientManager", "AttractsWorms", "AppearsOnRadar", "HiddenUnderShroud",
 			"WithIdleAnimation", "LeavesTrails", "WithAttackOverlay",
 			"WithMoveAnimation", "WithMuzzleOverlay", "ThrowsParticle", // ThrowsParticle: CosmeticRandom only
+			"WithWallSpriteBody", // adjacency for the sprite frame only
 
 			// Crate: its Tick only disposes the crate after Duration ticks; campaign crates have Duration 0
 			// (asserted in WriteActor).
@@ -477,6 +482,9 @@ namespace OpenRA.PackBuilder
 				Be16(s, ci.PassengerFacing.Angle);
 				s.WriteByte((byte)(ci.EjectOnDeath ? 1 : 0));
 			}
+
+			// ECO3: no IOccupySpace (upgrade.*: in the world, never in the ActorMap, not targetable)
+			s.WriteByte((byte)(a.OccupiesSpace == null ? 1 : 0));
 		}
 
 		// The items of every ClassicProductionQueue reachable in this map, for any player that has queues:
@@ -710,8 +718,45 @@ namespace OpenRA.PackBuilder
 			foreach (var a in actors)
 				WriteActor(s, a, world, templateNames, new CPos(0, 0));
 
+			var deliveries = LoadDeliveries(world);
+			s.WriteByte((byte)deliveries.Count);
+			foreach (var (refinery, carrier, cargo, edge) in deliveries)
+			{
+				Be16(s, actors.IndexOf(refinery));
+				Be32(s, (int)carrier.ActorID); Be32(s, (int)cargo.ActorID);
+				Be16(s, edge.X); Be16(s, edge.Y);
+			}
+
 			Console.WriteLine($"  economy: {templates.Count} templates ({string.Join(", ", templateNames)})");
 			return s.ToArray();
+		}
+
+		// FreeActorWithDelivery.TraitEnabled runs in a map refinery's constructor: its carrier (ActorID + 1,
+		// added at the load's frame end, in the world at tick 0 with DeliverUnit > Fly(edge) > RemoveSelf) and
+		// cargo (+ 2, not in the world). The edge cell was drawn from SharedRandom during the load.
+		public static List<(Actor Refinery, Actor Carrier, Actor Cargo, CPos Edge)> LoadDeliveries(World world)
+		{
+			var list = new List<(Actor, Actor, Actor, CPos)>();
+			// The carrier is added at the load's frame end: not in World.Actors yet, but in the trait dictionary.
+			foreach (var pair in world.ActorsWithTrait<Carryall>().OrderBy(p => p.Actor.ActorID).ToList())
+			{
+				var (c, ca) = (pair.Actor, pair.Trait);
+				if (ca.State != Carryall.CarryallState.Carrying || c.Disposed)
+					continue;
+				var refinery = world.ActorsWithTrait<FreeActorWithDelivery>().Select(p => p.Actor).FirstOrDefault(a => a.ActorID == c.ActorID - 1);
+				if (refinery != null && !refinery.IsInWorld)
+					continue; // a template refinery's delivery (CreateTemplates)
+				var cargo = ca.Carryable;
+				var deliver = c.CurrentActivity;
+				var fly = deliver?.NextActivity;
+				if (refinery == null || cargo == null || cargo.ActorID != c.ActorID + 1 || deliver.GetType().Name != "DeliverUnit" ||
+					fly == null || fly.GetType().Name != "Fly" || fly.NextActivity?.GetType().Name != "RemoveSelf")
+					throw new InvalidDataException($"{c.Info.Name} {c.ActorID}: a carryall carrying at tick 0 that is not a map refinery's delivery");
+				var edge = world.Map.CellContaining(Field<Target>(fly, "target").CenterPosition);
+				list.Add((refinery, c, cargo, edge));
+			}
+
+			return list;
 		}
 
 		static void WriteQueue(Stream s, Player p, ClassicProductionQueue queue, List<string> templateNames)

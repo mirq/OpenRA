@@ -17,7 +17,9 @@
 //     reads "\u0001name\u0001" (UserInterface.GetFluentMessage substitutes the Lua values)
 //   u16 actorCount ("world" order); per actor u16 flags (SCR3; SCR2: u8): 1 ScriptTriggers, 2 Huntable,
 //     4 MustBeDestroyed, 8 CombatProperties (AttackBase + IMove: Hunt), 16 AutoTarget, 32 AttackMove,
-//     64 MobileProperties (Mobile), 128 HealthProperties (IHealth), 256 RepairableBuildingProperties
+//     64 MobileProperties (Mobile), 128 HealthProperties (IHealth), 256 RepairableBuildingProperties,
+//     512 ProductionProperties (Production: Produce)
+
 //   u8 templateCount ("economy" order); per template: u16 flags; u8 playerCount; per player (as owner)
 //     u8 present (AutoTarget and a combatant owner); if 1: u8 AutoTarget.Stance (InitialStanceAI for
 //     bots and non-playable owners), u8 n, per active AutoTargetPriority (priority order, with the
@@ -155,6 +157,8 @@ namespace OpenRA.PackBuilder
 				f |= 128;
 			if (ai.HasTraitInfo<RepairableBuildingInfo>())
 				f |= 256;
+			if (ai.HasTraitInfo<ProductionInfo>())
+				f |= 512;
 			return f;
 		}
 

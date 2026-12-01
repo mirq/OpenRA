@@ -286,10 +286,11 @@ void SimWorld::AddResource(CPos cell, int amount)
 }
 
 // WeaponInfo.Impact(Target.FromPos(pos), firedBy): the warheads in order (no delays: PackBuilder).
-void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy)
+void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector<int>* damageModifiers)
 {
     const Weapon& w = weapons_[size_t(weapon)];
-    std::vector<int> modifiers; // firepower modifiers: 100% (PackBuilder)
+    // firepower modifiers: the armament's (rank) for its projectiles, else 100% (PackBuilder)
+    const std::vector<int> modifiers = damageModifiers ? *damageModifiers : std::vector<int>();
     for (size_t i = 0; i < w.warheads.size(); ++i)
     {
         const Warhead& wh = w.warheads[i];
@@ -453,14 +454,16 @@ void SimWorld::TickCreepEffects()
                 continue;
             creepEffects_[i].removed = true; // Explode: removed at the frame end
             const int weapon = creepEffects_[i].weapon, firedBy = creepEffects_[i].firedBy;
-            WeaponImpact(weapon, pos, firedBy); // may not touch creepEffects_ (adds go to pendingEffects_)
+            const std::vector<int> mods = creepEffects_[i].damageModifiers; // copy: impacts may add effects
+            WeaponImpact(weapon, pos, firedBy, &mods); // may not touch creepEffects_ (adds go to pendingEffects_)
         }
     }
 }
 
 // Bullet's constructor: LaunchAngle, Speed (Next(low, high) draws only for a range), the inaccuracy
 // (WVec.FromPDF, Util.GetProjectileInaccuracy with 100% modifiers), the flight length.
-SimWorld::CreepEffect SimWorld::MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget)
+SimWorld::CreepEffect SimWorld::MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget,
+                                           const std::vector<int>* inaccuracyModifiers)
 {
     const Weapon& w = weapons_[size_t(weapon)];
     if (w.projectile != 2)
@@ -479,12 +482,16 @@ SimWorld::CreepEffect SimWorld::MakeBullet(int weapon, int firedBy, WPos source,
     b.target = passiveTarget;
     if (w.inaccuracy > 0)
     {
+        // Util.GetProjectileInaccuracy (InaccuracyModifiers: the shooter's rank; range modifiers are 100%)
+        const int inaccuracy = inaccuracyModifiers && !inaccuracyModifiers->empty()
+            ? ApplyPercentageModifiers(w.inaccuracy, &(*inaccuracyModifiers)[0], int(inaccuracyModifiers->size()))
+            : w.inaccuracy;
         const int length = WPos::Diff(passiveTarget, source).Length();
-        int maxOffset = w.inaccuracy;
+        int maxOffset = inaccuracy;
         if (w.inaccuracyType == 0)
-            maxOffset = w.inaccuracy * length / w.range;
+            maxOffset = inaccuracy * length / w.range;
         else if (w.inaccuracyType == 1)
-            maxOffset = w.inaccuracy * length / 1024;
+            maxOffset = inaccuracy * length / 1024;
         const int x0 = sharedRandom_.Next(-1024, 1024);
         const int x1 = sharedRandom_.Next(-1024, 1024);
         const int y0 = sharedRandom_.Next(-1024, 1024);

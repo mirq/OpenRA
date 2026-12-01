@@ -223,7 +223,7 @@ void SimWorld::ReleaseCargo(Actor& carrier)
 }
 
 // FreeActorWithDelivery.DoDelivery (from INotifyCreated, before the refinery is added).
-void SimWorld::DoDelivery(int refinery)
+void SimWorld::DoDelivery(int refinery, const CPos* forcedEdge, int loadCarrier, int loadCargo)
 {
     const EcoInfo e = EcoOf(actors_[size_t(refinery)]);
     const CPos location = actors_[size_t(refinery)].cell + e.deliveryOffset;
@@ -245,8 +245,17 @@ void SimWorld::DoDelivery(int refinery)
     const EcoInfo& carrierInfo = ecoInfo_[size_t(templateEcoBase_ + e.faCarrier)];
     const WPos spawn = WPos::Add(CenterOfCell(spawnCell), WVec::Make(0, 0, carrierInfo.cruiseAltitude));
     const int facing = FacingBetween(spawnCell, refCell, WAngle::Make(0)).angle;
-    const int carrier = CreateActor(e.faCarrier, owner, spawnCell, true, spawn, facing);
-    const int cargo = CreateActor(e.faActor, owner, CPos::Make(0, 0, 0), false, WPos::Make(0, 0, 0), -1);
+    // A load delivery's actors are the pack's records (created while the map loaded: same state).
+    const int carrier = loadCarrier >= 0 ? loadCarrier : CreateActor(e.faCarrier, owner, spawnCell, true, spawn, facing);
+    const int cargo = loadCargo >= 0 ? loadCargo : CreateActor(e.faActor, owner, CPos::Make(0, 0, 0), false, WPos::Make(0, 0, 0), -1);
+    if (loadCarrier >= 0)
+    {
+        // CreateActor's per-type state (economy.cpp) for the records: template index, the harvester's body.
+        actors_[size_t(carrier)].tmpl = e.faCarrier;
+        actors_[size_t(cargo)].tmpl = e.faActor;
+        if (EcoOf(actors_[size_t(cargo)]).harvester)
+            PlayBodyRepeating(actors_[size_t(cargo)]);
+    }
     {
         // Harvester.Created: SearchOnCreation queues FindAndDeliverResources.
         Actor& c = actors_[size_t(cargo)];
@@ -260,7 +269,7 @@ void SimWorld::DoDelivery(int refinery)
     ca.cargo = cargo;
     actors_[size_t(cargo)].carrier = carrier;
     QueueActivity(ca, true, Own(ca, new DeliverUnitActivity(location, e.deliveryRange)));
-    const CPos edge = RandomEdgeCell();
+    const CPos edge = forcedEdge ? *forcedEdge : RandomEdgeCell();
     QueueActivity(ca, true, Own(ca, new FlyActivity(CenterOfCell(edge), 0, 0, 0)));
     QueueActivity(ca, true, Own(ca, new RemoveSelfActivity()));
     QueueFrameTask(FT_ADD_ACTOR, carrier, 0);

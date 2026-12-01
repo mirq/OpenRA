@@ -4,7 +4,7 @@
 // locomotor's per-cell movement cost and terrain speed (Locomotor.MovementCostForCell,
 // MovementSpeedForCell).
 //
-// "world" WLD1, big-endian; str = u8 length + ASCII:
+// "world" WLD2 (WLD2: + the in-world flag), big-endian; str = u8 length + ASCII:
 //   u16 mapW, mapH; i16 boundsX, boundsY, boundsW, boundsH
 //   u8 terrain index per cell (mapW*mapH, row-major, CPos = MPos on the rectangular grid)
 //   u8 locomotorCount; per locomotor: str name, i16 cost per cell, u16 terrain speed per cell
@@ -14,7 +14,8 @@
 //   u16 actorCount; per actor in ActorID order (actors that occupy space):
 //     u32 id, str type, str owner, str map name ("" if none), i32 x, y, z, i16 facing (-1: none), i16 cell x, y,
 //     u8 sub-cell, i16 mobile type index (-1: none), u8 occupied cell count,
-//     per cell i16 x, y, u8 sub-cell (IOccupySpace.OccupiedCells)
+//     per cell i16 x, y, u8 sub-cell (IOccupySpace.OccupiedCells); u8 IsInWorld (0: a map refinery's load
+//     delivery, see D2kEconomy.LoadDeliveries)
 // "pathing" PTH1: see Pathing below. "combat" CMB2: see D2kCombat.cs. "shroud" SHR1: see D2kShroud.cs.
 // "economy" ECO1: see D2kEconomy.cs.
 using System;
@@ -29,7 +30,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kWorld
 	{
-		const uint TypeWLD1 = 0x574C4431;
+		const uint TypeWLD2 = 0x574C4432;
 
 		const uint TypePTH1 = 0x50544831;
 
@@ -103,7 +104,10 @@ namespace OpenRA.PackBuilder
 			}
 
 			var names = HeadlessWorld.MapActors(world).ToDictionary(kv => kv.Value, kv => kv.Key);
-			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).OrderBy(a => a.ActorID).ToList();
+			// The map refineries' load deliveries: carrier (added at the first tick's frame end) and cargo, not in the
+			// world yet, keep their ActorID places (WLD2 flags them).
+			var delivered = D2kEconomy.LoadDeliveries(world).SelectMany(d => new[] { d.Carrier, d.Cargo }).ToList();
+			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).Concat(delivered).OrderBy(a => a.ActorID).ToList();
 			var mobileTypes = new List<string>();
 			var mobiles = new Dictionary<Actor, dynamic>();
 			foreach (var a in actors)
@@ -175,9 +179,11 @@ namespace OpenRA.PackBuilder
 					Be16(ms, cell.X); Be16(ms, cell.Y);
 					ms.WriteByte((byte)sub);
 				}
+
+				ms.WriteByte((byte)(a.IsInWorld ? 1 : 0));
 			}
 
-			entries.Add(("world", TypeWLD1, ms.ToArray()));
+			entries.Add(("world", TypeWLD2, ms.ToArray()));
 
 			// "camera" CAM1: the viewport centre at game start, as OpenRA resolves it: the local
 			// player's HomeLocation (MapStartingLocations.WorldLoaded) or else the map bounds' centre
@@ -213,7 +219,7 @@ namespace OpenRA.PackBuilder
 			var templates = D2kEconomy.CreateTemplates(world, templateNames);
 			entries.Add(("shroud", D2kShroud.TypeSHR1, D2kShroud.Export(world, actors, templates)));
 			entries.Add(("combat", D2kCombat.TypeCMB5, D2kCombat.Export(world, actors, templates, randomDraws)));
-			entries.Add(("economy", D2kEconomy.TypeECO2, D2kEconomy.Export(world, actors, templateNames, templates, nextActorId)));
+			entries.Add(("economy", D2kEconomy.TypeECO3, D2kEconomy.Export(world, actors, templateNames, templates, nextActorId)));
 			entries.Add(("creeps", D2kCreeps.TypeCRP1, D2kCreeps.Export(world, actors, templateNames, templates)));
 			entries.Add(("script", D2kScript.TypeSCR3, D2kScript.Export(Game.ModData, mapDir, world, actors, templates)));
 			entries.Add(("units", D2kUnits.TypeUNT1, D2kUnits.Export(world, actors, templateNames, templates)));

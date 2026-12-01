@@ -1027,6 +1027,8 @@ int RunSimWorldMode(int argc, char** argv)
         return 2;
     }
     StartWaker();
+    if (getenv("SIMWORLD_LOG"))
+        LogInit(getenv("SIMWORLD_LOG"), NULL); // debug aid: the SimAbort reasons (LogLine)
     PackFile pack;
     char err[160];
     static SimWorld world;

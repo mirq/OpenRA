@@ -756,13 +756,13 @@ private:
     const char* TerrainTypeAt(CPos cell) const { return InMap(cell) ? terrainNames_[terrain_[CellIndex(cell)]].c_str() : NULL; }
   private:
     // production.cpp
-    struct PendingUnit { int factory, tmpl, owner, facing, delay; CPos cell; WPos spawn; std::vector<CPos> rally; std::string type; };
+    struct PendingUnit { int factory, tmpl, owner, facing, delay; CPos cell; WPos spawn; std::vector<CPos> rally; std::string type; bool noExit, hasType; };
     std::vector<PendingUnit> pendingUnits_;
     void BuildUnitTask(int player, int queue, int tmpl);
     bool BuildUnit(int player, int queue, int tmpl);
     bool CanUseExit(Actor& factory, int tmpl, const EcoExit& exit);
     bool Produce(int factory, int tmpl, const char* type, int player);
-    void DoProduction(int factory, int tmpl, const EcoExit& exit, const char* type, int player);
+    void DoProduction(int factory, int tmpl, const EcoExit* exit, const char* type, int player); // exit NULL: none
     void ProduceTask(int pending);
     void RepairTick(Actor& a);
     // crates (production.cpp)
@@ -773,10 +773,14 @@ private:
     bool CrateCanGiveTo(const Actor& crate, const CrateAction& c, const Actor& collector);
     void CrateSuitableCells(const Actor& crate, CPos near, int locomotor, std::vector<CPos>* out);
     void CrateGiveUnits(int collector, int pending);
-    bool PlayerHasPrerequisites(int player, const std::vector<std::string>& prereqs) const;
+  public:
+    bool PlayerHasPrerequisites(int player, const std::vector<std::string>& prereqs) const; // TechTree.HasPrerequisites
+  private:
   public:
     // Cargo (production.cpp): Cargo.Load (scripted cargo), the transport's ReinforceWithTransport frame end
     // (Cargo.Created), UnloadCargo's helpers.
+    // ProductionProperties.Produce's WaitFor condition (the script's actor.Produce): true once produced.
+    bool ScriptProduce(int factory, int tmpl);
     void CargoLoad(int transport, int passenger);
     void QueueCargoInit(int transport);
     bool CargoCanUnload(Actor& transport);
@@ -807,7 +811,12 @@ private:
     void RebuildPathFinders();
     void BuildingTick(Actor& a);
     void KillsSelfTick(Actor& a);
-    void DoDelivery(int refinery);
+    // edge: the Fly target cell when the draw already happened (a load delivery), NULL: draw it now.
+    // loadCarrier / loadCargo: the pack's records of a load delivery (else both are created).
+    void DoDelivery(int refinery, const CPos* edge = NULL, int loadCarrier = -1, int loadCargo = -1);
+    // A map refinery's FreeActorWithDelivery, run in its constructor while the map loaded (ECO3).
+    struct LoadDelivery { int refinery; uint32_t carrierId, cargoId; CPos edge; };
+    std::vector<LoadDelivery> loadDeliveries_;
     void AircraftTick(Actor& a);
     void BloomTick(Actor& a);
 
@@ -844,8 +853,10 @@ private:
         int ticks, length;
         WPos pos;                // Bullet
         int angle, speed, remainingBounces;
+        std::vector<int> damageModifiers; // ProjectileArgs.DamageModifiers (an armament's firepower; empty: 100%)
     };
-    CreepEffect MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget); // Bullet's constructor
+    // Bullet's constructor; inaccuracyModifiers: ProjectileArgs.InaccuracyModifiers (NULL: none)
+    CreepEffect MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers = NULL);
     bool TickBullet(CreepEffect& b, WPos* impact);                                   // Bullet.Tick: explodes
     bool LoadCreeps(const PackFile& pack, char* err, size_t errLen);
     const CreepInfo& CreepOf(const Actor& a) const { return creepInfo_[size_t(a.eco)]; }
@@ -853,7 +864,7 @@ private:
     void SpawnManagerTick();
     void BloomKill(Actor& a);
     void FireDeathWeapons(Actor& a, int killer);
-    void WeaponImpact(int weapon, WPos pos, int firedBy);
+    void WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector<int>* damageModifiers = NULL);
     bool CanAddResource(CPos cell) const;
     void AddResource(CPos cell, int amount);
     void TickCreepEffects();
@@ -956,6 +967,7 @@ private:
         int range, minRange, threshold, type, relationships;
         int altRange;                 // RevealsShroud@lowpower's Range (-1: none), used while altActive
         bool altActive;
+        bool rangeCached;             // AffectsShroud.cachedRange was set by a Tick (false: WDist.Zero)
         bool onDeath;                 // RevealOnDeath
         int deathDuration, deathRadius, deathRelationships;
         bool onFire;                  // RevealOnFire (plan P9: the sandworm)

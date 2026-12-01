@@ -12,6 +12,7 @@
 #include "../script/mission.h"
 
 #include <algorithm>
+#include <stdlib.h>
 #include <string.h>
 
 namespace openra_port {
@@ -176,6 +177,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
         else if (v.visibility != DEFAULT_VISIBLE)
             r.ok = false;
         v.addedTo = 0;
+        v.rangeCached = false; // AffectsShroud.cachedRange starts at WDist.Zero
         v.cachedPos = WPos::Make(0, 0, 0);
         v.cachedLocation = CPos::Make(0, 0, 0);
     }
@@ -367,15 +369,18 @@ void SimWorld::AddShroudSources(Actor& a)
 }
 
 // AffectsShroud.Tick of a RevealsShroud pair (!disabled / disabled): the cells change when the
-// condition does (GrantConditionOnPowerState@LOWPOWER follows PowerManager's isLowPower).
+// condition does (GrantConditionOnPowerState@LOWPOWER follows PowerManager's isLowPower). cachedRange
+// starts at zero (AddedToWorld does not set it): the first Tick in the world recomputes the cells
+// from the footprint of that moment (a unit that started moving in the activity pass reveals both cells).
 void SimWorld::ShroudRevealTick(Actor& a)
 {
     Reveal& v = reveal_[size_t(a.index)];
-    if (!a.inWorld || v.altRange < 0)
+    if (!a.inWorld || !v.reveals)
         return;
-    const bool disabled = PowerState(a.ownerIndex) != 0;
-    if (disabled == v.altActive)
+    const bool disabled = v.altRange >= 0 ? PowerState(a.ownerIndex) != 0 : v.altActive;
+    if (v.rangeCached && disabled == v.altActive)
         return;
+    v.rangeCached = true;
     v.altActive = disabled;
     AddShroudSources(a);
 }
@@ -656,6 +661,18 @@ void SimWorld::WriteShroudTrace(FILE* f) const
                 }
             }
         fprintf(f, "S %s %d %d %lu\n", shroud_[p].name.c_str(), visible, explored, (unsigned long)hash);
+#ifndef WARPUP
+        // Debug aid (as the harness's WORLDHARNESS_CELLS): "V <player> u,v ..." (not compared).
+        if (getenv("WORLDHARNESS_CELLS"))
+        {
+            fprintf(f, "V %s", shroud_[p].name.c_str());
+            for (int y = bounds_[1]; y < bounds_[1] + bounds_[3]; ++y)
+                for (int x = bounds_[0]; x < bounds_[0] + bounds_[2]; ++x)
+                    if (IsVisible(int(p), CPos::Make(x, y, 0)))
+                        fprintf(f, " %d,%d", x, y);
+            fprintf(f, "\n");
+        }
+#endif
     }
     for (size_t p = 0; p < shroud_.size(); ++p)
         for (size_t i = 0; i < actors_.size(); ++i)

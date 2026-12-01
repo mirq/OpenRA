@@ -46,12 +46,12 @@ namespace openra_port {
 #define PACK_TYPE_RDR1 0x52445231u // 'RDR1' (radar colours, PackBuilder D2kMap RadarArt)
 #define PACK_TYPE_VOI1 0x564F4931u // 'VOI1' (a unit's voice clips, PackBuilder D2kSounds)
 #define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)
-#define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)
+#define PACK_TYPE_WLD2 0x574C4432u // 'WLD2' (initial world state + in-world flags, PackBuilder D2kWorld)
 #define PACK_TYPE_PTH1 0x50544831u // 'PTH1' (path finder rules, PackBuilder D2kWorld)
 #define PACK_TYPE_CMB5 0x434D4235u // 'CMB5' (combat rules + state + templates + crates, PackBuilder D2kCombat)
 #define PACK_TYPE_UNT1 0x554E5431u // 'UNT1' (concrete, veterancy, husks, crushing, PackBuilder D2kUnits)
 #define PACK_TYPE_CRP1 0x43525031u // 'CRP1' (worms, spawners, bloom spawns, PackBuilder D2kCreeps)
-#define PACK_TYPE_ECO2 0x45434F32u // 'ECO2' (economy, base building, all production queues, PackBuilder D2kEconomy)
+#define PACK_TYPE_ECO3 0x45434F33u // 'ECO3' (economy, base building, all production queues, load deliveries; PackBuilder D2kEconomy)
 #define PACK_TYPE_SHR1 0x53485231u // 'SHR1' (shroud / fog rules, PackBuilder D2kShroud)
 
 class PackFile
