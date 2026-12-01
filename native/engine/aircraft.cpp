@@ -168,19 +168,21 @@ void SimWorld::AddLandingInfluence(Actor& a, CPos cell)
     a.landingCells.clear();
     a.landingCells.push_back(cell);
     if (a.inWorld)
+    {
         map_.AddInfluence(a.mapSlot, cell, 0);
-    RebuildPathFinders(); // an aircraft on the ground is an immovable blocker (HierarchicalPathFinder.ActorIsBlocking)
+        PathCellUpdated(cell); // an aircraft on the ground is an immovable blocker (HierarchicalPathFinder.ActorIsBlocking)
+    }
 }
 
 void SimWorld::RemoveLandingInfluence(Actor& a)
 {
     if (a.inWorld)
         for (size_t c = 0; c < a.landingCells.size(); ++c)
+        {
             map_.RemoveInfluence(a.mapSlot, a.landingCells[c]);
-    const bool had = !a.landingCells.empty();
+            PathCellUpdated(a.landingCells[c]);
+        }
     a.landingCells.clear();
-    if (had)
-        RebuildPathFinders();
 }
 
 // Map.ChooseRandomEdgeCell(SharedRandom): AllEdgeCells.Random(rand)

@@ -1,6 +1,7 @@
 // engine/hpf.cpp -- see hpf.h. Each piece cites its C# source; statement order follows it wherever
 // the order decides which equal-cost node is expanded or which edge comes first.
 #include "hpf.h"
+#include <stdio.h> // TEMP
 
 #include "log.h"
 #include "moveact.h"
@@ -433,6 +434,7 @@ HierarchicalPathFinder::HierarchicalPathFinder(const PathMapInfo& map, const std
     gridXs_ = (map.width + kGridSize - 1) / kGridSize; // Exts.IntegerDivisionRoundingAwayFromZero
     gridYs_ = (map.height + kGridSize - 1) / kGridSize;
     grids_.resize(size_t(gridXs_) * gridYs_);
+    gridDirty_.assign(grids_.size(), 0);
     localToAbstract_.assign(cells, kNone);
     for (int gridX = 0; gridX < map.width; gridX += kGridSize)
         for (int gridY = 0; gridY < map.height; gridY += kGridSize)
@@ -442,9 +444,197 @@ HierarchicalPathFinder::HierarchicalPathFinder(const PathMapInfo& map, const std
     edgeSlot_.assign(cells, -1);
     for (int gridX = 0; gridX < map.width; gridX += kGridSize)
         for (int gridY = 0; gridY < map.height; gridY += kGridSize)
-            AddAbstractEdgesForGrid(gridX, gridY);
+            AddAbstractEdgesForGrid(gridX, gridY, NULL);
 
     BuildDomains();
+}
+
+// ---- incremental update (RequireBlockingRefreshInCell, RequireCostRefreshInCell, RebuildDirtyGrids) ----
+
+void HierarchicalPathFinder::SetCellBlocking(CPos cell, bool blocking)
+{
+    if (blocking_.empty())
+        return;
+    uint8_t& b = blocking_[size_t(cell.Y()) * map_.width + cell.X()];
+    if (b == (blocking ? 1 : 0))
+        return;
+    b = blocking ? 1 : 0;
+    const int g = GridIndex(cell);
+    if (!gridDirty_[size_t(g)])
+    {
+        gridDirty_[size_t(g)] = 1;
+        dirtyGrids_.push_back(g);
+    }
+}
+
+void HierarchicalPathFinder::RequireCostRefreshInCell(CPos cell, int16_t oldCost, int16_t newCost)
+{
+    if ((oldCost == kUnreachableCellCost) == (newCost == kUnreachableCellCost))
+        return;
+    const int g = GridIndex(cell);
+    if (!gridDirty_[size_t(g)])
+    {
+        gridDirty_[size_t(g)] = 1;
+        dirtyGrids_.push_back(g);
+    }
+}
+
+// HierarchicalPathFinder.RebuildDirtyGrids, then RebuildDomains (C# runs it lazily at the next domain
+// lookup; the domains depend only on the graph, and only their equality is used).
+void HierarchicalPathFinder::RebuildDirty()
+{
+    std::vector<int32_t> oldNodes;
+    for (size_t d = 0; d < dirtyGrids_.size(); ++d)
+    {
+        const int g = dirtyGrids_[d];
+        GridNodes(g, &oldNodes);
+        const int gridX = g % gridXs_ * kGridSize, gridY = g / gridXs_ * kGridSize;
+        BuildGrid(gridX, gridY);
+        RebuildCostTable(gridX, gridY, oldNodes);
+        gridDirty_[size_t(g)] = 0;
+    }
+    dirtyGrids_.clear();
+    BuildDomains();
+    SelfCheck(); // TEMP
+}
+
+// TEMP: the incremental state equals a fresh build
+void HierarchicalPathFinder::SelfCheck() const
+{
+    static long checks = 0, bad = 0;
+    std::vector<CPos> cells;
+    for (int y = 0; y < map_.height; ++y)
+        for (int x = 0; x < map_.width; ++x)
+            if (IsBlocking(CPos::Make(x, y, 0)))
+                cells.push_back(CPos::Make(x, y, 0));
+    HierarchicalPathFinder f(map_, blocking_.empty() ? NULL : &cells);
+    bool ok = true;
+    for (size_t g = 0; g < grids_.size(); ++g)
+        if (grids_[g].hasSingle != f.grids_[g].hasSingle || (grids_[g].hasSingle && grids_[g].single.bits != f.grids_[g].single.bits))
+            ok = false;
+    std::vector<int32_t> dmap(f.domain_.size() + 1, -2), rmap(f.domain_.size() + 1, -2);
+    for (size_t c = 0; c < localToAbstract_.size(); ++c)
+    {
+        if (localToAbstract_[c] != f.localToAbstract_[c])
+            ok = false;
+        const std::vector<GraphConnection>* a = (edgeSlot_[c] < 0) ? NULL : &edges_[size_t(edgeSlot_[c])];
+        const std::vector<GraphConnection>* b = (f.edgeSlot_[c] < 0) ? NULL : &f.edges_[size_t(f.edgeSlot_[c])];
+        if ((a == NULL) != (b == NULL))
+            ok = false;
+        else if (a)
+        {
+            if (a->size() != b->size())
+                ok = false;
+            else
+                for (size_t e = 0; e < a->size(); ++e)
+                    if ((*a)[e].destination.bits != (*b)[e].destination.bits || (*a)[e].cost != (*b)[e].cost)
+                        ok = false;
+        }
+        if ((domain_[c] < 0) != (f.domain_[c] < 0))
+            ok = false;
+        else if (domain_[c] >= 0)
+        {
+            if (dmap[size_t(domain_[c])] == -2)
+                dmap[size_t(domain_[c])] = f.domain_[c];
+            else if (dmap[size_t(domain_[c])] != f.domain_[c])
+                ok = false;
+            if (rmap[size_t(f.domain_[c])] == -2)
+                rmap[size_t(f.domain_[c])] = domain_[c];
+            else if (rmap[size_t(f.domain_[c])] != domain_[c])
+                ok = false;
+        }
+    }
+    ++checks;
+    if (!ok)
+        ++bad;
+    fprintf(stderr, "HPFCHECK %ld checks %ld bad\n", checks, bad);
+}
+
+// HierarchicalPathFinder.RebuildCostTable: drop the grid's old abstract nodes, add the grid's edges,
+// then recompute the edges of the 8 adjacent grids (nodes left without edges leave the graph).
+void HierarchicalPathFinder::RebuildCostTable(int gridX, int gridY, const std::vector<int32_t>& oldNodes)
+{
+    for (size_t n = 0; n < oldNodes.size(); ++n)
+        RemoveEdges(oldNodes[n]);
+
+    AddAbstractEdgesForGrid(gridX, gridY, NULL);
+
+    std::vector<int32_t> nodes, keys;
+    for (int d = 0; d < 8; ++d)
+    {
+        const CPos adjacentGrid = CPos::Make(gridX, gridY, 0) + CVec::Make(kGridSize * kCVecDirections[d].x, kGridSize * kCVecDirections[d].y);
+        if (adjacentGrid.X() < 0 || adjacentGrid.Y() < 0 || adjacentGrid.X() >= map_.width || adjacentGrid.Y() >= map_.height)
+            continue; // mapBounds.Contains
+
+        GridNodes(GridIndex(adjacentGrid), &nodes);
+        keys.clear();
+        AddAbstractEdgesForGrid(adjacentGrid.X(), adjacentGrid.Y(), &keys);
+        for (size_t n = 0; n < nodes.size(); ++n)
+        {
+            bool connected = false;
+            for (size_t k = 0; k < keys.size() && !connected; ++k)
+                connected = keys[k] == nodes[n];
+            if (!connected)
+                RemoveEdges(nodes[n]);
+        }
+    }
+}
+
+// GridInfo.CopyAbstractCellsInto (as a list; only membership is used)
+void HierarchicalPathFinder::GridNodes(int gridIndex, std::vector<int32_t>* out) const
+{
+    out->clear();
+    const GridInfo& info = grids_[size_t(gridIndex)];
+    if (info.hasSingle)
+    {
+        out->push_back(info.single.bits);
+        return;
+    }
+    const int gridX = gridIndex % gridXs_ * kGridSize, gridY = gridIndex / gridXs_ * kGridSize;
+    for (int y = gridY; y < gridY + kGridSize && y < map_.height; ++y)
+        for (int x = gridX; x < gridX + kGridSize && x < map_.width; ++x)
+        {
+            const int32_t node = localToAbstract_[size_t(y) * map_.width + x];
+            if (node == kNone)
+                continue;
+            bool seen = false;
+            for (size_t n = 0; n < out->size() && !seen; ++n)
+                seen = (*out)[n] == node;
+            if (!seen)
+                out->push_back(node);
+        }
+}
+
+// abstractGraph[key] = list (Add or replace)
+void HierarchicalPathFinder::SetEdges(CPos key, const std::vector<GraphConnection>& list)
+{
+    int32_t& slot = edgeSlot_[size_t(key.Y()) * map_.width + key.X()];
+    if (slot < 0)
+    {
+        if (!freeSlots_.empty())
+        {
+            slot = freeSlots_.back();
+            freeSlots_.pop_back();
+        }
+        else
+        {
+            slot = int32_t(edges_.size());
+            edges_.push_back(std::vector<GraphConnection>());
+        }
+    }
+    edges_[size_t(slot)] = list;
+}
+
+// abstractGraph.Remove(key)
+void HierarchicalPathFinder::RemoveEdges(int32_t key)
+{
+    const CPos c = Cell(key);
+    int32_t& slot = edgeSlot_[size_t(c.Y()) * map_.width + c.X()];
+    if (slot < 0)
+        return;
+    edges_[size_t(slot)].clear();
+    freeSlots_.push_back(slot);
+    slot = -1;
 }
 
 // HierarchicalPathFinder.CellIsAccessible
@@ -496,6 +686,9 @@ void HierarchicalPathFinder::BuildGrid(int gridX, int gridY)
     const int y1 = gridY + kGridSize < map_.height ? gridY + kGridSize : map_.height;
     GridInfo& info = grids_[size_t(GridIndex(CPos::Make(gridX, gridY, 0)))];
     info.hasSingle = false;
+    for (int y = gridY; y < y1; ++y) // a rebuilt grid starts with an empty localCellToAbstractCell
+        for (int x = gridX; x < x1; ++x)
+            localToAbstract_[size_t(y) * map_.width + x] = kNone;
 
     std::vector<CPos> accessible; // insertion order (y, then x): HashSet.First() = earliest remaining
     for (int y = gridY; y < y1; ++y)
@@ -571,7 +764,7 @@ void HierarchicalPathFinder::BuildGrid(int gridX, int gridY)
 
 // HierarchicalPathFinder.GetAbstractEdgesForGrid + BuildCostTable's abstractGraph.Add: the edges
 // in HashSet insertion order, grouped by source in first-occurrence order (GroupBy).
-void HierarchicalPathFinder::AddAbstractEdgesForGrid(int gridX, int gridY)
+void HierarchicalPathFinder::AddAbstractEdgesForGrid(int gridX, int gridY, std::vector<int32_t>* keys)
 {
     std::vector<int32_t> src, dst; // the ordered (Src, Dst) set
 
@@ -633,8 +826,9 @@ void HierarchicalPathFinder::AddAbstractEdgesForGrid(int gridX, int gridY)
                 GraphConnection c = { Cell(dst[f]), Estimate(key, Cell(dst[f])) };
                 list.push_back(c);
             }
-        edgeSlot_[size_t(key.Y()) * map_.width + key.X()] = int32_t(edges_.size());
-        edges_.push_back(list);
+        SetEdges(key, list);
+        if (keys)
+            keys->push_back(key.bits);
     }
 }
 
@@ -696,6 +890,7 @@ bool HierarchicalPathFinder::PathExists(CPos source, CPos target) const
 {
     if (!map_.Contains(source) || !map_.Contains(target))
         return false;
+    RebuildDirtyGrids(); // RebuildDomains
     const int32_t targetAbstractCell = AbstractCellForLocalCell(target, true);
     if (targetAbstractCell == kNone)
         return false;
@@ -730,6 +925,7 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, co
     if (!map_.Contains(target))
         return noPath;
 
+    RebuildDirtyGrids();
     const int32_t targetAbstractCell = AbstractCellForLocalCell(target, true);
     if (targetAbstractCell == kNone)
         return noPath;
@@ -832,6 +1028,7 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, CP
             return localPath;
     }
 
+    RebuildDirtyGrids();
     const int32_t targetAbstractCell = AbstractCellForLocalCell(target, true);
     if (targetAbstractCell == kNone)
         return noPath;

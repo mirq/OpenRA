@@ -635,7 +635,6 @@ private:
         PathMapInfo pathMap;
         HierarchicalPathFinder* hpfNone;
         HierarchicalPathFinder* hpfImmovable;
-        bool costsChanged;            // since hpfNone was built (it ignores actors: rebuilt only for this)
     };
     struct MobileType
     {
@@ -939,7 +938,9 @@ private:
     bool AnyBuildingAt(CPos cell, int except) const;
     void BuildingAddedToWorld(Actor& a);
     void SetCustomTerrain(CPos cell, int index);
-    void RebuildPathFinders();
+    void BuildPathFinders();                                    // [PathFinder.WorldLoaded]
+    void PathCellUpdated(CPos cell);                            // [ActorMap.CellUpdated -> HierarchicalPathFinder]
+    bool CellBlocksPath(const Locomotor& loco, CPos cell, std::vector<uint32_t>* ids) const;
     void BuildingTick(Actor& a);
     void KillsSelfTick(Actor& a);
     // edge: the Fly target cell when the draw already happened (a load delivery), NULL: draw it now.

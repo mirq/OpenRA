@@ -329,8 +329,9 @@ Reference files: `OpenRA.Game/World.cs`, `Actor.cs`, `TraitDictionary.cs`,
       decision: the mission pack gains a `pathing` entry (`PTH1`: heuristic weight, sub-cell
       count, per locomotor cheapest terrain cost + `SharesCell`); the engine refuses a mission
       pack without it. Limits: flat rectangular maps without custom movement layers (PackBuilder
-      refuses others), abstract graph built once (no dirty-grid rebuild: no immovable actor is
-      created or destroyed yet), crushable / temporary-blocker immovables not exported.
+      refuses others), temporary-blocker immovables not exported. 2026-12-01: blocker and cost
+      changes update the finders incrementally (`RequireBlockingRefreshInCell` /
+      `RequireCostRefreshInCell` mark dirty grids, the next query runs `RebuildDirtyGrids`).
 - [~] Port: fixed tick, stable actor IDs, cell occupancy, `Move` activity, one locomotor
       (wheels), pathfinding A*, order-stream consumption.
       *(2026-11-26: actor IDs, cell occupancy + blocking, A*, dense graph and the `Move`

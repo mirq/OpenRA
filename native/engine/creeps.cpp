@@ -271,15 +271,8 @@ void SimWorld::AddResource(CPos cell, int amount)
     const size_t c = CellIndex(cell);
     if (resources_[c] == 0)
     {
-        const int old = terrain_[c];
         SetCustomTerrain(cell, resourceTerrain_);
         resources_[c] = 1;
-        bool changed = false;
-        for (size_t l = 0; l < locomotors_.size(); ++l)
-            if (locoTerrain_[l][size_t(old)].cost != locoTerrain_[l][terrain_[c]].cost)
-                changed = true;
-        if (changed)
-            RebuildPathFinders();
     }
     const int density = resources_[c] + amount;
     resources_[c] = uint8_t(density < resourceMaxDensity_ ? density : resourceMaxDensity_);
