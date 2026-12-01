@@ -1229,6 +1229,9 @@ bool SimWorld::IsCellBuildable(int tmpl, CPos c, int toIgnore) const
     for (size_t k = 0; k < ids.size(); ++k)
         if (toIgnore < 0 || ids[k] != actors_[size_t(toIgnore)].mapSlot)
             return false;
+    // BuildingInfluence.AnyBuildingAt: building bibs and pathable footprint cells (not in the ActorMap) block too
+    if (AnyBuildingAt(c, -1))
+        return false;
     return (e.terrainTypes & (uint64_t(1) << terrain_[CellIndex(c)])) != 0;
 }
 

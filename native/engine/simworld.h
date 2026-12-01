@@ -600,6 +600,7 @@ public:
     bool RequestTransportNotify(Actor& c, Actor& cargo);
     void AircraftBecomingIdle(Actor& a);
     void FindCarryableForTransport(Actor& c);
+    bool IsBestAutoCarryallForCargo(Actor& c, const Actor& cargo); // [AutoCarryall.IsBestAutoCarryallForCargo]
     void DetachCarryable(Actor& c);
     void AttachUnitTask(int carrier, int cargo);
     void CarryableReleased(Actor& cargo);

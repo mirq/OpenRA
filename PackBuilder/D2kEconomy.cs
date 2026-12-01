@@ -725,11 +725,18 @@ namespace OpenRA.PackBuilder
 			foreach (var a in world.Actors.Where(a => a.Owner == player))
 				foreach (var t in a.TraitsImplementing<ITechTreePrerequisite>())
 					provided.UnionWith(t.ProvidesPrerequisites.Where(p => p != null));
+			// What an owned actor deploys into (Atreides 06a's mcv -> construction_yard) counts as owned.
+			var deployed = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<TransformsInfo>())
+				.Select(t => world.Map.Rules.Actors[t.IntoActor]).ToList();
+			foreach (var ai in deployed)
+				foreach (var ppi in ai.TraitInfos<ProvidesPrerequisiteInfo>())
+					if (ppi.Factions.Count == 0 || ppi.Factions.Contains(player.Faction.InternalName))
+						provided.Add(ppi.Prerequisite ?? ai.Name);
 			var reachable = new List<string>();
 			// A queue needs a producer: an owned actor or a reachable item with Production of its type (fixed point:
 			// a player without producers -- Neutral, Creeps, the Smugglers' starport -- reaches nothing).
 			var producers = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<ProductionInfo>())
-				.SelectMany(pi => pi.Produces).ToHashSet();
+				.Concat(deployed.SelectMany(ai => ai.TraitInfos<ProductionInfo>())).SelectMany(pi => pi.Produces).ToHashSet();
 			for (var changed = true; changed;)
 			{
 				changed = false;
@@ -755,6 +762,7 @@ namespace OpenRA.PackBuilder
 
 			// A queue needs a producer: an owned actor or a reachable item with Production of its type.
 			var produced = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<ProductionInfo>())
+				.Concat(deployed.SelectMany(ai => ai.TraitInfos<ProductionInfo>()))
 				.Concat(reachable.SelectMany(n => world.Map.Rules.Actors[n].TraitInfos<ProductionInfo>()))
 				.SelectMany(pi => pi.Produces).ToHashSet();
 			return items.Where(i => reachable.Contains(i.Name) && i.TraitInfo<BuildableInfo>().Queue.Any(produced.Contains))
