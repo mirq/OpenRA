@@ -9,6 +9,7 @@
 //
 // The map is flat and rectangular (checked by PackBuilder), so a projected cell (PPos) is the cell.
 #include "simworld.h"
+#include "../script/mission.h"
 
 #include <algorithm>
 #include <string.h>
@@ -82,7 +83,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     }
     ShroudReader r = { &buf[0], &buf[0] + buf.size(), true };
     const int version = r.U8();
-    if (version != 2)
+    if (version != 3)
     {
         snprintf(err, errLen, "shroud entry version %d unknown (rebuild the mission pack)", version);
         return false;
@@ -133,6 +134,14 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
             v.deathDuration = r.S32();
             v.deathRadius = r.S32();
             v.deathRelationships = r.U8();
+        }
+        v.onFire = r.U8() != 0; // RevealOnFire (v3)
+        v.fireDuration = v.fireRadius = v.fireRelationships = 0;
+        if (v.onFire)
+        {
+            v.fireDuration = r.S32();
+            v.fireRadius = r.S32();
+            v.fireRelationships = r.U8();
         }
         v.visibility = r.U8();
         v.visRelationships = v.visType = 0;
@@ -440,6 +449,9 @@ void SimWorld::ShroudActorKilled(const Actor& a)
 {
     const Reveal& v = reveal_[size_t(a.index)];
     if (!v.onDeath)
+        return;
+    // RevealOnDeath.Killed: only while the owner's WinState is Undefined.
+    if (script_ && script_->WinState(a.ownerIndex) != MissionScript::WIN_UNDEFINED)
         return;
     RevealEffect e;
     e.pos = a.pos;

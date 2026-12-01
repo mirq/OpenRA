@@ -119,11 +119,12 @@ namespace OpenRA.PackBuilder
 			"TemporaryOwnerManager", "WithStoresResourcesPipsDecoration", "WithHarvestOverlay", "WithShadow",
 			"Contrail", "RenderSpritesEditorOnly", "Health", "ChangesHealth", "Refinery", "Carryall", "DockHost",
 			"DockClientManager", "AttractsWorms", "AppearsOnRadar", "HiddenUnderShroud",
+			"WithIdleAnimation", "LeavesTrails", "WithAttackOverlay",
 			"WithMoveAnimation", "WithMuzzleOverlay",
 
 			// modelled: D2kBuilding (terrain damage), Mobile, Aircraft, KillsSelf (+ the
 			// GrantConditionOnTerrain that enables it), SpiceBloom
-			"D2kBuilding", "Mobile", "Aircraft", "KillsSelf", "GrantConditionOnTerrain", "SpiceBloom",
+			"D2kBuilding", "Mobile", "Aircraft", "KillsSelf", "GrantConditionOnTerrain", "SpiceBloom", "Sandworm", "AttackSwallow",
 
 			// modelled by the combat entry (D2kCombat checks their order): the units the mission
 			// script creates (plan P7, D2kScript.ActorTypes)
@@ -135,7 +136,7 @@ namespace OpenRA.PackBuilder
 		static void CheckTicks(Actor a)
 		{
 			if (Environment.GetEnvironmentVariable("PACKBUILDER_TRAITS") != null)
-				Console.WriteLine($"  traits {a.Info.Name}: tick {string.Join(",", a.TraitsImplementing<ITick>().Select(t => t.GetType().Name))} added {string.Join(",", a.TraitsImplementing<INotifyAddedToWorld>().Select(t => t.GetType().Name))} speed {string.Join(",", a.TraitsImplementing<ISpeedModifier>().Select(t => t.GetType().Name))} idle {string.Join(",", a.TraitsImplementing<INotifyIdle>().Select(t => t.GetType().Name))} becomingIdle {string.Join(",", a.TraitsImplementing<INotifyBecomingIdle>().Select(t => t.GetType().Name))} created {string.Join(",", a.TraitsImplementing<INotifyCreated>().Select(t => t.GetType().Name))}");
+				Console.WriteLine($"  traits {a.Info.Name}: tick {string.Join(",", a.TraitsImplementing<ITick>().Select(t => t.GetType().Name))} added {string.Join(",", a.TraitsImplementing<INotifyAddedToWorld>().Select(t => t.GetType().Name))} speed {string.Join(",", a.TraitsImplementing<ISpeedModifier>().Select(t => t.GetType().Name))} idle {string.Join(",", a.TraitsImplementing<INotifyIdle>().Select(t => t.GetType().Name))} becomingIdle {string.Join(",", a.TraitsImplementing<INotifyBecomingIdle>().Select(t => t.GetType().Name))} created {string.Join(",", a.TraitsImplementing<INotifyCreated>().Select(t => t.GetType().Name))} killed {string.Join(",", a.TraitsImplementing<INotifyKilled>().Select(t => t.GetType().Name))} disposing {string.Join(",", a.TraitsImplementing<INotifyActorDisposing>().Select(t => t.GetType().Name))} attack {string.Join(",", a.TraitsImplementing<INotifyAttack>().Select(t => t.GetType().Name))}");
 			foreach (var t in a.TraitsImplementing<ITick>())
 				if (!KnownTicks.Contains(t.GetType().Name))
 					throw new InvalidDataException($"{a.Info.Name}: ITick trait {t.GetType().Name} not modelled");
@@ -446,6 +447,15 @@ namespace OpenRA.PackBuilder
 					if (a.Info.HasTraitInfo<SpiceBloomInfo>() || a.Info.Name == "spicebloom.spawnpoint")
 						all.Add(s.Info.Actor);
 
+			// The bloom's own SpawnActorOnDeath (the spawn point it leaves when it bursts) and the
+			// ActorSpawnManager's actors (sandworms): plan P9 (D2kCreeps).
+			foreach (var name in all.ToList())
+				if (world.Map.Rules.Actors[name].HasTraitInfo<SpiceBloomInfo>())
+					all.AddRange(world.Map.Rules.Actors[name].TraitInfos<SpawnActorOnDeathInfo>().Select(s => s.Actor));
+			var asm = world.WorldActor.Info.TraitInfoOrDefault<ActorSpawnManagerInfo>();
+			if (asm != null)
+				all.AddRange(asm.Actors);
+
 			return all.Distinct().ToList();
 		}
 
@@ -453,11 +463,17 @@ namespace OpenRA.PackBuilder
 		public static List<Actor> CreateTemplates(World world, List<string> names)
 		{
 			var player = world.Players.First(p => p.PlayerReference.Playable);
-			var neutral = world.Players.First(p => p.InternalName == "Neutral");
+			// RequiresSpecificOwners: the first valid owner (Neutral for the bloom, Creeps for the worm).
+			Player Owner(string n)
+			{
+				var rso = world.Map.Rules.Actors[n].TraitInfoOrDefault<RequiresSpecificOwnersInfo>();
+				return rso == null ? player : world.Players.First(p => rso.ValidOwnerNames.Contains(p.InternalName));
+			}
+
 			return names.Select(n => world.CreateActor(false, n,
 			[
 				new LocationInit(new CPos(0, 0)),
-				new OwnerInit(world.Map.Rules.Actors[n].HasTraitInfo<RequiresSpecificOwnersInfo>() ? neutral : player),
+				new OwnerInit(Owner(n)),
 				new FactionInit(player.Faction.InternalName),
 			])).ToList();
 		}

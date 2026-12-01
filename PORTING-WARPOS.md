@@ -455,7 +455,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
-- Last updated: 2026-12-01 session 31 (worktree agent: P7 mission script). Before: 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
+- Last updated: 2026-12-01 session 33 (worktree agent: P9 long game -- bloom, worms, building deaths). Before: 2026-12-01 session 31, 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
   Atreides 01a playable; strict C# parity; Lua 5.1; D2k look) replaces the milestone order above
   as P0..P9 (see `next_steps.md`). Done: P0; P1 (mouse, software cursor, edge/drag scroll, board
   verified); P2 (D2k-look main menu over the live map, mission browser with the real campaign
@@ -468,6 +468,24 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Parity on 01a: every actor identical to OpenRA on every tick (positions, facings, activities,
   health, SharedRandom draw count) for 400 ticks of `orders-01a.txt` and 1000 ticks of
   `orders-01a-combat.txt` (gate 27; Linux PASS, WarpOS PASS 2026-11-30: both board traces identical to C#).
+- 2026-12-01 (worktree agent): a long game of 01a, strict parity -- the spice bloom bursts
+  (SpiceBloom.SeedResources, FireProjectilesEffect, Bullet, CreateResource warhead +
+  ResourceLayer.AddResource, FireWarheadsOnDeath BloomExplosion, SpawnActorOnDeath -> new spawn point
+  with KillsSelf's lifetime draw), sandworms (ActorSpawnManager + ActorSpawner, Sandworm + Wanders,
+  AttractsWorms noise, AttackSwallow's SwallowTarget, SwallowActor, ChanceToDisappear,
+  HarvesterInsurance's new harvester by carryall, RevealOnFire), RevealOnDeath's WinState check, and
+  damaged / destroyed buildings (WithDamageOverlay's draws and animation timing, FireProjectilesOnDeath
+  debris Bullets with inaccuracy and bounces, AnyValidTargetsInRadius over circle / rectangle
+  HitShapes, FireWarheadsOnDeath for every killed actor) (`engine/creeps.cpp`). Pack: `combat` CMB3,
+  `shroud` v3, new `creeps` CRP1 (PackBuilder `D2kCreeps.cs`); old packs are refused. Gate 29 now 4
+  runs: + `orders-01a-lose` 1000 (loss at 459, debris after) and `orders-01a-long` 20000 ticks (~13
+  min: bloom burst at 5362, worms at 4999 / 12303 / 19350 swallow four harvesters, the Atreides win
+  at ~4990 and keep harvesting into four more silos): Linux PASS; WarpOS parity NOT RUN. Still not
+  modelled (SimAbort or shortcut in code): husks (SpawnActorOnDeath of a vehicle killed by damage --
+  a harvester killed by the Harkonnen aborts), ChangesHealth self-repair below 50% (silent: asserted
+  only at export), concrete damage by debris (DamagesConcrete, silent), several refineries, the
+  carryall's landing search / holding pattern, the bot attack-move "ignore-creeps" condition,
+  crushing (a unit driving over a bloom), ActorMap bin order of FindActorsInCircle.
 - 2026-12-01 (worktree agent): P7 mission script, strict parity -- Atreides 01a's real scripts
   (atreides01a.lua, campaign.lua, utils.lua, unchanged; LuaScriptInfo.Scripts order) run in the native
   world (`script/mission.*`, Lua 5.1.5, OpenRA's sandbox) with the bindings 01a/01b call: Trigger

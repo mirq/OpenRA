@@ -309,6 +309,7 @@ void SimWorld::InitEcoFields(Actor& a)
     a.dockReservations.clear();
     a.dockedClient = -1;
     a.bloomTicks = a.bloomGrowTicks = 0;
+    InitCreepFields(a, false);
 }
 
 bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
@@ -1159,6 +1160,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         a.idleDelay = sharedRandom_.Next(c.minIdleDelay, c.maxIdleDelay); // WithInfantryBody.Created
     if (e.harvester)
         PlayBodyRepeating(a);
+    InitCreepFields(a, true); // KillsSelf's lifetime, Wanders' countdown (plan P9)
 
     ::openra_port::Actor blocker;
     memset(&blocker, 0, sizeof(blocker));
@@ -1335,6 +1337,7 @@ void SimWorld::BuildingAddedToWorld(Actor& a)
         // Health.InflictDamage(ignoreModifiers): INotifyDamage -> ScalePowerWithHealth
         a.hp -= delta;
         PowerUpdateActor(a);
+        OverlaysDamaged(a, delta);
     }
 }
 
@@ -1348,6 +1351,7 @@ void SimWorld::BuildingTick(Actor& a)
     if (a.hp < 0)
         a.hp = 0;
     PowerUpdateActor(a);
+    OverlaysDamaged(a, e.damage); // Health.InflictDamage's INotifyDamage
     if (a.hp == 0)
     {
         LogLine("simworld: a building destroyed by terrain damage (not ported)");
@@ -1383,9 +1387,7 @@ void SimWorld::BloomTick(Actor& a)
     a.bloomTicks++;
     if (a.bloomTicks >= a.bloomGrowTicks)
     {
-        // shortcut: the bloom's death (SeedResources, BloomExplosion) is not ported.
-        LogLine("simworld: a spice bloom bursts (not ported)");
-        SimAbort();
+        BloomKill(a); // self.Kill(self) (creeps.cpp)
     }
 }
 

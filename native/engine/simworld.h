@@ -8,7 +8,9 @@
 //   AttackBase, Armament, InstantHit, SpreadDamage, TakeCover, TerrainModifiesDamage,
 //   WithInfantryBody + its Animation (both draw from World.SharedRandom); Shroud (fog),
 //   RevealsShroud, HiddenUnderFog, FrozenUnderFog + FrozenActorLayer (engine/shroud.cpp, "shroud"
-//   entry).
+//   entry). Plan P9 (engine/creeps.cpp, "creeps" entry): the spice bloom's burst, Bullet,
+//   CreateResource, ActorSpawnManager, Sandworm (Wanders, AttractsWorms, AttackSwallow, SwallowActor),
+//   HarvesterInsurance, RevealOnFire, WithDamageOverlay, FireProjectilesOnDeath, FireWarheadsOnDeath.
 //
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
@@ -132,6 +134,23 @@ struct SimActor
     int dockedClient;
     // SpiceBloom
     int bloomTicks, bloomGrowTicks;
+
+    // ---- plan P9 (creeps.cpp): Wanders + Sandworm
+    int wanderCountdown, ticksIdle, effectiveMoveRadius;
+    int wormCountdown;          // Sandworm.targetCountdown
+    bool wormAttacking;         // Sandworm.IsAttacking (also: the "attacking" condition's body overlay)
+    bool wormMovingToTarget;    // Sandworm.IsMovingTowardTarget
+    bool wormDisposed;          // Sandworm.disposed (ActorSpawnManager count released)
+    // WithDamageOverlay state, one per overlay of the combat record
+    struct OverlayState
+    {
+        int delay, loopCount, animState;
+        bool playing;
+        bool hasFunc;            // the overlay Animation's tickFunc (PlayThen pending)
+        int callback;            // 0 none, 1 PlayAnimation(animState), 2 stop playing
+        int seq, frame, timeUntilNextFrame;
+    };
+    std::vector<OverlayState> overlays;
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -221,6 +240,18 @@ public:
     // NULL while no script runs. The UI reads messages, mission text, objectives, win states and
     // speech notifications there (script/mission.h).
     const MissionScript* Script() const { return script_; }
+
+    // ---- plan P9: Arrakis (engine/creeps.cpp). For the UI: a spice bloom's growth stage
+    // (SpiceBloom: GrowthSequences index 0..2, -1 if not a bloom) and whether a sandworm is in its
+    // attack (Sandworm.IsAttacking: WithAttackOverlay mouth/sand, no idle lightning). Sandworms are
+    // ordinary actors (type "sandworm", owner Creeps, HiddenUnderFog: CanBeViewedByPlayer).
+    int BloomStage(const Actor& a) const;
+    bool WormAttacking(const Actor& a) const { return a.wormAttacking; }
+    bool IsSwallowAttack(const Actor& a) const { return CombatOf(a).swallow; }
+    // Hooks for the sandworm's activities (SwallowActor, AttackSwallow's SwallowTarget).
+    bool SwallowCanEnter(const Actor& self, int target);          // [positionable.CanEnterCell(target.Location, None)]
+    void SwallowDoAttack(Actor& self, const SimTarget& t);        // [AttackSwallow.DoAttack]
+    bool SwallowTick(Actor& self, Activity* act, int target, int* stance, int* countdown, CPos* burrow);
     // Hooks for the script's activities (CallFunc, Hunt, AttackMoveActivity).
     void ScriptCallFunc(int ref, Actor& a);
     bool HasAttackMove(const Actor& a) const;          // AttackMove + AutoTarget traits
@@ -358,7 +389,15 @@ public:
         FT_SPAWN = 7,          // SpawnActorOnDeath's CreateActor (actor = the dead one, arg = template)
         FT_REMOVE = 8,         // Actor.Dispose (RemoveSelf)
         FT_FROZEN_REFRESH = 9, // FrozenUnderFog.Created (actor)
-        FT_SCRIPT = 10         // a mission script task (arg = its index, script/mission.cpp)
+        FT_SCRIPT = 10,        // a mission script task (arg = its index, script/mission.cpp)
+        FT_ADD_EFFECT = 11,    // World.Add of a creeps effect (arg = index into pendingEffects_)
+        FT_BLOOM_REMOVE = 12,  // the burst bloom's Dispose (arg: SpawnActorOnDeath fires)
+        FT_SPAWN_CREEP = 13,   // ActorSpawnManager.SpawnActor's CreateActor (actor = spawn point)
+        FT_SWALLOW = 14,       // SwallowActor.AttackTargets: Dispose (actor = the victim)
+        FT_INSURANCE = 15,     // HarvesterInsurance.TryActivate (arg = player)
+        FT_REVEAL = 16,        // RevealOnFire's RevealShroudEffect (actor = the attacker, arg = target player)
+        FT_DISPOSE_ACTOR = 17, // a frame end task calling Actor.Dispose (the worm going away)
+        FT_PROJECTILE = 18     // FireProjectilesOnDeath: Projectile.Create + World.Add (arg = pendingProjectiles_ index)
     };
 
 private:
@@ -386,7 +425,9 @@ private:
     };
     struct Warhead
     {
-        int kind; // 1 SpreadDamage, 2 none
+        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource
+        int sizeOuter, sizeInner;   // CreateResource
+        std::string resource;
         int damage;
         std::vector<int> range, falloff;
         uint32_t damageTypes;
@@ -403,8 +444,34 @@ private:
         std::vector<int> burstDelays;
         uint32_t validTargets, invalidTargets;
         bool canTargetSelf;
+        int projectile; // 0 none, 1 InstantHit, 2 Bullet
         int inaccuracy, inaccuracyType;
+        int speedMin, speedMax, angleMin, angleMax; // Bullet (+ inaccuracy above)
+        int bounceCount, bounceRangeModifier, width, bounceRelationships;
         std::vector<Warhead> warheads;
+    };
+    struct DeathWeapon // FireWarheadsOnDeath
+    {
+        int weapon, emptyWeapon; // 255: none
+        int chance, loadedChance;
+        bool footprint, killer;
+    };
+    struct Shape // HitShape: 1 circle, 2 rectangle (no LocalYaw); offsets from CenterPosition
+    {
+        int type, radius, cx, cy, qx, qy, top, bottom;
+    };
+    struct Overlay // WithDamageOverlay
+    {
+        int minState, maxState;
+        std::vector<int> initialDelay, loopCount;
+        bool seqExists[3];        // Start, Loop, End
+        int seqLength[3], seqTick[3];
+    };
+    struct DeathProjectiles // FireProjectilesOnDeath
+    {
+        std::vector<int> weapons, pieces;
+        int range[2];
+        int minDamage, maxDamage;
     };
     struct CombatInfo
     {
@@ -424,6 +491,8 @@ private:
         std::vector<int> prioPriority, prioRelationships;
         std::vector<uint32_t> prioValid, prioInvalid;
         bool hasAttack;
+        bool swallow;            // AttackSwallow (AttackRequiresEnteringCell)
+        int attackDelay, returnDelay;
         int facingTolerance;
         int weapon; // -1: no armament
         std::vector<WVec> barrels;
@@ -442,6 +511,13 @@ private:
         std::vector<int> idleLength, idleTick;
         bool attackSeqExists[2];
         int attackSeqLength[2], attackSeqTick[2];
+        int bloomWeapon;         // SpiceBloom.Weapon (-1: not a bloom)
+        int bursts[2], bloomRange[2], burstInterval;
+        std::vector<DeathWeapon> deathWeapons;
+        std::vector<Shape> shapes;
+        std::vector<Overlay> overlays;
+        std::vector<DeathProjectiles> deathProjectiles;
+        int deathSpawns;         // SpawnActorOnDeath traits on a unit killed by damage (not modelled)
     };
     struct InstantHit
     {
@@ -543,6 +619,78 @@ private:
     void DoDelivery(int refinery);
     void AircraftTick(Actor& a);
     void BloomTick(Actor& a);
+
+    // ---- plan P9 (creeps.cpp)
+    struct CreepInfo // the "creeps" CRP1 record (map actors, then templates: indexed like ecoInfo_)
+    {
+        bool spawner;
+        std::vector<std::string> spawnerTypes;
+        bool attracts;
+        int intensity;
+        std::vector<int> awRange, awFalloff;
+        bool worm;
+        int wanderRadius, reduceDelay, minMoveDelay, maxMoveDelay, rescan, maxSearch, ignoreNoise, chanceToDisappear;
+        int bloomSpawn, bloomSpawnProbability;
+        std::vector<int> ksDelay;
+    };
+    struct SpawnManager // ActorSpawnManager
+    {
+        bool present, enabled;
+        int minimum, maximum, initialDelay, spawnCountdown, actorsPresent;
+        std::vector<int> interval, actors;
+        int owner;
+        std::vector<std::string> types;
+    };
+    struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1)
+    {
+        int kind;
+        bool removed;
+        int firedBy, weapon;
+        WPos source;
+        std::vector<WPos> stack; // FireProjectilesEffect: passive targets, popped from the back
+        int delay, delayInfo;
+        WPos target;
+        int ticks, length;
+        WPos pos;                // Bullet
+        int angle, speed, remainingBounces;
+    };
+    CreepEffect MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget); // Bullet's constructor
+    bool TickBullet(CreepEffect& b, WPos* impact);                                   // Bullet.Tick: explodes
+    bool LoadCreeps(const PackFile& pack, char* err, size_t errLen);
+    const CreepInfo& CreepOf(const Actor& a) const { return creepInfo_[size_t(a.eco)]; }
+    void InitCreepFields(Actor& a, bool created);
+    void SpawnManagerTick();
+    void BloomKill(Actor& a);
+    void FireDeathWeapons(Actor& a, int killer);
+    void WeaponImpact(int weapon, WPos pos, int firedBy);
+    bool CanAddResource(CPos cell) const;
+    void AddResource(CPos cell, int amount);
+    void TickCreepEffects();
+    void SandwormTick(Actor& a);
+    void WandersTickIdle(Actor& a);
+    void WormBecomingIdle(Actor& a);
+    void RescanForTargets(Actor& a);
+    bool AttackHasAnyValidWeapons(Actor& a, int target, bool reloadingIsInvalid);
+    bool WormPathExists(const Actor& a, CPos to) const;
+    void RevealOnFire(Actor& a, const SimTarget& t);
+    void WormDisposing(Actor& a);
+    // plan P9 part 2: damaged / destroyed buildings (creeps.cpp)
+    int DamageStateOf(const Actor& a) const;
+    void OverlaysDamaged(Actor& a, int damage);
+    void OverlaysTick(Actor& a);
+    void OverlaysAnimTick(Actor& a);
+    void OverlayStart(Actor& a, size_t i);
+    void OverlayPlay(Actor& a, size_t i, int state);
+    void OverlayPlayThen(Actor& a, size_t i, int seq, int callback);
+    void OnKilled(Actor& victim, int attacker, int damage);
+    void LaunchBullet(int weapon, int firedBy, WPos source, WPos passiveTarget);
+    bool AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int relationships) const;
+    struct PendingProjectile { int weapon, firedBy; WPos source, target; };
+    std::vector<PendingProjectile> pendingProjectiles_;
+    std::vector<CreepInfo> creepInfo_;
+    SpawnManager spawnManager_;
+    std::vector<uint8_t> insurance_;
+    std::vector<CreepEffect> creepEffects_, pendingEffects_;
     void BodyAnimTick(Actor& a);
     void WriteEconomyTrace(FILE* f) const;
     bool InMap(CPos c) const { return c.X() >= 0 && c.Y() >= 0 && c.X() < mapW_ && c.Y() < mapH_; }
@@ -584,6 +732,8 @@ private:
         int range, minRange, threshold, type, relationships;
         bool onDeath;                 // RevealOnDeath
         int deathDuration, deathRadius, deathRelationships;
+        bool onFire;                  // RevealOnFire (plan P9: the sandworm)
+        int fireDuration, fireRadius, fireRelationships;
         int visibility; // 0 always visible, 1 HiddenUnderFog, 2 FrozenUnderFog
         int visRelationships, visType;
         std::vector<CPos> footprint;  // FrozenUnderFog

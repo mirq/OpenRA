@@ -177,12 +177,12 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
     return true;
 }
 
-// "combat" CMB2: the layout is documented in PackBuilder/D2kCombat.cs. The map actors' records,
+// "combat" CMB3: the layout is documented in PackBuilder/D2kCombat.cs. The map actors' records,
 // then the templates' (actor types the world may create, see economy.cpp).
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB2, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB3, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -216,8 +216,29 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         w.validTargets = uint32_t(r.S32());
         w.invalidTargets = uint32_t(r.S32());
         w.canTargetSelf = r.U8() != 0;
-        w.inaccuracy = r.S32();
-        w.inaccuracyType = r.U8();
+        w.projectile = r.U8();
+        w.inaccuracy = w.inaccuracyType = 0;
+        w.speedMin = w.speedMax = w.angleMin = w.angleMax = 0;
+        if (w.projectile == 1)
+        {
+            w.inaccuracy = r.S32();
+            w.inaccuracyType = r.U8();
+        }
+        else if (w.projectile == 2)
+        {
+            w.speedMin = r.S32();
+            w.speedMax = r.S32();
+            w.angleMin = r.S32();
+            w.angleMax = r.S32();
+            w.inaccuracy = r.S32();
+            w.inaccuracyType = r.U8();
+            w.bounceCount = r.S32();
+            w.bounceRangeModifier = r.S32();
+            w.width = r.S32();
+            w.bounceRelationships = r.U8();
+        }
+        else if (w.projectile != 0)
+            r.ok = false;
         w.warheads.resize(size_t(r.U8()));
         for (size_t k = 0; k < w.warheads.size() && r.ok; ++k)
         {
@@ -225,6 +246,14 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             wh.kind = r.U8();
             if (wh.kind == 2)
                 continue;
+            if (wh.kind == 3)
+            {
+                // CreateResource (plan P9): Size outer, inner; the resource type
+                wh.sizeOuter = r.S32();
+                wh.sizeInner = r.S32();
+                wh.resource = r.Str();
+                continue;
+            }
             if (wh.kind != 1)
             {
                 r.ok = false;
@@ -307,11 +336,19 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             }
         }
 
-        c.hasAttack = r.U8() != 0;
+        const int attackKind = r.U8();
+        c.hasAttack = attackKind != 0;
+        c.swallow = attackKind == 2;
+        c.attackDelay = c.returnDelay = 0;
         c.weapon = -1;
         if (c.hasAttack)
         {
             c.facingTolerance = r.S16();
+            if (c.swallow)
+            {
+                c.attackDelay = r.S32(); // AttackSwallow
+                c.returnDelay = r.S32();
+            }
             const int arms = r.U8();
             if (arms > 1)
             {
@@ -375,6 +412,98 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 c.attackSeqTick[k] = r.S32();
             }
         }
+
+        // SpiceBloom and FireWarheadsOnDeath (plan P9)
+        c.bloomWeapon = -1;
+        if (r.U8() != 0)
+        {
+            c.bloomWeapon = r.U8();
+            c.bursts[0] = r.S32();
+            c.bursts[1] = r.S32();
+            c.bloomRange[0] = r.S32();
+            c.bloomRange[1] = r.S32();
+            c.burstInterval = r.S32();
+            if (c.bloomWeapon >= int(weapons_.size()))
+                r.ok = false;
+        }
+        const int nf = r.U8();
+        for (int k = 0; k < nf && r.ok; ++k)
+        {
+            DeathWeapon d;
+            d.weapon = r.U8();
+            d.emptyWeapon = r.U8();
+            d.chance = r.S32();
+            d.loadedChance = r.S32();
+            d.footprint = r.U8() != 0;
+            d.killer = r.U8() != 0;
+            if ((d.weapon != 255 && d.weapon >= int(weapons_.size())) || (d.emptyWeapon != 255 && d.emptyWeapon >= int(weapons_.size())))
+                r.ok = false;
+            c.deathWeapons.push_back(d);
+        }
+
+        // HitShapes, WithDamageOverlays, FireProjectilesOnDeath, SpawnActorOnDeath count (plan P9)
+        const int ns = r.U8();
+        for (int k = 0; k < ns && r.ok; ++k)
+        {
+            Shape h;
+            h.type = r.U8();
+            h.radius = h.cx = h.cy = h.qx = h.qy = 0;
+            if (h.type == 1)
+                h.radius = r.S32();
+            else if (h.type == 2)
+            {
+                h.cx = r.S32();
+                h.cy = r.S32();
+                h.qx = r.S32();
+                h.qy = r.S32();
+            }
+            else
+                r.ok = false;
+            h.top = r.S32();
+            h.bottom = r.S32();
+            c.shapes.push_back(h);
+        }
+        const int no = r.U8();
+        for (int k = 0; k < no && r.ok; ++k)
+        {
+            Overlay o;
+            o.minState = r.U8();
+            o.maxState = r.U8();
+            const int nd = r.U8();
+            for (int j = 0; j < nd; ++j)
+                o.initialDelay.push_back(r.S32());
+            const int nl = r.U8();
+            for (int j = 0; j < nl; ++j)
+                o.loopCount.push_back(r.S32());
+            for (int j = 0; j < 3; ++j)
+            {
+                o.seqExists[j] = r.U8() != 0;
+                o.seqLength[j] = r.S32();
+                o.seqTick[j] = r.S32();
+            }
+            c.overlays.push_back(o);
+        }
+        const int np2 = r.U8();
+        for (int k = 0; k < np2 && r.ok; ++k)
+        {
+            DeathProjectiles d;
+            const int nw = r.U8();
+            for (int j = 0; j < nw; ++j)
+            {
+                d.weapons.push_back(r.U8());
+                if (d.weapons.back() >= int(weapons_.size()))
+                    r.ok = false;
+            }
+            const int npc = r.U8();
+            for (int j = 0; j < npc; ++j)
+                d.pieces.push_back(r.S32());
+            d.range[0] = r.S32();
+            d.range[1] = r.S32();
+            d.minDamage = r.S32();
+            d.maxDamage = r.S32();
+            c.deathProjectiles.push_back(d);
+        }
+        c.deathSpawns = r.U8();
     }
     if (!r.ok || r.p != r.end)
     {
@@ -555,7 +684,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
 
     playerNames_ = playerNames;
     if (!LoadPathing(pack, err, errLen) || !LoadCombat(pack, err, errLen) || !LoadShroud(pack, err, errLen) ||
-        !LoadEconomy(pack, err, errLen))
+        !LoadEconomy(pack, err, errLen) || !LoadCreeps(pack, err, errLen))
         return false;
 
     for (size_t i = 0; i < actors_.size(); ++i)
@@ -1281,6 +1410,17 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
         QueueFrameTask(FT_ATTACKING, a.index, 0);
 
     const Weapon& w = *ActorWeapon(a);
+    if (w.projectile != 1)
+    {
+        // No projectile (WormJaw): only INotifyAttack.Attacking -> RevealOnFire.
+        if (w.projectile != 0)
+        {
+            LogLine("simworld: an armament firing a %s (not ported)", w.name.c_str());
+            SimAbort();
+        }
+        RevealOnFire(a, t);
+        return;
+    }
     const WPos source = WPos::Add(a.pos, MuzzleOffset(a, barrel));
     WPos passiveTarget = TargetCenter(t);
     if (TargetPositions(t) && !TargetPositions(t)->empty())
@@ -1321,6 +1461,7 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
     else
         p.target = SimTarget::FromPos(passiveTarget);
     effects_.push_back(p); // World.Add: ticks in this tick's effect pass
+    RevealOnFire(a, t);
 }
 
 // InstantHit.Tick -> WeaponInfo.Impact -> warheads
@@ -1478,6 +1619,9 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         victim.remainingDuration = vc.tcDuration;
     }
 
+    // WithDamageOverlay.Damaged (buildings; units have no AutoTarget overlap)
+    OverlaysDamaged(victim, damage);
+
     // AutoTarget.Damaged
     if (vc.hasAutoTarget && victim.current == NULL && victim.stance >= 1 && damage >= 0)
     {
@@ -1506,8 +1650,9 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     {
         victim.isDead = true;
         victim.deathTypes = damageTypes;
-        // INotifyKilled: no simulation effect in the supported rules (WithDeathAnimation picks
-        // from a one-element list: no SharedRandom draw). Actor.Dispose: removed at the frame end.
+        OnKilled(victim, attacker, damage); // FireProjectilesOnDeath, FireWarheadsOnDeath (plan P9)
+        // INotifyKilled: FireProjectilesOnDeath / FireWarheadsOnDeath above (OnKilled); the rest has no
+        // simulation effect (WithDeathAnimation: one-element list). Actor.Dispose: removed at the frame end.
         QueueFrameTask(FT_DISPOSE, victim.index, 0);
     }
 }
@@ -1693,7 +1838,10 @@ void SimWorld::ActorTick(Actor& a)
 
     if (!wasIdle && a.current == NULL)
     {
-        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues nothing (every cell can be stayed in).
+        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues nothing (every cell can be stayed in);
+        // Wanders.OnBecomingIdle (the sandworm) draws its countdown.
+        if (a.eco >= 0 && CreepOf(a).worm)
+            WormBecomingIdle(a);
         a.current = RunActivity(*this, a, a.current);
     }
     else if (wasIdle)
@@ -1737,6 +1885,10 @@ void SimWorld::TickIdle(Actor& a)
         if (t.type != SimTarget::INVALID)
             AutoTargetAttack(a, t, AllowMove(a));
     }
+
+    // Wanders.TickIdle (Sandworm, plan P9)
+    if (a.eco >= 0 && CreepOf(a).worm)
+        WandersTickIdle(a);
 }
 
 // The ITick traits of one actor, in their trait order (PackBuilder checks it): RenderSprites,
@@ -1750,6 +1902,8 @@ void SimWorld::TraitTicks(Actor& a)
 
     if (e.harvester)
         BodyAnimTick(a); // RenderSprites
+    if (!a.overlays.empty())
+        OverlaysAnimTick(a); // RenderSprites (the overlays' animations)
     if (e.d2k)
         BuildingTick(a);
     if (e.killsSelf)
@@ -1758,6 +1912,8 @@ void SimWorld::TraitTicks(Actor& a)
         AircraftTick(a);
     if (e.bloom)
         BloomTick(a);
+    if (!a.overlays.empty())
+        OverlaysTick(a); // WithDamageOverlay (after D2kBuilding in the buildings' trait order)
     if (!a.inWorld && Disposed(a))
         return;
 
@@ -1829,6 +1985,10 @@ void SimWorld::TraitTicks(Actor& a)
         if (a.fireDelay > 0)
             --a.fireDelay;
     }
+
+    // Sandworm.Tick (its last ITick trait, PackBuilder PACKBUILDER_TRAITS)
+    if (a.eco >= 0 && CreepOf(a).worm)
+        SandwormTick(a);
 }
 
 // Frees the activities no longer reachable from the current one (C# leaves them to the GC).
@@ -1875,7 +2035,9 @@ void SimWorld::Tick()
         if (actors_[i].inWorld)
             ActorTick(actors_[i]);
 
-    // The world actor's ITick traits come before the player actors': LuaScript (plan P7).
+    // The world actor's ITick traits come before the player actors': ActorSpawnManager (plan P9),
+    // then LuaScript (plan P7).
+    SpawnManagerTick();
     if (script_)
         script_->Tick();
     ShroudTick();
@@ -1892,6 +2054,7 @@ void SimWorld::Tick()
     // than this tick's InstantHits; RevealShroudEffect commutes with them (no frame end task order).
     if (script_)
         script_->TickEffects();
+    TickCreepEffects();
     for (size_t i = 0; i < effects_.size(); ++i)
         if (!effects_[i].removed)
             TickInstantHit(effects_[i]);
@@ -1935,11 +2098,95 @@ void SimWorld::RunFrameTask(FrameTask t)
             ShroudActorKilled(actors_[size_t(t.actor)]); // RevealOnDeath: its frame-end task was queued before Dispose's
             RemoveFromWorld(t.actor);
         }
+        WormDisposing(actors_[size_t(t.actor)]);
         break;
     case FT_REMOVE:
         if (actors_[size_t(t.actor)].inWorld)
             RemoveFromWorld(t.actor);
+        WormDisposing(actors_[size_t(t.actor)]); // INotifyActorDisposing: Sandworm
         break;
+    case FT_PROJECTILE:
+    {
+        const PendingProjectile p = pendingProjectiles_[size_t(t.arg)];
+        if (weapons_[size_t(p.weapon)].projectile != 0)
+            creepEffects_.push_back(MakeBullet(p.weapon, p.firedBy, p.source, p.target)); // Create + World.Add
+        break;
+    }
+    case FT_ADD_EFFECT:
+        creepEffects_.push_back(pendingEffects_[size_t(t.arg)]); // World.Add
+        break;
+    case FT_BLOOM_REMOVE:
+    {
+        // Actor.Dispose's frame end task: World.Remove -> SpawnActorOnDeath.RemovedFromWorld queues
+        // CreateActor(LocationInit, CenterPositionInit, owner: the victim).
+        Actor& a = actors_[size_t(t.actor)];
+        if (!a.inWorld)
+            break;
+        RemoveFromWorld(t.actor);
+        if (t.arg != 0)
+        {
+            FrameTask s = t;
+            s.kind = FT_SPAWN;
+            s.arg = CreepOf(a).bloomSpawn;
+            s.cell = a.cell;
+            s.pos = a.pos;
+            frameTasks_.push_back(s);
+        }
+        break;
+    }
+    case FT_SPAWN_CREEP:
+    {
+        // ActorSpawnManager.SpawnActor's task: w.CreateActor(Actors.Random(SharedRandom), Owner, LocationInit)
+        const SpawnManager& m = spawnManager_;
+        const int tmpl = m.actors[size_t(m.actors.size() > 1 ? sharedRandom_.Next(int(m.actors.size())) : 0)];
+        const int idx = CreateActor(tmpl, m.owner, actors_[size_t(t.actor)].cell, false, WPos::Make(0, 0, 0), -1, true);
+        AddToWorld(idx);
+        break;
+    }
+    case FT_SWALLOW:
+    {
+        // SwallowActor.AttackTargets' task: Dispose (no Kill), then HarvesterInsurance.TryActivate.
+        Actor& v = actors_[size_t(t.actor)];
+        DisposeActor(v);
+        if (v.eco >= 0 && EcoOf(v).harvester && insurance_[size_t(v.ownerIndex)])
+            QueueFrameTask(FT_INSURANCE, t.actor, v.ownerIndex);
+        break;
+    }
+    case FT_DISPOSE_ACTOR:
+        DisposeActor(actors_[size_t(t.actor)]); // a frame end task calling Actor.Dispose
+        break;
+    case FT_INSURANCE:
+    {
+        // HarvesterInsurance.TryActivate: no harvester left (ActorsHavingTrait: not disposed), the
+        // first refinery with FreeActorWithDelivery delivers one.
+        for (size_t i = 0; i < actors_.size(); ++i)
+            if (!Disposed(actors_[i]) && actors_[i].ownerIndex == t.arg && actors_[i].eco >= 0 &&
+                EcoOf(actors_[i]).harvester && (actors_[i].inWorld || actors_[i].carrier >= 0))
+                return;
+        for (size_t i = 0; i < actors_.size(); ++i)
+            if (!Disposed(actors_[i]) && actors_[i].inWorld && actors_[i].ownerIndex == t.arg && actors_[i].eco >= 0 &&
+                EcoOf(actors_[i]).refinery && EcoOf(actors_[i]).freeActor)
+            {
+                DoDelivery(int(i));
+                break;
+            }
+        break;
+    }
+    case FT_REVEAL:
+    {
+        // RevealOnFire's World.Add(new RevealShroudEffect(CenterPosition, Radius, Visibility, target player, ...))
+        const Reveal& v = reveal_[size_t(t.actor)];
+        RevealEffect e;
+        e.pos = t.pos;
+        e.owner = t.arg;
+        e.radius = v.fireRadius;
+        e.relationships = v.fireRelationships;
+        e.duration = v.fireDuration;
+        e.ticks = 0;
+        e.addedTo = 0;
+        revealEffects_.push_back(e);
+        break;
+    }
     case FT_PLACE_BUILDING:
         DoPlaceBuilding(t.actor, t.arg, t.cell);
         break;
