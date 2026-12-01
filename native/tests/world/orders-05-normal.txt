@@ -1,0 +1,2 @@
+# Atreides 05 normal (gate 35, run WITH Lua): no orders; the campaign bot rebuilds (base-rebuilder), infantry waves.
+lobby difficulty normal
