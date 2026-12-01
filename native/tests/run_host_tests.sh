@@ -183,6 +183,29 @@ else
 	echo "NOT RUN (no mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Plan P7: 01a WITH the mission script (atreides01a.lua, campaign.lua, utils.lua run unchanged) against
+# the real OpenRA world with its Lua: the Harkonnen wave (Reinforcements + Hunt), the Atreides
+# reinforcements, mentat hints, objectives, win states, messages, speech (M/N/X/W/O trace lines) on
+# every tick. orders-01a-lua: the trikes kill the Harkonnen, the secondary objective completes;
+# orders-01a-win: base building until 2500 spice are stored, the Atreides win (4990 ticks: OpenRA's
+# ActorSpawnManager sends a sandworm at 5000). Needs a mission pack with the "script" entry.
+step "29 01a with Lua (2 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run in "orders-01a-lua 3000" "orders-01a-win 4990"; do
+		o=${run% *}; n=${run#* }
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
+			native/tests/world/$o.txt $n /tmp/opencode/lua-cs.trace >/tmp/opencode/lua-cs.log 2>&1 )
+		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/mission.pack" \
+			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/lua-n.trace >/tmp/opencode/lua-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/lua-cs.trace /tmp/opencode/lua-n.trace 2>&1) \
+			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

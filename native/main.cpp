@@ -34,6 +34,7 @@
 #include "engine/camera.h"
 #include "engine/livescene.h"
 #include "engine/simworld.h"
+#include "script/mission.h"
 #include "script/luahost.h"
 #include "engine/hpffixture.h"
 #include "game/game.h"
@@ -995,6 +996,10 @@ int RunSimWorldMode(int argc, char** argv)
     const char* ordersPath = NULL;
     const char* tracePath = NULL;
     long ticks = 0;
+    bool lua = false;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--lua") == 0)
+            lua = true; // plan P7: the mission script (default off: the P4..P6 parity runs are nolua)
     for (int i = 1; i + 1 < argc; ++i)
     {
         if (strcmp(argv[i], "--pack") == 0)
@@ -1008,14 +1013,15 @@ int RunSimWorldMode(int argc, char** argv)
     }
     if (!packPath || !ordersPath || !tracePath || ticks <= 0)
     {
-        fprintf(stderr, "usage: --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT\n");
+        fprintf(stderr, "usage: --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT [--lua]\n");
         return 2;
     }
     StartWaker();
     PackFile pack;
     char err[160];
     static SimWorld world;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)))
+    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)) ||
+        (lua && !world.StartScript(pack, err, sizeof(err))))
     {
         fprintf(stderr, "simworld: %s\n", err);
         StopWaker();
@@ -1040,7 +1046,8 @@ int RunSimWorldMode(int argc, char** argv)
             continue;
         if (strcmp(o.verb, "Move") == 0 && sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
             orders.push_back(o);
-        else if (strcmp(o.verb, "Attack") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
+        else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0) &&
+                 sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
         {
             o.target = world.FindMapActor(targetName);
             if (o.target < 0)
@@ -1083,7 +1090,7 @@ int RunSimWorldMode(int argc, char** argv)
                     fprintf(stderr, "simworld: order %s %s %s refused\n", o.name, o.verb, o.type);
                 continue;
             }
-            const bool ok = o.target >= 0 ? world.IssueAttack(o.name, o.target, false)
+            const bool ok = o.target >= 0 ? world.IssueAttack(o.name, o.target, strcmp(o.verb, "ForceAttack") == 0)
                                           : world.IssueMove(o.name, CPos::Make(o.x, o.y, 0));
             if (!ok)
                 fprintf(stderr, "simworld: no map actor %s for its order\n", o.name);
@@ -1093,6 +1100,8 @@ int RunSimWorldMode(int argc, char** argv)
     }
     const bool ok = fclose(tf) == 0;
     printf("simworld: %ld ticks, %u actors\n", ticks, (unsigned)world.Actors().size());
+    if (world.Script() && world.Script()->FatalError())
+        fprintf(stderr, "simworld: Lua: %s\n", world.Script()->Error().c_str());
     StopWaker();
     return ok ? 0 : 1;
 }

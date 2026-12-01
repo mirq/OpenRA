@@ -455,7 +455,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
-- Last updated: 2026-12-01 session 30 (shroud and fog). Before: 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
+- Last updated: 2026-12-01 session 31 (worktree agent: P7 mission script). Before: 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
   Atreides 01a playable; strict C# parity; Lua 5.1; D2k look) replaces the milestone order above
   as P0..P9 (see `next_steps.md`). Done: P0; P1 (mouse, software cursor, edge/drag scroll, board
   verified); P2 (D2k-look main menu over the live map, mission browser with the real campaign
@@ -468,6 +468,24 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Parity on 01a: every actor identical to OpenRA on every tick (positions, facings, activities,
   health, SharedRandom draw count) for 400 ticks of `orders-01a.txt` and 1000 ticks of
   `orders-01a-combat.txt` (gate 27; Linux PASS, WarpOS PASS 2026-11-30: both board traces identical to C#).
+- 2026-12-01 (worktree agent): P7 mission script, strict parity -- Atreides 01a's real scripts
+  (atreides01a.lua, campaign.lua, utils.lua, unchanged; LuaScriptInfo.Scripts order) run in the native
+  world (`script/mission.*`, Lua 5.1.5, OpenRA's sandbox) with the bindings 01a/01b call: Trigger
+  (AfterDelay, OnIdle, OnAdded/OnRemovedFromWorld, OnAllRemovedFromWorld, OnPlayerWon/Lost,
+  OnObjectiveAdded/Completed/Failed), Media (DisplayMessage[ToPlayer], PlaySpeechNotification),
+  UserInterface (SetMissionText, GetFluentMessage), Reinforcements.Reinforce (SpawnActorEffect),
+  Utils (Do/Any/All/Where/Random/RandomInteger), DateTime, Map (LobbyOption[OrDefault], ActorsInWorld),
+  Player.GetPlayer + player / actor members, MissionObjectives (EarlyGameOver, WinState), Hunt +
+  AttackMoveActivity, ScriptTriggers' order among the INotify* traits. New pack entry `script` (`SCR1`
+  v1, PackBuilder `D2kScript.cs`: scripts, fluent messages formatted by OpenRA, lobby options,
+  script-visible traits, per-owner AutoTarget of the templates); script-created unit types are economy
+  templates. `--simworld --lua`; the default stays nolua. Traces gained M/N/X/W/O lines; harness runs
+  with Lua (MISSION_TEXT stand-in) and accepts ForceAttack. Gate 29 (`orders-01a-lua` 3000 ticks:
+  waves, reinforcements, hints, secondary objective completed; `orders-01a-win` 4990 ticks: 2500 spice,
+  Atreides win, Harkonnen lose): Linux PASS; 01b (no orders, 3000 ticks) also identical (manual run);
+  WarpOS parity NOT RUN. Not modelled: building damage effects (WithDamageOverlay,
+  FloatingSpriteEmitter draw SharedRandom: `orders-01a-lose.txt`, own conyard force-fired, diverges at
+  tick 233), the attack-move condition for bot owners, Eluant's instruction / memory limits.
 - 2026-12-01 (worktree agent): P6 economy and base building on 01a, strict parity -- player cash /
   resources / storage (PlayerResources), PowerManager + Power + ScalePowerWithHealth,
   ClassicProductionQueue@Building (start, progress, cost per tick, low-power slowdown, speed-up,

@@ -2,15 +2,16 @@
 //
 //   OpenRA.WorldHarness SUPPORTDIR MAPDIR ORDERS TICKS OUT.trace [nolua]   (from the repository root)
 //
-// nolua removes the map's LuaScript, so the simulation runs without the mission script (the
-// native engine has no Lua until plan P7).
+// nolua removes the map's LuaScript, so the simulation runs without the mission script (the native
+// world's --simworld default; with Lua both run the map's scripts, plan P7). For UserInterface.
+// SetMissionText the harness provides a stand-in INGAME_ROOT/MISSION_TEXT label (HeadlessWorld).
 //
 // Builds the world the way OpenRA's shellmap does (OrderManager over an EchoConnection, the
 // client in the map's first playable slot), runs every IWorldLoaded hook that does not need a
 // renderer, then per logic frame: TickImmediate, TryTick, World.Tick (Game.LogicTick order).
 // ORDERS: one per line, issued before that tick, as the real UI issues them:
 //   "<tick> <map actor name> Move <cell x> <cell y>"
-//   "<tick> <map actor name> Attack <target map actor name>"
+//   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire)
 //   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
 //     actor, queued, as ProductionPaletteWidget does)
 //   "<tick> @<player> PlaceBuilding <actor type> <cell x> <cell y>"  (PlaceBuildingOrderGenerator:
@@ -26,7 +27,9 @@
 // per item of that player's production queues (trait order, queue order)
 //   "Q <player> <queue type> <item> <TotalTime> <RemainingTime> <TotalCost> <RemainingCost> <Done>",
 // and per resource cell that changed since the last tick (all non-empty cells at tick 0; row-major)
-//   "R <x> <y> <type or -> <density>".
+//   "R <x> <y> <type or -> <density>",
+// then the mission script's state (WriteScript): "M <prefix>: <text>", "N <player> <notification>",
+// "X <text>", "W <player> <WinState>", "O <player> <id> <type> <required> <state>".
 //
 // Debug aid: with WORLDHARNESS_RNGLOG=FILE the harness runs World.Tick's body step by step
 // (InstrumentedTick, same trace) and logs every actor's trait order plus each step that drew from
@@ -75,6 +78,8 @@ namespace OpenRA.WorldHarness
 			var map = world.Map;
 
 			var mapActors = HeadlessWorld.MapActors(world);
+			if (!noLua)
+				InstallSpeechRecorder(world);
 			var orders = File.ReadAllLines(ordersPath)
 				.Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#'))
 				.Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
@@ -97,7 +102,11 @@ namespace OpenRA.WorldHarness
 						$" dmgmod:{string.Join(',', Implementing(a, "IDamageModifier"))}" +
 						$" speedmod:{string.Join(',', Implementing(a, "ISpeedModifier"))}" +
 						$" firepower:{string.Join(',', Implementing(a, "IFirepowerModifier"))}" +
-						$" blockmove:{string.Join(',', Implementing(a, "INotifyBlockingMove"))}");
+						$" blockmove:{string.Join(',', Implementing(a, "INotifyBlockingMove"))}" +
+						$" winstate:{string.Join(',', Implementing(a, "INotifyWinStateChanged"))}" +
+						$" objectives:{string.Join(',', Implementing(a, "INotifyObjectivesUpdated"))}" +
+						$" removed:{string.Join(',', Implementing(a, "INotifyRemovedFromWorld"))}" +
+						$" added:{string.Join(',', Implementing(a, "INotifyAddedToWorld"))}");
 			var issuedFor = -1;
 			for (var tick = 0; tick < ticks;)
 			{
@@ -123,7 +132,7 @@ namespace OpenRA.WorldHarness
 					}
 
 					var subject = mapActors[o[1]];
-					var target = o[2] == "Attack" ? Target.FromActor(mapActors[o[3]])
+					var target = o[2] is "Attack" or "ForceAttack" ? Target.FromActor(mapActors[o[3]])
 						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));
 				}
@@ -155,10 +164,24 @@ namespace OpenRA.WorldHarness
 			{
 				var before = rng.TotalCount;
 				var pre = State(world.GetActorById(id));
-				var act = world.GetActorById(id)?.CurrentActivity?.GetType().Name;
+				var act = Tree(world.GetActorById(id)?.CurrentActivity);
 				a();
 				if (rng.TotalCount != before || (tick < 4 && id == 7))
 					log.WriteLine($"{tick} {what} {id} {rng.TotalCount - before} {rng.Last} {act} [{pre}] ->{State(world.GetActorById(id))}");
+			}
+
+			// The activity tree: Name(children)>Next (ChildActivity is protected: reflection).
+			static string Tree(Activities.Activity act)
+			{
+				var s = "";
+				for (; act != null; act = act.NextActivity)
+				{
+					var child = (Activities.Activity)typeof(Activities.Activity).GetProperty("ChildActivity",
+						BindingFlags.Instance | BindingFlags.NonPublic).GetValue(act);
+					s += (s.Length > 0 ? ">" : "") + act.GetType().Name + (child != null ? "(" + Tree(child) + ")" : "");
+				}
+
+				return s;
 			}
 
 			static string State(Actor a)
@@ -271,8 +294,74 @@ namespace OpenRA.WorldHarness
 					t.WriteLine($"R {x} {y} {now.Item1 ?? "-"} {now.Item2}");
 				}
 			}
+
+			WriteScript(t, world);
 		}
 
 		static readonly SortedSet<uint> SeenActors = [];
+
+		// The mission script's speech notifications (Media.PlaySpeechNotification), recorded by a Lua
+		// stand-in for the Media table that forwards every member to the real one. The sandbox has no
+		// setmetatable, so the members are copied by name. Speech is not part of the simulation
+		// (Sound plays it for the local player only); the script's calls are.
+		static dynamic luaRuntime;
+
+		static void InstallSpeechRecorder(World world)
+		{
+			var lua = world.WorldActor.TraitsImplementing<IWorldLoaded>().FirstOrDefault(t => t.GetType().Name == "LuaScript");
+			if (lua == null)
+				return;
+			var context = lua.GetType().GetField("Context").GetValue(lua);
+			luaRuntime = context.GetType().GetField("runtime", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(context);
+			var members = Game.ModData.ObjectCreator.FindType("MediaGlobal")
+				.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(m => m.Name).Distinct();
+			var copy = string.Join("", members.Where(m => m != "PlaySpeechNotification").Select(m => $"{m} = M.{m}, "));
+			using var r = luaRuntime.DoString("HarnessSpeech = {} local M = Media Media = { " + copy +
+				"PlaySpeechNotification = function(p, n) table.insert(HarnessSpeech, (p and p.InternalName or '-') .. ' ' .. tostring(n)) return M.PlaySpeechNotification(p, n) end }");
+		}
+
+		static string TakeSpeech()
+		{
+			if (luaRuntime == null)
+				return "";
+			using var r = luaRuntime.DoString("local t = HarnessSpeech HarnessSpeech = {} return table.concat(t, '\\n')");
+			return r[0].ToString();
+		}
+
+		static int messagesSeen;
+		static string missionText = "";
+
+		// Script-visible state that no actor line shows, appended to each tick's block (all ticks, also
+		// nolua): "M <prefix>: <text>" per mission-pool text notification added since the last tick
+		// (Media.DisplayMessage), "N <player> <notification>" per speech notification of the script,
+		// "X <text>" when the mission text (UserInterface.SetMissionText) changed, then per player with
+		// objectives (World.Players order) "W <player> <WinState>" and per objective
+		// "O <player> <id> <type> <required 0/1> <state>".
+		static void WriteScript(StreamWriter t, World world)
+		{
+			var notes = TextNotificationsManager.Notifications;
+			for (; messagesSeen < notes.Count; messagesSeen++)
+				if (notes[messagesSeen].Pool == TextNotificationPool.Mission)
+					t.WriteLine($"M {notes[messagesSeen].Prefix}: {notes[messagesSeen].Text}");
+
+			foreach (var n in TakeSpeech().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+				t.WriteLine($"N {n}");
+
+			var getText = (Func<string>)HeadlessWorld.MissionText?.GetType().GetField("GetText").GetValue(HeadlessWorld.MissionText);
+			var text = getText?.Invoke() ?? "";
+			if (text != missionText)
+				t.WriteLine($"X {missionText = text}");
+
+			foreach (var pl in world.Players)
+			{
+				dynamic mo = pl.PlayerActor.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "MissionObjectives");
+				if (mo == null || !pl.HasObjectives)
+					continue;
+				t.WriteLine($"W {pl.InternalName} {pl.WinState}");
+				var id = 0;
+				foreach (var o in mo.Objectives)
+					t.WriteLine($"O {pl.InternalName} {id++} {o.Type} {(o.Required ? 1 : 0)} {o.State}");
+			}
+		}
 	}
 }

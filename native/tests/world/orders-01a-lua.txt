@@ -1,0 +1,16 @@
+# Mission script (plan P7, gate 29, run WITH Lua): the trikes drive at the four Harkonnen infantry
+# and attack them, the script's Harkonnen wave (Reinforcements.Reinforce + IdleHunt) walks into the
+# base, the Atreides reinforcements arrive at 25 s, the mentat hints repeat every 32 s; once the wave
+# has arrived and every Harkonnen unit is dead the secondary objective completes.
+5 Actor0 Move 23 9
+5 Actor4 Move 12 17
+5 Actor7 Move 18 18
+5 Actor3 Move 26 17
+150 Actor0 Attack Actor2
+150 Actor4 Attack Actor10
+150 Actor7 Attack Actor12
+150 Actor3 Attack Actor11
+400 Actor0 Move 27 18
+400 Actor7 Move 26 19
+520 Actor0 Attack Actor11
+520 Actor7 Attack Actor11

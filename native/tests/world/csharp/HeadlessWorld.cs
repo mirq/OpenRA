@@ -13,6 +13,7 @@ using OpenRA.Graphics;
 using OpenRA.Network;
 using OpenRA.Primitives;
 using OpenRA.Traits;
+using OpenRA.Widgets;
 
 namespace OpenRA.WorldHarness
 {
@@ -57,7 +58,7 @@ namespace OpenRA.WorldHarness
 		public static Map LoadMap(ModData modData, string mapDir) =>
 			new(modData, modData.ModFiles.OpenPackage(Path.GetFullPath(mapDir)));
 
-		// noLua: without the map's LuaScript (the native engine runs no Lua before plan P7).
+		// noLua: without the map's LuaScript (PackBuilder and the nolua parity runs; plan P7 runs with it).
 		public static World Create(ModData modData, string mapDir, bool noLua, out OrderManager om)
 		{
 			var map = LoadMap(modData, mapDir);
@@ -99,7 +100,8 @@ namespace OpenRA.WorldHarness
 			"WithTextControlGroupDecorationInfo", "RenderDebugStateInfo", "PathFinderOverlayInfo",
 			"ExitsDebugOverlayManagerInfo", "CellTriggerOverlayInfo", "SonicBlastRendererInfo",
 			"HierarchicalPathFinderOverlayInfo", "WeatherOverlayInfo", "ChronoVortexRendererInfo", "ModelRendererInfo",
-			"MenuPostProcessEffectInfo", "FlashPostProcessEffectInfo"
+			"MenuPostProcessEffectInfo", "FlashPostProcessEffectInfo",
+			"ShakeOnDeathInfo" // ScreenShaker (camera shake) reads the WorldRenderer's viewport; no sim effect
 		];
 
 		// IWorldLoaded hooks that only set up drawing (checked: TerrainSpriteLayer, palettes, widgets);
@@ -179,6 +181,23 @@ namespace OpenRA.WorldHarness
 			public IFont CreateFont(byte[] data) => throw new NotSupportedException();
 		}
 
+		// UserInterface.SetMissionText writes to INGAME_ROOT/MISSION_TEXT (the ingame chrome, which
+		// needs a renderer; LoadWidgetAtGameStart resets Ui.Root and then fails): a bare container +
+		// label stand in for it, (re)installed after each world-loaded hook; the harness reads it back.
+		public static Widget MissionText;
+
+		static void InstallMissionTextStandIn(ModData modData)
+		{
+			if (Ui.Root.GetOrNull("MISSION_TEXT") != null)
+				return;
+			var ingameRoot = Ui.Root.GetOrNull("INGAME_ROOT");
+			if (ingameRoot == null)
+				Ui.Root.AddChild(ingameRoot = new ContainerWidget { Id = "INGAME_ROOT" });
+			MissionText ??= (Widget)Activator.CreateInstance(modData.ObjectCreator.FindType("LabelWidget"), modData);
+			MissionText.Id = "MISSION_TEXT";
+			ingameRoot.AddChild(MissionText);
+		}
+
 		// World.LoadComplete minus everything that needs a WorldRenderer (renderers, ScreenMap).
 		static void LoadCompleteWithoutRenderer(World world)
 		{
@@ -193,11 +212,15 @@ namespace OpenRA.WorldHarness
 
 			foreach (var h in handlers)
 			{
+				InstallMissionTextStandIn(Game.ModData);
 				if (h == world.ScreenMap)
 					continue;
 				try
 				{
+					var before = world.SharedRandom.TotalCount;
 					h.WorldLoaded(world, null);
+					if (before != world.SharedRandom.TotalCount && Environment.GetEnvironmentVariable("WORLDHARNESS_RNGLOG") != null)
+						Console.Error.WriteLine($"worldharness: {h.GetType().Name}.WorldLoaded drew SharedRandom {before} -> {world.SharedRandom.TotalCount}");
 				}
 				catch (NullReferenceException e) when (DrawOnlyHooks.Contains(h.GetType().Name))
 				{
@@ -205,6 +228,8 @@ namespace OpenRA.WorldHarness
 						string.Join(" <- ", e.StackTrace.Split('\n').Take(3).Select(l => l.Trim().Split(" in ")[0])));
 				}
 			}
+
+			InstallMissionTextStandIn(Game.ModData);
 		}
 
 	}

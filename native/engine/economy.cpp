@@ -7,6 +7,7 @@
 //   OpenRA.Mods.D2k/Traits/World/BuildableTerrainLayer.cs, StoresPlayerResources.cs, KillsSelf.cs,
 //   SpawnActorOnDeath.cs, World/ResourceLayer.cs, World/Locomotor.cs (UpdateCellCost).
 // The data comes from PackBuilder's "economy" entry (D2kEconomy.cs, layout documented there).
+#include "../script/mission.h"
 #include "simworld.h"
 
 #include <stdlib.h>
@@ -1036,7 +1037,8 @@ void SimWorld::DoPlaceBuilding(int player, int tmpl, CPos topLeft)
 // ------------------------------------------------------------------ actor life cycle
 
 // World.CreateActor(addToWorld: false): the next ActorID, traits constructed from the template.
-int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing)
+int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing,
+                          bool mobileLocation)
 {
     const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
     Actor a;
@@ -1093,6 +1095,17 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         a.subCell = shares ? defaultSubCell_ : 0;
         a.pos = WPos::Make(0, 0, 0);
         a.facing = e.initialFacing;
+        if (mobileLocation)
+        {
+            // LocationInit: FromCell = ToCell = location, SetCenterPosition(CenterOfSubCell(...));
+            // FacingInit, else InitialFacing.
+            a.cell = location;
+            a.pos = WPos::Add(CenterOfCell(location), OffsetOfSubCell(a.subCell));
+            if (facing >= 0)
+                a.facing = facing;
+            a.occupied.push_back(location); // Mobile.OccupiedCells (RevealsShroud's footprint before AddedToWorld)
+            a.occupiedSubCell.push_back(a.subCell);
+        }
     }
     else
     {
@@ -1128,6 +1141,8 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.ksLifetime = e.ksLifetime;
     if (e.bloom)
         a.bloomGrowTicks = sharedRandom_.Next(e.bloomLifetimeMin, e.bloomLifetimeMax); // SpiceBloom's constructor
+    if (c.hasInfantryBody)
+        a.idleDelay = sharedRandom_.Next(c.minIdleDelay, c.maxIdleDelay); // WithInfantryBody.Created
     if (e.harvester)
         PlayBodyRepeating(a);
 
@@ -1162,6 +1177,8 @@ void SimWorld::AddToWorld(int index)
         return;
     const EcoInfo& e = EcoOf(a);
     a.inWorld = true;
+    if (script_)
+        script_->OnAddedToWorld(index); // ScriptTriggers: the first INotifyAddedToWorld (plan P7)
     ShroudAddedToWorld(a); // RevealsShroud.AddedToWorld
     if (e.isBuilding)
     {
@@ -1197,6 +1214,14 @@ void SimWorld::RemoveFromWorld(int index)
 {
     Actor& a = actors_[size_t(index)];
     const EcoInfo& e = EcoOf(a);
+    if (script_)
+    {
+        // World.Remove: IsInWorld = false, then INotifyRemovedFromWorld with ScriptTriggers first
+        // (plan P7); the native steps below still see the actor as in the world.
+        a.inWorld = false;
+        script_->OnRemovedFromWorld(index);
+        a.inWorld = true;
+    }
     RemoveInfluence(a); // World.Remove
     ShroudRemovedFromWorld(a);
     for (size_t k = 0; k < a.buildingTiles.size(); ++k)

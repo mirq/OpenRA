@@ -32,6 +32,8 @@
 
 namespace openra_port {
 
+class MissionScript;
+
 // OpenRA.Game/Graphics/Animation.cs, reduced to what decides when PlayThen callbacks run.
 struct SimAnimation
 {
@@ -201,6 +203,22 @@ public:
     // The trace's "S" (per player) and "F" (per frozen actor) lines (engine/shroud.cpp).
     void WriteShroudTrace(FILE* f) const;
 
+    // ---- plan P7: the mission script (script/mission.*). Off unless started: Load() alone gives the
+    // world without Lua (the parity runs of plan P4..P6). StartScript, right after Load, runs the
+    // pack's "script" entry as OpenRA's LuaScript does at WorldLoaded (scripts, then WorldLoaded());
+    // from then on Tick() calls the script's Tick, triggers and delayed actions in OpenRA's order.
+    bool StartScript(const PackFile& pack, char* err, size_t errLen);
+    // NULL while no script runs. The UI reads messages, mission text, objectives, win states and
+    // speech notifications there (script/mission.h).
+    const MissionScript* Script() const { return script_; }
+    // Hooks for the script's activities (CallFunc, Hunt, AttackMoveActivity).
+    void ScriptCallFunc(int ref, Actor& a);
+    bool HasAttackMove(const Actor& a) const;          // AttackMove + AutoTarget traits
+    int HuntTarget(Actor& self);                        // Hunt: targets.ClosestToWithPathFrom(self), -1: none
+    bool AllowMove(const Actor& a) const;              // [AutoTarget.AllowMove]
+    // [AutoTarget.ScanForTarget(self, allowMove, allowTurn, ignoreScanInterval)]
+    SimTarget ScanForTarget(Actor& a, bool allowMove, bool allowTurn, bool ignoreScanInterval = false);
+
     int MapWidth() const { return mapW_; }
     // The map's Bounds origin in cells: world px (x,y) - origin * TileSize is the pack's view space.
     int BoundsX() const { return bounds_[0]; }
@@ -329,10 +347,15 @@ public:
         FT_KILL_SELF = 6,      // KillsSelf.Kill
         FT_SPAWN = 7,          // SpawnActorOnDeath's CreateActor (actor = the dead one, arg = template)
         FT_REMOVE = 8,         // Actor.Dispose (RemoveSelf)
-        FT_FROZEN_REFRESH = 9  // FrozenUnderFog.Created (actor)
+        FT_FROZEN_REFRESH = 9, // FrozenUnderFog.Created (actor)
+        FT_SCRIPT = 10         // a mission script task (arg = its index, script/mission.cpp)
     };
 
 private:
+    friend class MissionScript;
+    MissionScript* script_;
+    void ReserveScriptActors(); // script/mission.cpp
+
     struct Locomotor
     {
         std::string name;
@@ -436,12 +459,13 @@ private:
     void TickIdle(Actor& a);
     void TraitTicks(Actor& a);
     void SweepActivities(Actor& a);
+    // Actor.Disposed: killed (removed at the frame end) or disposed; an actor out of the world that
+    // is neither (created, not yet added; cargo) still ticks its traits.
+    static bool Disposed(const Actor& a) { return a.isDead || a.disposing; }
 
     // AutoTarget
-    SimTarget ScanForTarget(Actor& a, bool allowMove, bool allowTurn);
     SimTarget ChooseTarget(Actor& a, bool allowMove, bool allowTurn);
     void AutoTargetAttack(Actor& a, const SimTarget& t, bool allowMove);
-    bool AllowMove(const Actor& a) const;
 
     // Combat
     void FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel);
@@ -475,7 +499,10 @@ private:
     bool LoadEconomy(const PackFile& pack, char* err, size_t errLen);
     void InitEcoFields(Actor& a);
     int TemplateIndex(const char* type) const;
-    int CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing);
+    // mobileLocation: a mobile actor gets the LocationInit (cell, sub-cell centre) and, if facing >= 0,
+    // the FacingInit (the mission script's Reinforcements); without it Mobile starts at cell 0,0.
+    int CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing,
+                    bool mobileLocation = false);
     void AddToWorld(int index);
     void RemoveFromWorld(int index);
     void RunFrameTasks();

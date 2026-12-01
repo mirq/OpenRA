@@ -1,6 +1,7 @@
 // engine/activity.cpp -- see activity.h. Functions cite their C# source.
 #include "activity.h"
 
+#include "ecoact.h"
 #include "movestep.h"
 #include "simworld.h"
 
@@ -806,6 +807,78 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
     attackStatus_ |= ATTACKING;
     w.CheckFire(self, target_); // DoAttack (AttackFrontal not paused)
     return ATTACKING;
+}
+
+// ---------------------------------------------------------------- plan P7
+
+bool CallFuncActivity::Tick(SimWorld& w, SimActor& self)
+{
+    w.ScriptCallFunc(ref_, self);
+    return true;
+}
+
+AttackMoveActivity::AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget)
+    : huntTarget_(huntTarget), hasAttackMove_(w.HasAttackMove(self)), runningMoveActivity_(false)
+{
+    childHasPriority_ = false;
+}
+
+// Hunt's getMove: move.MoveWithinRange(Target.FromCell(self.World, targetActor.Location), WDist.FromCells(2))
+Activity* AttackMoveActivity::GetMove(SimWorld& w, SimActor& self)
+{
+    const SimTarget t = SimTarget::FromPos(CenterOfCell(w.Actors()[size_t(huntTarget_)].cell));
+    return w.Own(self, new MoveWithinRangeActivity(w, self, t, 0, 2 * 1024, w.TargetCenter(t)));
+}
+
+void AttackMoveActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (!hasAttackMove_)
+        QueueChild(GetMove(w, self));
+}
+
+bool AttackMoveActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (IsCanceling() || !hasAttackMove_)
+        return TickChild(w, self);
+
+    // We are currently not attacking, so scan for new targets (C#).
+    if (ChildActivity() == NULL || runningMoveActivity_)
+    {
+        const SimTarget target = w.ScanForTarget(self, w.AllowMove(self), true, !runningMoveActivity_);
+        if (target.type != SimTarget::INVALID)
+        {
+            runningMoveActivity_ = false;
+            Activity* ca = ChildActivity();
+            if (ca != NULL)
+                ca->Cancel(w, self);
+            if (w.HasAttack(self)) // autoTarget.ActiveAttackBases: AttackFrontal.GetAttackActivity
+                QueueChild(w.Own(self, new AttackActivity(w, self, target, w.AllowMove(self), false)));
+        }
+
+        if (ChildActivity() == NULL)
+        {
+            runningMoveActivity_ = true;
+            QueueChild(GetMove(w, self));
+        }
+    }
+
+    // If the move activity finished, we have reached our destination and there are no more enemies on our path.
+    return TickChild(w, self) && runningMoveActivity_;
+}
+
+bool HuntActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (IsCanceling())
+        return true;
+
+    const int targetActor = w.HuntTarget(self); // targets.ClosestToWithPathFrom(self)
+    if (targetActor < 0)
+        return false;
+
+    // We want to keep 2 cells of distance from the target to prevent the pathfinder from thinking the target position is blocked (C#).
+    QueueChild(w.Own(self, new AttackMoveActivity(w, self, targetActor)));
+    QueueChild(w.Own(self, new WaitActivity(25, true)));
+    return false;
 }
 
 } // namespace openra_port

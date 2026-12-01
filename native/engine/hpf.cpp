@@ -687,6 +687,36 @@ bool HierarchicalPathFinder::GridIntersectsLine(CPos nodeInGrid, CPos start, CPo
 
 // HierarchicalPathFinder.FindPath(self, sources, target, ...): unidirectional, guided by an
 // abstract search from the target.
+bool HierarchicalPathFinder::PathExists(CPos source, CPos target) const
+{
+    if (!map_.Contains(source) || !map_.Contains(target))
+        return false;
+    const int32_t targetAbstractCell = AbstractCellForLocalCell(target, true);
+    if (targetAbstractCell == kNone)
+        return false;
+    const CPos ta = Cell(targetAbstractCell);
+    const int32_t targetDomain = domain_[size_t(ta.Y()) * map_.width + ta.X()];
+    const int32_t sourceAbstractCell = AbstractCellForLocalCell(source, true);
+    if (sourceAbstractCell != kNone)
+    {
+        const CPos sa = Cell(sourceAbstractCell);
+        return domain_[size_t(sa.Y()) * map_.width + sa.X()] == targetDomain;
+    }
+    for (int d = 0; d < 8; ++d)
+    {
+        const CPos adjacentSource = source + kCVecDirections[d];
+        if (!MovementAllowedBetweenCells(source, adjacentSource))
+            continue;
+        const int32_t adjacentAbstractCell = AbstractCellForLocalCell(adjacentSource, true);
+        if (adjacentAbstractCell == kNone)
+            continue;
+        const CPos aa = Cell(adjacentAbstractCell);
+        if (domain_[size_t(aa.Y()) * map_.width + aa.X()] == targetDomain)
+            return true;
+    }
+    return false;
+}
+
 std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, const std::vector<CPos>& sources,
                                                    CPos target, BlockedByActor check, int heuristicWeightPercentage,
                                                    bool laneBias, bool inReverse) const

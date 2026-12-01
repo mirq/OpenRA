@@ -183,12 +183,17 @@ namespace OpenRA.PackBuilder
 			// and SharedRandom (a carryall delivery queued by the refinery template, the bloom's
 			// lifetime): both are read first; nothing else reads them.
 			var templateNames = D2kEconomy.Templates(world);
+			var mapDir = world.Map.Package.Name;
+			foreach (var t in D2kScript.ActorTypes(Game.ModData, mapDir, world))
+				if (!templateNames.Contains(t))
+					templateNames.Add(t);
 			var nextActorId = (uint)typeof(World).GetField("nextAID", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(world);
 			var randomDraws = world.SharedRandom.TotalCount;
 			var templates = D2kEconomy.CreateTemplates(world, templateNames);
 			entries.Add(("shroud", D2kShroud.TypeSHR1, D2kShroud.Export(world, actors, templates)));
 			entries.Add(("combat", D2kCombat.TypeCMB2, D2kCombat.Export(world, actors, templates, randomDraws)));
 			entries.Add(("economy", D2kEconomy.TypeECO1, D2kEconomy.Export(world, actors, templateNames, templates, nextActorId)));
+			entries.Add(("script", D2kScript.TypeSCR1, D2kScript.Export(Game.ModData, mapDir, world, actors, templates)));
 			Console.WriteLine($"  world: {w}x{h} cells, {locomotors.Count} locomotors, {mobileTypes.Count} mobile types, {actors.Count} actors");
 		}
 	}

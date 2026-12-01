@@ -119,11 +119,15 @@ namespace OpenRA.PackBuilder
 			"TemporaryOwnerManager", "WithStoresResourcesPipsDecoration", "WithHarvestOverlay", "WithShadow",
 			"Contrail", "RenderSpritesEditorOnly", "Health", "ChangesHealth", "Refinery", "Carryall", "DockHost",
 			"DockClientManager", "AttractsWorms", "AppearsOnRadar", "HiddenUnderShroud",
-			"WithMoveAnimation",
+			"WithMoveAnimation", "WithMuzzleOverlay",
 
 			// modelled: D2kBuilding (terrain damage), Mobile, Aircraft, KillsSelf (+ the
 			// GrantConditionOnTerrain that enables it), SpiceBloom
 			"D2kBuilding", "Mobile", "Aircraft", "KillsSelf", "GrantConditionOnTerrain", "SpiceBloom",
+
+			// modelled by the combat entry (D2kCombat checks their order): the units the mission
+			// script creates (plan P7, D2kScript.ActorTypes)
+			"WithInfantryBody", "TakeCover", "AttackFrontal", "AutoTarget", "Armament",
 		];
 
 		// Health / ChangesHealth: only tick while damaged below StartIfBelow (no healing modelled):
