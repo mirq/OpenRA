@@ -334,7 +334,7 @@ namespace OpenRA.PackBuilder
 					world = WorldHarness.HeadlessWorld.Create(modData, mapDir, noLua: true, out _);
 					var spriteMap = D2kProbe.LoadMap(modData, mapDir);
 					spriteMap.Sequences.LoadSprites();
-					D2kImages.Add(world, spriteMap, indexMap, sprites, spriteDims, spriteOffsets, imageEntries);
+					D2kImages.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, imageEntries);
 					D2kShroudArt.Add(world, spriteMap, LoadPaletteRgb(contentDir), imageEntries);
 				}
 				catch (Exception e)

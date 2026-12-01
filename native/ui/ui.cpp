@@ -15,7 +15,7 @@ const char* const kFontNames[FONT_COUNT] = {
 };
 
 // Text colours (OpenRA's label defaults: white text, grey disabled, yellow highlight).
-const uint32_t kColours[COLOUR_COUNT] = { 0xFFFFFF, 0x808080, 0xFFC000, 0x000000 };
+const uint32_t kColours[COLOUR_COUNT] = { 0xFFFFFF, 0x808080, 0xFFC000, 0x000000, 0xFF0000 };
 // The dark brown of the dialog background, which antialiased edges blend into.
 const uint32_t kBackground = 0x201810;
 

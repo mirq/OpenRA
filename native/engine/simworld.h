@@ -179,6 +179,8 @@ public:
     int ItemCost(int player, const char* type) const;           // GetProductionCost, -1: not an item
     // World.CanPlaceBuilding + BuildingInfo.IsCloseEnoughToBase for `type` at `topLeft`.
     bool CanPlaceBuilding(int player, const char* type, CPos topLeft) const;
+    // BuildingInfo.Tiles of a building type (offsets from the top-left cell); false if not a building.
+    bool BuildingTiles(const char* type, std::vector<CVec>* tiles) const;
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);

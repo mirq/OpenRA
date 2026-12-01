@@ -51,7 +51,8 @@ namespace OpenRA.PackBuilder
 				return (string)infantry.StandSequences[0];
 			// The unconditional body (Name "body"); others (e.g. "make") are switched on by conditions.
 			var body = info.TraitInfos<TraitInfo>().Cast<dynamic>().FirstOrDefault(t =>
-				(t.GetType().Name == "WithSpriteBodyInfo" || t.GetType().Name == "WithFacingSpriteBodyInfo") &&
+				(t.GetType().Name == "WithSpriteBodyInfo" || t.GetType().Name == "WithFacingSpriteBodyInfo" ||
+				 t.GetType().Name == "WithResourceLevelSpriteBodyInfo") &&
 				(string)t.Name == "body");
 			return body == null ? null : (string)body.Sequence;
 		}

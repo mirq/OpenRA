@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    displayCash_ = 0;
     fullShroudBlack_ = false;
     localIndex_ = -1;
     darkLutGen_ = 0xffffffffu;
@@ -235,6 +236,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     if (!sounds_.Load(pack))
         LogLine("game: mission sounds unreadable; playing silent");
     orders_.clear();
+    placing_.clear();
+    displayCash_ = localIndex_ >= 0 ? world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_) : 0;
     simTick_ = 0;
     camera_.x = 100;
     camera_.y = 50;
@@ -426,15 +429,37 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             rightX_ = in.mouseX;
             rightY_ = in.mouseY;
         }
+        if (!placing_.empty())
+        {
+            // PlaceBuildingOrderGenerator: left click places (when it fits), right click gives up.
+            const CPos cell = CPos::Make((in.mouseX + camera_.x) / 32 + world_->BoundsX(),
+                                         (in.mouseY + camera_.y) / 32 + world_->BoundsY(), 0);
+            if (in.mouseReleased[MOUSE_LEFT] && in.mouseX < kMapViewW &&
+                world_->CanPlaceBuilding(localIndex_, placing_.c_str(), cell))
+            {
+                PendingOrder o;
+                o.tick = SimWorld::OrderTick(simTick_);
+                o.actor = o.target = -1;
+                o.cell = cell;
+                o.kind = ORDER_PLACE;
+                o.type = placing_;
+                orders_.push_back(o);
+                placing_.clear();
+            }
+            else if (in.mouseReleased[MOUSE_RIGHT])
+                placing_.clear();
+        }
         // Clicks on the sidebar belong to it (a selection box may still end there).
-        if (in.mouseReleased[MOUSE_LEFT] && (pressX_ < kMapViewW))
+        else if (in.mouseReleased[MOUSE_LEFT] && (pressX_ < kMapViewW))
             Select(in);
-        if (in.mouseReleased[MOUSE_RIGHT] && in.mouseX < kMapViewW && rightX_ < kMapViewW)
+        else if (in.mouseReleased[MOUSE_RIGHT] && in.mouseX < kMapViewW && rightX_ < kMapViewW)
             OrderMove(in);
     }
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
     DrawActors(fb);
     DrawShroud(fb);
+    if (!placing_.empty() && in.mouseX < kMapViewW)
+        DrawPlacement(fb, in);
     DrawSidebar(in, fb);
     // The selection box being dragged.
     if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
@@ -479,15 +504,21 @@ void Game::SimTick()
             ++i;
             continue;
         }
-        if (orders_[i].target >= 0)
-            world_->IssueAttackAt(orders_[i].actor, orders_[i].target, false);
+        const PendingOrder& o = orders_[i];
+        if (o.kind == ORDER_PRODUCE)
+            world_->StartProduction(localIndex_, o.type.c_str(), 1);
+        else if (o.kind == ORDER_PLACE)
+            world_->PlaceBuilding(localIndex_, o.type.c_str(), o.cell);
+        else if (o.target >= 0)
+            world_->IssueAttackAt(o.actor, o.target, false);
         else
-            world_->IssueMoveAt(orders_[i].actor, orders_[i].cell);
+            world_->IssueMoveAt(o.actor, o.cell);
         orders_.erase(orders_.begin() + long(i));
     }
     world_->Tick();
     ++simTick_;
     UpdateShroudEdges(false);
+    SyncActors();
 }
 
 bool Game::LoadImages(const PackFile& pack)
@@ -520,36 +551,99 @@ bool Game::LoadImages(const PackFile& pack)
             return false;
         const std::string image(reinterpret_cast<const char*>(&b[p]), len);
         p += len;
-        size_t n = 0;
-        while (n < imageNames.size() && imageNames[n] != image)
-            ++n;
-        if (n == imageNames.size())
-        {
-            const int e = pack.FindEntry(("img." + image).c_str());
-            if (e < 0 || pack.EntryType(e) != PACK_TYPE_IMG1)
-                return false;
-            std::vector<uint8_t> f(pack.EntrySize(e));
-            if (f.size() < 2 || !pack.ReadEntryConst(e, &f[0], f.size()))
-                return false;
-            const int facings = PackFile::ReadU16(&f[0]);
-            if (facings < 1 || f.size() != 2u + 2u * facings)
-                return false;
-            std::vector<int> sprites;
-            for (int k = 0; k < facings; ++k)
-            {
-                const int s = PackFile::ReadU16(&f[2 + 2 * k]);
-                if (s >= mission_->Sprites().frameCount)
-                    return false;
-                sprites.push_back(s);
-            }
-            imageNames.push_back(image);
-            images_.push_back(sprites);
-        }
+        const int n = LoadImageEntry(pack, image, &imageNames);
+        if (n < 0)
+            return false;
         for (size_t a = 0; a < world_->Actors().size(); ++a)
             if (world_->Actors()[a].id == id)
-                actorImage_[a] = int(n);
+                actorImage_[a] = n;
     }
-    return p == b.size();
+    if (p != b.size())
+        return false;
+
+    // The types the simulation creates at runtime (PackBuilder D2kImages "typeimg") and the
+    // production icons ("icon.<type>").
+    typeImage_.clear();
+    icons_.clear();
+    const int t = pack.FindEntry("typeimg");
+    if (t < 0 || pack.EntryType(t) != PACK_TYPE_TIM1)
+        return false;
+    std::vector<uint8_t> tb(pack.EntrySize(t));
+    if (tb.size() < 2 || !pack.ReadEntryConst(t, &tb[0], tb.size()))
+        return false;
+    p = 2;
+    for (int i = 0, types = PackFile::ReadU16(&tb[0]); i < types; ++i)
+    {
+        std::string str[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            if (p >= tb.size() || p + 1 + tb[p] > tb.size())
+                return false;
+            str[k].assign(reinterpret_cast<const char*>(&tb[p + 1]), tb[p]);
+            p += 1 + tb[p];
+        }
+        const int n = LoadImageEntry(pack, str[1], &imageNames);
+        if (n < 0)
+            return false;
+        typeImage_.push_back(std::make_pair(str[0], n));
+    }
+    for (uint32_t e = 0; e < pack.EntryCount(); ++e)
+    {
+        if (pack.EntryType(int(e)) != PACK_TYPE_ICN1)
+            continue;
+        std::vector<uint8_t> ib(pack.EntrySize(int(e)));
+        if (ib.size() < 4 || !pack.ReadEntryConst(int(e), &ib[0], ib.size()))
+            return false;
+        Icon icon;
+        icon.w = PackFile::ReadU16(&ib[0]);
+        icon.h = PackFile::ReadU16(&ib[2]);
+        if (ib.size() != 4u + size_t(icon.w) * icon.h)
+            return false;
+        icon.px.assign(ib.begin() + 4, ib.end());
+        icons_.push_back(std::make_pair(std::string(pack.EntryName(int(e)) + 5), icon)); // after "icon."
+    }
+    return p == tb.size();
+}
+
+int Game::LoadImageEntry(const PackFile& pack, const std::string& image, std::vector<std::string>* names)
+{
+    for (size_t n = 0; n < names->size(); ++n)
+        if ((*names)[n] == image)
+            return int(n);
+    const int e = pack.FindEntry(("img." + image).c_str());
+    if (e < 0 || pack.EntryType(e) != PACK_TYPE_IMG1)
+        return -1;
+    std::vector<uint8_t> f(pack.EntrySize(e));
+    if (f.size() < 2 || !pack.ReadEntryConst(e, &f[0], f.size()))
+        return -1;
+    const int facings = PackFile::ReadU16(&f[0]);
+    if (facings < 1 || f.size() != 2u + 2u * facings)
+        return -1;
+    std::vector<int> sprites;
+    for (int k = 0; k < facings; ++k)
+    {
+        const int s = PackFile::ReadU16(&f[2 + 2 * k]);
+        if (s >= mission_->Sprites().frameCount)
+            return -1;
+        sprites.push_back(s);
+    }
+    names->push_back(image);
+    images_.push_back(sprites);
+    return int(images_.size()) - 1;
+}
+
+void Game::SyncActors()
+{
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    while (actorImage_.size() < actors.size())
+    {
+        int image = -1;
+        for (size_t t = 0; t < typeImage_.size(); ++t)
+            if (typeImage_[t].first == actors[actorImage_.size()].type)
+                image = typeImage_[t].second;
+        actorImage_.push_back(image);
+        unitSelected_.push_back(false);
+    }
 }
 
 bool Game::ActorRect(const SimWorld::Actor& a, int* x, int* y, int* w, int* h) const
@@ -621,12 +715,34 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
     snprintf(name, sizeof(name), "insignia-%s", localPlayer_ == "Harkonnen" ? "harkonnen" :
              localPlayer_ == "Ordos" ? "ordos" : "atreides");
     ui_.Image(fb, name, x0 + 63, 88);
+    // IngameCashCounterLogic: the shown value walks to cash + resources by 7% (at least 37) a frame.
+    if (localIndex_ >= 0)
+    {
+        const int actual = world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_);
+        const int diff = abs(actual - displayCash_);
+        int move = int(diff * 0.07f);
+        move = move < 37 ? 37 : move;
+        move = move > diff ? diff : move;
+        displayCash_ += actual > displayCash_ ? move : -move;
+        char text[16];
+        snprintf(text, sizeof(text), "%d", displayCash_);
+        ui_.Text(fb, FONT_BOLD, text, x0 + 29, 4 + 3, COLOUR_WHITE);
+        // IngamePowerCounterLogic: excess power, red with the critical icon when negative.
+        const int excess = world_->PowerProvided(localIndex_) - world_->PowerDrained(localIndex_);
+        snprintf(text, sizeof(text), "%d", excess);
+        const int px = x0 + kSidebarW - 50 - 30;
+        ui_.Text(fb, FONT_BOLD, text, px, 4 + 3, excess < 0 ? COLOUR_RED : COLOUR_WHITE, ALIGN_RIGHT, 50);
+        ui_.Image(fb, excess < 0 ? "power-critical" : "power-normal", px + 50, 4 + 3);
+    }
     // Production (ClassicProductionLogic) from y 279: icon rows of 48 px and the bottom cap. At
     // 480 lines four rows fit (OpenRA asks for MinimumRows 5 on taller screens).
     const int py = 279;
     for (int r = 0; r < 4; ++r)
         ui_.Image(fb, "sidebar-iconrow", x0, py + r * 48);
     ui_.Image(fb, "sidebar-bottom", x0, py + 4 * 48);
+    std::vector<std::string> buildable;
+    if (localIndex_ >= 0)
+        world_->BuildableItems(localIndex_, &buildable);
     // ProductionTypeButtons (x 6, y 2 + Y); the starport tab (Y 186) would not fit.
     static const struct { const char* icon; int y; } kTabs[] = {
         { "building", 0 }, { "upgrade", 31 }, { "infantry", 62 }, { "vehicle", 93 }, { "armor", 124 },
@@ -635,8 +751,8 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
     for (int t = 0; t < int(sizeof(kTabs) / sizeof(kTabs[0])); ++t)
     {
         const int bx = x0 + 6, by = py + 2 + kTabs[t].y;
-        // shortcut: every tab is disabled until the production queues exist in the simulation (P6).
-        const bool enabled = false;
+        // shortcut: only the Building queue is simulated (01a); the other tabs stay disabled.
+        const bool enabled = t == 0 && !buildable.empty();
         ui_.Image(fb, !enabled ? "sidebar-button-disabled" : t == productionTab_ ? "sidebar-button-pressed" :
                                                              "sidebar-button", bx, by);
         snprintf(name, sizeof(name), "prod-%s%s", kTabs[t].icon, enabled ? "" : "-disabled");
@@ -644,6 +760,108 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
         if (enabled && in.mouseReleased[MOUSE_LEFT] && in.mouseX >= bx && in.mouseX < bx + 25 &&
             in.mouseY >= by && in.mouseY < by + 25)
             productionTab_ = t;
+    }
+    if (productionTab_ == 0 && !buildable.empty())
+        DrawProduction(in, fb, x0 + 39, py + 1);
+}
+
+// ProductionPaletteWidget (IconSize 58x48, IconMargin 2,0): the Building queue's buildable items,
+// three to a row; the item in production darkens by its remaining time, a finished one says READY.
+// Left click: start one (StartProduction) or, when done, pick it up for placement.
+void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0)
+{
+    std::vector<std::string> items;
+    world_->BuildableItems(localIndex_, &items);
+    for (size_t i = 0; i < items.size() && i < 12; ++i)
+    {
+        const int ix = x0 + int(i % 3) * 60, iy = y0 + int(i / 3) * 48;
+        const Icon* icon = NULL;
+        for (size_t k = 0; k < icons_.size(); ++k)
+            if (icons_[k].first == items[i])
+                icon = &icons_[k].second;
+        if (icon)
+            for (int y = 0; y < icon->h && y < 48; ++y)
+                for (int x = 0; x < icon->w && x < 58; ++x)
+                {
+                    const uint8_t v = icon->px[size_t(y) * icon->w + x];
+                    if (v && iy + y < kH)
+                        fb.pixels[size_t(iy + y) * fb.width + ix + x] = v;
+                }
+        // Its queue entries: how many, and the first one's progress.
+        int count = 0;
+        SimQueueItem first;
+        memset(&first, 0, sizeof(first));
+        bool any = false;
+        for (int q = 0, n = world_->QueueItemCount(localIndex_); q < n; ++q)
+        {
+            SimQueueItem it;
+            if (world_->QueueItem(localIndex_, q, &it) && items[i] == it.type)
+            {
+                if (!any)
+                    first = it;
+                any = true;
+                ++count;
+            }
+        }
+        if (any && !first.done && first.totalTime > 0)
+        {
+            // shortcut: a darkened band for the remaining time instead of the "clock" animation.
+            const int dark = 48 * first.remainingTime / first.totalTime;
+            for (int y = 48 - dark; y < 48; ++y)
+                if (iy + y < kH)
+                    for (int x = 0; x < 58; ++x)
+                    {
+                        uint8_t& px = fb.pixels[size_t(iy + y) * fb.width + ix + x];
+                        px = darkLut_[2][px];
+                    }
+        }
+        if (any && first.done)
+            ui_.Text(fb, FONT_BOLD, ui_.Str("productionpalette-sidebar-production-palette.ready", "READY"), ix,
+                     iy + 16, COLOUR_WHITE, ALIGN_CENTER, 58);
+        if (count > 1)
+        {
+            char text[12];
+            snprintf(text, sizeof(text), "%d", count);
+            ui_.Text(fb, FONT_TINY_BOLD, text, ix + 2, iy + 2, COLOUR_WHITE);
+        }
+        if (in.mouseReleased[MOUSE_LEFT] && in.mouseX >= ix && in.mouseX < ix + 58 && in.mouseY >= iy &&
+            in.mouseY < iy + 48 && pressX_ >= ix && pressX_ < ix + 58)
+        {
+            if (any && first.done)
+                placing_ = items[i];
+            else
+            {
+                PendingOrder o;
+                o.tick = SimWorld::OrderTick(simTick_);
+                o.actor = o.target = -1;
+                o.cell = CPos::Make(0, 0, 0);
+                o.kind = ORDER_PRODUCE;
+                o.type = items[i];
+                orders_.push_back(o);
+            }
+        }
+    }
+}
+
+// PlaceBuildingOrderGenerator's footprint preview: every tile of the building at the cell under
+// the pointer, checkered green where the building fits, red where it does not.
+// shortcut: checkered tint instead of D2k's build-valid / build-invalid overlay sprites.
+void Game::DrawPlacement(FrameBuffer& fb, const InputState& in)
+{
+    std::vector<CVec> tiles;
+    if (!world_->BuildingTiles(placing_.c_str(), &tiles))
+        return;
+    const int cx = (in.mouseX + camera_.x) / 32, cy = (in.mouseY + camera_.y) / 32;
+    const CPos cell = CPos::Make(cx + world_->BoundsX(), cy + world_->BoundsY(), 0);
+    const bool ok = world_->CanPlaceBuilding(localIndex_, placing_.c_str(), cell);
+    const uint8_t colour = ok ? Ui::NearestColour(fb, 50, 205, 50) : Ui::NearestColour(fb, 255, 0, 0);
+    for (size_t t = 0; t < tiles.size(); ++t)
+    {
+        const int x0 = (cx + tiles[t].x) * 32 - camera_.x, y0 = (cy + tiles[t].y) * 32 - camera_.y;
+        for (int y = 0; y < 32; ++y)
+            for (int x = (y & 1); x < 32; x += 2)
+                if (x0 + x >= 0 && x0 + x < kMapViewW && y0 + y >= 0 && y0 + y < kH)
+                    fb.pixels[size_t(y0 + y) * fb.width + x0 + x] = colour;
     }
 }
 
@@ -763,6 +981,7 @@ void Game::OrderMove(const InputState& in)
         o.tick = SimWorld::OrderTick(simTick_);
         o.actor = int(i);
         o.target = attack ? hover : -1;
+        o.kind = ORDER_UNIT;
         o.cell = CPos::Make(cx, cy, 0);
         orders_.push_back(o);
     }

@@ -10,12 +10,16 @@
 // "img.<image>"  IMG1  u16 facings, facings * u16 sprite index ("s<N>")
 // "actimg"       AIM1  str local player (World.LocalPlayer), u16 count, count * (u32 actor ID, str image)
 //                      (str = u8 length + ASCII)
+// "typeimg"      TIM1  u16 count, count * (str actor type, str image): the types the economy can
+//                      create at runtime (D2kEconomy.Templates), images as their owner faction gets them
+// "icon.<type>"  ICN1  u16 w, u16 h, w*h palette indices: the production icon (Buildable.Icon)
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using OpenRA.Graphics;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.PackBuilder
@@ -24,16 +28,49 @@ namespace OpenRA.PackBuilder
 	{
 		const uint TypeIMG1 = 0x494D4731;
 		const uint TypeAIM1 = 0x41494D31;
+		const uint TypeTIM1 = 0x54494D31;
+		const uint TypeICN1 = 0x49434E31;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
 		// Sprites are read from a map whose sequences were loaded just before: once the world has
 		// loaded its other art (smudges, terrain), OpenRA reuses sheet buffers and the pixels change.
-		public static void Add(World world, Map spriteMap, byte[] indexMap, List<byte[]> sprites, List<(int W, int H)> spriteDims,
-			List<(int X, int Y)> spriteOffsets, List<(string Name, uint Type, byte[] Data)> entries)
+		public static void Add(World world, Map spriteMap, byte[] indexMap, byte[] palette, List<byte[]> sprites,
+			List<(int W, int H)> spriteDims, List<(int X, int Y)> spriteOffsets, List<(string Name, uint Type, byte[] Data)> entries)
 		{
 			var spriteOf = new Dictionary<Sprite, int>();
 			var images = new Dictionary<string, byte[]>();
+
+			// IMG1 for an image's body sequence: its sprites by facing (new ones appended to the pack).
+			bool AddImage(string image, string sequence)
+			{
+				if (images.ContainsKey(image))
+					return true;
+				var seq = spriteMap.Sequences.GetSequence(image, sequence);
+				for (var k = 0; k < seq.Facings; k++)
+					if (seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings)).Sheet.Type != SheetType.Indexed)
+						return false;
+				using var ms = new MemoryStream();
+				Be16(ms, seq.Facings);
+				for (var k = 0; k < seq.Facings; k++)
+				{
+					var s = seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings));
+					if (!spriteOf.TryGetValue(s, out var index))
+					{
+						index = sprites.Count;
+						spriteOf[s] = index;
+						sprites.Add(D2kMission.Pixels(s).Select(p => indexMap[p]).ToArray());
+						spriteDims.Add((s.Bounds.Width, s.Bounds.Height));
+						spriteOffsets.Add(((int)s.Offset.X - s.Bounds.Width / 2, (int)s.Offset.Y - s.Bounds.Height / 2));
+					}
+
+					Be16(ms, index);
+				}
+
+				images[image] = ms.ToArray();
+				return true;
+			}
+
 			using var actorImages = new MemoryStream();
 			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).OrderBy(a => a.ActorID).ToList();
 			var count = 0;
@@ -45,35 +82,50 @@ namespace OpenRA.PackBuilder
 				if (render == null || sequence == null)
 					continue;
 				var image = (string)render.GetImage(a);
-				if (!images.ContainsKey(image))
-				{
-					var seq = spriteMap.Sequences.GetSequence(image, sequence);
-					using var ms = new MemoryStream();
-					Be16(ms, seq.Facings);
-					for (var k = 0; k < seq.Facings; k++)
-					{
-						var s = seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings));
-						if (!spriteOf.TryGetValue(s, out var index))
-						{
-							index = sprites.Count;
-							spriteOf[s] = index;
-							sprites.Add(D2kMission.Pixels(s).Select(p => indexMap[p]).ToArray());
-							spriteDims.Add((s.Bounds.Width, s.Bounds.Height));
-							spriteOffsets.Add(((int)s.Offset.X - s.Bounds.Width / 2, (int)s.Offset.Y - s.Bounds.Height / 2));
-						}
-
-						Be16(ms, index);
-					}
-
-					images[image] = ms.ToArray();
-				}
-
+				if (!AddImage(image, sequence))
+					throw new InvalidDataException($"{image} {sequence}: sprite not indexed");
 				var b = BitConverter.GetBytes(a.ActorID);
 				list.Write([b[3], b[2], b[1], b[0]]);
 				var name = Encoding.ASCII.GetBytes(image);
 				list.WriteByte((byte)name.Length);
 				list.Write(name);
 				count++;
+			}
+
+			// The types the economy can create at runtime (D2kEconomy.Templates): their image, as
+			// RenderSpritesInfo.GetImage(info, owner faction) resolves it, and for buildable ones the
+			// production icon (Buildable.Icon of that image, ProductionPaletteWidget).
+			var player = world.Players.First(p => p.PlayerReference.Playable);
+			var faction = player.Faction.InternalName;
+			using var typeImages = new MemoryStream();
+			var typeCount = 0;
+			var icons = 0;
+			var templateTypes = D2kEconomy.Templates(world);
+			Console.WriteLine($"  images: runtime types {string.Join(", ", templateTypes)}");
+			foreach (var type in templateTypes)
+			{
+				var info = world.Map.Rules.Actors[type];
+				dynamic rsi = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "RenderSpritesInfo");
+				var sequence = D2kMission.IdleSequence(info);
+				if (rsi == null || sequence == null)
+					continue;
+				var image = (string)rsi.GetImage(info, faction);
+				if (AddImage(image, sequence))
+				{
+					Str(typeImages, type);
+					Str(typeImages, image);
+					typeCount++;
+				}
+				else
+					// shortcut: RGBA bodies (concrete's preview; placed concrete is BuildableTerrainLayer
+					// art) get no image; the game draws nothing for them.
+					Console.WriteLine($"  images: {type} ({image} {sequence}) is not indexed art, skipped");
+				var bi = info.TraitInfoOrDefault<BuildableInfo>();
+				if (bi != null && spriteMap.Sequences.HasSequence(image, bi.Icon))
+				{
+					entries.Add(("icon." + type, TypeICN1, Icon(spriteMap.Sequences.GetSequence(image, bi.Icon).GetSprite(0), indexMap, palette)));
+					icons++;
+				}
 			}
 
 			foreach (var (image, data) in images)
@@ -85,7 +137,65 @@ namespace OpenRA.PackBuilder
 			list.Position = 0;
 			list.CopyTo(actorImages);
 			entries.Add(("actimg", TypeAIM1, actorImages.ToArray()));
-			Console.WriteLine($"  images: {images.Count} ({string.Join(", ", images.Keys)}) for {count} actors");
+			using var tim = new MemoryStream();
+			Be16(tim, typeCount);
+			typeImages.Position = 0;
+			typeImages.CopyTo(tim);
+			entries.Add(("typeimg", TypeTIM1, tim.ToArray()));
+			Console.WriteLine($"  images: {images.Count} ({string.Join(", ", images.Keys)}) for {count} actors and {typeCount} types; {icons} icons");
+		}
+
+		static void Str(Stream s, string v)
+		{
+			var b = Encoding.ASCII.GetBytes(v);
+			s.WriteByte((byte)b.Length);
+			s.Write(b, 0, b.Length);
+		}
+
+		// ICN1: u16 w, u16 h, w*h palette indices (0 = transparent). Indexed sheets go through the
+		// mission's index map; RGBA ones (DATA.R16 16-bit frames) take the nearest base slot (1..127).
+		static byte[] Icon(Sprite s, byte[] indexMap, byte[] palette)
+		{
+			using var ms = new MemoryStream();
+			int w = s.Bounds.Width, h = s.Bounds.Height;
+			Be16(ms, w); Be16(ms, h);
+			if (s.Sheet.Type == SheetType.Indexed)
+			{
+				foreach (var p in D2kMission.Pixels(s))
+					ms.WriteByte(indexMap[p]);
+				return ms.ToArray();
+			}
+
+			var data = s.Sheet.GetData();
+			var stride = 4 * s.Sheet.Size.Width;
+			for (var y = 0; y < h; y++)
+				for (var x = 0; x < w; x++)
+				{
+					var o = (s.Bounds.Y + y) * stride + 4 * (s.Bounds.X + x); // BGRA, premultiplied
+					int a = data[o + 3];
+					if (a < 128)
+					{
+						ms.WriteByte(0);
+						continue;
+					}
+
+					int r = data[o + 2] * 255 / a, g = data[o + 1] * 255 / a, b = data[o] * 255 / a;
+					int best = 1, bestDistance = int.MaxValue;
+					for (var i = 1; i < 128; i++)
+					{
+						int dr = palette[3 * i] - r, dg = palette[3 * i + 1] - g, db = palette[3 * i + 2] - b;
+						var d = dr * dr + dg * dg + db * db;
+						if (d < bestDistance)
+						{
+							best = i;
+							bestDistance = d;
+						}
+					}
+
+					ms.WriteByte((byte)best);
+				}
+
+			return ms.ToArray();
 		}
 	}
 }

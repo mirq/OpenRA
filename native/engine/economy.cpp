@@ -998,6 +998,15 @@ bool SimWorld::CanPlaceBuilding(int player, const char* type, CPos topLeft) cons
     return CanPlaceBuildingAt(tmpl, topLeft) && IsCloseEnoughToBase(player, tmpl, topLeft);
 }
 
+bool SimWorld::BuildingTiles(const char* type, std::vector<CVec>* tiles) const
+{
+    const int tmpl = TemplateIndex(type);
+    if (tmpl < 0 || !ecoInfo_[size_t(templateEcoBase_ + tmpl)].isBuilding)
+        return false;
+    *tiles = ecoInfo_[size_t(templateEcoBase_ + tmpl)].tiles;
+    return true;
+}
+
 // PlaceBuilding.ResolveOrder's frame end task ("PlaceBuilding", no variants, no replacements).
 void SimWorld::DoPlaceBuilding(int player, int tmpl, CPos topLeft)
 {
