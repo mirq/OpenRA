@@ -32,6 +32,7 @@ namespace OpenRA.PackBuilder
 		const uint TypeICN1 = 0x49434E31;
 		const uint TypeSPC1 = 0x53504331;
 		const uint TypeDTH1 = 0x44544831;
+		const uint TypeCLK1 = 0x434C4B31;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -144,6 +145,7 @@ namespace OpenRA.PackBuilder
 			}
 
 			Console.WriteLine($"  death art: {deaths} types");
+			entries.Add(("clockart", TypeCLK1, ClockArt(spriteMap)));
 			foreach (var (image, data) in images)
 				entries.Add(("img." + image, TypeIMG1, data));
 			var local = Encoding.ASCII.GetBytes(world.LocalPlayer?.InternalName ?? "");
@@ -226,6 +228,37 @@ namespace OpenRA.PackBuilder
 			ms.WriteByte(1);
 			// shortcut: CreateEffectWarhead picks among several Explosions with World.LocalRandom; the first.
 			Sequence(ms, (string)effect.Image, explosions[0], "");
+			return ms.ToArray();
+		}
+
+		// "clockart" CLK1: ProductionPaletteWidget's ClockAnimation "clock" / ClockSequence "idle":
+		// u8 frames, per frame u8 w, u8 h, w*h coverage (1 = drawn). The clock is drawn with the
+		// translucent "chrome" palette; the game darkens where it covers.
+		static byte[] ClockArt(Map spriteMap)
+		{
+			var seq = spriteMap.Sequences.GetSequence("clock", "idle");
+			using var ms = new MemoryStream();
+			ms.WriteByte((byte)seq.Length);
+			for (var f = 0; f < seq.Length; f++)
+			{
+				var s = seq.GetSprite(f);
+				if (s.Bounds.Width > 255 || s.Bounds.Height > 255)
+					throw new InvalidDataException("clock frame too large");
+				ms.WriteByte((byte)s.Bounds.Width);
+				ms.WriteByte((byte)s.Bounds.Height);
+				if (s.Sheet.Type == SheetType.Indexed)
+					foreach (var p in D2kMission.Pixels(s))
+						ms.WriteByte((byte)(p != 0 ? 1 : 0));
+				else
+				{
+					var data = s.Sheet.GetData();
+					var stride = 4 * s.Sheet.Size.Width;
+					for (var y = 0; y < s.Bounds.Height; y++)
+						for (var x = 0; x < s.Bounds.Width; x++)
+							ms.WriteByte((byte)(data[(s.Bounds.Y + y) * stride + 4 * (s.Bounds.X + x) + 3] >= 64 ? 1 : 0));
+				}
+			}
+
 			return ms.ToArray();
 		}
 

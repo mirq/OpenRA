@@ -168,6 +168,9 @@ private:
     std::vector<DeathArtInfo> deathArt_;
     std::vector<Effect> effects_;
     std::vector<bool> wasInWorld_;
+    // ProductionPaletteWidget's clock ("clockart"): per frame w, h and coverage.
+    struct ClockFrame { int w, h; std::vector<uint8_t> mask; };
+    std::vector<ClockFrame> clock_;
     void DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0);
     std::vector<uint8_t> shroudArt_;
     std::vector<ShroudSprite> shroudSprites_[2];    // [0] shroud, [1] fog: variant * perVariant + i

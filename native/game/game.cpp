@@ -239,6 +239,27 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     wasInWorld_.clear();
     if (!LoadDeathArt(pack))
         LogLine("game: death art unreadable; deaths are not animated");
+    clock_.clear();
+    {
+        const int ce = pack.FindEntry("clockart");
+        std::vector<uint8_t> cb(ce >= 0 && pack.EntryType(ce) == PACK_TYPE_CLK1 ? pack.EntrySize(ce) : 0);
+        if (!cb.empty() && pack.ReadEntryConst(ce, &cb[0], cb.size()))
+        {
+            size_t p = 1;
+            for (int f = 0; f < cb[0] && p + 2 <= cb.size(); ++f)
+            {
+                ClockFrame cf;
+                cf.w = cb[p];
+                cf.h = cb[p + 1];
+                p += 2;
+                if (p + size_t(cf.w) * cf.h > cb.size())
+                    break;
+                cf.mask.assign(cb.begin() + long(p), cb.begin() + long(p + size_t(cf.w) * cf.h));
+                p += size_t(cf.w) * cf.h;
+                clock_.push_back(cf);
+            }
+        }
+    }
     if (!LoadShroudArt(pack))
     {
         snprintf(status_, sizeof(status_), "mission pack: shroud art missing or unreadable");
@@ -822,15 +843,18 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0)
                 ++count;
             }
         }
-        if (any && !first.done && first.totalTime > 0)
+        if (any && first.totalTime > 0 && !clock_.empty())
         {
-            // shortcut: a darkened band for the remaining time instead of the "clock" animation.
-            const int dark = 48 * first.remainingTime / first.totalTime;
-            for (int y = 48 - dark; y < 48; ++y)
-                if (iy + y < kH)
-                    for (int x = 0; x < 58; ++x)
+            // The clock frame (TotalTime - RemainingTime) * (Length - 1) / TotalTime, centred on the
+            // icon; its translucent chrome palette is a darkening here.
+            const int f = (first.totalTime - first.remainingTime) * (int(clock_.size()) - 1) / first.totalTime;
+            const ClockFrame& cf = clock_[size_t(f < 0 ? 0 : f)];
+            const int cx = ix + 29 - cf.w / 2, cy = iy + 24 - cf.h / 2;
+            for (int y = 0; y < cf.h; ++y)
+                for (int x = 0; x < cf.w; ++x)
+                    if (cf.mask[size_t(y) * cf.w + x] && cy + y >= 0 && cy + y < kH && cx + x >= 0 && cx + x < kW)
                     {
-                        uint8_t& px = fb.pixels[size_t(iy + y) * fb.width + ix + x];
+                        uint8_t& px = fb.pixels[size_t(cy + y) * fb.width + cx + x];
                         px = darkLut_[2][px];
                     }
         }
