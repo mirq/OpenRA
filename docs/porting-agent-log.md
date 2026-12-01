@@ -1269,3 +1269,4 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   orders-01a-win 4990. C# NUnit baseline: NOT RUN here. WarpOS parity: NOT RUN.
 - Outside the repo: `~/d2k-agent06/` (packs, scripts, logs; traces deleted). Remove with `rm -rf ~/d2k-agent06`. `bin/` in
   the worktree (PackBuilder / WorldHarness builds). No processes left running.
+- User's fast PC, build 6c5f7dd08c (incremental path finder + 05 merge): 35 PASS, 0 FAIL, 0 NOT RUN.
