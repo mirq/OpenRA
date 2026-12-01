@@ -56,10 +56,12 @@ namespace OpenRA.PackBuilder
 						suffix = v[(int)(a.ActorID % v.Length)];
 					if (rules.Prefixes.TryGetValue(faction, out var p) && !rules.DisablePrefixes.Contains(definition))
 						prefix = p[(int)(a.ActorID % p.Length)];
-					ms.WriteByte((byte)clips.Length);
-					foreach (var clip in clips)
+					// A clip the content lacks plays nothing in OpenRA either (the fremen's KILLGUY*.AUD: the
+					// faction has no .WAV variant): left out.
+					var names = clips.Select(c => prefix + c + suffix).Where(n => world.Map.Exists(n)).ToList();
+					ms.WriteByte((byte)names.Count);
+					foreach (var name in names)
 					{
-						var name = prefix + clip + suffix;
 						Str(ms, name);
 						files.Add(name);
 					}

@@ -100,6 +100,7 @@ struct EcoInfo
     // SpiceBloom
     bool bloom;
     int bloomLifetimeMin, bloomLifetimeMax;
+    int bloomGrowTicks0, bloomTicks0; // ECO5: a map bloom's state at tick 0
 
     // Production's exits, RallyPoint (Path offsets from the location), PrimaryBuilding (ECO2)
     std::vector<EcoExit> exits;

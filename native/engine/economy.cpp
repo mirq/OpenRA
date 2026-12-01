@@ -274,11 +274,13 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
     }
 
     e.bloom = r.U8() != 0;
-    e.bloomLifetimeMin = e.bloomLifetimeMax = 0;
+    e.bloomLifetimeMin = e.bloomLifetimeMax = e.bloomGrowTicks0 = e.bloomTicks0 = 0;
     if (e.bloom)
     {
         e.bloomLifetimeMin = r.S32();
         e.bloomLifetimeMax = r.S32();
+        e.bloomGrowTicks0 = r.S32(); // ECO5
+        e.bloomTicks0 = r.S32();
     }
 
     const int exits = r.U8(); // ECO2
@@ -395,7 +397,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO4)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO5)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -538,6 +540,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         if (d.refinery >= int(actors_.size()) || d.cargoId != d.carrierId + 1)
             r.ok = false;
     }
+    r.Strs(&unexported_); // ECO5: producible types the pack does not model (ordering one aborts)
     if (!r.ok || r.p != r.end || templateCombatBase_ + templates != int(combat_.size()) ||
         templates != int(templateReveal_.size()))
     {
@@ -621,9 +624,11 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         a.d2kTicks = e.damageTicks;
         a.ksEnabled = e.killsSelf && e.ksEnabled;
         a.ksLifetime = e.ksLifetime;
+        a.bloomGrowTicks = e.bloomGrowTicks0; // a map bloom (Atreides 04): SpiceBloom's constructor ran at the load
+        a.bloomTicks = e.bloomTicks0;
         for (size_t k = 0; k < e.rallyPath.size(); ++k) // RallyPoint.ResetPath
             a.rallyPath.push_back(a.cell + e.rallyPath[k]);
-        if (((e.aircraft || e.harvester) && a.inWorld) || e.bloom) // not in the world: a load delivery (Load)
+        if ((e.aircraft || e.harvester) && a.inWorld) // not in the world: a load delivery (Load)
         {
             snprintf(err, errLen, "economy: map actor %lu (%s) of a kind only created at runtime", (unsigned long)a.id,
                      a.type.c_str());
@@ -960,6 +965,12 @@ bool SimWorld::StartProduction(int player, const char* type, int count)
 {
     if (player < 0 || player >= int(players_.size()))
         return false;
+    for (size_t i = 0; i < unexported_.size(); ++i)
+        if (unexported_[i] == type)
+        {
+            LogLine("simworld: StartProduction %s (a producible type the pack does not model)", type);
+            SimAbort();
+        }
     const int tmpl = TemplateIndex(type);
     bool any = false;
     for (size_t q = 0; q < players_[size_t(player)].queues.size() && tmpl >= 0; ++q)
@@ -1354,7 +1365,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.deathTypes = 0;
     a.disposing = false;
     a.nextScanTime = 0;
-    a.fireDelay = a.burst = a.ticksSinceLastShot = a.currentBarrel = 0;
+    InitArms(a);
     a.isAiming = a.wasAiming = false;
     a.remainingDuration = 0;
     a.isProne = false;
@@ -1392,9 +1403,12 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         added.ctx->hpfNone = l.hpfNone;
         added.ctx->hpfImmovable = l.hpfImmovable;
     }
-    const Weapon* w = ActorWeapon(added);
-    if (w)
-        added.burst = w->burst;
+    if (CombatOf(added).pausedByMake)
+    {
+        // AttackTurreted.PauseOnCondition build-incomplete: a runtime turret's make animation (not ported)
+        LogLine("simworld: %s created with a paused AttackTurreted (make animation, not ported)", added.type.c_str());
+        SimAbort();
+    }
     if (script_)
         script_->ApplyOwnerAutoTarget(added.index); // the owner's AutoTarget (stance, priorities)
     return added.index;

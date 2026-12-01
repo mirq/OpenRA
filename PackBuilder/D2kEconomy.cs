@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO4 (ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites), big-endian; str = u8 length + ASCII:
+// "economy" ECO5 (ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -30,6 +30,7 @@
 //   (ECO3) u8 n load deliveries (a map refinery's FreeActorWithDelivery ran in its constructor while the
 //     map loaded: the carrier and its cargo are not in the "world" list, the native world recreates them);
 //     per: u16 refinery "world" index, u32 carrier ActorID, u32 cargo ActorID, i16 Fly edge cell x, y
+//   (ECO5) u8 n; str producible types not exported (no template, not in the queues: ordering one aborts the native run)
 // Actor record (templates: positions relative to a template created at cell 0,0):
 //   u8 n, str prerequisites provided (ITechTreePrerequisite); u8 n, str Production.Produces (enabled)
 //   i32 Power amount (sum of enabled Power traits, unmodified); u8 ScalePowerWithHealth
@@ -57,7 +58,7 @@
 //     i32 AltitudeVelocity, LandAltitude, LandRange, MinAirborneAltitude; u8 VTOL, CanSlide;
 //     u8 n landable terrain indices; i32 Carryall.BeforeUnloadDelay; i32 Carryall.LocalOffset x, y, z;
 //     u8 n, str target types airborne (the CMB2 record has the landed ones)
-//   u8 SpiceBloom; if 1: i32 Lifetime min, max
+//   u8 SpiceBloom; if 1: i32 Lifetime min, max; (ECO5) i32 growTicks, ticks (a map bloom's state; templates 0)
 //   (ECO2) u8 exitCount (enabled Exit traits, trait order); per exit: i16 ExitCell x, y; i32 SpawnOffset
 //     x, y, z; i16 Facing (-1: none); i32 ExitDelay, Priority; u8 n, str ProductionTypes[n]
 //   u8 RallyPoint; if 1: u8 n, per Path cell i16 dx, dy (from the actor's location); u8 PrimaryBuilding;
@@ -89,7 +90,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO4 = 0x45434F34;
+		public const uint TypeECO5 = 0x45434F35;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -138,6 +139,9 @@ namespace OpenRA.PackBuilder
 			"WithIdleAnimation", "LeavesTrails", "WithAttackOverlay",
 			"WithMoveAnimation", "WithMuzzleOverlay", "ThrowsParticle", // ThrowsParticle: CosmeticRandom only
 			"WithWallSpriteBody", // adjacency for the sprite frame only
+			// Reservable (the repair pad): its Tick only drops a reservation; only aircraft / Resupply reserve,
+			// and no order or activity of the native world does (no Repair order exists there).
+			"Reservable",
 
 			// Crate: its Tick only disposes the crate after Duration ticks; campaign crates have Duration 0
 			// (asserted in WriteActor).
@@ -149,7 +153,7 @@ namespace OpenRA.PackBuilder
 
 			// modelled by the combat entry (D2kCombat checks their order): the units the mission
 			// script creates (plan P7, D2kScript.ActorTypes)
-			"WithInfantryBody", "TakeCover", "AttackFrontal", "AutoTarget", "Armament",
+			"WithInfantryBody", "TakeCover", "AttackFrontal", "AutoTarget", "Armament", "Turreted", "AttackTurreted",
 		];
 
 		// Health / ChangesHealth: only tick while damaged below StartIfBelow (no healing modelled):
@@ -424,6 +428,9 @@ namespace OpenRA.PackBuilder
 			if (bloom != null)
 			{
 				Be32(s, bloom.Lifetime[0]); Be32(s, bloom.Lifetime[1]);
+				// ECO5: the state (a map bloom: growTicks drawn in its constructor while the map loaded; templates 0)
+				var sb = a.TraitOrDefault<SpiceBloom>();
+				Be32(s, a.IsInWorld && sb != null ? Field<int>(sb, "growTicks") : 0); Be32(s, a.IsInWorld && sb != null ? Field<int>(sb, "ticks") : 0);
 			}
 
 			// Production's exits (Exit.cs), RallyPoint, PrimaryBuilding (ECO2).
@@ -529,6 +536,12 @@ namespace OpenRA.PackBuilder
 		// The items of every ClassicProductionQueue reachable in this map, for any player that has queues:
 		// every prerequisite is provided by the player actor or by a type the player has or can build
 		// (fixed point); items never reachable are left out. Building items first (the ECO1 order).
+		// Producible types the native world does not model (their records would be refused): left out of the
+		// templates and the queues' items, listed in the ECO5 entry so that ordering one aborts the native run.
+		// repair_pad: transit-only footprint cells + RepairsUnits; mcv: Transforms into a construction yard (both reachable in Atreides 04).
+		static readonly string[] Unexported = ["repair_pad", "mcv"];
+		static List<string> unexported = [];
+
 		public static List<string> Templates(World world)
 		{
 			var types = world.Players.First(p => p.PlayerReference.Playable).PlayerActor.TraitsImplementing<ClassicProductionQueue>()
@@ -542,6 +555,8 @@ namespace OpenRA.PackBuilder
 						if (!reached.Contains(r))
 							reached.Add(r);
 
+			unexported = reached.Where(Unexported.Contains).ToList();
+			reached.RemoveAll(Unexported.Contains);
 			var all = reached.Where(n => world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))
 				.Concat(reached.Where(n => !world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))).ToList();
 			return MoreTemplates(world, all);
@@ -604,6 +619,10 @@ namespace OpenRA.PackBuilder
 			// ActorSpawnManager's actors (sandworms): plan P9 (D2kCreeps).
 			foreach (var name in all.ToList())
 				if (world.Map.Rules.Actors[name].HasTraitInfo<SpiceBloomInfo>())
+					all.AddRange(world.Map.Rules.Actors[name].TraitInfos<SpawnActorOnDeathInfo>().Select(s => s.Actor));
+			// ... and the bloom that spawn point grows again (a map without a spawn point actor: Atreides 04).
+			foreach (var name in all.ToList())
+				if (name == "spicebloom.spawnpoint")
 					all.AddRange(world.Map.Rules.Actors[name].TraitInfos<SpawnActorOnDeathInfo>().Select(s => s.Actor));
 			// What a map actor's Transforms turns it into (the script's Deploy: 03b's debris -> sandworm.script).
 			foreach (var a in world.Actors)
@@ -770,7 +789,10 @@ namespace OpenRA.PackBuilder
 				Be16(s, edge.X); Be16(s, edge.Y);
 			}
 
-			Console.WriteLine($"  economy: {templates.Count} templates ({string.Join(", ", templateNames)})");
+			// ECO5: the producible types left out of the templates (Unexported): the native world aborts if one is ordered.
+			Strs(s, unexported);
+
+			Console.WriteLine($"  economy: {templates.Count} templates ({string.Join(", ", templateNames)}); not exported: {string.Join(", ", unexported)}");
 			return s.ToArray();
 		}
 

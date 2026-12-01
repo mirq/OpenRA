@@ -248,6 +248,8 @@ namespace OpenRA.WorldHarness
 				var hp = a.TraitOrDefault<IHealth>()?.HP ?? -1;
 				t.WriteLine($"A {a.ActorID} {a.Info.Name} {a.Owner.InternalName} {p.X} {p.Y} {p.Z} {facing} {string.Join('>', chain)} {hp}");
 				SeenActors.Add(a.ActorID);
+				foreach (dynamic tu in a.TraitsImplementing<ISync>().Where(x => x.GetType().Name == "Turreted")) // Atreides 04: Turreted.LocalOrientation
+					t.WriteLine($"U {a.ActorID} {(int)tu.LocalOrientation.Yaw.Angle}");
 			}
 
 			// Per player (World.Players order): Shroud.IsVisible / IsExplored over the map bounds and an

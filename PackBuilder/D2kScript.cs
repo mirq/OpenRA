@@ -79,6 +79,8 @@ namespace OpenRA.PackBuilder
 		}
 
 		static readonly Regex StringLiteral = new("\"([^\"\\\\\\n]*)\"|'([^'\\\\\\n]*)'");
+		// Actor.Create("type", ...): also immobile types (Atreides 04's invisibleBlocker, upgrade.barracks).
+		static readonly Regex ActorCreate = new("Actor\\.Create\\(\\s*\"([^\"]+)\"");
 		static readonly Regex FluentVariable = new(@"\{\s*\$([A-Za-z][A-Za-z0-9_-]*)\s*\}");
 
 		// Actor types the map's own scripts name (string literals that are actor types): the native
@@ -94,12 +96,19 @@ namespace OpenRA.PackBuilder
 				return [];
 			var types = new List<string>();
 			foreach (var name in info.Scripts.Where(n => map.Package.Contains(n)))
-				foreach (Match m in StringLiteral.Matches(map.Open(name).ReadAllText()))
+			{
+				var text = map.Open(name).ReadAllText();
+				foreach (Match m in StringLiteral.Matches(text))
 				{
 					var lit = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
 					if (world.Map.Rules.Actors.TryGetValue(lit, out var ai) && !lit.StartsWith('^') && ai.HasTraitInfo<IMoveInfo>() && !types.Contains(lit))
 						types.Add(lit);
 				}
+
+				foreach (Match m in ActorCreate.Matches(text))
+					if (world.Map.Rules.Actors.ContainsKey(m.Groups[1].Value) && !types.Contains(m.Groups[1].Value))
+						types.Add(m.Groups[1].Value);
+			}
 
 			return types;
 		}

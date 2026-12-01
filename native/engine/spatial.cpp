@@ -16,6 +16,8 @@
 // first). InBox yields an item once, at the first bin (row-major) where it intersects the box.
 #include "simworld.h"
 
+#include "../script/mission.h"
+
 namespace openra_port {
 
 static const int kBinSize = 10; // ActorMapInfo.BinSize, FrozenActorLayerInfo.BinSize (d2k: defaults)
@@ -94,6 +96,8 @@ void SimWorld::ActorMapTick()
             for (size_t i = 0; i < bin.size(); ++i)
                 if (!binRemoveFlag_[size_t(bin[i])])
                     bin[o++] = bin[i];
+            if (o != bin.size()) // removed > 0: the bin's proximity triggers are dirty
+                ProximityDirtyBin(int(b) / binCols_, int(b) % binCols_);
             bin.resize(o);
         }
         for (size_t i = 0; i < binRemoveFlag_.size(); ++i)
@@ -108,8 +112,102 @@ void SimWorld::ActorMapTick()
         const int row = Clamp(a.pos.y / 1024 / kBinSize, 0, binRows_ - 1);
         posBins_[size_t(row * binCols_ + col)].push_back(a.index);
         binAddFlag_[size_t(a.index)] = 0;
+        ProximityDirtyBin(row, col);
     }
     binAdd_.clear();
+
+    // (cell triggers: none ported) then the proximity triggers, in id order
+    ProximityTick();
+}
+
+// ActorMap.AddProximityTrigger (vRange 0): registered in BinsInBox(pos - range, pos + range); dirty.
+int SimWorld::AddProximityTrigger(WPos pos, int range, int entryRef, int exitRef)
+{
+    ProximityTrigger t;
+    t.pos = pos;
+    t.range = range;
+    t.minCol = Clamp((pos.x - range) / 1024 / kBinSize, 0, binCols_ - 1);
+    t.maxCol = Clamp((pos.x + range) / 1024 / kBinSize, 0, binCols_ - 1);
+    t.minRow = Clamp((pos.y - range) / 1024 / kBinSize, 0, binRows_ - 1);
+    t.maxRow = Clamp((pos.y + range) / 1024 / kBinSize, 0, binRows_ - 1);
+    t.inBins = true;
+    t.dirty = true;
+    t.entryRef = entryRef;
+    t.exitRef = exitRef;
+    proxTriggers_.push_back(t);
+    return int(proxTriggers_.size()) - 1;
+}
+
+// ActorMap.RemoveProximityTrigger: out of the bins (the dictionary keeps it), then Dispose: the exit
+// callback for every actor inside.
+void SimWorld::RemoveProximityTrigger(int id)
+{
+    if (id < 0 || id >= int(proxTriggers_.size()))
+        return;
+    proxTriggers_[size_t(id)].inBins = false;
+    const std::vector<int> inside = proxTriggers_[size_t(id)].current; // copy: callbacks may change triggers
+    const int exitRef = proxTriggers_[size_t(id)].exitRef;
+    if (exitRef != -2 && script_)
+        for (size_t i = 0; i < inside.size(); ++i)
+            script_->ProximityCallback(exitRef, inside[i], id);
+}
+
+void SimWorld::ProximityDirtyBin(int row, int col)
+{
+    for (size_t i = 0; i < proxTriggers_.size(); ++i)
+    {
+        ProximityTrigger& t = proxTriggers_[i];
+        if (t.inBins && row >= t.minRow && row <= t.maxRow && col >= t.minCol && col <= t.maxCol)
+            t.dirty = true;
+    }
+}
+
+// ProximityTrigger.Tick: the actors whose CenterPosition is strictly within range (ActorsInBox order),
+// then onActorEntered for the new ones, onActorExited for the ones gone.
+void SimWorld::ProximityTick()
+{
+    for (size_t i = 0; i < proxTriggers_.size(); ++i)
+    {
+        if (!proxTriggers_[i].dirty)
+            continue;
+        const WPos pos = proxTriggers_[i].pos;
+        const int range = proxTriggers_[i].range;
+        const std::vector<int> old = proxTriggers_[i].current;
+        std::vector<int> box, now;
+        ActorsInBox(WPos::Make(pos.x - range, pos.y - range, pos.z), WPos::Make(pos.x + range, pos.y + range, pos.z), &box);
+        for (size_t k = 0; k < box.size(); ++k)
+        {
+            const Actor& a = actors_[size_t(box[k])];
+            if (WPos::Diff(a.pos, pos).HorizontalLengthSquared() >= int64_t(range) * range)
+                continue;
+            bool dup = false;
+            for (size_t j = 0; j < now.size() && !dup; ++j)
+                dup = now[j] == box[k];
+            if (!dup)
+                now.push_back(box[k]);
+        }
+        proxTriggers_[i].current = now;
+        const int entryRef = proxTriggers_[i].entryRef, exitRef = proxTriggers_[i].exitRef;
+        if (entryRef != -2 && script_)
+            for (size_t k = 0; k < now.size(); ++k)
+            {
+                bool was = false;
+                for (size_t j = 0; j < old.size() && !was; ++j)
+                    was = old[j] == now[k];
+                if (!was)
+                    script_->ProximityCallback(entryRef, now[k], int(i));
+            }
+        if (exitRef != -2 && script_)
+            for (size_t k = 0; k < old.size(); ++k)
+            {
+                bool still = false;
+                for (size_t j = 0; j < now.size() && !still; ++j)
+                    still = now[j] == old[k];
+                if (!still)
+                    script_->ProximityCallback(exitRef, old[k], int(i));
+            }
+        proxTriggers_[i].dirty = false;
+    }
 }
 
 // ActorMap.ActorsInBox(a, b)

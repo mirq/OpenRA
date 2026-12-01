@@ -109,6 +109,8 @@ void ReadUnitRecord(UntReader& r, SimWorld::UnitInfo& u)
         s.afterDefeat = r.U8() != 0;
         s.table = r.U8();
         s.fpodBefore = r.U8();
+        const int ox = r.S16(), oy = r.S16(); // UNT2: SpawnActorOnDeath.Offset
+        s.offset = CVec::Make(ox, oy);
         u.spawns.push_back(s);
     }
     u.husk = r.U8() != 0;
@@ -142,7 +144,7 @@ bool SimWorld::LoadUnits(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("units");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_UNT1)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_UNT2)
     {
         snprintf(err, errLen, "units entry missing (rebuild the mission pack)");
         return false;
@@ -478,7 +480,7 @@ void SimWorld::QueueDeathSpawns(int victim)
         t.kind = FT_HUSK;
         t.actor = victim;
         t.arg = s.tmpl;
-        t.cell = v.cell;
+        t.cell = v.cell + s.offset; // LocationInit(self.Location + Info.Offset)
         t.pos = v.pos;
         t.owner = owner;
         t.facing = v.facing;

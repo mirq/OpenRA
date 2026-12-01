@@ -96,6 +96,7 @@ public:
     void CompactEffects();
     void RunTask(int task);            // SimWorld::FT_SCRIPT
     void OnIdle(int actor);            // ScriptTriggers.TickIdle (first INotifyIdle of every actor)
+    void ProximityCallback(int ref, int actor, int id); // a proximity trigger's func(a, id) (Atreides 04)
     void OnAddedToWorld(int actor);    // ScriptTriggers.AddedToWorld (first INotifyAddedToWorld)
     void OnRemovedFromWorld(int actor); // ScriptTriggers.RemovedFromWorld (first INotifyRemovedFromWorld)
     void CallFunc(int ref, int actor); // CallFunc activity (with the actor: Reinforce's actionFunc)
@@ -209,6 +210,7 @@ public:
 
     // helpers used by the bindings
     int CreateScriptActor(const std::string& type, int owner, CPos location, int facing, const char** err);
+    void AddScriptActorToWorld(int idx); // World.Add (Actor.Create(type, true, ...))
     void ApplyOwnerAutoTarget(int actor);
     int PowerStateOf(int player) const;
     bool Call(int nargs);                 // pcall with nargs on the stack above the function; error -> fatal

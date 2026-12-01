@@ -127,8 +127,19 @@ struct SimActor
     int stance;
     int nextScanTime;
 
-    // Armament (one per actor, see the combat entry)
-    int fireDelay, burst, ticksSinceLastShot, currentBarrel;
+    // Armament, one per armament of the combat record in trait order (Armament@PRIMARY, @SECONDARY)
+    struct ArmState { int fireDelay, burst, ticksSinceLastShot, currentBarrel, recoil; };
+    std::vector<ArmState> arms;
+
+    // Turreted (Atreides 04): LocalOrientation yaw (-1: no turret), desiredDirection, realign state
+    int turretLocal;
+    WVec turretDesired;
+    int realignTick;
+    bool realignDesired;
+    // AttackFollow (AttackTurreted): RequestedTarget / OpportunityTarget and their flags
+    SimTarget requestedTarget, opportunityTarget;
+    bool requestedForce, opportunityForce, opportunityPersistent;
+    Activity* requestedPreset; // requestedTargetPresetForActivity (kept alive by SweepActivities)
 
     // AttackBase
     bool isAiming, wasAiming;
@@ -362,6 +373,10 @@ public:
     void ActorsInBox(WPos a, WPos b, std::vector<int>* out) const;                 // [ActorMap.ActorsInBox]
     void FindActorsInCircle(WPos origin, int r, std::vector<int>* out) const;      // [WorldUtils.FindActorsInCircle]
     void FrozenActorsInCircle(int player, WPos origin, int r, std::vector<int>* out) const; // [FrozenActorLayer]
+    // ActorMap proximity triggers (the script's Trigger.OnEnteredProximityTrigger / OnExitedProximityTrigger, Atreides 04):
+    // the callbacks are Lua registry refs (-2: none); ids number from 0 in creation order.
+    int AddProximityTrigger(WPos pos, int range, int entryRef, int exitRef);   // [ActorMap.AddProximityTrigger]
+    void RemoveProximityTrigger(int id);                                       // [ActorMap.RemoveProximityTrigger]
     void MapsUpdatePosition(const Actor& a);                                       // [World.UpdateMaps]
 
     int MapWidth() const { return mapW_; }
@@ -409,7 +424,7 @@ public:
         std::vector<std::vector<int> > mods; // [(level * states + heavy) * MOD_KINDS + kind]
         struct Heal { int step, percentageStep, delay, startIfBelow, damageCooldown; uint32_t levels; int ticks, damageTicks; };
         std::vector<Heal> heals;        // ChangesHealth
-        struct Spawn { int tmpl, probability, ownerType, internalOwner; bool afterDefeat; int table, fpodBefore; };
+        struct Spawn { int tmpl, probability, ownerType, internalOwner; bool afterDefeat; int table, fpodBefore; CVec offset; };
         std::vector<Spawn> spawns;      // SpawnActorOnDeath (killed)
         bool husk;
         int huskLocomotor, randomConditions;
@@ -514,9 +529,40 @@ public:
     bool TargetInFiringArc(const Actor& a, const SimTarget& t) const;
     WPos AttackTargetPosition(const Actor& a, const SimTarget& t) const;    // [AttackBase.GetTargetPosition]
     WAngle FacingTolerance(const Actor& a) const;
-    void CheckFire(Actor& a, const SimTarget& t);                           // [Armament.CheckFire]
+    // [AttackBase.DoAttack]: Armament.CheckFire of every armament (chosenOnly: of ChooseArmamentsForTarget, Attack.cs)
+    void CheckFire(Actor& a, const SimTarget& t, bool forceAttack, bool chosenOnly);
     void SetAiming(Actor& a, bool aiming) { a.isAiming = aiming; }
     bool CanInteractWithGroundLayer(const Actor& a) const { (void)a; return true; }
+    // Several armaments (CMB6: the fremen's Armament@PRIMARY / @SECONDARY), in trait order.
+    int ArmCount(const Actor& a) const { return int(CombatOf(a).arms.size()); }
+    bool ArmValidFor(const Actor& a, int k, const SimTarget& t, bool forceAttack) const; // [ChooseArmamentsForTarget] has k
+    int MinRangeVersusTarget(const Actor& a, const SimTarget& t) const;     // [GetMinimumRangeVersusTarget]
+    bool HasAnyValidWeapons(const Actor& a, const SimTarget& t, bool reloadingIsInvalid) const; // [AttackBase]
+    void ChosenRanges(const Actor& a, const SimTarget& t, bool forceAttack, int* minRange, int* maxRange) const; // [Attack.TickAttack]
+    WPos AttackTargetPositionFrom(WPos pos, const SimTarget& t) const;      // [AttackBase.GetTargetPosition(pos, t)]
+
+    // ---- Atreides 04: AttackFollow / AttackTurreted + Turreted (engine/turret.cpp). For the UI: a turret's
+    // facing (Turreted.WorldOrientation's yaw, quantized to the turret sprite's facings as OpenRA draws it;
+    // -1: no turret) -- combat tanks and the gun turrets.
+    int TurretFacing(const Actor& a) const { return a.turretLocal < 0 ? -1 : TurretWorldYaw(a); }
+    int TurretWorldYaw(const Actor& a) const;
+    WVec TurretPosition(const Actor& a) const;                              // [Turreted.Position]
+    bool TurretReady(const Actor& a) const;                                 // [Turreted.HasAchievedDesiredFacing]
+    bool FaceTarget(Actor& a, const SimTarget& t);                          // [Turreted.FaceTarget]
+    bool IsAttackFollow(const Actor& a) const { return CombatOf(a).attackFollow; }
+    bool HasGuard(const Actor& a) const { return CombatOf(a).hasGuard; }           // Guard + IMove: actor.Guard
+    int GuardableRange(const Actor& a) const { return CombatOf(a).guardableRange; } // -1: not Guardable
+    // [AttackBase.GetAttackActivity] (AttackFrontal's Attack, AttackFollow's AttackActivity) and
+    // [AttackBase.AttackTarget]: queue it, then OnResolveAttackOrder (AttackFollow presets its target).
+    Activity* NewAttackActivity(Actor& a, const SimTarget& t, bool allowMove, bool forceAttack);
+    void AttackTarget(Actor& a, const SimTarget& t, bool queued, bool allowMove, bool forceAttack);
+    void SetRequestedTarget(Actor& a, const SimTarget& t, bool forceAttack, Activity* preset); // [AttackFollow]
+    void ClearRequestedTarget(Actor& a);                                    // [AttackFollow]
+    bool AutoTargetOverride(const Actor& a, SimTarget* t) const;            // [IOverrideAutoTarget]
+    // [BlocksProjectiles.AnyBlockingActorsBetween] (walls)
+    bool AnyBlockingActorsBetween(int owner, WPos start, WPos end, int width, WPos* hit) const;
+    int RangeMargin(const Actor& a) const;                                  // [AttackFollowInfo.RangeMargin]
+    void TargetPositionList(const SimTarget& t, std::vector<WPos>* out) const; // [Target.Positions]
 
     void QueueActivity(Actor& a, bool queued, Activity* act); // [Actor.QueueActivity]
     template <class T> T* Own(Actor& a, T* act) { a.activities.push_back(act); return act; }
@@ -604,8 +650,10 @@ private:
         int inaccuracy, inaccuracyType;
         int speedMin, speedMax, angleMin, angleMax; // Bullet (+ inaccuracy above)
         int bounceCount, bounceRangeModifier, width, bounceRelationships;
+        bool blockable; // Bullet.Blockable (CMB6)
         std::vector<Warhead> warheads;
     };
+    const Weapon& ArmWeapon(const Actor& a, int k) const; // armament k's weapon
     struct DeathWeapon // FireWarheadsOnDeath
     {
         int table;               // the condition's truth table (DeathTraitEnabled)
@@ -664,11 +712,31 @@ private:
         bool swallow;            // AttackSwallow (AttackRequiresEnteringCell)
         int attackDelay, returnDelay;
         int facingTolerance;
-        int weapon; // -1: no armament
-        std::vector<WVec> barrels;
-        int targetRelationships;
-        int armFireDelay;
-        bool turretIsTakeCover;
+        struct Arm // one Armament (CMB6: several per actor)
+        {
+            int weapon;
+            std::vector<WVec> barrels;
+            int targetRelationships;
+            int turret;                  // 0 none, 1 the TakeCover turret, 2 Turreted
+            int recoil, recoilRecovery;
+        };
+        std::vector<Arm> arms;
+        int weapon;              // the first armament's weapon (-1: no armament)
+        int targetRelationships; // UnforcedAttackTargetStances: every armament's TargetRelationships
+        bool turretIsTakeCover;  // the (first) armament sits on TakeCover's turret
+        // AttackFollow / AttackTurreted (CMB6)
+        bool attackFollow;
+        bool opportunityFire, persistentTargeting, pausedByMake;
+        int rangeMargin;
+        // Turreted (CMB6)
+        bool hasTurret;
+        int turretTurnSpeed, turretInitialFacing, realignDelay, turretFacings, turretInitLocal;
+        WVec turretOffset;
+        // BlocksProjectiles (CMB6) and the largest HitShape OuterRadius
+        bool blocksProjectiles;
+        int blockHeight, blockRelationships, outerRadius;
+        bool hasGuard;           // Guard + IMove (CMB6)
+        int guardableRange;      // Guardable.Range (-1: not guardable)
         bool hasTakeCover;
         int tcDuration, tcSpeedModifier;
         uint32_t tcDamageTriggers;
@@ -728,10 +796,21 @@ private:
     // AutoTarget
     SimTarget ChooseTarget(Actor& a, bool allowMove, bool allowTurn);
     void AutoTargetAttack(Actor& a, const SimTarget& t, bool allowMove);
+    // Turreted / AttackFollow (turret.cpp)
+    void InitArms(Actor& a);                                     // Armament / Turreted / AttackFollow constructors
+    void TurretTick(Actor& a);                                   // [Turreted.Tick]
+    void MoveTurret(Actor& a);                                   // [Turreted.MoveTurret]
+    int DesiredLocalFacing(const Actor& a) const;                // [Turreted.DesiredLocalFacing]
+    void AttackFollowTick(Actor& a);                             // [AttackFollow.Tick]
+    bool CanAimAtTarget(Actor& a, const SimTarget& t, bool forceAttack); // [AttackFollow.CanAimAtTarget]
+    void AttackFollowDoAttack(Actor& a, const SimTarget& t);     // [AttackTurreted.CanAttack + AttackBase.DoAttack]
+    void WriteTurretTrace(FILE* f) const;
 
     // Combat
-    void FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel);
-    WVec MuzzleOffset(const Actor& a, const WVec& barrel) const;
+    void FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barrel);
+    void CheckFireArm(Actor& a, int k, const SimTarget& t);              // [Armament.CheckFire]
+    bool ArmCanFire(const Actor& a, int k, const SimTarget& t) const;    // [Armament.CanFire]
+    WVec MuzzleOffset(const Actor& a, int k, const WVec& barrel) const;
     void TickInstantHit(InstantHit& p);
     void SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int firedBy, const std::vector<int>& modifiers);
     void InflictDamage(Actor& victim, int attacker, int damage, uint32_t damageTypes, bool ignoreModifiers = false);
@@ -883,7 +962,7 @@ private:
         int delay, delayInfo;
         WPos target;
         int ticks, length;
-        WPos pos;                // Bullet
+        WPos pos, lastPos;       // Bullet (lastPos: the blocking check, CMB6)
         int angle, speed, remainingBounces;
         std::vector<int> damageModifiers; // ProjectileArgs.DamageModifiers (an armament's firepower; empty: 100%)
     };
@@ -964,6 +1043,7 @@ private:
 
     std::vector<EcoInfo> ecoInfo_;          // map actors, then templates
     std::vector<std::string> templateNames_;
+    std::vector<std::string> unexported_;   // ECO5: producible types without a template (ordering one aborts)
     std::vector<int> templateMobileType_;   // per template, -1: not mobile
     int templateEcoBase_, templateCombatBase_;
     std::vector<EcoPlayer> players_;
@@ -1060,6 +1140,18 @@ private:
     void MapsAddPosition(int index);
     void MapsRemovePosition(int index);
     void ActorMapTick();
+    struct ProximityTrigger // ActorMap.ProximityTrigger
+    {
+        WPos pos;
+        int range;
+        int minRow, maxRow, minCol, maxCol; // BinsInBox(TopLeft, BottomRight)
+        bool inBins, dirty;
+        std::vector<int> current;           // currentActors (HashSet: insertion order)
+        int entryRef, exitRef;
+    };
+    std::vector<ProximityTrigger> proxTriggers_; // the Dictionary: never shrinks
+    void ProximityDirtyBin(int row, int col);
+    void ProximityTick();
     void FrozenBounds(int actor, int* l, int* t, int* r, int* b) const;
     void FrozenBinRange(int l, int t, int r, int b, int* minRow, int* maxRow, int* minCol, int* maxCol) const;
     void FrozenPartitionAdd(int player, int actor);
@@ -1079,6 +1171,7 @@ private:
     int defaultSubCell_;
     std::vector<WVec> subCellOffsets_;
     int largestActorRadius_;
+    int largestBlockingRadius_; // ActorMap.LargestBlockingActorRadius (CMB6)
     int worldTick_;
     std::vector<Locomotor> locomotors_;
     std::vector<MobileType> mobileTypes_;

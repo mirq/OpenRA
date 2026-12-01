@@ -11,7 +11,7 @@
 // asked for its value (the ones the native world models itself are left out). Anything not modelled
 // is a hard error.
 //
-// "units" UNT1, big-endian; str = u8 length + ASCII:
+// "units" UNT2 (UNT2: + SpawnActorOnDeath.Offset), big-endian; str = u8 length + ASCII:
 //   i32 BuildableTerrainLayer.MaxStrength (0: no layer)
 //   u16 n; per cell with concrete at tick 0 (row-major): i16 x, y; i32 strength
 //   u8 n crush class names; str name (bit i of a crush mask = name i)
@@ -28,7 +28,7 @@
 //       per: u8 template index (255: not a template, the native world aborts); i32 Probability;
 //       u8 OwnerType (0 Victim, 1 Killer, 2 InternalName); u8 InternalOwner player index;
 //       u8 SpawnAfterDefeat; u8 enabled truth table, bit (harvester-empty + 2 * cruising); u8 the number
-//       of (exported) FireProjectilesOnDeath before it in the INotifyKilled order (its draw sits there)
+//       of (exported) FireProjectilesOnDeath before it in the INotifyKilled order (its draw sits there); (UNT2) i16 Offset x, y
 //     u8 Husk; if 1: u8 locomotor index (DragAndCrush; 255: none); u8 GrantRandomCondition count
 //       (0: none; the husk draws SharedRandom.Next(count) when created)
 //     u8 Crushable (enabled); if 1: u32 CrushClasses mask; u8 CrushedByFriendlies; i32 WarnProbability
@@ -52,7 +52,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kUnits
 	{
-		public const uint TypeUNT1 = 0x554E5431;
+		public const uint TypeUNT2 = 0x554E5432;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -314,7 +314,7 @@ namespace OpenRA.PackBuilder
 				foreach (var sp in spawns)
 				{
 					var si = sp.Info;
-					if (si.DeathType != null || si.Offset != CVec.Zero || si.RequiresLobbyCreeps)
+					if (si.DeathType != null || si.RequiresLobbyCreeps)
 						throw new InvalidDataException($"{a.Info.Name}: SpawnActorOnDeath settings not modelled");
 					var ti = templateNames.IndexOf(si.Actor.ToLowerInvariant());
 					b.WriteByte((byte)(ti < 0 ? 255 : ti));
@@ -329,6 +329,7 @@ namespace OpenRA.PackBuilder
 						throw new InvalidDataException($"{a.Info.Name}: SpawnActorOnDeath after FireWarheadsOnDeath not modelled");
 					b.WriteByte((byte)killed.Take(at).Count(t => t.GetType().Name == "FireProjectilesOnDeath" &&
 						TruthTable(a, (BooleanExpression)((dynamic)t).Info.RequiresCondition) != 0));
+					Be16(b, si.Offset.X); Be16(b, si.Offset.Y); // UNT2
 				}
 
 				var husk = a.TraitOrDefault<Husk>();
