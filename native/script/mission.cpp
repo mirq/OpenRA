@@ -24,7 +24,7 @@ namespace {
 enum
 {
     T_IDLE, T_ADDED, T_REMOVED, T_PLAYER_WON, T_PLAYER_LOST, T_OBJ_ADDED, T_OBJ_COMPLETED, T_OBJ_FAILED,
-    T_DAMAGED, T_KILLED, T_PRODUCTION, T_OTHER_PRODUCTION, T_BUILDING_PLACED
+    T_DAMAGED, T_KILLED, T_PRODUCTION, T_OTHER_PRODUCTION, T_BUILDING_PLACED, T_CAPTURE
 };
 
 const char* const kActorMeta = "ora.Actor";
@@ -327,7 +327,7 @@ int ActorGuard(lua_State* L)
     SimActor& a = m->world_.ActorAt(Up2(L));
     const int target = ActorArg(L, 1);
     const int range = m->world_.GuardableRange(m->world_.Actors()[size_t(target)]);
-    const SimTarget t = SimTarget::FromActor(target);
+    const SimTarget t = m->world_.ActorTarget(target);
     if (range < 0 || !m->world_.TargetValid(t)) // no Guardable; GuardTarget: target.Type != Actor
         return 0;
     m->world_.QueueActivity(a, false, m->world_.Own(a, new AttackMoveActivity(m->world_, a, t, range)));
@@ -1109,14 +1109,8 @@ int TriggerRemoveFootprintTrigger(lua_State* L)
     return 0;
 }
 
-// TriggerGlobal.OnCapture(actor, func): ScriptTriggers' OnCapture list. Captures are not ported (the native
-// world has no Captures / CaptureActor: an engineer can never capture), so the callback can never run.
-int TriggerOnCapture(lua_State* L)
-{
-    ActorArg(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    return 0;
-}
+// TriggerGlobal.OnCapture(actor, func): ScriptTriggers' OnCapture list (f(self, captor, oldOwner, newOwner): OnCaptured).
+int TriggerOnCapture(lua_State* L) { return RegisterActorTrigger(L, T_CAPTURE); }
 
 // TriggerGlobal.RemoveProximityTrigger(id)
 int TriggerRemoveProximityTrigger(lua_State* L)
@@ -2482,6 +2476,52 @@ void MissionScript::OnKilled(int actor, int attacker)
     }
 }
 
+// ScriptTriggers.OnCapture (INotifyCapture): f(self, captor, oldOwner, newOwner) per OnCapture trigger (a failing one
+// returns), then OnCapturedInternal (Trigger.OnAllKilledOrCaptured groups, in subscription order).
+void MissionScript::OnCaptured(int actor, int captor, int oldOwner, int newOwner)
+{
+    if (actorTriggers_.size() > size_t(actor))
+    {
+        const size_t n = actorTriggers_[size_t(actor)].size();
+        for (size_t i = 0; i < n && i < actorTriggers_[size_t(actor)].size() && !fatal_; ++i)
+        {
+            const Trig t = actorTriggers_[size_t(actor)][i];
+            if (t.kind != T_CAPTURE)
+                continue;
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.func);
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.self);
+            PushActor(L_, captor);
+            PushPlayer(L_, oldOwner);
+            PushPlayer(L_, newOwner);
+            Call(4);
+        }
+    }
+    if (fatal_ || killedGroups_.size() <= size_t(actor))
+        return;
+    const std::vector<int> subs = killedGroups_[size_t(actor)];
+    for (size_t k = 0; k < subs.size(); ++k)
+    {
+        KillGroup& g = killGroups_[size_t(subs[k])];
+        if (!g.orCaptured)
+            continue; // Trigger.OnAllKilled subscribes OnKilledInternal only
+        bool removed = false;
+        for (size_t i = 0; i < g.group.size() && !removed; ++i)
+            if (g.group[i] == actor)
+            {
+                g.group.erase(g.group.begin() + long(i));
+                removed = true;
+            }
+        if (!removed)
+            continue;
+        if (g.group.empty() && !g.done && !fatal_)
+        {
+            g.done = true;
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, g.func);
+            Call(0);
+        }
+    }
+}
+
 void MissionScript::OnDisposing(int actor) { ClearActorTriggers(actor); }
 
 // Production.DoProduction's notifications (see mission.h).
@@ -2795,7 +2835,7 @@ int SimWorld::HuntTarget(Actor& self)
             continue;
         if (Relationship(a.ownerIndex, self.ownerIndex) != 1 || CombatOf(a).targetTypes == 0)
             continue;
-        if (!HasAnyValidWeapons(self, SimTarget::FromActor(int(i)), false))
+        if (!HasAnyValidWeapons(self, ActorTarget(int(i)), false))
             continue;
         if (!hpf || !hpf->PathExists(source, CellContaining(a.pos)))
             continue;

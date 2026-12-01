@@ -1587,8 +1587,9 @@ void SimWorld::AddToWorld(int index)
         QueueFrameTask(FT_KILL_SELF, index, 0); // KillsSelf.TraitEnabled
 }
 
-// World.Remove -> INotifyRemovedFromWorld (and Actor.Dispose's INotifyActorDisposing).
-void SimWorld::RemoveFromWorld(int index)
+// World.Remove -> INotifyRemovedFromWorld (and Actor.Dispose's INotifyActorDisposing). ownerChange: the World.Remove
+// of Actor.ChangeOwnerSync (capture.cpp): no disposing (the frozen actor stays valid, activities and cells are kept).
+void SimWorld::RemoveFromWorld(int index, bool ownerChange)
 {
     Actor& a = actors_[size_t(index)];
     const EcoInfo& e = EcoOf(a);
@@ -1604,7 +1605,10 @@ void SimWorld::RemoveFromWorld(int index)
     RemoveInfluence(a); // World.Remove
     if (!e.noSpace)
         MapsRemovePosition(index); // World.RemoveFromMaps
-    ShroudRemovedFromWorld(a);
+    if (ownerChange)
+        RemoveShroudSources(a); // RevealsShroud.RemovedFromWorld
+    else
+        ShroudRemovedFromWorld(a);
     for (size_t k = 0; k < a.buildingTiles.size(); ++k)
         if (InMap(a.buildingTiles[k]))
         {
@@ -1637,11 +1641,17 @@ void SimWorld::RemoveFromWorld(int index)
     if (e.harvester)
         UnreserveHost(a);
     const bool wasBuilding = e.isBuilding || !a.occupied.empty();
-    a.occupied.clear();
-    a.occupiedSubCell.clear();
+    if (!ownerChange)
+    {
+        a.occupied.clear();
+        a.occupiedSubCell.clear();
+    }
     a.inWorld = false;
-    a.current = NULL;
-    SweepActivities(a);
+    if (!ownerChange)
+    {
+        a.current = NULL;
+        SweepActivities(a);
+    }
     if (wasBuilding && a.mobileType < 0)
         RebuildPathFinders();
 }
@@ -1661,7 +1671,7 @@ void SimWorld::BuildingAddedToWorld(Actor& a)
     if (!e.d2k)
         return;
     // D2kBuilding.AddedToWorld: ConcretePrerequisites asked of the owner's tech tree (campaign bots: global-auto-concrete)
-    if (e.concretePrerequisites.empty() ? e.concrete : PlayerHasPrerequisites(a.ownerIndex, e.concretePrerequisites))
+    if (e.concretePrerequisites.empty() ? e.concrete : PlayerHasPrerequisites(a.techOwner >= 0 ? a.techOwner : a.ownerIndex, e.concretePrerequisites))
     {
         if (!e.concretePickAny)
         {

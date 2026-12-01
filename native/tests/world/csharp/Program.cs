@@ -12,7 +12,7 @@
 // ORDERS: "lobby <option id> <value>" lines set lobby options before the world exists (e.g. "lobby difficulty
 // hard"); every other line is one order, issued before that tick, as the real UI issues them:
 //   "<tick> <map actor name> Move <cell x> <cell y>"
-//   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire)
+//   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire; CaptureActor: Captures)
 //   (an actor name "#<ActorID>" names an actor created during the run)
 //   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
 //     actor, queued, as ProductionPaletteWidget does)
@@ -152,7 +152,7 @@ namespace OpenRA.WorldHarness
 					}
 
 					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.
-					var target = o[2] is "Attack" or "ForceAttack" ? Target.FromActor(ActorRef(o[3]))
+					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" ? Target.FromActor(ActorRef(o[3]))
 						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));
 				}

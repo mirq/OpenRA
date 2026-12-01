@@ -972,7 +972,7 @@ bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
     if (index < 0 || index >= int(actors_.size()))
         return false;
     Actor& a = actors_[size_t(index)];
-    const SimTarget t = SimTarget::FromActor(target);
+    const SimTarget t = ActorTarget(target);
     if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t))
         AttackTarget(a, t, false, true, forceAttack); // AttackBase.ResolveOrder
     return true;
@@ -1439,7 +1439,7 @@ int SimWorld::Relationship(int a, int b) const
 bool SimWorld::TargetValid(const SimTarget& t) const
 {
     if (t.type == SimTarget::ACTOR)
-        return actors_[size_t(t.actor)].inWorld && !actors_[size_t(t.actor)].isDead;
+        return actors_[size_t(t.actor)].inWorld && !actors_[size_t(t.actor)].isDead && actors_[size_t(t.actor)].generation == t.gen;
     return t.type != SimTarget::INVALID;
 }
 
@@ -2044,7 +2044,7 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
                 if (t.type == SimTarget::ACTOR)
                     aggressor = t.actor;
             }
-            AutoTargetAttack(victim, SimTarget::FromActor(aggressor), AllowMove(victim));
+            AutoTargetAttack(victim, ActorTarget(aggressor), AllowMove(victim));
         }
     }
 
@@ -2118,13 +2118,13 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         uint32_t types;
         if (n < inRange.size())
         {
-            target = SimTarget::FromActor(int(i));
+            target = ActorTarget(int(i));
             if (!TargetValid(target))
                 continue;
             // attackStances == Enemy && !target.AppearsHostileTo(self)
             if (c.targetRelationships == 1 && Relationship(a.ownerIndex, t.ownerIndex) != 1)
                 continue;
-            if (!CanBeViewedByPlayer(t, a.ownerIndex))
+            if (PreventsAutoTarget(a, t) || !CanBeViewedByPlayer(t, a.ownerIndex))
                 continue;
             owner = t.ownerIndex;
             types = CombatOf(actors_[i]).targetTypes;
@@ -2611,11 +2611,19 @@ void SimWorld::RunFrameTask(FrameTask t)
             QueueDeathSpawns(t.actor); // SpawnActorOnDeath.RemovedFromWorld (units.cpp)
         }
         WormDisposing(actors_[size_t(t.actor)]);
+        CaptureDisposing(actors_[size_t(t.actor)]);
         break;
     case FT_REMOVE:
         if (actors_[size_t(t.actor)].inWorld)
             RemoveFromWorld(t.actor);
         WormDisposing(actors_[size_t(t.actor)]); // INotifyActorDisposing: Sandworm
+        CaptureDisposing(actors_[size_t(t.actor)]); // CurrentActivity.OnActorDispose: CaptureActor's CancelCapture
+        break;
+    case FT_CAPTURE:
+        CaptureTask(t.actor, t.arg, t.owner, t.facing);
+        break;
+    case FT_CAPTURED_RESET:
+        actors_[size_t(t.actor)].beingCaptured = false;
         break;
     case FT_BUILD_UNIT:
         BuildUnitTask(t.actor, t.owner, t.arg); // production.cpp

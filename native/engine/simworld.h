@@ -255,6 +255,13 @@ struct SimActor
     bool cargoInitialised;
     bool crateCollected; // Crate.collected
     bool mobilePaused;   // Mobile.IsTraitPaused (PauseOnCondition granted by WithMakeAnimation: sandworm.script)
+    // ---- capturing (engine/capture.cpp)
+    int generation;      // Actor.Generation: ChangeOwnerSync increments it (targets taken before become invalid)
+    int techOwner;       // D2kBuilding's techTree: the owner when created (-1: still the owner)
+    int captureTarget;   // CaptureManager.currentTarget (actor index, -1)
+    int captureDelay;    // CaptureManager.currentTargetDelay
+    std::vector<int> captors; // CaptureManager.currentCaptors (HashSet: insertion order)
+    bool beingCaptured;  // CaptureManager.BeingCaptured (until the frame end of a capture)
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -349,6 +356,13 @@ public:
     // An "AttackMove" order (AttackMove.ResolveOrder: NearestMoveableCell, then AttackMoveActivity with
     // MoveTo(cell, 8)). False without the AttackMove trait (the mission script's flags: Lua runs only).
     bool IssueAttackMoveAt(int index, CPos cell);
+    // Atreides 05 (engine/capture.cpp): the "CaptureActor" order (Captures.ResolveOrder: the engineer enters the target
+    // and, consumed, gives it to its owner at that frame's end; Trigger.OnCapture runs then). CanCapture(captor, t) is
+    // the order targeter's test (CaptureManager.CanTarget: an engineer can capture enemy / neutral buildings, not
+    // husks -- capturing a husk, a refinery, a silo or a runtime-built building aborts: not ported). After a capture
+    // the actor keeps its index with Actor::owner / ownerIndex changed; Actor::generation counts the owner changes.
+    bool IssueCaptureAt(int index, int target);
+    bool CanCapture(const Actor& captor, const Actor& t) const;
     // Health.MaxHP of an actor (0: no health).
     int MaxHp(const Actor& a) const;
     // Index of the map actor `name` (map.yaml key), -1 if none.
@@ -473,6 +487,13 @@ public:
         bool immobileOccupies;          // Immobile.OccupiesSpace
         int occupancyCostModifier;      // DockClientManager.OccupancyCostModifier
         int idleSpeed, idleTurnSpeed;   // Aircraft.IdleSpeed (-1: Speed), IdleTurnSpeed (-1: TurnSpeed)
+        // UNT3: capturing (engine/capture.cpp)
+        bool captureManager, preventsAutoTarget;
+        struct Captures { uint32_t types; int relationships, delay; bool consumed; };
+        std::vector<Captures> captures;
+        struct Capturable { uint32_t types; bool buildIncomplete, cancelActivity; };
+        std::vector<Capturable> capturables;
+        bool captureUnsupported;        // TransformOnCapture, StoresPlayerResources, DockHost, Cargo, Carryall
     };
 
     const UnitInfo& UnitOf(const Actor& a) const { return unitInfo_[size_t(a.eco)]; }
@@ -515,6 +536,7 @@ public:
 
     // Targets
     bool TargetValid(const SimTarget& t) const;              // [Target.Type != Invalid]
+    SimTarget ActorTarget(int i) const { SimTarget t = SimTarget::FromActor(i); t.gen = actors_[size_t(i)].generation; return t; } // [Target.FromActor]
     bool TargetValidFor(const SimTarget& t) const;           // [Target.IsValidFor]
     WPos TargetCenter(const SimTarget& t) const;             // [Target.CenterPosition]
     // [TargetExtensions.Recalculate(viewer, out targetIsHiddenActor)] (engine/shroud.cpp)
@@ -663,8 +685,24 @@ public:
         FT_CRATE_UNITS = 26,   // GiveUnitCrateAction (actor = collector, arg = pendingCrates_ index)
         FT_TRANSFORM = 27,     // Transform.DoTransform's task (actor = the transforming actor)
         FT_MAKE_DONE = 28,     // WithMakeAnimation.Forward's completion: RevokeCondition (actor)
-        FT_ATTACH_UNIT = 29    // PickupUnit.AttachUnit's task (actor = carryall, arg = cargo)
+        FT_ATTACH_UNIT = 29,   // PickupUnit.AttachUnit's task (actor = carryall, arg = cargo)
+        FT_CAPTURE = 30,       // CaptureActor.DoCapture's task (actor = captor, arg = target, owner = old owner, facing = Captures)
+        FT_CAPTURED_RESET = 31 // CaptureManager.OnCapture's task: BeingCaptured = false (actor)
     };
+
+    // ---- capturing (engine/capture.cpp; "units" UNT3)
+    uint32_t CapturableTypes(const Actor& t) const;                                   // [CaptureManager.capturableTypes]
+    bool CaptureCanTargetOwner(const Actor& captor, int targetOwner, uint32_t types) const;
+    bool CaptureCanTarget(const Actor& captor, const Actor& t) const;                 // [CaptureManager.CanTarget]
+    int ValidCaptures(const Actor& captor, const Actor& t) const;                     // [ValidCapturesWithLowestSabotageThreshold]
+    bool StartCapture(Actor& self, int target, int* captures);                       // [CaptureManager.StartCapture]
+    void CancelCapture(Actor& self, int target);                                      // [CaptureManager.CancelCapture]
+    void CaptureDisposing(Actor& self);
+    bool PreventsAutoTarget(const Actor& attacker, const Actor& t) const;             // [IDisableEnemyAutoTarget]
+    void DoCapture(Actor& self, int target, int captures);                            // [CaptureActor.DoCapture]
+    void CaptureTask(int captor, int target, int oldOwner, int captures);
+    void ChangeOwnerSync(int index, int newOwner);                                    // [Actor.ChangeOwnerSync]
+    bool FrozenValid(const SimTarget& t) const { return FrozenAt(t).owner >= 0; }     // [FrozenActor.IsValid]
 
 private:
     friend class MissionScript;
@@ -915,7 +953,7 @@ private:
     int CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing,
                     bool mobileLocation = false);
     void AddToWorld(int index);
-    void RemoveFromWorld(int index);
+    void RemoveFromWorld(int index, bool ownerChange = false);
     void RunFrameTasks();
     void RunFrameTask(FrameTask t);
     void PlayerTicks();
@@ -1178,6 +1216,7 @@ private:
     void ShroudAddedToWorld(Actor& a);
     void ShroudRemovedFromWorld(Actor& a);
     void ShroudRefreshFrozen(const Actor& a);
+    void ShroudOwnerChanged(const Actor& a, int oldOwner); // [FrozenUnderFog.OnOwnerChanged]
     void ShroudCenterPositionChanged(Actor& a);
     void ShroudMovementStopped(Actor& a);
     void ShroudRevealTick(Actor& a);

@@ -136,6 +136,33 @@ void ReadUnitRecord(UntReader& r, SimWorld::UnitInfo& u)
     u.occupancyCostModifier = r.S32();
     u.idleSpeed = r.S32();
     u.idleTurnSpeed = r.S16();
+    // UNT3: CaptureManager / Captures / Capturable
+    u.captureManager = r.U8() != 0;
+    u.preventsAutoTarget = false;
+    u.captureUnsupported = false;
+    if (!u.captureManager)
+        return;
+    u.preventsAutoTarget = r.U8() != 0;
+    const int nc = r.U8();
+    for (int i = 0; i < nc && r.ok; ++i)
+    {
+        SimWorld::UnitInfo::Captures c;
+        c.types = uint32_t(r.S32());
+        c.relationships = r.U8();
+        c.delay = r.S32();
+        c.consumed = r.U8() != 0;
+        u.captures.push_back(c);
+    }
+    const int nb = r.U8();
+    for (int i = 0; i < nb && r.ok; ++i)
+    {
+        SimWorld::UnitInfo::Capturable c;
+        c.types = uint32_t(r.S32());
+        c.buildIncomplete = r.U8() != 0;
+        c.cancelActivity = r.U8() != 0;
+        u.capturables.push_back(c);
+    }
+    u.captureUnsupported = r.U8() != 0;
 }
 
 } // namespace
@@ -144,7 +171,7 @@ bool SimWorld::LoadUnits(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("units");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_UNT2)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_UNT3)
     {
         snprintf(err, errLen, "units entry missing (rebuild the mission pack)");
         return false;
@@ -328,6 +355,12 @@ void SimWorld::InitUnitFields(Actor& a, bool created)
     const UnitInfo& u = UnitOf(a);
     a.experience = u.initialExperience;
     a.level = 0;
+    a.generation = 0; // capturing (engine/capture.cpp)
+    a.techOwner = -1;
+    a.captureTarget = -1;
+    a.captureDelay = 0;
+    a.captors.clear();
+    a.beingCaptured = false;
     a.attackMoveTokens = 0;
     a.healTicks.clear();
     a.healDamageTicks.clear();
