@@ -1270,3 +1270,8 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Outside the repo: `~/d2k-agent06/` (packs, scripts, logs; traces deleted). Remove with `rm -rf ~/d2k-agent06`. `bin/` in
   the worktree (PackBuilder / WorldHarness builds). No processes left running.
 - User's fast PC, build 6c5f7dd08c (incremental path finder + 05 merge): 35 PASS, 0 FAIL, 0 NOT RUN.
+- Board game run, mission 04 replay (orders-04-prod), build fc476039b3 (incremental path finder): the ~85 ms
+  frames at carryall drops are gone; slowest frame 20-36 ms (was 82-89 ms), late frames 6 in ~13750 (3 at
+  load; was 42 in 13172), late sim 0; work ~12.5 ms. Between frames ~1000 and ~9750 input rose to 3.5-5.5 ms
+  and present to 3-5 ms (wait 0) and then dropped back to 1.4 / 2.0 ms without a sim event: outside load
+  on the board suspected (not identified).
