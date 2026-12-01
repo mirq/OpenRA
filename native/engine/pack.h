@@ -43,6 +43,7 @@ namespace openra_port {
 #define PACK_TYPE_CON1 0x434F4E31u // 'CON1' (concrete tiles, PackBuilder D2kMap ConcreteArt)
 #define PACK_TYPE_DTH1 0x44544831u // 'DTH1' (death animation / explosion of a type, PackBuilder D2kImages)
 #define PACK_TYPE_CLK1 0x434C4B31u // 'CLK1' (production clock frames)
+#define PACK_TYPE_RDR1 0x52445231u // 'RDR1' (radar colours, PackBuilder D2kMap RadarArt)
 #define PACK_TYPE_VOI1 0x564F4931u // 'VOI1' (a unit's voice clips, PackBuilder D2kSounds)
 #define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)
 #define PACK_TYPE_WLD1 0x574C4431u // 'WLD1' (initial world state, PackBuilder D2kWorld)

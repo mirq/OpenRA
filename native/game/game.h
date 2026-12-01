@@ -187,6 +187,15 @@ private:
     // ProductionPaletteWidget's clock ("clockart"): per frame w, h and coverage.
     struct ClockFrame { int w, h; std::vector<uint8_t> mask; };
     std::vector<ClockFrame> clock_;
+    // RadarWidget ("radar" entry): terrain colour pairs per map cell, resource / concrete pairs,
+    // the radar-providing types.
+    bool LoadRadar(const PackFile& pack);
+    bool RadarAvailable() const;
+    void DrawRadar(InputState& in, FrameBuffer& fb, int x, int y, int w, int h);
+    int radarW_, radarH_;
+    std::vector<uint8_t> radarTerrain_;
+    uint8_t radarSpice_[2], radarConcrete_[2];
+    std::vector<std::string> radarTypes_;
     void DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0);
     std::vector<uint8_t> shroudArt_;
     std::vector<ShroudSprite> shroudSprites_[2];    // [0] shroud, [1] fog: variant * perVariant + i

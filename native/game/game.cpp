@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    radarW_ = radarH_ = 0;
     replayPath_[0] = 0;
     speechSeen_ = 0;
     resultTick_ = -1;
@@ -256,6 +257,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     UpdateSpice(true);
     effects_.clear();
     wasInWorld_.clear();
+    if (!LoadRadar(pack))
+        LogLine("game: radar data missing; the radar shows the insignia only");
     if (!LoadDeathArt(pack))
         LogLine("game: death art unreadable; deaths are not animated");
     clock_.clear();
@@ -908,9 +911,14 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
     // Without a radar-providing building OpenRA shows the faction insignia in the radar frame
     // (IngameRadarDisplayLogic; 01a starts without an outpost).
     char name[32];
-    snprintf(name, sizeof(name), "insignia-%s", localPlayer_ == "Harkonnen" ? "harkonnen" :
-             localPlayer_ == "Ordos" ? "ordos" : "atreides");
-    ui_.Image(fb, name, x0 + 63, 88);
+    if (RadarAvailable())
+        DrawRadar(in, fb, x0 + 12, 34, 202, 202);
+    else
+    {
+        snprintf(name, sizeof(name), "insignia-%s", localPlayer_ == "Harkonnen" ? "harkonnen" :
+                 localPlayer_ == "Ordos" ? "ordos" : "atreides");
+        ui_.Image(fb, name, x0 + 63, 88);
+    }
     // IngameCashCounterLogic: the shown value walks to cash + resources by 7% (at least 37) a frame.
     if (localIndex_ >= 0)
     {
@@ -1214,6 +1222,159 @@ bool Game::Seen(const SimWorld::Actor& a) const
 {
     // shortcut: frozen actors (enemy buildings under fog) are not drawn yet; 01a has none.
     return localIndex_ < 0 || world_->CanBeViewedByPlayer(a, localIndex_);
+}
+
+bool Game::LoadRadar(const PackFile& pack)
+{
+    radarW_ = radarH_ = 0;
+    radarTypes_.clear();
+    const int e = pack.FindEntry("radar");
+    if (e < 0 || pack.EntryType(e) != PACK_TYPE_RDR1)
+        return false;
+    std::vector<uint8_t> b(pack.EntrySize(e));
+    if (b.size() < 4 || !pack.ReadEntryConst(e, &b[0], b.size()))
+        return false;
+    const int w = PackFile::ReadU16(&b[0]), h = PackFile::ReadU16(&b[2]);
+    size_t p = 4 + size_t(w) * h * 2;
+    if (p + 5 > b.size() || w != world_->MapWidth() || h != world_->MapHeight())
+        return false;
+    radarTerrain_.assign(b.begin() + 4, b.begin() + long(p));
+    radarSpice_[0] = b[p];
+    radarSpice_[1] = b[p + 1];
+    radarConcrete_[0] = b[p + 2];
+    radarConcrete_[1] = b[p + 3];
+    p += 4;
+    const int types = b[p++];
+    for (int t = 0; t < types; ++t)
+    {
+        if (p >= b.size() || p + 1 + b[p] > b.size())
+            return false;
+        radarTypes_.push_back(std::string(reinterpret_cast<const char*>(&b[p + 1]), b[p]));
+        p += 1 + b[p];
+    }
+    radarW_ = w;
+    radarH_ = h;
+    return p == b.size();
+}
+
+// IngameRadarDisplayLogic: the radar is up while one of the player's ProvidesRadar actors is
+// enabled -- the D2k outpost's RequiresCondition !disabled, i.e. not on low power.
+bool Game::RadarAvailable() const
+{
+    if (radarW_ == 0 || localIndex_ < 0 ||
+        world_->PowerProvided(localIndex_) < world_->PowerDrained(localIndex_))
+        return false;
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    for (size_t i = 0; i < actors.size(); ++i)
+        if (actors[i].inWorld && actors[i].owner == localPlayer_)
+            for (size_t t = 0; t < radarTypes_.size(); ++t)
+                if (actors[i].type == radarTypes_[t])
+                    return true;
+    return false;
+}
+
+// RadarWidget: the map bounds scaled to the panel (whole pixels per cell here), each cell its
+// colour pair (left / right half), shroud black, fog darkened, owner-coloured actor cells
+// (AppearsOnRadar; enemies only where seen), the view as a white frame; a click centres the view.
+void Game::DrawRadar(InputState& in, FrameBuffer& fb, int x, int y, int w, int h)
+{
+    const int bx = world_->BoundsX(), by = world_->BoundsY();
+    const int cols = mission_->WorldW() / 32, rows = mission_->WorldH() / 32;
+    if (cols <= 0 || rows <= 0)
+        return;
+    // shortcut: whole pixels per cell; RadarWidget scales by a fractional factor.
+    const int scale = (w / cols < h / rows ? w / cols : h / rows) > 0 ? (w / cols < h / rows ? w / cols : h / rows) : 1;
+    const int ox = x + (w - cols * scale) / 2, oy = y + (h - rows * scale) / 2;
+    const uint8_t black = darkLut_[0][0];
+    std::vector<uint8_t> cell(size_t(cols) * rows * 2);
+    for (int cy = 0; cy < rows; ++cy)
+        for (int cx = 0; cx < cols; ++cx)
+        {
+            const CPos c = CPos::Make(cx + bx, cy + by, 0);
+            uint8_t l, r;
+            if (!world_->IsExplored(localIndex_, c))
+                l = r = black;
+            else
+            {
+                const size_t m = (size_t(c.Y()) * radarW_ + c.X()) * 2;
+                l = radarTerrain_[m];
+                r = radarTerrain_[m + 1];
+                const size_t k = size_t(c.Y()) * world_->MapWidth() + c.X();
+                if (k < concreteShown_.size() && concreteShown_[k])
+                {
+                    l = radarConcrete_[0];
+                    r = radarConcrete_[1];
+                }
+                else if (k < spiceDensity_.size() && spiceDensity_[k])
+                {
+                    l = radarSpice_[0];
+                    r = radarSpice_[1];
+                }
+                if (!world_->IsVisible(localIndex_, c))
+                {
+                    l = darkLut_[2][l];
+                    r = darkLut_[2][r];
+                }
+            }
+            cell[(size_t(cy) * cols + cx) * 2] = l;
+            cell[(size_t(cy) * cols + cx) * 2 + 1] = r;
+        }
+    static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    for (size_t i = 0; i < actors.size(); ++i)
+    {
+        const SimWorld::Actor& a = actors[i];
+        if (!a.inWorld || !Seen(a))
+            continue;
+        int bank = -1;
+        for (int b = 0; b < 3; ++b)
+            if (a.owner == kBankPlayers[b])
+                bank = b;
+        if (bank < 0)
+            continue;
+        uint8_t lut[256];
+        BuildPlayerLutRange(bank, 240, 16, 128, lut);
+        const uint8_t colour = lut[248];
+        const int cx = a.pos.x / 1024 - bx, cy = a.pos.y / 1024 - by;
+        if (cx >= 0 && cy >= 0 && cx < cols && cy < rows)
+            cell[(size_t(cy) * cols + cx) * 2] = cell[(size_t(cy) * cols + cx) * 2 + 1] = colour;
+    }
+    for (int cy = 0; cy < rows; ++cy)
+        for (int py = 0; py < scale; ++py)
+        {
+            uint8_t* row = fb.pixels + size_t(oy + cy * scale + py) * fb.width;
+            for (int cx = 0; cx < cols; ++cx)
+                for (int px = 0; px < scale; ++px)
+                    row[ox + cx * scale + px] = cell[(size_t(cy) * cols + cx) * 2 + (px < scale / 2 ? 0 : 1)];
+        }
+    // The view (the whole window under the sidebar, as OpenRA's viewport).
+    const uint8_t white = ui_.Colour(COLOUR_WHITE);
+    const int vx0 = ox + camera_.x * scale / 32, vy0 = oy + camera_.y * scale / 32;
+    const int vx1 = ox + (camera_.x + kMapViewW) * scale / 32, vy1 = oy + (camera_.y + kH) * scale / 32;
+    for (int xx = vx0; xx <= vx1; ++xx)
+        for (int k = 0; k < 2; ++k)
+        {
+            const int yy = k ? vy1 : vy0;
+            if (xx >= ox && xx < ox + cols * scale && yy >= oy && yy < oy + rows * scale)
+                fb.pixels[size_t(yy) * fb.width + xx] = white;
+        }
+    for (int yy = vy0; yy <= vy1; ++yy)
+        for (int k = 0; k < 2; ++k)
+        {
+            const int xx = k ? vx1 : vx0;
+            if (xx >= ox && xx < ox + cols * scale && yy >= oy && yy < oy + rows * scale)
+                fb.pixels[size_t(yy) * fb.width + xx] = white;
+        }
+    // A left press or drag on the radar centres the view there.
+    if (in.mouseDown[MOUSE_LEFT] && in.mouseX >= ox && in.mouseX < ox + cols * scale && in.mouseY >= oy &&
+        in.mouseY < oy + rows * scale && pressX_ >= ox && pressX_ < ox + cols * scale)
+    {
+        const int maxX = mission_->WorldW() - kMapViewW, maxY = mission_->WorldH() - kH;
+        camera_.x = (in.mouseX - ox) * 32 / scale - kMapViewW / 2;
+        camera_.y = (in.mouseY - oy) * 32 / scale - kH / 2;
+        camera_.x = camera_.x < 0 ? 0 : camera_.x > maxX ? maxX : camera_.x;
+        camera_.y = camera_.y < 0 ? 0 : camera_.y > maxY ? maxY : camera_.y;
+    }
 }
 
 bool Game::LoadDeathArt(const PackFile& pack)

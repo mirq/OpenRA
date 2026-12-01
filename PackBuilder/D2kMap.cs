@@ -224,6 +224,69 @@ namespace OpenRA.PackBuilder
 			return ms.ToArray();
 		}
 
+		// "radar" RDR1 (RadarWidget's colours, as OpenRA resolves them):
+		//   u16 w, u16 h (map cells), w*h * (u8 left, u8 right) terrain colour pairs
+		//   (Map.GetTerrainColorPair), u8 left, u8 right for resource cells (ResourceRenderer's
+		//   TryGetTerrainColorPair: the resource terrain type's colour), u8 left, u8 right for
+		//   concrete (BuildableTerrainLayer: the concrete tile's colour), u8 count + count * str: the
+		//   actor types with ProvidesRadar. Colours are the nearest base palette slots.
+		static byte[] RadarArt(World world, byte[] palette)
+		{
+			byte Near(Color c)
+			{
+				int best = 1, bestDistance = int.MaxValue;
+				for (var i = 1; i < 128; i++)
+				{
+					int dr = palette[3 * i] - c.R, dg = palette[3 * i + 1] - c.G, db = palette[3 * i + 2] - c.B;
+					var d = dr * dr + dg * dg + db * db;
+					if (d < bestDistance)
+					{
+						best = i;
+						bestDistance = d;
+					}
+				}
+
+				return (byte)best;
+			}
+
+			var map = world.Map;
+			using var ms = new MemoryStream();
+			Be16(ms, map.MapSize.Width);
+			Be16(ms, map.MapSize.Height);
+			for (var y = 0; y < map.MapSize.Height; y++)
+				for (var x = 0; x < map.MapSize.Width; x++)
+				{
+					// shortcut: the colours drawn once here; OpenRA picks them with Game.CosmeticRandom too.
+					var (l, r) = map.GetTerrainColorPair(new MPos(x, y));
+					ms.WriteByte(Near(l));
+					ms.WriteByte(Near(r));
+				}
+
+			var terrain = map.Rules.TerrainInfo;
+			dynamic layer = world.WorldActor.Info.TraitInfos<OpenRA.Traits.TraitInfo>().First(t => t.GetType().Name == "ResourceLayerInfo" || t.GetType().Name == "D2kResourceLayerInfo");
+			var resourceTerrain = ((System.Collections.IDictionary)layer.ResourceTypes).Values.Cast<dynamic>().Select(t => (string)t.TerrainType).First();
+			var rc = terrain.TerrainTypes[terrain.GetTerrainIndex(resourceTerrain)].Color;
+			ms.WriteByte(Near(rc));
+			ms.WriteByte(Near(rc));
+			var concreteId = world.Map.Rules.Actors.Values
+				.SelectMany(a => a.TraitInfos<OpenRA.Traits.TraitInfo>().Where(t => t.GetType().Name == "D2kBuildingInfo"))
+				.Select(t => (ushort)((dynamic)t).ConcreteTemplate).First();
+			var concreteTile = terrain.GetTerrainInfo(new TerrainTile(concreteId, 0));
+			ms.WriteByte(Near(concreteTile.MinColor));
+			ms.WriteByte(Near(concreteTile.MaxColor));
+			var radarTypes = map.Rules.Actors.Values.Where(a => a.TraitInfos<OpenRA.Traits.TraitInfo>().Any(t => t.GetType().Name == "ProvidesRadarInfo"))
+				.Select(a => a.Name).ToList();
+			ms.WriteByte((byte)radarTypes.Count);
+			foreach (var t in radarTypes)
+			{
+				var b = Encoding.ASCII.GetBytes(t);
+				ms.WriteByte((byte)b.Length);
+				ms.Write(b);
+			}
+
+			return ms.ToArray();
+		}
+
 		public static void WritePackPublic(string outPack, List<(string Name, uint Type, byte[] Data)> entries) => WritePack(outPack, entries);
 
 		static void WritePack(string outPack, List<(string Name, uint Type, byte[] Data)> entries)
@@ -368,6 +431,7 @@ namespace OpenRA.PackBuilder
 					D2kShroudArt.Add(world, spriteMap, LoadPaletteRgb(contentDir), imageEntries);
 					D2kImages.AddSpice(world, spriteMap, indexMap, palette, imageEntries);
 					imageEntries.Add(("concreteart", 0x434F4E31, ConcreteArt(world, contentDir, indexMap)));
+					imageEntries.Add(("radar", 0x52445231, RadarArt(world, palette)));
 				}
 				catch (Exception e)
 				{
