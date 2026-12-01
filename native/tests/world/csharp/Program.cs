@@ -9,7 +9,8 @@
 // Builds the world the way OpenRA's shellmap does (OrderManager over an EchoConnection, the
 // client in the map's first playable slot), runs every IWorldLoaded hook that does not need a
 // renderer, then per logic frame: TickImmediate, TryTick, World.Tick (Game.LogicTick order).
-// ORDERS: one per line, issued before that tick, as the real UI issues them:
+// ORDERS: "lobby <option id> <value>" lines set lobby options before the world exists (e.g. "lobby difficulty
+// hard"); every other line is one order, issued before that tick, as the real UI issues them:
 //   "<tick> <map actor name> Move <cell x> <cell y>"
 //   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire)
 //   (an actor name "#<ActorID>" names an actor created during the run)
@@ -457,8 +458,6 @@ namespace OpenRA.WorldHarness
 					if (field.GetValue(bot) is not Array modules)
 						continue; // not activated
 					var type = modules.GetType().GetElementType();
-					if (Environment.GetEnvironmentVariable("WORLDHARNESS_BOTLOG") != null)
-						Console.Error.WriteLine($"bot: {p.InternalName} {modules.Length} modules wrapped");
 					for (var i = 0; i < modules.Length; i++)
 					{
 						var proxy = (BotTickSwap)Create(type, typeof(BotTickSwap));
@@ -472,8 +471,6 @@ namespace OpenRA.WorldHarness
 		// IBotTick.BotTick(IBot), called by ModularBot.Tick for every module (the proxy is never disabled).
 		protected override object Invoke(MethodInfo method, object[] args)
 		{
-			if (Environment.GetEnvironmentVariable("WORLDHARNESS_BOTLOG") != null && self.World.WorldTick < 3)
-				Console.Error.WriteLine($"bot: {inner.GetType().Name} disabled {(inner as IDisabledTrait)?.IsTraitDisabled}");
 			if (inner is IDisabledTrait d && d.IsTraitDisabled)
 			{
 				wasEnabled = false;

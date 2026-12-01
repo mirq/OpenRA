@@ -38,6 +38,17 @@
 //     ActorMap; the trace omits them). Their queue is the player's "Upgrade" queue (QueueType); an upgrade
 //     is a prerequisite of its units (quad, trooper) once built.
 //
+// Atreides 03a / 03b above easy ("economy" ECO4, "bot" BOT1; engine/bot.cpp): the campaign bot (ModularBot,
+// the always-ticking ResourceMapBotModule, the BaseBuilderBotModule the script enables with
+// player.GrantCondition), 03b's HarvesterDebris.Deploy (Transforms -> sandworm.script, whose WithMakeAnimation
+// pauses its Mobile while the mouth plays), the effect pass in World.Add order. For the UI:
+//   * difficulty: SetLobbyOption("difficulty", "easy" | "normal" | "hard") after Load, before StartScript (the
+//     pack holds the map's default); Script()->... reads it through Map.LobbyOption as OpenRA does.
+//   * the bot's orders run inside Tick() (StartProduction / PlaceBuilding / CancelProduction / SetRallyPoint on
+//     the bot player's actors): nothing to do for the UI; bot-placed d2k buildings get concrete (HasConcrete).
+//   * a sandworm.script is an ordinary sandworm actor (type "sandworm.script"; BloomStage / WormAttacking as
+//     for "sandworm"); while `mobilePaused` it shows its make animation ("mouth", body frame Actor::body.frame).
+//
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
 #ifndef OPENRA_NATIVE_ENGINE_SIMWORLD_H

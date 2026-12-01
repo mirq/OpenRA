@@ -455,6 +455,22 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-01 session 37 (worktree agent): **Atreides 03a / 03b above easy, strict parity** -- the three gaps
+  session 36 left are closed (gate 33, 4 runs, Linux PASS; WarpOS parity NOT RUN; gates 27-32 still
+  identical). (1) The campaign bot: the harness client is now the host (IsAdmin), so OpenRA activates the
+  map's bot players as the real single-player game does (before, no ModularBot ever ticked in the harness);
+  the bot modules draw from their own MersenneTwister(0) in place of the clock-seeded World.LocalRandom
+  (harness BotTickSwap, native SimWorld::botRandom_). Ported (engine/bot.cpp): ModularBot (orders issued
+  ceil(n/5) per tick, taking effect on the UI's net-frame schedule in issue order), ResourceMapBotModule's
+  first-tick draw (it is no ConditionalTrait: it ticks for every bot), BaseBuilderBotModule +
+  BaseBuilderQueueManager (rally points, building choice, refinery / building placement, cancel after
+  failures, ActorIndex HashSet order), player.GrantCondition, CancelProduction, D2kBuilding's
+  ConcretePrerequisites per owner (campaign bots get auto concrete), UnloadCargo's blocked exits (found by
+  03a hard). Difficulty: order-file line `lobby difficulty normal|hard` (harness and --simworld);
+  SimWorld::SetLobbyOption for the game. (2) actor.Deploy (Transforms -> sandworm.script, WithMakeAnimation
+  pausing Mobile). (3) The effect pass ticks every effect kind in World.Add order. Packs: economy ECO4, new
+  "bot" BOT1 (every pack must be rebuilt). Atreides 04 / 05: NOT started beyond analysis (see the session 37
+  log: turrets, walls, capture, repair pad, starport, player carryalls, proximity / footprint triggers).
 - 2026-12-01 session 36 (worktree agent): **Atreides 03a and 03b, strict parity** -- both maps run
   identically to OpenRA with their Lua scripts (the Ordos campaign AI included) for 20000-tick games, a
   win and a loss each, plus debris / crates (gate 32, 7 runs, Linux PASS; WarpOS parity NOT RUN; gates

@@ -1006,3 +1006,54 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   03b HarvesterDebris.Deploy (Transforms -> sandworm.script).
 - Outside the repo: only `scratchpad/m03-agent/` (packs kept; traces / tools deleted). `bin/` build outputs.
   No processes left running.
+
+
+## Session 37 — 2026-12-01 (worktree agent; Atreides 03a / 03b above easy; 04 / 05 analysed only)
+- Worktree branch reset to `amiga` (fc6218d207), later fast-forwarded to 60559b4243 (gate 20 / CSHARP fix).
+- Found: the harness never activated the map's bots (its client was not IsAdmin, so Game.IsHost was false and
+  Player never called ModularBot.Activate). Now IsAdmin = true (HeadlessWorld), as in the real single-player
+  game; with every bot module disabled (easy) nothing simulated changes (gates 27-32 identical).
+- Bot randomness: the bot modules use World.LocalRandom, seeded from Environment.TickCount and shared with
+  cosmetic code (sound variants, explosions, smoke). Harness BotTickSwap (DispatchProxy around each
+  IBotTick module of an active ModularBot) swaps World.LocalRandom for a MersenneTwister(0) while a module
+  ticks, and redoes a newly enabled module's TraitEnabled with it. Native: SimWorld::botRandom_ (same rule).
+  Found by the trace: ResourceMapBotModule is no ConditionalTrait -- it ticks (and draws once) for every bot
+  whatever its RequiresCondition; BaseBuilderBotModule then sees it as its ResourceMapModule.
+- Ported (C# file per function in engine/bot.cpp): ModularBot.Tick (modules, then ceil(n/5) orders per tick;
+  World.IssueOrder: an order issued during the tick that made WorldTick k runs at OrderTick(k), before the
+  order file's orders of the same issue tick -- OrderFile::Apply now applies per issue tick),
+  BaseBuilderBotModule (TraitEnabled, BotTick: rally points with LocomotorsForProducibles /
+  IsRallyPointValid / ChooseRallyLocationNear, the best resource conyard, builder rotation,
+  BuildingsBeingProduced), BaseBuilderQueueManager (Tick, TickQueue, ChooseBuildingToBuild with
+  GetProducibleBuilding / lazy Shuffle of BuildingFractions, ChooseBuildLocation / FindPos for buildings and
+  refineries), ActorIndex (.NET HashSet slot order), ProductionQueue CancelProduction,
+  PlayerConditionProperties.GrantCondition, D2kBuilding.ConcretePrerequisites per owner, UnloadCargo's
+  NotifyBlocker(BlockedExitCells) + Wait(10) (found by 03a hard: a carryall wave with every exit blocked),
+  TransformProperties.Deploy / Transforms.DeployTransform / Activities/Transform.cs (Turn child, frame end
+  Dispose + CreateActor with HealthInit), WithMakeAnimation's condition pausing Mobile (Move.Tick waits),
+  World.Tick's effect pass in World.Add order (seq stamps on script effects, Bullets / FireProjectilesEffect,
+  InstantHits, RevealShroudEffects; no fixture found where the old order was observable).
+- Not ported (abort, logged): a bot placing a defense (03b lists DefenseTypes, never reached), plugs /
+  building variants, a Transform that must turn a non-mobile actor. PackBuilder refuses naval production,
+  refinery selling, BuildingDelays, Transforms into buildings / with make animations.
+- Pack format: `economy` ECO3 -> ECO4 (D2kBuilding ConcretePrerequisites; Transforms; make animation pausing
+  Mobile), new `bot` BOT1 (D2kBot.cs: bot players, ResourceMapBotModule interval, conditional
+  BaseBuilderBotModules, building power sums). Every pack must be rebuilt:
+  `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-<01a|01b|02a|02b|03a|03b> ~/d2k-content/base
+  OUT[/01b|/02a|/02b|/03a|/03b]/mission.pack OUT[...]/mission.render mission ~/d2k-support` (needs
+  mission.palette{,.map}). `~/d2k-out` was NOT regenerated.
+- Fixtures (WITH Lua): orders-03a-normal 14000 (rally points; the Atreides attack-move at 9000 and lose
+  their army), orders-03a-hard 16000 (Ordos win), orders-03b-normal 20000 (the bot builds light factories
+  with auto concrete; Ordos win), orders-03b-debris 9000 (debris -> sandworm.script at 675). Gate 33 (4 runs).
+- Debug aids: WORLDHARNESS_BOTLOG=1 (harness: the bot's queued orders and its stream's draw count),
+  SIMWORLD_LOG now also gets "bot: tick ... order ..." lines and is flushed at exit.
+- Atreides 04 / 05 (Part B): not started. PackBuilder stops at combat_tank_a (IOverrideAutoTarget: AttackFollow /
+  AttackTurreted / Turreted) on 04 and at carryall (a player-owned Carryall with two RevealsShroud) on 05.
+  Lua APIs the scripts use and the native world lacks: 04 Actor.Create, actor.Guard,
+  Trigger.OnEnteredProximityTrigger / OnExitedProximityTrigger / RemoveProximityTrigger; 05 also
+  DateTime.FormatTime (UI), HSLColor.FromHex, Trigger.OnCapture / OnEnteredFootprint / RemoveFootprintTrigger,
+  actor.Sell. Systems: AttackFollow + Turreted (~850 C# lines), LineBuild + wall connections, sietch
+  Production, frigate debris, Captures / Capturable / CaptureActor, RepairsUnits + Resupply,
+  BulkProductionQueue + ProductionStarport, AutoCarryall.
+- Outside the repo: only `scratchpad/m04-agent/` (packs kept; traces, logs and scripts deleted). `bin/` build
+  outputs. No processes left running.
