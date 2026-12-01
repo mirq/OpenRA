@@ -63,6 +63,7 @@ namespace OpenRA.WorldHarness
 			Log.AddChannel("perf", null);
 			Log.AddChannel("lua", null);
 			Log.AddChannel("sync", null);
+			Log.AddChannel("sound", null); // Sound.Play of a clip the content lacks (the fremen's KILLGUY*.AUD, Atreides 04)
 			try
 			{
 				return Run(args[0], args[1], args[2], int.Parse(args[3]), args[4], args.Length == 6);
@@ -127,7 +128,8 @@ namespace OpenRA.WorldHarness
 						if (o[2] == "StartProduction")
 							world.IssueOrder(Order.StartProduction(player, o[3], int.Parse(o[4])));
 						else if (o[2] == "PlaceBuilding")
-							world.IssueOrder(new Order("PlaceBuilding", player, Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false)
+							world.IssueOrder(new Order(world.Map.Rules.Actors[o[3]].TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "LineBuildInfo") ? "LineBuild" : "PlaceBuilding", player, // PlaceBuildingOrderGenerator: walls send LineBuild
+								 Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false)
 							{
 								TargetString = o[3],
 								ExtraData = player.ActorID,
@@ -248,6 +250,8 @@ namespace OpenRA.WorldHarness
 				var hp = a.TraitOrDefault<IHealth>()?.HP ?? -1;
 				t.WriteLine($"A {a.ActorID} {a.Info.Name} {a.Owner.InternalName} {p.X} {p.Y} {p.Z} {facing} {string.Join('>', chain)} {hp}");
 				SeenActors.Add(a.ActorID);
+				foreach (dynamic tu in a.TraitsImplementing<ISync>().Where(x => x.GetType().Name == "Turreted")) // Atreides 04: Turreted.LocalOrientation
+					t.WriteLine($"U {a.ActorID} {(int)tu.LocalOrientation.Yaw.Angle}");
 			}
 
 			// Per player (World.Players order): Shroud.IsVisible / IsExplored over the map bounds and an

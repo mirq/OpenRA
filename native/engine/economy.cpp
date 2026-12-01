@@ -274,11 +274,13 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
     }
 
     e.bloom = r.U8() != 0;
-    e.bloomLifetimeMin = e.bloomLifetimeMax = 0;
+    e.bloomLifetimeMin = e.bloomLifetimeMax = e.bloomGrowTicks0 = e.bloomTicks0 = 0;
     if (e.bloom)
     {
         e.bloomLifetimeMin = r.S32();
         e.bloomLifetimeMax = r.S32();
+        e.bloomGrowTicks0 = r.S32(); // ECO5
+        e.bloomTicks0 = r.S32();
     }
 
     const int exits = r.U8(); // ECO2
@@ -348,6 +350,17 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         e.makeLength = r.S32();
         e.makeTick = r.S32();
     }
+    e.lineBuildRange = 0; // ECO5: LineBuild, LineBuildNode, WithWallSpriteBody
+    e.lineBuildNodeTypes.clear();
+    e.lineNodeTypes.clear();
+    if (r.U8() != 0)
+    {
+        e.lineBuildRange = r.S32();
+        r.Strs(&e.lineBuildNodeTypes);
+    }
+    if (r.U8() != 0)
+        r.Strs(&e.lineNodeTypes);
+    e.wallConnector = r.U8() != 0;
 }
 
 } // namespace
@@ -395,7 +408,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO4)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO5)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -538,6 +551,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         if (d.refinery >= int(actors_.size()) || d.cargoId != d.carrierId + 1)
             r.ok = false;
     }
+    r.Strs(&unexported_); // ECO5: producible types the pack does not model (ordering one aborts)
     if (!r.ok || r.p != r.end || templateCombatBase_ + templates != int(combat_.size()) ||
         templates != int(templateReveal_.size()))
     {
@@ -621,9 +635,11 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         a.d2kTicks = e.damageTicks;
         a.ksEnabled = e.killsSelf && e.ksEnabled;
         a.ksLifetime = e.ksLifetime;
+        a.bloomGrowTicks = e.bloomGrowTicks0; // a map bloom (Atreides 04): SpiceBloom's constructor ran at the load
+        a.bloomTicks = e.bloomTicks0;
         for (size_t k = 0; k < e.rallyPath.size(); ++k) // RallyPoint.ResetPath
             a.rallyPath.push_back(a.cell + e.rallyPath[k]);
-        if (((e.aircraft || e.harvester) && a.inWorld) || e.bloom) // not in the world: a load delivery (Load)
+        if ((e.aircraft || e.harvester) && a.inWorld) // not in the world: a load delivery (Load)
         {
             snprintf(err, errLen, "economy: map actor %lu (%s) of a kind only created at runtime", (unsigned long)a.id,
                      a.type.c_str());
@@ -960,6 +976,12 @@ bool SimWorld::StartProduction(int player, const char* type, int count)
 {
     if (player < 0 || player >= int(players_.size()))
         return false;
+    for (size_t i = 0; i < unexported_.size(); ++i)
+        if (unexported_[i] == type)
+        {
+            LogLine("simworld: StartProduction %s (a producible type the pack does not model)", type);
+            SimAbort();
+        }
     const int tmpl = TemplateIndex(type);
     bool any = false;
     for (size_t q = 0; q < players_[size_t(player)].queues.size() && tmpl >= 0; ++q)
@@ -1118,19 +1140,23 @@ bool SimWorld::CanPlaceBuildingAt(int tmpl, CPos topLeft) const
     if (e.allowInvalidPlacement)
         return true;
     for (size_t k = 0; k < e.tiles.size(); ++k)
-    {
-        const CPos c = topLeft + e.tiles[k];
-        if (!CanStayInCell(c)) // Map.Contains
+        if (!IsCellBuildable(tmpl, topLeft + e.tiles[k]))
             return false;
-        std::vector<uint32_t> ids;
-        std::vector<int> subs;
-        map_.GetInfluenceAt(c, &ids, &subs);
-        if (!ids.empty())
-            return false;
-        if ((e.terrainTypes & (uint64_t(1) << terrain_[CellIndex(c)])) == 0)
-            return false;
-    }
     return true;
+}
+
+// BuildingUtils.IsCellBuildable (no Replacement: PackBuilder; AllowInvalidPlacement is handled by the caller)
+bool SimWorld::IsCellBuildable(int tmpl, CPos c) const
+{
+    const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    if (!CanStayInCell(c)) // Map.Contains
+        return false;
+    std::vector<uint32_t> ids;
+    std::vector<int> subs;
+    map_.GetInfluenceAt(c, &ids, &subs);
+    if (!ids.empty())
+        return false;
+    return (e.terrainTypes & (uint64_t(1) << terrain_[CellIndex(c)])) != 0;
 }
 
 // BuildingInfo.IsCloseEnoughToBase (no RequiresBaseProvider, no ally build radius: PackBuilder).
@@ -1231,6 +1257,13 @@ void SimWorld::DoPlaceBuilding(int player, int tmpl, CPos topLeft)
             item = i;
     if (item == p.queue.size())
         return;
+    const EcoInfo& lb = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    if (lb.lineBuildRange > 0)
+    {
+        LineBuildPlace(player, tmpl, topLeft); // the "LineBuild" order (walls): no placement check
+        p.queue.erase(p.queue.begin() + long(item)); // EndProduction
+        return;
+    }
     if (!CanPlaceBuildingAt(tmpl, topLeft) || !IsCloseEnoughToBase(player, tmpl, topLeft))
         return;
 
@@ -1244,6 +1277,83 @@ void SimWorld::DoPlaceBuilding(int player, int tmpl, CPos topLeft)
     if (script_)
         script_->OnBuildingPlaced(player, idx);
     p.queue.erase(p.queue.begin() + long(item)); // EndProduction
+}
+
+// ------------------------------------------------------------------ walls (Atreides 04)
+
+// PlaceBuilding.ResolveOrder's "LineBuild" branch: the parent first, then the segments of
+// BuildingUtils.GetLineBuildCells (per direction: the first cell that is explored and not buildable
+// decides; a LineBuildNode of the NodeTypes there gets the cells between). World.CreateActor adds
+// each at once; INotifyBuildingPlaced: the script's OnBuildingPlaced. No Replacement (PackBuilder).
+void SimWorld::LineBuildPlace(int player, int tmpl, CPos topLeft)
+{
+    const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    const int placed = CreateActor(tmpl, player, topLeft, false, WPos::Make(0, 0, 0), -1);
+    AddToWorld(placed);
+    if (script_)
+        script_->OnBuildingPlaced(player, placed);
+
+    // (topLeft itself is occupied by the parent now: GetLineBuildCells' first yield never comes)
+    static const int dx[4] = { 1, 0, -1, 0 }, dy[4] = { 0, 1, 0, -1 };
+    for (int d = 0; d < 4; ++d)
+    {
+        int dir = 0;
+        for (int i = 1; i < e.lineBuildRange && dir == 0; ++i)
+        {
+            const CPos c = CPos::Make(topLeft.X() + i * dx[d], topLeft.Y() + i * dy[d], 0);
+            if (IsCellBuildable(tmpl, c) || !IsExplored(player, c))
+                continue;
+            // Cell contains an actor. Is it the type we want? (ActorMap.GetActorsAt order)
+            std::vector<uint32_t> ids;
+            std::vector<int> subs;
+            if (InMap(c))
+                map_.GetInfluenceAt(c, &ids, &subs);
+            bool connector = false;
+            for (size_t k = 0; k < ids.size() && !connector; ++k)
+            {
+                const Actor& n = actors_[size_t(ids[k]) - 1]; // ActorMap slots follow the actor list
+                if (n.eco < 0)
+                    continue;
+                const std::vector<std::string>& types = EcoOf(n).lineNodeTypes;
+                for (size_t t = 0; t < types.size() && !connector; ++t)
+                    for (size_t u = 0; u < e.lineBuildNodeTypes.size(); ++u)
+                        connector = connector || types[t] == e.lineBuildNodeTypes[u];
+            }
+            dir = connector ? i : -1;
+        }
+        for (int i = 1; i < dir; ++i)
+        {
+            const CPos c = CPos::Make(topLeft.X() + i * dx[d], topLeft.Y() + i * dy[d], 0);
+            const int segment = CreateActor(tmpl, player, c, false, WPos::Make(0, 0, 0), -1);
+            AddToWorld(segment);
+            if (script_)
+                script_->OnBuildingPlaced(player, segment);
+        }
+    }
+}
+
+// WithWallSpriteBody's connection mask (its Tick: the orthogonal neighbours with a "wall" connector):
+// bit 1 the wall above, 2 right, 4 below, 8 left; -1 if the actor is not a wall connector.
+int SimWorld::WallConnections(const Actor& a) const
+{
+    if (a.eco < 0 || !EcoOf(a).wallConnector)
+        return -1;
+    static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
+    int mask = 0;
+    for (int d = 0; d < 4; ++d)
+    {
+        const CPos c = CPos::Make(a.cell.X() + dx[d], a.cell.Y() + dy[d], 0);
+        if (!InMap(c))
+            continue;
+        const std::vector<int>& b = buildingInfluence_[CellIndex(c)];
+        for (size_t k = 0; k < b.size(); ++k)
+        {
+            const Actor& n = actors_[size_t(b[k])];
+            if (n.inWorld && n.eco >= 0 && EcoOf(n).wallConnector && n.cell.bits == c.bits)
+                mask |= 1 << d;
+        }
+    }
+    return mask;
 }
 
 // ------------------------------------------------------------------ actor life cycle
@@ -1354,7 +1464,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.deathTypes = 0;
     a.disposing = false;
     a.nextScanTime = 0;
-    a.fireDelay = a.burst = a.ticksSinceLastShot = a.currentBarrel = 0;
+    InitArms(a);
     a.isAiming = a.wasAiming = false;
     a.remainingDuration = 0;
     a.isProne = false;
@@ -1392,9 +1502,12 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         added.ctx->hpfNone = l.hpfNone;
         added.ctx->hpfImmovable = l.hpfImmovable;
     }
-    const Weapon* w = ActorWeapon(added);
-    if (w)
-        added.burst = w->burst;
+    if (CombatOf(added).pausedByMake)
+    {
+        // AttackTurreted.PauseOnCondition build-incomplete: a runtime turret's make animation (not ported)
+        LogLine("simworld: %s created with a paused AttackTurreted (make animation, not ported)", added.type.c_str());
+        SimAbort();
+    }
     if (script_)
         script_->ApplyOwnerAutoTarget(added.index); // the owner's AutoTarget (stance, priorities)
     return added.index;

@@ -293,7 +293,12 @@ void SimWorld::ProduceTask(int pending)
         // returnToCellOnCreation. ICreationActivity: LeaveProductionActivity before World.Add.
         a.pos = u.spawn;
         a.oldPos = u.spawn;
+        // Actor.Initialize: INotifyCreated first (Harvester.Created: SearchOnCreation queues
+        // FindAndDeliverResources), then the creation activity is inserted in front of it.
+        Activity* created = EcoOf(a).harvester ? Own(a, new FindAndDeliverResourcesActivity()) : NULL;
         a.current = Own(a, new LeaveProductionActivity(u.delay, u.rally));
+        if (created)
+            a.current->Queue(created);
     }
     AddToWorld(idx);
     if (script_)

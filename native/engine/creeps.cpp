@@ -326,7 +326,7 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
 // SpiceBloom.Tick's self.Kill(self): Health.Kill -> INotifyKilled in the bloom's trait order
 // (SpawnActorOnDeath, SpiceBloom.SeedResources, FireWarheadsOnDeath; PackBuilder PACKBUILDER_TRAITS),
 // then Dispose (RemoveOnDeath) at the frame end; SpawnActorOnDeath creates its actor after that.
-void SimWorld::BloomKill(Actor& a)
+void SimWorld::BloomKill(Actor& a, int killer)
 {
     const CombatInfo& cb = CombatOf(a);
     const CreepInfo& cr = CreepOf(a);
@@ -372,7 +372,7 @@ void SimWorld::BloomKill(Actor& a)
         QueueFrameTask(FT_ADD_EFFECT, a.index, int(pendingEffects_.size()) - 1);
     }
 
-    FireDeathWeapons(a, a.index);
+    FireDeathWeapons(a, killer < 0 ? a.index : killer);
     QueueFrameTask(FT_BLOOM_REMOVE, a.index, spawn ? 1 : 0);
 }
 
@@ -391,12 +391,14 @@ void SimWorld::FireDeathWeapons(Actor& a, int killer)
             continue;
         // ChooseWeaponForExplosion
         int weapon = d.weapon;
-        const Weapon* arm = ActorWeapon(a);
-        if (arm)
+        bool allReloading = true; // armaments.All(a => a.IsReloading)
+        for (size_t k = 0; k < a.arms.size(); ++k)
+            allReloading = allReloading && a.arms[k].fireDelay > 0;
+        if (!a.arms.empty())
         {
             if (sharedRandom_.Next(100) > d.loadedChance)
                 weapon = d.emptyWeapon;
-            else if (a.fireDelay > 0) // the (single) armament IsReloading
+            else if (allReloading)
                 weapon = d.emptyWeapon;
         }
         if (weapon == 255)
@@ -471,7 +473,7 @@ SimWorld::CreepEffect SimWorld::MakeBullet(int weapon, int firedBy, WPos source,
     b.removed = false;
     b.firedBy = firedBy;
     b.weapon = weapon;
-    b.source = b.pos = source;
+    b.source = b.pos = b.lastPos = source;
     b.angle = sharedRandom_.Next(w.angleMin, w.angleMax);
     b.speed = sharedRandom_.Next(w.speedMin, w.speedMax);
     b.target = passiveTarget;
@@ -513,12 +515,20 @@ static WPos LerpQuadratic(const WPos& a, const WPos& b, WAngle pitch, int mul, i
     return WPos::Make(ret.x, ret.y, int32_t((num + int64_t(ret.z) * den) / den));
 }
 
-// Bullet.Tick + ShouldExplode (not blockable, no trail draws: PackBuilder); true: Explode at *impact.
+// Bullet.Tick + ShouldExplode (blockable by walls; no trail draws: PackBuilder); true: Explode at *impact.
 bool SimWorld::TickBullet(CreepEffect& b, WPos* impact)
 {
     const Weapon& w = weapons_[size_t(b.weapon)];
+    b.lastPos = b.pos;
     b.pos = LerpQuadratic(b.source, b.target, WAngle::Make(b.angle), b.ticks, b.length);
     *impact = b.pos;
+    // Check for walls or other blocking obstacles (BlocksProjectiles, CMB6)
+    WPos blocked;
+    if (w.blockable && AnyBlockingActorsBetween(actors_[size_t(b.firedBy)].ownerIndex, b.lastPos, b.pos, w.width, &blocked))
+    {
+        b.pos = *impact = blocked;
+        return true;
+    }
     const bool reached = b.ticks++ >= b.length;
     const bool bounce = b.remainingBounces > 0;
     if (reached && bounce)
@@ -902,10 +912,7 @@ bool SimWorld::AttackHasAnyValidWeapons(Actor& a, int target, bool reloadingIsIn
 {
     if (CombatOf(a).swallow && !CanEnterCell(a, actors_[size_t(target)].cell, BLOCK_NONE))
         return false;
-    const Weapon* w = ActorWeapon(a);
-    if (!w || (reloadingIsInvalid && a.fireDelay > 0))
-        return false;
-    return WeaponValidAgainstTarget(a, *w, SimTarget::FromActor(target));
+    return HasAnyValidWeapons(a, SimTarget::FromActor(target), reloadingIsInvalid);
 }
 
 bool SimWorld::SwallowCanEnter(const Actor& self, int target)
@@ -1078,7 +1085,7 @@ bool SimWorld::SwallowTick(Actor& self, Activity* act, int target, int* stance, 
         for (size_t i = 0; i < victims.size(); ++i)
             QueueFrameTask(FT_SWALLOW, victims[i], 0);
         SetPosition(self, targetLocation, SUBCELL_ANY);
-        CheckFire(self, SimTarget::FromActor(target));
+        CheckFire(self, SimTarget::FromActor(target), false, false);
         return false;
     }
     if (--*countdown > 0)

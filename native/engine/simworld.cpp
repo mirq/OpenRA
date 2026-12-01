@@ -183,7 +183,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB5, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB6, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -196,6 +196,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         subCellOffsets_.push_back(r.Vec());
     defaultSubCell_ = r.U8();
     largestActorRadius_ = r.S32();
+    largestBlockingRadius_ = r.S32(); // CMB6
     const int32_t seed = r.S32();
     const int32_t preTickDraws = r.S32();
     const int nameCount = r.U8();
@@ -220,6 +221,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         w.projectile = r.U8();
         w.inaccuracy = w.inaccuracyType = 0;
         w.speedMin = w.speedMax = w.angleMin = w.angleMax = 0;
+        w.blockable = false;
         if (w.projectile == 1)
         {
             w.inaccuracy = r.S32();
@@ -237,6 +239,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             w.bounceRangeModifier = r.S32();
             w.width = r.S32();
             w.bounceRelationships = r.U8();
+            w.blockable = r.U8() != 0; // CMB6
         }
         else if (w.projectile != 0)
             r.ok = false;
@@ -346,8 +349,16 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         const int attackKind = r.U8();
         c.hasAttack = attackKind != 0;
         c.swallow = attackKind == 2;
+        c.attackFollow = attackKind == 3; // AttackTurreted (CMB6)
         c.attackDelay = c.returnDelay = 0;
         c.weapon = -1;
+        c.targetRelationships = 0;
+        c.turretIsTakeCover = false;
+        c.opportunityFire = c.persistentTargeting = c.pausedByMake = false;
+        c.rangeMargin = 0;
+        c.hasTurret = false;
+        c.turretTurnSpeed = c.turretInitialFacing = c.realignDelay = c.turretFacings = c.turretInitLocal = 0;
+        c.turretOffset = WVec::Make(0, 0, 0);
         if (c.hasAttack)
         {
             c.facingTolerance = r.S16();
@@ -356,26 +367,52 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 c.attackDelay = r.S32(); // AttackSwallow
                 c.returnDelay = r.S32();
             }
-            const int arms = r.U8();
-            if (arms > 1)
+            if (c.attackFollow)
             {
-                snprintf(err, errLen, "combat: record %lu has %d armaments (one supported)", (unsigned long)i, arms);
-                return false;
+                c.opportunityFire = r.U8() != 0;
+                c.persistentTargeting = r.U8() != 0;
+                c.rangeMargin = r.S32();
+                c.pausedByMake = r.U8() != 0;
             }
-            for (int k = 0; k < arms; ++k)
+            const int arms = r.U8();
+            for (int k = 0; k < arms && r.ok; ++k)
             {
-                c.weapon = r.U8();
+                CombatInfo::Arm arm;
+                arm.weapon = r.U8();
                 const int nb = r.U8();
                 for (int b = 0; b < nb; ++b)
-                    c.barrels.push_back(r.Vec());
-                if (c.barrels.empty())
-                    c.barrels.push_back(WVec::Make(0, 0, 0));
-                c.targetRelationships = r.U8();
-                c.armFireDelay = r.S32();
-                c.turretIsTakeCover = r.U8() != 0;
-                if (c.weapon >= int(weapons_.size()) || c.armFireDelay != 0)
+                    arm.barrels.push_back(r.Vec());
+                if (arm.barrels.empty())
+                    arm.barrels.push_back(WVec::Make(0, 0, 0));
+                arm.targetRelationships = r.U8();
+                const int fireDelay = r.S32();
+                arm.turret = r.U8();
+                arm.recoil = r.S32();
+                arm.recoilRecovery = r.S32();
+                if (arm.turret == 2)
+                {
+                    if (c.hasTurret)
+                        r.ok = false; // one Turreted per actor
+                    c.hasTurret = true;
+                    c.turretTurnSpeed = r.S32();
+                    c.turretInitialFacing = r.S32();
+                    c.realignDelay = r.S32();
+                    c.turretOffset = r.Vec();
+                    c.turretFacings = r.S32();
+                    c.turretInitLocal = r.S32();
+                }
+                if (arm.weapon >= int(weapons_.size()) || fireDelay != 0 || arm.turret > 2)
                     r.ok = false; // shortcut: Armament.FireDelay (delayed actions) is not modelled
+                c.targetRelationships |= arm.targetRelationships;
+                if (k == 0)
+                {
+                    c.weapon = arm.weapon;
+                    c.turretIsTakeCover = arm.turret == 1;
+                }
+                c.arms.push_back(arm);
             }
+            if (c.attackFollow != c.hasTurret)
+                r.ok = false;
         }
 
         c.hasTakeCover = r.U8() != 0;
@@ -566,6 +603,16 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             c.crateActions.push_back(ca);
         }
         c.baseBuilding = r.U8() != 0;
+        c.blocksProjectiles = r.U8() != 0; // CMB6: BlocksProjectiles, the largest HitShape OuterRadius
+        c.blockHeight = c.blockRelationships = 0;
+        if (c.blocksProjectiles)
+        {
+            c.blockHeight = r.S32();
+            c.blockRelationships = r.U8();
+        }
+        c.outerRadius = r.S32();
+        c.hasGuard = r.U8() != 0;    // CMB6: Guard (the script's actor.Guard)
+        c.guardableRange = r.S32(); // Guardable.Range (-1: none)
     }
     if (!r.ok || r.p != r.end)
     {
@@ -576,6 +623,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
     {
         actors_[i].hp = combat_[i].initHp;
         actors_[i].stance = combat_[i].initStance;
+        InitArms(actors_[i]);
     }
 
     // World.SharedRandom = new MersenneTwister(RandomSeed), then the draws made while the actors were
@@ -699,7 +747,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         a.disposing = false;
         a.stance = 0;
         a.nextScanTime = 0;
-        a.fireDelay = a.burst = a.ticksSinceLastShot = a.currentBarrel = 0;
+        a.turretLocal = -1; // InitArms after LoadCombat
         a.isAiming = a.wasAiming = false;
         a.remainingDuration = 0;
         a.isProne = false;
@@ -765,9 +813,6 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
     for (size_t i = 0; i < actors_.size(); ++i)
     {
         Actor& a = actors_[i];
-        const Weapon* w = ActorWeapon(a);
-        if (w)
-            a.burst = w->burst;
         if (a.mobileType >= 0)
             InitCtx(a);
     }
@@ -921,7 +966,7 @@ bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
     Actor& a = actors_[size_t(index)];
     const SimTarget t = SimTarget::FromActor(target);
     if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t))
-        QueueActivity(a, false, Own(a, new AttackActivity(*this, a, t, true, forceAttack)));
+        AttackTarget(a, t, false, true, forceAttack); // AttackBase.ResolveOrder
     return true;
 }
 
@@ -1424,6 +1469,8 @@ const SimWorld::Weapon* SimWorld::ActorWeapon(const Actor& a) const
 
 bool SimWorld::HasAttack(const Actor& a) const { return CombatOf(a).hasAttack && ActorWeapon(a) != NULL; }
 
+const SimWorld::Weapon& SimWorld::ArmWeapon(const Actor& a, int k) const { return weapons_[size_t(CombatOf(a).arms[size_t(k)].weapon)]; }
+
 bool SimWorld::WeaponValidAgainstTarget(const Actor& a, const Weapon& w, const SimTarget& t) const
 {
     if (t.type == SimTarget::FROZEN)
@@ -1452,11 +1499,11 @@ static bool WeaponValidAgainst(const SimWorld& w, uint32_t targetTypes, bool isS
     return (valid & targetTypes) != 0 && (invalid & targetTypes) == 0;
 }
 
-// AttackBase.ChooseArmamentsForTarget(t, forceAttack).Any()
-bool SimWorld::ArmamentValidFor(const Actor& a, const SimTarget& t, bool forceAttack) const
+// AttackBase.ChooseArmamentsForTarget(t, forceAttack): armament k is one of them
+bool SimWorld::ArmValidFor(const Actor& a, int k, const SimTarget& t, bool forceAttack) const
 {
-    const Weapon* w = ActorWeapon(a);
-    if (!w || !CombatOf(a).hasAttack)
+    const CombatInfo& c = CombatOf(a);
+    if (!c.hasAttack)
         return false;
     if (!forceAttack && (t.type == SimTarget::TERRAIN || !TargetValid(t)))
         return false; // TargetTerrainWithoutForceFire false (checked by PackBuilder? default)
@@ -1467,46 +1514,102 @@ bool SimWorld::ArmamentValidFor(const Actor& a, const SimTarget& t, bool forceAt
         return false; // shortcut: force-fire on terrain is not supported
     // owner: the frozen actor's (null while it was never seen: no relationship check)
     const int owner = t.type == SimTarget::FROZEN ? FrozenAt(t).owner : actors_[size_t(t.actor)].ownerIndex;
-    const int rels = forceAttack ? (1 | 2 | 4) : CombatOf(a).targetRelationships;
+    const int rels = forceAttack ? (1 | 2 | 4) : c.arms[size_t(k)].targetRelationships; // ForceTargetRelationships: all
     if (owner >= 0 && (rels & Relationship(a.ownerIndex, owner)) == 0)
         return false;
-    return WeaponValidAgainstTarget(a, *w, t);
+    return WeaponValidAgainstTarget(a, ArmWeapon(a, k), t);
 }
 
+// AttackBase.ChooseArmamentsForTarget(t, forceAttack).Any()
+bool SimWorld::ArmamentValidFor(const Actor& a, const SimTarget& t, bool forceAttack) const
+{
+    for (int k = 0; k < ArmCount(a); ++k)
+        if (ArmValidFor(a, k, t, forceAttack))
+            return true;
+    return false;
+}
+
+// AttackBase.GetMaximumRange (range modifiers are 100%: PackBuilder)
 int SimWorld::ArmamentMaxRange(const Actor& a) const
 {
-    const Weapon* w = ActorWeapon(a);
-    return w ? w->range : 0; // range modifiers are 100% (PackBuilder)
+    int max = 0;
+    for (int k = 0; k < ArmCount(a); ++k)
+        if (ArmWeapon(a, k).range > max)
+            max = ArmWeapon(a, k).range;
+    return max;
 }
 
+// AttackBase.GetMinimumRange
 int SimWorld::ArmamentMinRange(const Actor& a) const
 {
-    const Weapon* w = ActorWeapon(a);
-    return w ? w->minRange : 0;
+    int min = -1;
+    for (int k = 0; k < ArmCount(a); ++k)
+        if (min < 0 || ArmWeapon(a, k).minRange < min)
+            min = ArmWeapon(a, k).minRange;
+    return min < 0 ? 0 : min;
 }
 
-// AttackBase.GetMaximumRangeVersusTarget
+// AttackBase.GetMaximumRangeVersusTarget (no paused armaments)
 int SimWorld::MaxRangeVersusTarget(const Actor& a, const SimTarget& t) const
 {
-    const Weapon* w = ActorWeapon(a);
-    if (!w || !CombatOf(a).hasAttack)
-        return 0;
-    // shortcut: terrain targets (force fire) are not supported
-    return WeaponValidAgainstTarget(a, *w, t) ? w->range : 0;
+    int max = 0;
+    for (int k = 0; k < ArmCount(a) && CombatOf(a).hasAttack; ++k)
+        if (WeaponValidAgainstTarget(a, ArmWeapon(a, k), t) && ArmWeapon(a, k).range > max)
+            max = ArmWeapon(a, k).range; // shortcut: terrain targets (force fire) are not supported
+    return max;
+}
+
+// AttackBase.GetMinimumRangeVersusTarget
+int SimWorld::MinRangeVersusTarget(const Actor& a, const SimTarget& t) const
+{
+    int min = -1;
+    for (int k = 0; k < ArmCount(a) && CombatOf(a).hasAttack; ++k)
+        if (WeaponValidAgainstTarget(a, ArmWeapon(a, k), t) && (min < 0 || ArmWeapon(a, k).minRange < min))
+            min = ArmWeapon(a, k).minRange;
+    return min < 0 ? 0 : min;
+}
+
+// AttackBase.HasAnyValidWeapons(t, checkForCenterTargetingWeapons: false, reloadingIsInvalid)
+bool SimWorld::HasAnyValidWeapons(const Actor& a, const SimTarget& t, bool reloadingIsInvalid) const
+{
+    for (int k = 0; k < ArmCount(a); ++k)
+        if ((!reloadingIsInvalid || a.arms[size_t(k)].fireDelay <= 0) && WeaponValidAgainstTarget(a, ArmWeapon(a, k), t))
+            return true;
+    return false;
+}
+
+// Attack.TickAttack's ranges over the chosen armaments: the largest MinRange, the smallest MaxRange.
+void SimWorld::ChosenRanges(const Actor& a, const SimTarget& t, bool forceAttack, int* minRange, int* maxRange) const
+{
+    *minRange = 0;
+    *maxRange = -1;
+    for (int k = 0; k < ArmCount(a); ++k)
+    {
+        if (!ArmValidFor(a, k, t, forceAttack))
+            continue;
+        if (ArmWeapon(a, k).minRange > *minRange)
+            *minRange = ArmWeapon(a, k).minRange;
+        if (*maxRange < 0 || ArmWeapon(a, k).range < *maxRange)
+            *maxRange = ArmWeapon(a, k).range;
+    }
+    if (*maxRange < 0)
+        *maxRange = 0;
 }
 
 WAngle SimWorld::FacingTolerance(const Actor& a) const { return WAngle::Make(CombatOf(a).facingTolerance); }
 
 // AttackBase.GetTargetPosition: HasAnyValidWeapons(target, checkForCenterTargetingWeapons) is false
 // (no TargetActorCenter weapons), so Positions.ClosestToIgnoringPath(pos).
-WPos SimWorld::AttackTargetPosition(const Actor& a, const SimTarget& t) const
+WPos SimWorld::AttackTargetPosition(const Actor& a, const SimTarget& t) const { return AttackTargetPositionFrom(a.pos, t); }
+
+WPos SimWorld::AttackTargetPositionFrom(WPos pos, const SimTarget& t) const
 {
     if (TargetPositions(t) && !TargetPositions(t)->empty())
     {
         const std::vector<WPos>& ps = *TargetPositions(t);
         size_t best = 0;
         for (size_t i = 1; i < ps.size(); ++i)
-            if (WPos::Diff(ps[i], a.pos).LengthSquared() < WPos::Diff(ps[best], a.pos).LengthSquared())
+            if (WPos::Diff(ps[i], pos).LengthSquared() < WPos::Diff(ps[best], pos).LengthSquared())
                 best = i;
         return ps[best];
     }
@@ -1537,88 +1640,117 @@ static WVec LocalToWorld(const WVec& v, bool fudge, int cameraPitch)
     return WVec::Make(v.y, -WAngle::Make(cameraPitch).Sin() * v.x / 1024, v.z);
 }
 
-// Armament.CalculateMuzzleOffset (no Recoil, no Hovers)
-WVec SimWorld::MuzzleOffset(const Actor& a, const WVec& barrel) const
+// Turreted.WorldOrientation's yaw: LocalOrientation rotated by the body (Mobile.Orientation), quantized to
+// the turret's QuantizedFacings (WithSpriteTurret's sequence facings; 0: none).
+int SimWorld::TurretWorldYaw(const Actor& a) const
+{
+    const WAngle world = WAngle::Make(a.turretLocal) + WAngle::Make(a.facing < 0 ? 0 : a.facing);
+    return QuantizeFacing(world, CombatOf(a).turretFacings).angle;
+}
+
+// Turreted.Position: body.LocalToWorld(Offset.Rotate(body.QuantizeOrientation(self.Orientation)))
+WVec SimWorld::TurretPosition(const Actor& a) const
 {
     const CombatInfo& c = CombatOf(a);
     const WAngle body = QuantizeFacing(WAngle::Make(a.facing < 0 ? 0 : a.facing), c.quantizedFacings);
+    return LocalToWorld(RotateYaw(c.turretOffset, body), c.classicFudge, c.cameraPitch);
+}
+
+// Armament.CalculateMuzzleOffset (no Hovers) of armament k
+WVec SimWorld::MuzzleOffset(const Actor& a, int k, const WVec& barrel) const
+{
+    const CombatInfo& c = CombatOf(a);
+    const CombatInfo::Arm& arm = c.arms[size_t(k)];
+    const WAngle body = QuantizeFacing(WAngle::Make(a.facing < 0 ? 0 : a.facing), c.quantizedFacings);
+    // b.Offset + new WVec(-Recoil, 0, 0)
+    const WVec offset = AddV(barrel, WVec::Make(-a.arms[size_t(k)].recoil, 0, 0));
     WVec local;
-    if (c.turretIsTakeCover)
+    if (arm.turret == 1)
     {
         // Turreted.WorldOrientation: the TakeCover turret keeps LocalOrientation 0 (no AttackTurreted).
-        const WVec offset = AddV(c.tcTurretOffset, a.isProne ? c.tcProneOffset : WVec::Make(0, 0, 0));
-        local = AddV(RotateYaw(barrel, WAngle::Make(a.facing < 0 ? 0 : a.facing)), RotateYaw(offset, body));
+        const WVec tc = AddV(c.tcTurretOffset, a.isProne ? c.tcProneOffset : WVec::Make(0, 0, 0));
+        local = AddV(RotateYaw(offset, WAngle::Make(a.facing < 0 ? 0 : a.facing)), RotateYaw(tc, body));
     }
+    else if (arm.turret == 2)
+        local = AddV(RotateYaw(offset, WAngle::Make(TurretWorldYaw(a))), RotateYaw(c.turretOffset, body));
     else
-        local = RotateYaw(barrel, body);
+        local = RotateYaw(offset, body);
     return LocalToWorld(local, c.classicFudge, c.cameraPitch);
 }
 
-// Armament.CheckFire
-void SimWorld::CheckFire(Actor& a, const SimTarget& t)
+// AttackBase.DoAttack's loop (AttackFrontal: over the armaments chosen for the target; AttackTurreted: all)
+void SimWorld::CheckFire(Actor& a, const SimTarget& t, bool forceAttack, bool chosenOnly)
 {
-    const Weapon* w = ActorWeapon(a);
-    if (!w)
+    for (int k = 0; k < ArmCount(a); ++k)
+        if (!chosenOnly || ArmValidFor(a, k, t, forceAttack))
+            CheckFireArm(a, k, t);
+}
+
+// Armament.CanFire (TakeCover.HasAchievedDesiredFacing is always true; Turreted's is checked)
+bool SimWorld::ArmCanFire(const Actor& a, int k, const SimTarget& t) const
+{
+    const Weapon& w = ArmWeapon(a, k);
+    if (a.arms[size_t(k)].fireDelay > 0)
+        return false;
+    if (CombatOf(a).arms[size_t(k)].turret == 2 && !TurretReady(a))
+        return false;
+    if (!TargetInRange(t, a.pos, w.range) || (w.minRange != 0 && TargetInRange(t, a.pos, w.minRange)))
+        return false;
+    return WeaponValidAgainstTarget(a, w, t);
+}
+
+// Armament.CheckFire
+void SimWorld::CheckFireArm(Actor& a, int k, const SimTarget& t)
+{
+    const Weapon* w = &ArmWeapon(a, k);
+    if (!ArmCanFire(a, k, t))
         return;
 
-    // Armament.CanFire (TakeCover.HasAchievedDesiredFacing is always true)
-    struct Can
-    {
-        static bool Fire(const SimWorld& sw, const Actor& a, const Weapon& w, const SimTarget& t)
-        {
-            if (a.fireDelay > 0)
-                return false;
-            if (!sw.TargetInRange(t, a.pos, w.range) || (w.minRange != 0 && sw.TargetInRange(t, a.pos, w.minRange)))
-                return false;
-            return sw.WeaponValidAgainstTarget(a, w, t);
-        }
-    };
+    SimActor::ArmState& s = a.arms[size_t(k)];
+    if (s.ticksSinceLastShot >= w->reloadDelay)
+        s.burst = w->burst;
+    s.ticksSinceLastShot = 0;
 
-    if (!Can::Fire(*this, a, *w, t))
-        return;
-
-    if (a.ticksSinceLastShot >= w->reloadDelay)
-        a.burst = w->burst;
-    a.ticksSinceLastShot = 0;
-
-    const std::vector<WVec>& barrels = CombatOf(a).barrels;
+    const std::vector<WVec>& barrels = CombatOf(a).arms[size_t(k)].barrels;
     do
     {
-        a.currentBarrel %= int(barrels.size());
-        const WVec barrel = w->burst == 1 ? barrels[size_t(a.currentBarrel)] : barrels[size_t(a.burst % int(barrels.size()))];
-        a.currentBarrel++;
+        s.currentBarrel %= int(barrels.size());
+        const WVec barrel = w->burst == 1 ? barrels[size_t(s.currentBarrel)] : barrels[size_t(s.burst % int(barrels.size()))];
+        s.currentBarrel++;
 
-        FireBarrel(a, t, barrel);
+        FireBarrel(a, k, t, barrel);
 
         // Armament.UpdateBurst
-        if (--a.burst > 0)
-            a.fireDelay = w->burstDelays.size() == 1 ? w->burstDelays[0] : w->burstDelays[size_t(w->burst - (a.burst + 1))];
+        if (--s.burst > 0)
+            s.fireDelay = w->burstDelays.size() == 1 ? w->burstDelays[0] : w->burstDelays[size_t(w->burst - (s.burst + 1))];
         else
         {
             const std::vector<int>& rm = UnitModifiers(a, MOD_RELOAD); // ReloadDelayMultiplier (rank)
-            a.fireDelay = rm.empty() ? w->reloadDelay : ApplyPercentageModifiers(w->reloadDelay, &rm[0], int(rm.size()));
-            if (a.fireDelay <= 0)
-                a.fireDelay = 1;
-            a.burst = w->burst;
+            s.fireDelay = rm.empty() ? w->reloadDelay : ApplyPercentageModifiers(w->reloadDelay, &rm[0], int(rm.size()));
+            if (s.fireDelay <= 0)
+                s.fireDelay = 1;
+            s.burst = w->burst;
         }
-    } while (a.fireDelay == 0 && Can::Fire(*this, a, *w, t));
+    } while (s.fireDelay == 0 && ArmCanFire(a, k, t));
 }
 
 // Armament.FireBarrel with Info.FireDelay 0: the InstantHit projectile is created at once.
-void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
+void SimWorld::FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barrel)
 {
     // INotifyAttack.PreparingAttack: WithInfantryBody plays its attack animation at the frame end.
     if (CombatOf(a).hasInfantryBody)
         QueueFrameTask(FT_ATTACKING, a.index, 0);
 
-    const Weapon& w = *ActorWeapon(a);
+    const Weapon& w = ArmWeapon(a, k);
+    const int weaponIndex = CombatOf(a).arms[size_t(k)].weapon;
     if (w.projectile == 0)
     {
         // No projectile (WormJaw): only INotifyAttack.Attacking -> RevealOnFire.
         RevealOnFire(a, t);
         return;
     }
-    const WPos source = WPos::Add(a.pos, MuzzleOffset(a, barrel));
+    const WPos source = WPos::Add(a.pos, MuzzleOffset(a, k, barrel));
+    a.arms[size_t(k)].recoil = CombatOf(a).arms[size_t(k)].recoil; // after Projectile.Create: Recoil = Info.Recoil
     WPos passiveTarget = TargetCenter(t);
     if (TargetPositions(t) && !TargetPositions(t)->empty())
     {
@@ -1633,7 +1765,7 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
     {
         // Bullet (the rockets): Projectile.Create (its constructor's draws), World.Add -- ticks in this
         // tick's effect pass (Bullet.Tick: no impact on its first tick), with the armament's modifiers.
-        CreepEffect b = MakeBullet(CombatOf(a).weapon, a.index, source, passiveTarget, &UnitModifiers(a, MOD_INACCURACY));
+        CreepEffect b = MakeBullet(weaponIndex, a.index, source, passiveTarget, &UnitModifiers(a, MOD_INACCURACY));
         b.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
         b.seq = ++effectSeq_;
         creepEffects_.push_back(b);
@@ -1650,7 +1782,7 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
     // InstantHit constructor
     InstantHit p;
     p.firedBy = a.index;
-    p.weapon = CombatOf(a).weapon;
+    p.weapon = weaponIndex;
     p.source = source;
     p.facing = a.facing;
     p.removed = false;
@@ -1859,14 +1991,19 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     ChangesHealthDamaged(victim, damage);
 
     // AutoTarget.Damaged
-    if (vc.hasAutoTarget && victim.current == NULL && victim.stance >= 1 && damage >= 0)
+    SimTarget overridden;
+    if (vc.hasAutoTarget && victim.current == NULL && victim.stance >= 1 && damage >= 0 &&
+        !AutoTargetOverride(victim, &overridden)) // a target overriding auto-targeting (AttackFollow)
     {
         Actor& att = actors_[size_t(attacker)];
         // ActiveAttackBases.Any(a => a.HasAnyValidWeapons(attackerAsTarget)); AppearsFriendlyTo
-        const Weapon* w = ActorWeapon(victim);
-        const bool validWeapon = HasAttack(victim) && att.inWorld &&
-            WeaponValidAgainst(*this, CombatOf(actors_[size_t(attacker)]).targetTypes, attacker == victim.index, w->canTargetSelf,
-                               w->validTargets, w->invalidTargets);
+        bool validWeapon = false;
+        for (int k = 0; k < ArmCount(victim) && HasAttack(victim) && att.inWorld && !validWeapon; ++k)
+        {
+            const Weapon& w = ArmWeapon(victim, k);
+            validWeapon = WeaponValidAgainst(*this, CombatOf(actors_[size_t(attacker)]).targetTypes, attacker == victim.index,
+                                             w.canTargetSelf, w.validTargets, w.invalidTargets);
+        }
         // Don't fire at an invisible enemy when we can't move to reveal it (C#)
         const bool seen = AllowMove(victim) || CanBeViewedByPlayer(att, victim.ownerIndex);
         if (att.inWorld && seen && validWeapon && Relationship(victim.ownerIndex, att.ownerIndex) != 4)
@@ -1882,6 +2019,13 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         }
     }
 
+    if (victim.hp == 0 && victim.eco >= 0 && EcoOf(victim).bloom)
+    {
+        // a spice bloom killed by damage (a shell's spread, Atreides 04): SpiceBloom.Killed bursts as at its end
+        victim.deathTypes = damageTypes;
+        BloomKill(victim, attacker);
+        return;
+    }
     if (victim.hp == 0)
     {
         victim.isDead = true;
@@ -1903,6 +2047,9 @@ SimTarget SimWorld::ScanForTarget(Actor& a, bool allowMove, bool allowTurn, bool
     if ((ignoreScanInterval || a.nextScanTime <= 0) && HasAttack(a))
     {
         const CombatInfo& c = CombatOf(a);
+        SimTarget existing;
+        if (AutoTargetOverride(a, &existing)) // IOverrideAutoTarget (AttackFollow)
+            return existing;
         if (!ignoreScanInterval)
             a.nextScanTime = sharedRandom_.Next(c.atMinScan, c.atMaxScan);
         if (c.targetRelationships != 0) // UnforcedAttackTargetStances
@@ -1928,7 +2075,6 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         return chosen;
 
     const int range = c.atScanRadius > 0 ? c.atScanRadius * 1024 : ArmamentMaxRange(a);
-    const Weapon* w = ActorWeapon(a);
     // TargetFrozenActors is false for every supported attack (PackBuilder).
     std::vector<int> inRange, frozenInRange;
     FindActorsInCircle(a.pos, range, &inRange);
@@ -1984,9 +2130,11 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
             continue;
 
         // ChooseArmamentsForTarget(target, false), range-filtered when the unit may not move.
-        if (!ArmamentValidFor(a, target, false))
-            continue;
-        if (!allowMove && !(TargetInRange(target, a.pos, w->range) && !TargetInRange(target, a.pos, w->minRange)))
+        bool armed = false;
+        for (int k = 0; k < ArmCount(a) && !armed; ++k)
+            armed = ArmValidFor(a, k, target, false) &&
+                (allowMove || (TargetInRange(target, a.pos, ArmWeapon(a, k).range) && !TargetInRange(target, a.pos, ArmWeapon(a, k).minRange)));
+        if (!armed)
             continue;
         if (!allowTurn && !TargetInFiringArc(a, target))
             continue;
@@ -2011,7 +2159,7 @@ void SimWorld::AutoTargetAttack(Actor& a, const SimTarget& t, bool allowMove)
 {
     if (!HasAttack(a) || !TargetValidFor(t))
         return;
-    QueueActivity(a, false, Own(a, new AttackActivity(*this, a, t, allowMove, false)));
+    AttackTarget(a, t, false, allowMove, false); // AttackSource.AutoTarget, not queued
 }
 
 // ------------------------------------------------------------------ WithInfantryBody
@@ -2212,20 +2360,27 @@ void SimWorld::TraitTicks(Actor& a)
             a.isProne = false;
     }
 
-    // AttackBase.Tick: aiming notifications only (no INotifyAiming in the supported rules).
-    a.wasAiming = a.isAiming;
+    // Turreted.Tick, then AttackTurreted (AttackFollow.Tick) -- the trait order PackBuilder checks
+    if (c.hasTurret)
+        TurretTick(a);
+    if (c.attackFollow)
+        AttackFollowTick(a);
+    else
+        a.wasAiming = a.isAiming; // AttackBase.Tick: aiming notifications only (no INotifyAiming in the supported rules).
 
     if (c.hasAutoTarget && a.nextScanTime > 0)
         --a.nextScanTime;
 
-    const Weapon* w = ActorWeapon(a);
-    if (w)
+    for (size_t k = 0; k < a.arms.size(); ++k)
     {
-        // Armament.Tick
-        if (a.ticksSinceLastShot < w->reloadDelay)
-            ++a.ticksSinceLastShot;
-        if (a.fireDelay > 0)
-            --a.fireDelay;
+        // Armament.Tick, per armament in trait order
+        SimActor::ArmState& s = a.arms[k];
+        if (s.ticksSinceLastShot < ArmWeapon(a, int(k)).reloadDelay)
+            ++s.ticksSinceLastShot;
+        if (s.fireDelay > 0)
+            --s.fireDelay;
+        const int recovery = c.arms[k].recoilRecovery;
+        s.recoil = s.recoil - recovery > 0 ? s.recoil - recovery : 0;
     }
 
     // Sandworm.Tick (its last ITick trait, PackBuilder PACKBUILDER_TRAITS)
@@ -2243,6 +2398,8 @@ void SimWorld::SweepActivities(Actor& a)
     std::vector<Activity*> stack;
     if (a.current)
         stack.push_back(a.current);
+    if (a.requestedPreset) // AttackFollow compares against it: keep it alive while referenced
+        stack.push_back(a.requestedPreset);
     while (!stack.empty())
     {
         Activity* act = stack.back();
@@ -2278,6 +2435,10 @@ void SimWorld::Tick()
         if (actors_[i].inWorld)
             ActorTick(actors_[i]);
 
+    // TraitContainer.ApplyToAllTimed iterates a span taken before the trait phase: actors created from
+    // here on (the world actor's ActorMap proximity triggers, LuaScript, any trait) tick next tick.
+    const size_t tickable = actors_.size();
+
     // The world actor's ITick traits come before the player actors': ActorMap, ActorSpawnManager
     // (plan P9), then LuaScript (plan P7).
     ActorMapTick();
@@ -2290,7 +2451,7 @@ void SimWorld::Tick()
 
     // World.ApplyToActorsWithTrait<ITick>: every actor not disposed, also one created but not yet in
     // the world (a Reinforcements actor waiting for its SpawnActorEffect, carried cargo).
-    for (size_t i = 0; i < actors_.size(); ++i)
+    for (size_t i = 0; i < tickable; ++i)
         if (actors_[i].inWorld || !Disposed(actors_[i]))
             TraitTicks(actors_[i]);
 
@@ -2666,6 +2827,7 @@ void SimWorld::WriteTrace(FILE* f, int tick) const
         fprintf(f, "A %lu %s %s %ld %ld %ld %d %s %d\n", (unsigned long)a.id, a.type.c_str(), a.owner.c_str(),
                 (long)a.pos.x, (long)a.pos.y, (long)a.pos.z, a.facing, chain.c_str(), a.hp);
     }
+    WriteTurretTrace(f);
     WriteShroudTrace(f);
     WriteEconomyTrace(f);
     WriteUnitsTrace(f);

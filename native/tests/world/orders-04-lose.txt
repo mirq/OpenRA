@@ -1,0 +1,16 @@
+# Atreides 04 lost (gate 34, run WITH Lua, easy): the Atreides army attack-moves into the Harkonnen base (combat
+# tanks' AttackTurreted / Turreted, the gun turrets, walls blocking 80mm shells, the HarkonnenRally1 proximity
+# trigger's reinforcements, a spice bloom killed by a shell); the carryall waves (huntFunction) then destroy the
+# construction yard: the Atreides lose at 15713.
+50 #13 AttackMove 44 46
+50 #14 AttackMove 44 46
+50 #15 AttackMove 44 46
+50 #16 AttackMove 44 46
+50 #18 AttackMove 44 46
+50 #19 AttackMove 44 46
+50 #20 AttackMove 44 46
+50 #21 AttackMove 44 46
+50 #22 AttackMove 44 46
+50 #23 AttackMove 44 46
+50 #24 AttackMove 44 46
+50 #25 AttackMove 44 46

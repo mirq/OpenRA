@@ -32,6 +32,7 @@ const char* const kPlayerMeta = "ora.Player";
 const char* const kCPosMeta = "ora.CPos";
 const char* const kWPosMeta = "ora.WPos";
 const char* const kWDistMeta = "ora.WDist";
+const char* const kWVecMeta = "ora.WVec";
 
 struct In
 {
@@ -206,6 +207,8 @@ int ActorHasProperty(lua_State* L)
         has = true;
     if (strcmp(name, "Deploy") == 0 && f != 0 && a.eco >= 0 && m->world_.EcoOf(a).hasTransform)
         has = true;
+    if (strcmp(name, "Guard") == 0 && f != 0 && m->world_.HasGuard(a))
+        has = true;
     if (strcmp(name, "Produce") == 0 && (f & MissionScript::F_PRODUCTION))
         has = true;
     lua_pushboolean(L, has);
@@ -312,6 +315,21 @@ int ActorProduce(lua_State* L)
     return 0;
 }
 
+// GuardProperties.Guard(targetActor): if the target has Guardable, Guard.GuardTarget(self, Target.FromActor(t)):
+// QueueActivity(queued: false, new AttackMoveActivity(self, () => move.MoveFollow(self, target, WDist.Zero, range)))
+int ActorGuard(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    const int target = ActorArg(L, 1);
+    const int range = m->world_.GuardableRange(m->world_.Actors()[size_t(target)]);
+    const SimTarget t = SimTarget::FromActor(target);
+    if (range < 0 || !m->world_.TargetValid(t)) // no Guardable; GuardTarget: target.Type != Actor
+        return 0;
+    m->world_.QueueActivity(a, false, m->world_.Own(a, new AttackMoveActivity(m->world_, a, t, range)));
+    return 0;
+}
+
 // TransformProperties.Deploy: Transforms.DeployTransform(queued: true)
 int ActorDeploy(lua_State* L)
 {
@@ -364,6 +382,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorStartBuildingRepairs, idx);
     else if (strcmp(k, "Deploy") == 0 && a.eco >= 0 && m->world_.EcoOf(a).hasTransform && !Destroyed(a))
         Closure(L, m, ActorDeploy, idx);
+    else if (strcmp(k, "Guard") == 0 && m->world_.HasGuard(a) && !Destroyed(a))
+        Closure(L, m, ActorGuard, idx);
     else if (strcmp(k, "Produce") == 0 && (m->Flags(idx) & MissionScript::F_PRODUCTION) && !Destroyed(a))
         Closure(L, m, ActorProduce, idx);
     else
@@ -676,6 +696,8 @@ int PlayerIndex(lua_State* L)
         Closure(L, m, PlayerHasNoRequiredUnits, p);
     else if (strcmp(k, "GetActorsByType") == 0)
         Closure(L, m, PlayerActorsByType, p);
+    else if (strcmp(k, "Color") == 0)
+        lua_pushinteger(L, p); // PlayerProperties.Color: only passed to the UI (SetMissionText), never simulated
     else if (strcmp(k, "IsBot") == 0)
         lua_pushboolean(L, w.IsBot(p)); // Player.IsBot
     else if (strcmp(k, "IsAlliedWith") == 0)
@@ -1007,6 +1029,91 @@ int TriggerOnObjectiveCompleted(lua_State* L) { return RegisterPlayerTrigger(L, 
 int TriggerOnObjectiveFailed(lua_State* L) { return RegisterPlayerTrigger(L, T_OBJ_FAILED); }
 // TriggerGlobal.OnBuildingPlaced(player, func(player, building)): the player actor's ScriptTriggers
 int TriggerOnBuildingPlaced(lua_State* L) { return RegisterPlayerTrigger(L, T_BUILDING_PLACED); }
+
+// TriggerGlobal.OnEnteredProximityTrigger / OnExitedProximityTrigger(pos, range, func):
+// ActorMap.AddProximityTrigger(pos, range, WDist.Zero, onEntry / onExit); returns the trigger id.
+int TriggerProximity(lua_State* L, bool entered)
+{
+    MissionScript* m = Self(L);
+    const WPos pos = WPosArg(L, 1);
+    const int range = WDistArg(L, 2);
+    luaL_checktype(L, 3, LUA_TFUNCTION);
+    lua_pushvalue(L, 3);
+    const int ref = luaL_ref(L, LUA_REGISTRYINDEX); // func.CopyReference()
+    lua_pushinteger(L, m->world_.AddProximityTrigger(pos, range, entered ? ref : LUA_NOREF, entered ? LUA_NOREF : ref));
+    return 1;
+}
+int TriggerOnEnteredProximityTrigger(lua_State* L) { return TriggerProximity(L, true); }
+int TriggerOnExitedProximityTrigger(lua_State* L) { return TriggerProximity(L, false); }
+
+// TriggerGlobal.RemoveProximityTrigger(id)
+int TriggerRemoveProximityTrigger(lua_State* L)
+{
+    Self(L)->world_.RemoveProximityTrigger(IntArg(L, 1));
+    return 0;
+}
+
+// ActorGlobal.Create(type, addToWorld, initTable): World.CreateActor(addToWorld, type, inits) -- World.Add
+// at once. Inits: OwnerInit (required), LocationInit; others are not ported (a Lua error).
+int ActorCreate(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const char* type = luaL_checkstring(L, 1);
+    const bool addToWorld = lua_toboolean(L, 2) != 0;
+    luaL_checktype(L, 3, LUA_TTABLE);
+    int owner = -1;
+    CPos location = CPos::Make(0, 0, 0);
+    lua_pushnil(L);
+    while (lua_next(L, 3) != 0)
+    {
+        const char* key = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : "";
+        if (strcmp(key, "Owner") == 0)
+            owner = PlayerArg(L, -1);
+        else if (strcmp(key, "Location") == 0)
+            location = CPosArg(L, -1);
+        else
+            return luaL_error(L, "Actor.Create: init '%s' is not ported", key);
+        lua_pop(L, 1);
+    }
+    if (owner < 0)
+        return luaL_error(L, "Tried to create actor '%s' with an invalid or no owner init!", type);
+    std::string lower(type); // Actor's constructor: name.ToLowerInvariant()
+    for (size_t i = 0; i < lower.size(); ++i)
+        if (lower[i] >= 'A' && lower[i] <= 'Z')
+            lower[i] = char(lower[i] - 'A' + 'a');
+    const char* error = NULL;
+    const int idx = m->CreateScriptActor(lower, owner, location, -1, &error);
+    if (idx < 0)
+        return luaL_error(L, "%s '%s'", error, type);
+    if (addToWorld)
+        m->AddScriptActorToWorld(idx);
+    m->PushActor(L, idx);
+    return 1;
+}
+
+// BeaconGlobal.New: a cosmetic effect added at the frame end (nothing simulated reads it).
+int BeaconNew(lua_State* L) { (void)L; return 0; }
+
+// WVec.New(x, y, z); WPos + WVec (WPos.operator+)
+int WVecNew(lua_State* L)
+{
+    int32_t* p = static_cast<int32_t*>(lua_newuserdata(L, 3 * sizeof(int32_t)));
+    p[0] = IntArg(L, 1);
+    p[1] = IntArg(L, 2);
+    p[2] = IntArg(L, 3);
+    luaL_getmetatable(L, kWVecMeta);
+    lua_setmetatable(L, -2);
+    return 1;
+}
+
+int WPosAdd(lua_State* L)
+{
+    const WPos a = WPosArg(L, 1);
+    const int32_t* v = static_cast<int32_t*>(luaL_checkudata(L, 2, kWVecMeta));
+    Self(L)->PushWPos(L, WPos::Make(int32_t(uint32_t(a.x) + uint32_t(v[0])), int32_t(uint32_t(a.y) + uint32_t(v[1])),
+                                    int32_t(uint32_t(a.z) + uint32_t(v[2]))));
+    return 1;
+}
 
 // TriggerGlobal.OnAllRemovedFromWorld: OnRemovedInternal / OnAddedInternal of every member.
 int TriggerOnAllRemovedFromWorld(lua_State* L)
@@ -1835,6 +1942,11 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     lua_setfield(L, -2, "__index");
     lua_pushcfunction(L, WPosEq);
     lua_setfield(L, -2, "__eq");
+    lua_pushlightuserdata(L, this);
+    lua_pushcclosure(L, WPosAdd, 1);
+    lua_setfield(L, -2, "__add");
+    lua_pop(L, 1);
+    luaL_newmetatable(L, kWVecMeta);
     lua_pop(L, 1);
     luaL_newmetatable(L, kWDistMeta);
     lua_pushcfunction(L, WDistIndex);
@@ -1871,7 +1983,22 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "OnObjectiveCompleted", TriggerOnObjectiveCompleted);
     Field(L, this, "OnObjectiveFailed", TriggerOnObjectiveFailed);
     Field(L, this, "OnBuildingPlaced", TriggerOnBuildingPlaced);
+    Field(L, this, "OnEnteredProximityTrigger", TriggerOnEnteredProximityTrigger);
+    Field(L, this, "OnExitedProximityTrigger", TriggerOnExitedProximityTrigger);
+    Field(L, this, "RemoveProximityTrigger", TriggerRemoveProximityTrigger);
     lua_setglobal(L, "Trigger");
+
+    lua_newtable(L);
+    Field(L, this, "Create", ActorCreate);
+    lua_setglobal(L, "Actor");
+
+    lua_newtable(L);
+    Field(L, this, "New", BeaconNew);
+    lua_setglobal(L, "Beacon");
+
+    lua_newtable(L);
+    Field(L, this, "New", WVecNew);
+    lua_setglobal(L, "WVec");
 
     lua_newtable(L);
     Field(L, this, "DisplayMessage", MediaDisplayMessage);
@@ -2108,6 +2235,19 @@ void MissionScript::RunPlayerTriggers(int player, int kind, bool withId, int id)
 }
 
 void MissionScript::OnIdle(int actor) { RunActorTriggers(actor, T_IDLE); }
+
+void MissionScript::AddScriptActorToWorld(int idx) { world_.AddToWorld(idx); }
+
+// A proximity trigger's callback func(a, id) (TriggerGlobal: InvokeEntry / InvokeExit; errors are fatal).
+void MissionScript::ProximityCallback(int ref, int actor, int id)
+{
+    if (fatal_)
+        return;
+    lua_rawgeti(L_, LUA_REGISTRYINDEX, ref);
+    PushActor(L_, actor);
+    lua_pushinteger(L_, id);
+    Call(2);
+}
 
 // PlaceBuilding.ResolveOrder: the player actor's INotifyBuildingPlaced (ScriptTriggers.BuildingPlaced:
 // func(self.Owner, building)). The producer's (the conyard's) own triggers: none can be registered.
@@ -2517,7 +2657,7 @@ int SimWorld::HuntTarget(Actor& self)
             continue;
         if (Relationship(a.ownerIndex, self.ownerIndex) != 1 || CombatOf(a).targetTypes == 0)
             continue;
-        if (!WeaponValidAgainstTarget(self, *w, SimTarget::FromActor(int(i))))
+        if (!HasAnyValidWeapons(self, SimTarget::FromActor(int(i)), false))
             continue;
         if (!hpf || !hpf->PathExists(source, CellContaining(a.pos)))
             continue;

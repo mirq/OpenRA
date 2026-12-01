@@ -1078,3 +1078,43 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   trace is ~110 MB; the copy to PI0: takes minutes (do not mistake it for a hang).
 - Outside the repo: `~/d2k-traces/` (empty, for reference traces), on the Pi share `openra/run32*`,
   `openra/p3a`, `openra/p3b`, `openra/orders-03*.txt`, `openra/oraN` (delete with `rm` on a314.local).
+
+## Session 38 — 2026-12-01 (worktree agent; Atreides 04, strict parity)
+- Worktree branch reset to `amiga` (2544e2845f); merged `amiga` twice (397bd9a597, 4c5441ce7d: streaming compare_world).
+  Two PC hangs (out of memory) wiped /tmp; scratch moved to `~/d2k-agent04/`.
+- Ported (C# file per function in the code): AttackFollow.cs (Tick, CanAimAtTarget, Requested / Opportunity target,
+  IOverrideAutoTarget in AutoTarget.ScanForTarget / Damaged, GetAttackActivity's force HACK, OnResolveAttackOrder, the
+  nested AttackActivity with RangeMargin), AttackTurreted.CanAttack, Turreted.cs (Tick / realign, FaceTarget,
+  MoveTurret, WorldOrientation quantized by WithSpriteTurret's facings, Position), Armament: several per actor
+  (AttackBase / Attack.cs / AutoTarget.ChooseTarget / HasAnyValidWeapons / FireWarheadsOnDeath over all of them),
+  Recoil; BlocksProjectiles.AnyBlockingActorsBetween + WorldExtensions.FindActorsOnLine (Bullet.Blockable); PlaceBuilding
+  "LineBuild" + BuildingUtils.GetLineBuildCells + IsCellBuildable; WithWallSpriteBody's mask (UI); Guard.GuardTarget +
+  Follow.cs; ActorMap proximity triggers (bins mark them dirty; removed triggers stay in the dictionary) +
+  TriggerGlobal On{Entered,Exited}ProximityTrigger / RemoveProximityTrigger; ActorGlobal.Create (Owner, Location;
+  the type lowercased); Beacon.New (no-op), WVec.New, WPos + WVec, Player.Color (UI only).
+- Found by the traces: Harvester.Created queues FindAndDeliverResources before LeaveProduction (a produced harvester);
+  TraitContainer.ApplyToAllTimed iterates a span taken at the start of the trait phase, so actors created by the
+  world actor's ITicks (proximity callbacks, LuaScript) or traits tick only from the next tick (SimWorld::Tick
+  `tickable`); a spice bloom killed by damage bursts like a ripe one (SpiceBloom.Killed); map spice blooms carry
+  their constructor's growTicks (ECO5).
+- Harness (additive): "U <id> <turret local yaw>" trace lines; log channel "sound" (missing KILLGUY*.AUD crashed the
+  harness); PlaceBuilding of a LineBuild type issues "LineBuild" (PlaceBuildingOrderGenerator). compare_world: 'U'.
+- PackBuilder: voice clips missing from the content are left out; Reservable tick (no reservations without a Repair
+  order); repair_pad and mcv not exported (ECO5 list; StartProduction of one aborts); spicebloom from a spawn point
+  that is not on the map; Actor.Create literals become templates.
+- Pack format: combat CMB5 -> CMB6 (attack kind 3 AttackTurreted, armaments: turret kind, recoil, Turreted record;
+  Bullet.Blockable; LargestBlockingActorRadius; per actor BlocksProjectiles, HitShape outer radius, Guard, Guardable
+  range), economy ECO4 -> ECO5 (bloom state, LineBuild / LineBuildNode / wall connector, unexported types), units UNT1
+  -> UNT2 (SpawnActorOnDeath offset). Every pack must be rebuilt: `dotnet bin/OpenRA.PackBuilder.dll d2kmap
+  mods/d2k/maps/atreides-<map> ~/d2k-content/base OUT[/<map>]/mission.pack OUT[...]/mission.render mission ~/d2k-support`.
+  `~/d2k-out` was NOT regenerated.
+- Fixtures (WITH Lua): orders-04-prod 20000 (base, walls via LineBuild, all three factories, attack at 12000; lost
+  16158, sietch dies 19092 -> invisibleBlocker), -lose 16000 (lost 15713), -normal 16000, -hard 9500 (lost 8818).
+  Gate 34. Final `run_host_tests.sh --csharp` (D2K_OUT=~/d2k-agent04/out): C# baseline PASS (509/0/2), gates 1-34 PASS
+  (Linux parity); WarpOS parity NOT RUN.
+- Not done: an 04 win fixture (scripted attacks never beat the Harkonnen and their waves); runtime turrets with their
+  make animation (abort), Turreted / AttackFollow stance changes and owner changes (not reachable), repair pad and MCV.
+  05 still needs carryall (player-owned, two RevealsShroud), Captures, RepairsUnits / Resupply, starport, footprint
+  triggers, actor.Sell, DateTime.FormatTime, HSLColor.
+- Outside the repo: `~/d2k-agent04/` (rebuilt packs in `out/` for gates 27-34, scripts run.sh / probe.sh / packs.sh /
+  genprod.py, gate.log; traces deleted). Remove with `rm -rf ~/d2k-agent04`. `bin/` build outputs. No processes left running.

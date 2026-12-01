@@ -236,6 +236,52 @@ private:
     int cooldownTicks_;
 };
 
+// OpenRA.Mods.Common/Traits/Attack/AttackFollow.cs, its nested AttackActivity (Atreides 04: combat tanks,
+// gun turrets; engine/turret.cpp). No Rearmable (PackBuilder), so no resupply branch.
+class AttackFollowActivity : public Activity
+{
+public:
+    AttackFollowActivity(SimWorld& w, SimActor& self, const SimTarget& target, bool allowMove, bool forceAttack);
+    const char* Name() const { return "AttackActivity"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+    void OnLastRun(SimWorld& w, SimActor& self);
+
+private:
+    SimTarget target_;
+    SimTarget lastVisibleTarget_;            // Target.FromPos / FromTargetPositions (+ positions below)
+    std::vector<WPos> lastVisiblePositions_; // empty: lastVisibleTarget_'s own position
+    bool useLastVisibleTarget_;
+    int lastVisibleMaximumRange_, lastVisibleMinimumRange_;
+    bool move_;                              // allowMove ? IMove : null
+    bool forceAttack_;
+    bool hasTicked_;
+    // MoveCooldownHelper (RetryIfDestinationBlocked = true)
+    bool wasMoving_, hasRunCooldown_;
+    int cooldownTicks_;
+    bool LastVisibleInRange(SimWorld& w, WPos pos, int range) const;
+};
+
+// OpenRA.Mods.Common/Activities/Move/Follow.cs (Mobile.MoveFollow: the guard order's move; turret.cpp).
+class FollowActivity : public Activity
+{
+public:
+    FollowActivity(SimWorld& w, SimActor& self, const SimTarget& target, int minRange, int maxRange);
+    const char* Name() const { return "Follow"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    SimTarget target_;
+    SimTarget lastVisibleTarget_;
+    std::vector<WPos> lastVisiblePositions_;
+    int minRange_, maxRange_;
+    bool wasMoving_, hasRunCooldown_; // MoveCooldownHelper (RetryIfDestinationBlocked)
+    int cooldownTicks_;
+};
+
 // OpenRA.Mods.D2k/Activities/SwallowActor.cs (plan P9; the body is SimWorld::SwallowTick, creeps.cpp).
 class SwallowActorActivity : public Activity
 {
@@ -362,6 +408,8 @@ class AttackMoveActivity : public Activity
 public:
     AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget);
     AttackMoveActivity(SimWorld& w, SimActor& self, CPos cell, int closeEnough, bool evaluateNearestMovableCell = true);
+    // Guard.GuardTarget: new AttackMoveActivity(self, () => move.MoveFollow(self, target, WDist.Zero, range))
+    AttackMoveActivity(SimWorld& w, SimActor& self, const SimTarget& guardTarget, int guardRange);
     const char* Name() const { return "AttackMoveActivity"; }
 
 protected:
@@ -373,6 +421,8 @@ private:
     Activity* GetMove(SimWorld& w, SimActor& self);
 
     int huntTarget_;     // -1: the cell move
+    SimTarget guardTarget_; // Guard: FollowActivity (guardRange_ >= 0)
+    int guardRange_;
     CPos cell_;
     int closeEnough_;
     bool evaluateNearest_;

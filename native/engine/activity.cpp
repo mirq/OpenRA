@@ -795,8 +795,7 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
     if (!w.ArmamentValidFor(self, target_, forceAttack_))
         return UNABLE;
 
-    minRange_ = w.ArmamentMinRange(self);
-    maxRange_ = w.ArmamentMaxRange(self);
+    w.ChosenRanges(self, target_, forceAttack_, &minRange_, &maxRange_); // the chosen armaments: max MinRange, min MaxRange
 
     const WPos pos = self.pos;
     if (!w.TargetInRange(target_, pos, maxRange_) || (minRange_ != 0 && w.TargetInRange(target_, pos, minRange_)))
@@ -828,7 +827,7 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
     if (swallow_)
         w.SwallowDoAttack(self, target_); // SwallowTarget.DoAttack -> AttackSwallow.DoAttack
     else
-        w.CheckFire(self, target_); // DoAttack (AttackFrontal not paused)
+        w.CheckFire(self, target_, forceAttack_, true); // DoAttack over the chosen armaments (AttackFrontal not paused)
     return ATTACKING;
 }
 
@@ -889,23 +888,33 @@ void CallFuncActivity::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
 }
 
 AttackMoveActivity::AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget)
-    : huntTarget_(huntTarget), cell_(CPos::Make(0, 0, 0)), closeEnough_(0), evaluateNearest_(false), hasAttackMove_(w.HasAttackMove(self)),
-      runningMoveActivity_(false), token_(false)
+    : huntTarget_(huntTarget), guardTarget_(SimTarget::Invalid()), guardRange_(-1), cell_(CPos::Make(0, 0, 0)), closeEnough_(0),
+      evaluateNearest_(false), hasAttackMove_(w.HasAttackMove(self)), runningMoveActivity_(false), token_(false)
 {
     childHasPriority_ = false;
 }
 
 AttackMoveActivity::AttackMoveActivity(SimWorld& w, SimActor& self, CPos cell, int closeEnough, bool evaluateNearestMovableCell)
-    : huntTarget_(-1), cell_(cell), closeEnough_(closeEnough), evaluateNearest_(evaluateNearestMovableCell), hasAttackMove_(w.HasAttackMove(self)),
-      runningMoveActivity_(false), token_(false)
+    : huntTarget_(-1), guardTarget_(SimTarget::Invalid()), guardRange_(-1), cell_(cell), closeEnough_(closeEnough),
+      evaluateNearest_(evaluateNearestMovableCell), hasAttackMove_(w.HasAttackMove(self)), runningMoveActivity_(false), token_(false)
+{
+    childHasPriority_ = false;
+}
+
+AttackMoveActivity::AttackMoveActivity(SimWorld& w, SimActor& self, const SimTarget& guardTarget, int guardRange)
+    : huntTarget_(-1), guardTarget_(guardTarget), guardRange_(guardRange), cell_(CPos::Make(0, 0, 0)), closeEnough_(0),
+      evaluateNearest_(false), hasAttackMove_(w.HasAttackMove(self)), runningMoveActivity_(false), token_(false)
 {
     childHasPriority_ = false;
 }
 
 // Hunt's getMove: move.MoveWithinRange(Target.FromCell(self.World, targetActor.Location), WDist.FromCells(2));
-// the cell move: mobile.MoveTo(cell, closeEnough, evaluateNearestMovableCell: true).
+// the cell move: mobile.MoveTo(cell, closeEnough, evaluateNearestMovableCell: true); the guard's:
+// move.MoveFollow(self, target, WDist.Zero, range).
 Activity* AttackMoveActivity::GetMove(SimWorld& w, SimActor& self)
 {
+    if (guardRange_ >= 0)
+        return w.Own(self, new FollowActivity(w, self, guardTarget_, 0, guardRange_));
     if (huntTarget_ < 0)
         return w.Own(self, new MoveActivity2(cell_, closeEnough_, evaluateNearest_));
     const SimTarget t = SimTarget::FromPos(CenterOfCell(w.Actors()[size_t(huntTarget_)].cell));
@@ -947,7 +956,7 @@ bool AttackMoveActivity::Tick(SimWorld& w, SimActor& self)
             if (ca != NULL)
                 ca->Cancel(w, self);
             if (w.HasAttack(self)) // autoTarget.ActiveAttackBases: AttackFrontal.GetAttackActivity
-                QueueChild(w.Own(self, new AttackActivity(w, self, target, w.AllowMove(self), false)));
+                QueueChild(w.NewAttackActivity(self, target, w.AllowMove(self), false)); // GetAttackActivity(AttackMove)
         }
 
         if (ChildActivity() == NULL)
