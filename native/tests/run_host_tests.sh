@@ -235,6 +235,33 @@ else
 	echo "NOT RUN (no mission.pack / 01b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Atreides 02a / 02b WITH their Lua scripts (campaign.lua, utils.lua, the map's script and its AI): the
+# Harkonnen campaign AI (player.Build at the barracks, SendAttack / IdleHunt, DefendAndRepairBase:
+# OnDamaged -> CheckArea, StartBuildingRepairs), the carryall waves (ReinforceWithTransport: Cargo,
+# Land, UnloadCargo, ReturnToCell), the Atreides' own production (every ClassicProductionQueue: exits,
+# LeaveProductionActivity, rally points, the primary building), ActorMap bin order (SpreadDamage,
+# AutoTarget, Map.ActorsInCircle). Per map: production (20000 ticks: a long game, three waves survived),
+# win (the Harkonnen destroyed by attack-moves and attacks) and lose (no orders: the Atreides fall).
+# Needs $D2K_OUT/02a/mission.pack and $D2K_OUT/02b/mission.pack (PackBuilder d2kmap ... atreides-02a / 02b).
+step "31 02a / 02b with Lua (6 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/02b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run in "orders-02a-prod 20000 02a" "orders-02a-win 12500 02a" "orders-02a-lose 13000 02a" \
+		"orders-02b-prod 20000 02b" "orders-02b-win 11500 02b" "orders-02b-lose 13000 02b"; do
+		set -- $run
+		o=$1; n=$2; m=$3
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
+			native/tests/world/$o.txt $n /tmp/opencode/m02-cs.trace >/tmp/opencode/m02-cs.log 2>&1 )
+		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
+			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m02-n.trace >/tmp/opencode/m02-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/m02-cs.trace /tmp/opencode/m02-n.trace 2>&1) \
+			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 02a/mission.pack / 02b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"
