@@ -496,6 +496,7 @@ public:
     SimTarget RecalculateTarget(const SimTarget& t, int viewer, bool* targetIsHiddenActor) const;
     // The largest RevealsShroud range, 2 cells without one (Attack.TickAttack on frozen targets).
     int SightRange(const Actor& a) const;
+    static int RevealRangeNow(const Reveal& v);
     bool TargetInRange(const SimTarget& t, WPos origin, int range) const; // [Target.IsInRange]
 
     // ---- plan P6 helpers the activities use (economy.cpp, aircraft.cpp, harvest.cpp) ----
@@ -1098,6 +1099,8 @@ private:
         int range, minRange, threshold, type, relationships;
         int altRange;                 // RevealsShroud@lowpower's Range (-1: none), used while altActive
         bool altActive;
+        bool airPair;                 // v5 carryall: range while !airborne, altRange while airborne && !cruising
+        int airState;                 // its cached state (0 ground, 1 airborne, 2 cruising)
         bool rangeCached;             // AffectsShroud.cachedRange was set by a Tick (false: WDist.Zero)
         bool onDeath;                 // RevealOnDeath
         int deathDuration, deathRadius, deathRelationships;

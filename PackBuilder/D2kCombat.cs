@@ -464,7 +464,9 @@ namespace OpenRA.PackBuilder
 						// make animation's build-incomplete (^Defense): the native world refuses runtime turrets with it.
 						dynamic fi = ab.Info;
 						var pause = ((BooleanExpression)fi.PauseOnCondition)?.Expression;
-						if ((bool)ab.IsTraitPaused || (pause != null && pause != "build-incomplete") || fi.RequiresCondition != null ||
+						// A template turret (the bot's DefenseTypes) is created with its make animation: paused by
+						// build-incomplete; the native world aborts when one is built at runtime.
+						if (((bool)ab.IsTraitPaused && pause != "build-incomplete") || (pause != null && pause != "build-incomplete") || fi.RequiresCondition != null ||
 							Traits(a, "Rearmable").Any() || ((IEnumerable)fi.Turrets).Cast<string>().Count() != 1)
 							throw new InvalidDataException($"{a.Info.Name}: unsupported AttackTurreted settings");
 						body.WriteByte((byte)((bool)fi.OpportunityFire ? 1 : 0));

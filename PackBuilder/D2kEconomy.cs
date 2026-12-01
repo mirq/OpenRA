@@ -564,8 +564,10 @@ namespace OpenRA.PackBuilder
 		// (fixed point); items never reachable are left out. Building items first (the ECO1 order).
 		// Producible types the native world does not model (their records would be refused): left out of the
 		// templates and the queues' items, listed in the ECO5 entry so that ordering one aborts the native run.
-		// repair_pad: transit-only footprint cells + RepairsUnits; mcv: Transforms into a construction yard (both reachable in Atreides 04).
-		static readonly string[] Unexported = ["repair_pad", "mcv"];
+		// repair_pad: transit-only footprint cells + RepairsUnits; mcv: Transforms into a construction yard (both reachable in Atreides 04);
+		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
+		// the campaign bot builds them).
+		static readonly string[] Unexported = ["repair_pad", "mcv", "missile_tank", "high_tech_factory", "research_centre"];
 		static List<string> unexported = [];
 
 		public static List<string> Templates(World world)
@@ -577,7 +579,7 @@ namespace OpenRA.PackBuilder
 			var reached = new List<string>();
 			foreach (var player in world.Players.OrderBy(p => p.PlayerReference.Playable ? 0 : 1))
 				if (player.PlayerActor.TraitsImplementing<ClassicProductionQueue>().Any())
-					foreach (var r in Reachable(world, player, items))
+					foreach (var r in Reachable(world, player, items).Where(r => { if (Environment.GetEnvironmentVariable("PACKBUILDER_REACH") != null) Console.WriteLine($"  reach {player.InternalName} {player.Faction.InternalName} {r}"); return true; }))
 						if (!reached.Contains(r))
 							reached.Add(r);
 
@@ -595,6 +597,10 @@ namespace OpenRA.PackBuilder
 				foreach (var t in a.TraitsImplementing<ITechTreePrerequisite>())
 					provided.UnionWith(t.ProvidesPrerequisites.Where(p => p != null));
 			var reachable = new List<string>();
+			// A queue needs a producer: an owned actor or a reachable item with Production of its type (fixed point:
+			// a player without producers -- Neutral, Creeps, the Smugglers' starport -- reaches nothing).
+			var producers = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<ProductionInfo>())
+				.SelectMany(pi => pi.Produces).ToHashSet();
 			for (var changed = true; changed;)
 			{
 				changed = false;
@@ -604,13 +610,16 @@ namespace OpenRA.PackBuilder
 					{
 						var q = p.Replace("~", "");
 						return q.StartsWith('!') || provided.Contains(q);
-					});
+					}) && ai.TraitInfo<BuildableInfo>().Queue.Any(producers.Contains);
 					if (!ok)
 						continue;
+					foreach (var pi in ai.TraitInfos<ProductionInfo>())
+						producers.UnionWith(pi.Produces);
 					reachable.Add(ai.Name);
 					provided.Add(ai.Name);
 					foreach (var ppi in ai.TraitInfos<ProvidesPrerequisiteInfo>())
-						provided.Add(ppi.Prerequisite ?? ai.Name);
+						if (ppi.Factions.Count == 0 || ppi.Factions.Contains(player.Faction.InternalName))
+							provided.Add(ppi.Prerequisite ?? ai.Name);
 					changed = true;
 				}
 			}
