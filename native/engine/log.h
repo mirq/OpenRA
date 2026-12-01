@@ -33,6 +33,13 @@ void LogFlushIfDue(uint64_t nowUs);
 // Flush and close.  Call on every exit path (also from the abort stubs).
 void LogFlushAtExit();
 
+// The simulation reached a path that is not ported (or an impossible state): logs, flushes the log
+// and exit()s, so exit handlers release the screen and AHI. abort() skipped them and left the
+// board with a dead screen and a held audio device (2026-12-01).
+void SimAbort() __attribute__((noreturn));
+// An exit handler the program registers once (e.g. the platform shutdown); SimAbort runs it.
+void SetSimAbortHandler(void (*handler)());
+
 // Flush cadence (manual: "write it out every 2 s and at exit").
 static const uint64_t kLogFlushIntervalUs = 2 * 1000 * 1000;
 

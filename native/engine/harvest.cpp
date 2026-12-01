@@ -176,7 +176,7 @@ int SimWorld::ClosestDock(Actor& client)
     if (cells.size() > 1)
     {
         LogLine("simworld: ClosestDock over several docks (occupancy cost not ported)");
-        abort();
+        SimAbort();
     }
     if (cells.empty())
         return -1;

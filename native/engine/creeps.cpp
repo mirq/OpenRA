@@ -292,7 +292,7 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy)
             if (wh.resource != resourceName_)
             {
                 LogLine("simworld: CreateResource of %s (not modelled)", wh.resource.c_str());
-                abort();
+                SimAbort();
             }
             if (pos.z > 0) // AirThreshold: 128? shortcut: impacts here are on the ground (z 0)
                 continue;
@@ -351,7 +351,7 @@ void SimWorld::BloomKill(Actor& a)
             if (from.empty())
             {
                 LogLine("simworld: a spice bloom with no cell to seed (C# throws)");
-                abort();
+                SimAbort();
             }
             const CPos cell = from[size_t(sharedRandom_.Next(int(from.size())))];
             e.stack.push_back(CenterOfCell(cell)); // projectiles.Push
@@ -427,7 +427,7 @@ void SimWorld::TickCreepEffects()
             if (w.projectile != 2)
             {
                 LogLine("simworld: a bloom weapon without a Bullet (not ported)");
-                abort();
+                SimAbort();
             }
             // Bullet's constructor: LaunchAngle, then Speed (Next(low, high) draws only for a range)
             sharedRandom_.Next(w.angleMin, w.angleMax);

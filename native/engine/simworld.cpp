@@ -91,7 +91,7 @@ int ApplyPercentageModifiers(int number, const int* percentages, int count)
         if (num > (int64_t(1) << 50) || num < -(int64_t(1) << 50) || den > (int64_t(1) << 50))
         {
             LogLine("simworld: ApplyPercentageModifiers overflow (%d modifiers)", count);
-            abort();
+            SimAbort();
         }
     }
     return int(num / den);
@@ -1346,7 +1346,7 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
         if (w.projectile != 0)
         {
             LogLine("simworld: an armament firing a %s (not ported)", w.name.c_str());
-            abort();
+            SimAbort();
         }
         RevealOnFire(a, t);
         return;
@@ -1444,7 +1444,7 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
             if (vc.hitShape != 1)
             {
                 LogLine("simworld: HitShape damage on a non-circle shape (not ported)");
-                abort();
+                SimAbort();
             }
             const WVec d = WVec::Make(pos.x - victim.pos.x, pos.y - victim.pos.y, 0);
             falloffDistance = d.Length() - vc.hitRadius;

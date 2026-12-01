@@ -58,6 +58,15 @@ Platform* g_platformForLog = NULL;
 uint64_t LogClock() { return g_platformForLog ? g_platformForLog->NowUs() : 0; }
 
 // Backend selection: the makefile links exactly one platform file set.
+// SimAbort's exit handler: the screen, the input window and AHI go back to the system.
+static Platform* g_abortPlatform = NULL;
+static void ShutdownPlatformForAbort()
+{
+    if (g_abortPlatform)
+        g_abortPlatform->Shutdown();
+    g_abortPlatform = NULL;
+}
+
 Platform* CreatePlatform()
 {
 #if defined(OPENRA_SDL_BUILD)
@@ -891,7 +900,7 @@ int RunD2kRenderMode(int argc, char** argv)
     StartWaker();
     char err[128];
     PackFile pack;
-    if (!pack.Load(packPath, err, sizeof(err), 512))
+    if (!pack.Load(packPath, err, sizeof(err), 2048))
     {
         fprintf(stderr, "d2krender: %s\n", err);
         StopWaker();
@@ -955,7 +964,7 @@ int RunD2kSpritesMode(int argc, char** argv)
     PackFile pack;
     FrameBuffer fb;
     SpriteSet set;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !fb.Init(640, 480) ||
+    if (!pack.Load(packPath, err, sizeof(err), 2048) || !fb.Init(640, 480) ||
         !LoadPaletteFromPack(pack, fb, err, sizeof(err)) || !set.Load(pack, err, sizeof(err)))
     {
         fprintf(stderr, "d2ksprites: %s\n", err);
@@ -1020,7 +1029,7 @@ int RunSimWorldMode(int argc, char** argv)
     PackFile pack;
     char err[160];
     static SimWorld world;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)) ||
+    if (!pack.Load(packPath, err, sizeof(err), 2048) || !world.Load(pack, err, sizeof(err)) ||
         (lua && !world.StartScript(pack, err, sizeof(err))))
     {
         fprintf(stderr, "simworld: %s\n", err);
@@ -1129,7 +1138,7 @@ int RunHpfTestMode(int argc, char** argv)
     PackFile pack;
     char err[160];
     static SimWorld world;
-    if (!pack.Load(packPath, err, sizeof(err), 512) || !world.Load(pack, err, sizeof(err)))
+    if (!pack.Load(packPath, err, sizeof(err), 2048) || !world.Load(pack, err, sizeof(err)))
     {
         fprintf(stderr, "hpftest: %s\n", err);
         return 1;
@@ -1353,6 +1362,8 @@ int main(int argc, char** argv)
     if (platform == NULL)
         return 1;
     g_platformForLog = platform;
+    g_abortPlatform = platform;
+    SetSimAbortHandler(ShutdownPlatformForAbort);
 
     // Log first, stamp first (manual §Testing: build stamp in log line 1). The platform
     // names the log file: beside the program on WarpOS (PROGDIR:), whatever the shell's cwd is.

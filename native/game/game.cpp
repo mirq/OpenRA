@@ -216,7 +216,7 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     PackFile pack;
     delete world_;
     world_ = new SimWorld();
-    if (!pack.Load(path, err, sizeof(err), 512) || !world_->Load(pack, err, sizeof(err)) ||
+    if (!pack.Load(path, err, sizeof(err), 2048) || !world_->Load(pack, err, sizeof(err)) ||
         !world_->StartScript(pack, err, sizeof(err)) || !LoadImages(pack))
     {
         snprintf(status_, sizeof(status_), "%.90s", err[0] ? err : "actor images unreadable");
@@ -283,6 +283,20 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     simTick_ = 0;
     camera_.x = 100;
     camera_.y = 50;
+    {
+        // PackBuilder "camera": OpenRA's viewport centre at game start (world units).
+        const int ci = pack.FindEntry("camera");
+        uint8_t cb[8];
+        if (ci >= 0 && pack.EntrySize(ci) == 8 && pack.ReadEntryConst(ci, cb, 8))
+        {
+            const int cx = int(PackFile::ReadU32(cb)), cy = int(PackFile::ReadU32(cb + 4));
+            const int maxX = mission_->WorldW() - kMapViewW, maxY = mission_->WorldH() - kH;
+            camera_.x = (cx - world_->BoundsX() * 1024) * 32 / 1024 - kW / 2; // OpenRA: window centre, under the sidebar
+            camera_.y = (cy - world_->BoundsY() * 1024) * 32 / 1024 - kH / 2;
+            camera_.x = camera_.x < 0 ? 0 : camera_.x > maxX ? maxX : camera_.x;
+            camera_.y = camera_.y < 0 ? 0 : camera_.y > maxY ? maxY : camera_.y;
+        }
+    }
     status_[0] = 0;
     LogLine("game: mission %.*s started (difficulty %d)", missions_[index].dirLen, missions_[index].dir,
             settings_.difficulty);

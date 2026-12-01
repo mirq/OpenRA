@@ -812,3 +812,19 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Outside the repo: only `scratchpad/lua-agent/` (packs incl. `b/` for 01b, traces). `~/d2k-out` NOT
   touched: its mission.pack still loads without Lua; StartScript needs a regenerated one. `bin/` build
   outputs (gitignored).
+
+## Session 32 — 2026-12-01 (main session: rendering, script UI, board parity)
+- Game: spice (D2kResourceRenderer art "spiceart"), concrete (BuildableTerrainLayer tiles
+  "concreteart"), death animations and death explosions ("death.<type>"), production clock
+  ("clockart"), the mission script's lines / mission text / objectives / result panel, speech
+  notifications ("speech.<notification>": script speech, Building, BuildingReady,
+  BuildingCannotPlaceAudio). Merged the P7 agent (session 31, gate 29).
+- Board parity (ora28/ora30 from RAM: via the TF Pi share): gates 27 (4 runs), 28 and 29 (lua 3000,
+  win 4990 ticks) identical to OpenRA. C# baseline PASS / Linux PASS / WarpOS PASS.
+- Board game with the script (ora31): work ~11 ms, present ~1.7 ms, 0 late frames, Reinforce
+  speech at ~25 s; the mission pack (6.8 MB with 45 speech files) loads in ~4 s.
+- Found: the runs that vanished on the board (ora26, ora29) hit the economy's unported spice
+  bloom burst (~tick 5000) and abort()ed, leaving screen and AHI allocated. Now SimAbort (log,
+  flush, platform shutdown, exit): verified on the board (exit at 239 s, screen closed). An agent
+  is porting the bloom burst and sandworms for a 20000-tick parity run.
+- Amiga TCP/IP is down after reboots in this session; files go through the TF Pi share.
