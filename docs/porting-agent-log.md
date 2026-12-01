@@ -1275,3 +1275,5 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   load; was 42 in 13172), late sim 0; work ~12.5 ms. Between frames ~1000 and ~9750 input rose to 3.5-5.5 ms
   and present to 3-5 ms (wait 0) and then dropped back to 1.4 / 2.0 ms without a sim event: outside load
   on the board suspected (not identified).
+- User's fast PC, build 782182d2b6 (05 win merged; gate 35 with 8 runs incl. win / starport / sell / repair):
+  35 PASS, 0 FAIL, 0 NOT RUN.
