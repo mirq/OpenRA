@@ -181,6 +181,10 @@ public:
     bool CanPlaceBuilding(int player, const char* type, CPos topLeft) const;
     // BuildingInfo.Tiles of a building type (offsets from the top-left cell); false if not a building.
     bool BuildingTiles(const char* type, std::vector<CVec>* tiles) const;
+    // ResourceLayer contents for the renderer: density at a cell (0 = none, outside the map too)
+    // and the resource type's MaxDensity.
+    int ResourceDensity(CPos cell) const { return InMap(cell) ? resources_[CellIndex(cell)] : 0; }
+    int ResourceMaxDensity() const { return resourceMaxDensity_; }
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);

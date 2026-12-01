@@ -30,6 +30,7 @@ namespace OpenRA.PackBuilder
 		const uint TypeAIM1 = 0x41494D31;
 		const uint TypeTIM1 = 0x54494D31;
 		const uint TypeICN1 = 0x49434E31;
+		const uint TypeSPC1 = 0x53504331;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -150,6 +151,50 @@ namespace OpenRA.PackBuilder
 			var b = Encoding.ASCII.GetBytes(v);
 			s.WriteByte((byte)b.Length);
 			s.Write(b, 0, b.Length);
+		}
+
+		// "spiceart" SPC1: the D2kResourceRenderer art of the map's one resource type: u8 version (1),
+		// u8 variants, u8 frames; then variants * frames sprites: i8 x, i8 y (top-left relative to
+		// the cell's top-left: cell centre + Offset - Size / 2, as TerrainSpriteLayer places them),
+		// u8 w, u8 h, w*h palette indices (0 = transparent).
+		public static void AddSpice(World world, Map spriteMap, byte[] indexMap, byte[] palette,
+			List<(string Name, uint Type, byte[] Data)> entries)
+		{
+			dynamic info = world.WorldActor.Info.TraitInfos<TraitInfo>().First(t => t.GetType().Name == "D2kResourceRendererInfo");
+			var types = (System.Collections.IDictionary)info.ResourceTypes;
+			if (types.Count != 1)
+				throw new InvalidDataException("D2kResourceRenderer: only one resource type is supported");
+			dynamic rt = types.Values.Cast<object>().First();
+			string image = rt.Image;
+			string[] variants = ((IEnumerable<string>)rt.Sequences).ToArray();
+			using var ms = new MemoryStream();
+			ms.WriteByte(1);
+			ms.WriteByte((byte)variants.Length);
+			var frames = spriteMap.Sequences.GetSequence(image, variants[0]).Length;
+			ms.WriteByte((byte)frames);
+			foreach (var v in variants)
+			{
+				var seq = spriteMap.Sequences.GetSequence(image, v);
+				if (seq.Length != frames)
+					throw new InvalidDataException("spice variants differ in length");
+				for (var f = 0; f < frames; f++)
+				{
+					var s = seq.GetSprite(f);
+					var x = 16 + (int)Math.Round(s.Offset.X - s.Size.X / 2);
+					var y = 16 + (int)Math.Round(s.Offset.Y - s.Size.Y / 2);
+					ms.WriteByte((byte)(sbyte)x);
+					ms.WriteByte((byte)(sbyte)y);
+					var px = Icon(s, indexMap, palette); // u16 w, u16 h, pixels
+					if (px[0] != 0 || px[2] != 0)
+						throw new InvalidDataException("spice sprite wider than 255");
+					ms.WriteByte(px[1]);
+					ms.WriteByte(px[3]);
+					ms.Write(px, 4, px.Length - 4);
+				}
+			}
+
+			entries.Add(("spiceart", TypeSPC1, ms.ToArray()));
+			Console.WriteLine($"  spice art: {variants.Length} variants x {frames} frames of {image}");
 		}
 
 		// ICN1: u16 w, u16 h, w*h palette indices (0 = transparent). Indexed sheets go through the

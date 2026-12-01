@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    spiceVariants_ = spiceFrames_ = 0;
     displayCash_ = 0;
     fullShroudBlack_ = false;
     localIndex_ = -1;
@@ -224,6 +225,15 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     localIndex_ = world_->PlayerIndex(localPlayer_.c_str());
     if (localIndex_ >= 0)
         UpdateShroudEdges(true);
+    if (!LoadSpiceArt(pack))
+    {
+        snprintf(status_, sizeof(status_), "mission pack: spice art missing or unreadable");
+        LogLine("game: %s", status_);
+        delete world_;
+        world_ = NULL;
+        return false;
+    }
+    UpdateSpice(true);
     if (!LoadShroudArt(pack))
     {
         snprintf(status_, sizeof(status_), "mission pack: shroud art missing or unreadable");
@@ -456,6 +466,7 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             OrderMove(in);
     }
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
+    DrawSpice(fb);
     DrawActors(fb);
     DrawShroud(fb);
     if (!placing_.empty() && in.mouseX < kMapViewW)
@@ -518,6 +529,7 @@ void Game::SimTick()
     world_->Tick();
     ++simTick_;
     UpdateShroudEdges(false);
+    UpdateSpice(false);
     SyncActors();
 }
 
@@ -1014,6 +1026,167 @@ bool Game::Seen(const SimWorld::Actor& a) const
 {
     // shortcut: frozen actors (enemy buildings under fog) are not drawn yet; 01a has none.
     return localIndex_ < 0 || world_->CanBeViewedByPlayer(a, localIndex_);
+}
+
+bool Game::LoadSpiceArt(const PackFile& pack)
+{
+    const int idx = pack.FindEntry("spiceart");
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_SPC1)
+        return false;
+    spiceArt_.assign(pack.EntrySize(idx), 0);
+    if (spiceArt_.size() < 3 || !pack.ReadEntryConst(idx, &spiceArt_[0], spiceArt_.size()))
+        return false;
+    const uint8_t* b = &spiceArt_[0];
+    const size_t n = spiceArt_.size();
+    size_t p = 0;
+    if (b[p++] != 1)
+        return false;
+    spiceVariants_ = b[p++];
+    spiceFrames_ = b[p++];
+    if (spiceVariants_ == 0 || spiceFrames_ < 50)
+        return false; // D2kResourceRenderer.SpriteMap uses frames up to 49
+    spiceSprites_.clear();
+    for (int k = 0; k < spiceVariants_ * spiceFrames_; ++k)
+    {
+        if (p + 4 > n)
+            return false;
+        ShroudSprite sp;
+        sp.x = int8_t(b[p]);
+        sp.y = int8_t(b[p + 1]);
+        sp.w = b[p + 2];
+        sp.h = b[p + 3];
+        p += 4;
+        if (p + size_t(sp.w) * sp.h > n)
+            return false;
+        sp.levels = b + p;
+        p += size_t(sp.w) * sp.h;
+        spiceSprites_.push_back(sp);
+    }
+    return p == n;
+}
+
+// D2kResourceRenderer.SpriteMap: ClearSides (1 Left, 2 Top, 4 Right, 8 Bottom, 16 TopLeft,
+// 32 TopRight, 64 BottomLeft, 128 BottomRight) -> frame.
+static int SpiceSpriteIndex(int clear)
+{
+    static const struct { uint8_t sides, frame; } kMap[] = {
+        { 1 | 2 | 240, 2 }, { 2 | 4 | 240, 3 }, { 1 | 8 | 240, 4 }, { 4 | 8 | 240, 5 }, { 1 | 240, 6 },
+        { 4 | 240, 7 }, { 2 | 240, 8 }, { 8 | 240, 9 }, { 1 | 2 | 16 | 32 | 64, 10 }, { 2 | 4 | 16 | 32 | 128, 11 },
+        { 1 | 8 | 16 | 64 | 128, 12 }, { 4 | 8 | 32 | 64 | 128, 13 }, { 1 | 2 | 4 | 240, 14 }, { 1 | 4 | 8 | 240, 15 },
+        { 1 | 2 | 8 | 240, 16 }, { 2 | 4 | 8 | 240, 17 }, { 2 | 16 | 32, 18 }, { 4 | 32 | 128, 19 },
+        { 1 | 16 | 64, 20 }, { 8 | 64 | 128, 21 }, { 16, 22 }, { 32, 23 }, { 64, 24 }, { 128, 25 },
+        { 1 | 16 | 64 | 128, 26 }, { 4 | 32 | 64 | 128, 27 }, { 2 | 16 | 32 | 128, 28 }, { 2 | 16 | 32 | 64, 29 },
+        { 32 | 64 | 128, 30 }, { 16 | 64 | 128, 31 }, { 16 | 32 | 128, 32 }, { 16 | 32 | 64, 33 }, { 32 | 128, 34 },
+        { 16 | 32, 35 }, { 32 | 64, 36 }, { 16 | 64, 37 }, { 64 | 128, 38 }, { 16 | 128, 39 }, { 240, 40 },
+        { 1 | 4 | 240, 41 }, { 2 | 8 | 240, 42 }, { 255, 44 }, { 1 | 16 | 32 | 64, 46 }, { 4 | 16 | 32 | 128, 47 },
+        { 8 | 32 | 64 | 128, 48 }, { 8 | 16 | 64 | 128, 49 },
+    };
+    for (size_t i = 0; i < sizeof(kMap) / sizeof(kMap[0]); ++i)
+        if (kMap[i].sides == clear)
+            return kMap[i].frame;
+    return -1;
+}
+
+// D2kResourceRenderer.UpdateRenderedSpriteInner for one cell, from the rendered contents.
+void Game::SpiceFrame(int x, int y)
+{
+    const int w = world_->MapWidth(), h = world_->MapHeight();
+    if (x < 0 || y < 0 || x >= w || y >= h)
+        return;
+    uint8_t& frame = spiceFrame_[size_t(y) * w + x];
+    const int density = spiceDensity_[size_t(y) * w + x];
+    if (density == 0)
+    {
+        frame = 255;
+        return;
+    }
+    struct { int dx, dy, bits; } const kN[8] = {
+        { 0, -1, 2 | 16 | 32 }, { -1, 0, 1 | 16 | 64 }, { 1, 0, 4 | 32 | 128 }, { 0, 1, 8 | 64 | 128 },
+        { -1, -1, 16 }, { 1, -1, 32 }, { -1, 1, 64 }, { 1, 1, 128 },
+    };
+    int clear = 0;
+    for (int k = 0; k < 8; ++k)
+    {
+        const int nx = x + kN[k].dx, ny = y + kN[k].dy;
+        const bool contains = nx >= 0 && ny >= 0 && nx < w && ny < h && spiceDensity_[size_t(ny) * w + nx] != 0;
+        if (!contains)
+            clear |= kN[k].bits;
+    }
+    if (clear == 0)
+        frame = uint8_t(density > world_->ResourceMaxDensity() / 2 ? 1 : 0);
+    else
+    {
+        const int i = SpiceSpriteIndex(clear);
+        frame = uint8_t(i < 0 ? 0 : i); // OpenRA throws for a missing ClearSides: never seen in D2k maps
+    }
+}
+
+// ResourceRenderer: everything at load; afterwards a cell's rendered contents follow the
+// simulation only while the player sees it (TickRender skips cells that FogObscures), and a
+// changed cell redraws itself and its neighbours (D2kResourceRenderer.UpdateRenderedSprite).
+void Game::UpdateSpice(bool all)
+{
+    const int w = world_->MapWidth(), h = world_->MapHeight();
+    if (all || spiceDensity_.size() != size_t(w) * size_t(h))
+    {
+        spiceDensity_.assign(size_t(w) * h, 0);
+        spiceFrame_.assign(size_t(w) * h, 255);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                spiceDensity_[size_t(y) * w + x] = uint8_t(world_->ResourceDensity(CPos::Make(x, y, 0)));
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                SpiceFrame(x, y);
+        return;
+    }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            const CPos cell = CPos::Make(x, y, 0);
+            const int d = world_->ResourceDensity(cell);
+            if (d == spiceDensity_[size_t(y) * w + x] || (localIndex_ >= 0 && !world_->IsVisible(localIndex_, cell)))
+                continue;
+            spiceDensity_[size_t(y) * w + x] = uint8_t(d);
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                    SpiceFrame(x + dx, y + dy);
+        }
+}
+
+void Game::DrawSpice(FrameBuffer& fb)
+{
+    if (spiceFrames_ == 0)
+        return;
+    const int w = world_->MapWidth(), h = world_->MapHeight();
+    const int cx0 = camera_.x / 32 - 1, cy0 = camera_.y / 32 - 1;
+    for (int cy = cy0; cy * 32 - camera_.y < kH + 32; ++cy)
+        for (int cx = cx0; cx * 32 - camera_.x < kMapViewW + 32; ++cx)
+        {
+            const int x = cx + world_->BoundsX(), y = cy + world_->BoundsY();
+            if (x < 0 || y < 0 || x >= w || y >= h)
+                continue;
+            const int frame = spiceFrame_[size_t(y) * w + x];
+            if (frame == 255)
+                continue;
+            // OpenRA picks the variant with World.LocalRandom (cosmetic): a fixed hash of the cell.
+            const int variant = int((unsigned(x) * 7u + unsigned(y) * 13u) % unsigned(spiceVariants_));
+            const ShroudSprite& s = spiceSprites_[size_t(variant * spiceFrames_ + frame)];
+            const int x0 = cx * 32 - camera_.x + s.x, y0 = cy * 32 - camera_.y + s.y;
+            for (int yy = 0; yy < s.h; ++yy)
+            {
+                const int py = y0 + yy;
+                if (py < 0 || py >= kH)
+                    continue;
+                uint8_t* row = fb.pixels + size_t(py) * fb.width;
+                const uint8_t* src = s.levels + size_t(yy) * s.w;
+                for (int xx = 0; xx < s.w; ++xx)
+                {
+                    const int px = x0 + xx;
+                    if (src[xx] && px >= 0 && px < kMapViewW)
+                        row[px] = src[xx];
+                }
+            }
+        }
 }
 
 bool Game::LoadShroudArt(const PackFile& pack)

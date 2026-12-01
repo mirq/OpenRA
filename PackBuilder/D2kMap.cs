@@ -336,6 +336,7 @@ namespace OpenRA.PackBuilder
 					spriteMap.Sequences.LoadSprites();
 					D2kImages.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, imageEntries);
 					D2kShroudArt.Add(world, spriteMap, LoadPaletteRgb(contentDir), imageEntries);
+					D2kImages.AddSpice(world, spriteMap, indexMap, palette, imageEntries);
 				}
 				catch (Exception e)
 				{

@@ -143,6 +143,16 @@ private:
     // Per map cell (shroud mask | fog mask << 4), recomputed around ShroudChanges after each tick.
     void UpdateShroudEdges(bool all);
     std::vector<uint8_t> shroudEdges_;
+    // D2kResourceRenderer: art ("spiceart"), the rendered contents (ResourceRenderer.RenderContents:
+    // density, refreshed only where the player sees the cell) and each cell's frame (255: none).
+    bool LoadSpiceArt(const PackFile& pack);
+    void UpdateSpice(bool all);
+    void SpiceFrame(int x, int y);
+    void DrawSpice(FrameBuffer& fb);
+    std::vector<uint8_t> spiceArt_;
+    std::vector<ShroudSprite> spiceSprites_;      // variant * frames + frame (levels = pixels)
+    int spiceVariants_, spiceFrames_;
+    std::vector<uint8_t> spiceDensity_, spiceFrame_;
     void DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0);
     std::vector<uint8_t> shroudArt_;
     std::vector<ShroudSprite> shroudSprites_[2];    // [0] shroud, [1] fog: variant * perVariant + i
