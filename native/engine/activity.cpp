@@ -831,10 +831,19 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
 
 // ---------------------------------------------------------------- plan P7
 
+void DragActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (facing_ >= 0)
+        QueueChild(w.Own(self, new TurnActivity(WAngle::Make(facing_))));
+}
+
 bool DragActivity::Tick(SimWorld& w, SimActor& self)
 {
-    (void)w;
-    self.pos = length_ > 1 ? WPos::Lerp(start_, end_, ticks_, length_ - 1) : end_; // Husk.SetCenterPosition
+    const WPos pos = length_ > 1 ? WPos::Lerp(start_, end_, ticks_, length_ - 1) : end_;
+    if (facing_ >= 0)
+        w.SetCenterPosition(self, pos); // Mobile.SetCenterPosition
+    else
+        self.pos = pos; // Husk.SetCenterPosition (no UpdateMaps)
     return ++ticks_ >= length_;
 }
 
@@ -855,19 +864,47 @@ void NudgeActivity::OnFirstRun(SimWorld& w, SimActor& self)
 
 bool CallFuncActivity::Tick(SimWorld& w, SimActor& self)
 {
-    w.ScriptCallFunc(ref_, self);
+    if (!released_)
+    {
+        released_ = true;
+        if (noArgs_)
+            w.ScriptCallLuaFunc(ref_);
+        else
+            w.ScriptCallFunc(ref_, self);
+    }
     return true;
 }
 
+void CallFuncActivity::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
+{
+    Activity::Cancel(w, self, keepQueue);
+    if (noArgs_ && !released_)
+    {
+        released_ = true;
+        w.ScriptReleaseRef(ref_); // CallLuaFunc.Dispose
+    }
+}
+
 AttackMoveActivity::AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget)
-    : huntTarget_(huntTarget), hasAttackMove_(w.HasAttackMove(self)), runningMoveActivity_(false), token_(false)
+    : huntTarget_(huntTarget), cell_(CPos::Make(0, 0, 0)), closeEnough_(0), evaluateNearest_(false), hasAttackMove_(w.HasAttackMove(self)),
+      runningMoveActivity_(false), token_(false)
 {
     childHasPriority_ = false;
 }
 
-// Hunt's getMove: move.MoveWithinRange(Target.FromCell(self.World, targetActor.Location), WDist.FromCells(2))
+AttackMoveActivity::AttackMoveActivity(SimWorld& w, SimActor& self, CPos cell, int closeEnough, bool evaluateNearestMovableCell)
+    : huntTarget_(-1), cell_(cell), closeEnough_(closeEnough), evaluateNearest_(evaluateNearestMovableCell), hasAttackMove_(w.HasAttackMove(self)),
+      runningMoveActivity_(false), token_(false)
+{
+    childHasPriority_ = false;
+}
+
+// Hunt's getMove: move.MoveWithinRange(Target.FromCell(self.World, targetActor.Location), WDist.FromCells(2));
+// the cell move: mobile.MoveTo(cell, closeEnough, evaluateNearestMovableCell: true).
 Activity* AttackMoveActivity::GetMove(SimWorld& w, SimActor& self)
 {
+    if (huntTarget_ < 0)
+        return w.Own(self, new MoveActivity2(cell_, closeEnough_, evaluateNearest_));
     const SimTarget t = SimTarget::FromPos(CenterOfCell(w.Actors()[size_t(huntTarget_)].cell));
     return w.Own(self, new MoveWithinRangeActivity(w, self, t, 0, 2 * 1024, w.TargetCenter(t)));
 }

@@ -105,6 +105,14 @@ namespace OpenRA.PackBuilder
 					facing = new WAngle(int.Parse(F("Facing")));
 
 				var s = map.Sequences.GetSequence(image, sequence).GetSprite(0, facing);
+				if (s.Sheet.Type != SheetType.Indexed)
+				{
+					// shortcut: RGBA art (harvester.debris, crates) is not in the static scene; give it
+					// indexed frames when the renderer needs it.
+					Console.WriteLine($"  sprite: {image}.{sequence} is not indexed art, skipped");
+					continue;
+				}
+
 				if (!spriteOf.TryGetValue(s, out var index))
 				{
 					index = sprites.Count;

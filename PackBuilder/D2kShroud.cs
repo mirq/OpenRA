@@ -3,11 +3,14 @@
 // the native sim does not model is a hard error, so a pack never silently describes another game.
 //
 // "shroud" SHR1, big-endian:
-//   u8 version (3)
+//   u8 version (4)
 //   u8 playerCount (= the "world" entry's, World.Players order); per player: u8 IsBot
 //   u16 actorCount (= the "world" entry's actors, same order); per actor:
 //     u8 RevealsShroud (0/1); if 1: i32 Range, MinRange, MoveRecalculationThreshold;
-//       u8 Type (0 Footprint, 1 CenterPosition, 2 GroundPosition); u8 ValidRelationships
+//       u8 Type (0 Footprint, 1 CenterPosition, 2 GroundPosition); u8 ValidRelationships;
+//       u8 low-power variant (v4: ^DisableOnLowPowerOrPowerDown: this one RequiresCondition !disabled, a
+//       second RevealsShroud RequiresCondition disabled; disabled = lowpower (GrantConditionOnPowerState
+//       Low|Critical) || powerdown (never: no PowerDown orders)); if 1: i32 its Range
 //     u8 RevealOnDeath (0/1); if 1: i32 Duration, Radius; u8 RevealForRelationships
 //     u8 RevealOnFire (0/1, v3); if 1: i32 Duration, Radius; u8 RevealForRelationships (every
 //       armament of the actor is one of its ArmamentNames)
@@ -44,7 +47,7 @@ namespace OpenRA.PackBuilder
 		public static byte[] Export(World world, List<Actor> actors, List<Actor> templates)
 		{
 			using var ms = new MemoryStream();
-			ms.WriteByte(3);
+			ms.WriteByte(4);
 
 			ms.WriteByte((byte)world.Players.Length);
 			foreach (var p in world.Players)
@@ -75,6 +78,30 @@ namespace OpenRA.PackBuilder
 			void WriteOne(Actor a)
 			{
 				var affects = a.TraitsImplementing<object>().Where(t => t.GetType().BaseType?.Name == "AffectsShroud").Cast<dynamic>().ToList();
+				dynamic alt = null;
+				if (affects.Count == 2 && affects.All(t => t.GetType().Name == "RevealsShroud") &&
+					affects[0].Info.RequiresCondition?.Expression == "!disabled" && affects[1].Info.RequiresCondition?.Expression == "disabled")
+				{
+					// ^DisableOnLowPowerOrPowerDown (the outpost): "disabled" = lowpower || powerdown.
+					// GrantCondition(Info) are internal classes: their fields through reflection.
+					static object F(object o, string name) => o?.GetType().GetField(name).GetValue(o);
+					static string Expr(object o) => (string)F(o, "Expression");
+					var grants = a.TraitsImplementing<object>().Where(t => t.GetType().Name == "GrantCondition").Select(t => F(t, "Info"))
+						.Where(i => (string)F(i, "Condition") == "disabled").ToList();
+					var lowPower = a.TraitsImplementing<object>().Where(t => t.GetType().Name == "GrantConditionOnPowerState").Select(t => F(t, "Info")).ToList();
+					var cond = grants.Count == 1 ? Expr(F(grants[0], "RequiresCondition")) : null;
+					var lowOk = lowPower.Count == 0 || (lowPower.Count == 1 && (string)F(lowPower[0], "Condition") == "lowpower" &&
+						F(lowPower[0], "RequiresCondition") == null && F(lowPower[0], "ValidPowerStates").ToString() == "Low, Critical");
+					var r0 = affects[0].Info; var r1 = affects[1].Info;
+					if (!lowOk || (cond != "lowpower || powerdown" && cond != "powerdown") || (cond == "powerdown") != (lowPower.Count == 0) ||
+						(WDist)r0.MinRange != (WDist)r1.MinRange || (int)r0.Type != (int)r1.Type || (int)r0.ValidRelationships != (int)r1.ValidRelationships ||
+						(WDist)r0.MoveRecalculationThreshold != (WDist)r1.MoveRecalculationThreshold)
+						throw new InvalidDataException($"{a.Info.Name}: RevealsShroud pair with an unmodelled disabled condition");
+					// powerdown only (outpostnopower): never disabled, the second one never reveals.
+					alt = cond == "powerdown" ? null : affects[1];
+					affects.RemoveAt(1);
+				}
+
 				if (affects.Any(t => t.GetType().Name != "RevealsShroud") || affects.Count > 1)
 					throw new InvalidDataException($"{a.Info.Name}: only one RevealsShroud (no CreatesShroud) is modelled");
 				if (Implementing(a, "IRevealsShroudModifier").Any())
@@ -85,7 +112,8 @@ namespace OpenRA.PackBuilder
 				{
 					var rs = affects[0];
 					var info = rs.Info;
-					if (info.RequiresCondition != null || (bool)rs.IsTraitDisabled || (int)info.MaxHeightDelta >= 0 || !(bool)info.RevealGeneratedShroud)
+					var paired = info.RequiresCondition?.Expression == "!disabled";
+					if ((info.RequiresCondition != null && !paired) || (!paired && (bool)rs.IsTraitDisabled) || (int)info.MaxHeightDelta >= 0 || !(bool)info.RevealGeneratedShroud)
 						throw new InvalidDataException($"{a.Info.Name}: RevealsShroud with conditions / MaxHeightDelta / passive visibility not modelled");
 					ms.WriteByte(1);
 					Be32(ms, ((WDist)info.Range).Length);
@@ -93,6 +121,13 @@ namespace OpenRA.PackBuilder
 					Be32(ms, ((WDist)info.MoveRecalculationThreshold).Length);
 					ms.WriteByte((byte)(int)info.Type);
 					ms.WriteByte((byte)(int)info.ValidRelationships);
+					ms.WriteByte((byte)(alt != null ? 1 : 0));
+					if (alt != null)
+					{
+						if ((int)alt.Info.MaxHeightDelta >= 0 || !(bool)alt.Info.RevealGeneratedShroud)
+							throw new InvalidDataException($"{a.Info.Name}: low-power RevealsShroud with MaxHeightDelta / passive visibility not modelled");
+						Be32(ms, ((WDist)alt.Info.Range).Length);
+					}
 				}
 
 				if (a.TraitsImplementing<object>().Any(t => t.GetType().Name is "RevealsMap" or "CreatesShroud"))

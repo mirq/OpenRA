@@ -7,7 +7,7 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB4 (CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
+// "combat" CMB5 (CMB5: + the crate actions at the end of each record; CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
 // conditional death effects, SpawnActorOnDeath moved to "units"), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
 //   i32 ActorMap.LargestActorRadius; i32 lobby RandomSeed; i32 SharedRandom.TotalCount at export
@@ -65,13 +65,14 @@ using System.Reflection;
 using System.Text;
 using OpenRA.GameRules;
 using OpenRA.Support;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.PackBuilder
 {
 	static class D2kCombat
 	{
-		public const uint TypeCMB4 = 0x434D4234;
+		public const uint TypeCMB5 = 0x434D4235;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -161,6 +162,18 @@ namespace OpenRA.PackBuilder
 				if (i < last || names.LastIndexOf(n) != i)
 					throw new InvalidDataException($"{a.Info.Name}: {iface} trait order differs from the native world's ({string.Join(',', names)})");
 				last = i;
+			}
+		}
+
+		static void WriteStrs(Stream s, IEnumerable<string> v)
+		{
+			var l = v.ToList();
+			s.WriteByte((byte)l.Count);
+			foreach (var x in l)
+			{
+				var b = System.Text.Encoding.ASCII.GetBytes(x);
+				s.WriteByte((byte)b.Length);
+				s.Write(b, 0, b.Length);
 			}
 		}
 
@@ -639,6 +652,76 @@ namespace OpenRA.PackBuilder
 					Be32(body, franges[0].Length); Be32(body, franges[1].Length);
 					Be32(body, (int)fi.MinimumDamage); Be32(body, (int)fi.MaximumDamage);
 				}
+
+				// CMB5: u8 Crate; Crate (Crates/Crate.cs) actions in trait order: u8 n; per action u8 kind (1 GiveCash,
+				// 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder), u8 enabled, i32 SelectionShares,
+				// TimeDelay, u8 n + str Prerequisites, u8 n + str ExcludedActorTypes; then GiveCash: i32 Amount;
+				// Explode: u8 weapon; LevelUp: i32 Levels, Range, MaxExtraCollectors; GiveUnit / GiveBaseBuilder:
+				// u8 n, per unit u8 template (255: not exported) + i16 locomotor (-1: none), u32 players whose faction is valid (bit per
+				// player), and GiveBaseBuilder i32 NoBaseSelectionShares. Then u8 BaseBuilding (the actor has it).
+				var crateActions = a.TraitsImplementing<CrateAction>().ToList();
+				if (crateActions.Count > 0 && a.TraitOrDefault<Crate>() == null)
+					throw new InvalidDataException($"{a.Info.Name}: crate actions without a Crate");
+				body.WriteByte((byte)(a.TraitOrDefault<Crate>() != null ? 1 : 0)); // CMB5: is a crate
+				body.WriteByte((byte)crateActions.Count);
+				static object F(object o, string n) => o.GetType().GetField(n).GetValue(o);
+				foreach (var ca in crateActions)
+				{
+					var ci = ca.Info;
+					var kind = ca.GetType().Name switch
+					{
+						"GiveCashCrateAction" => 1, "ExplodeCrateAction" => 2, "LevelUpCrateAction" => 3,
+						"GiveUnitCrateAction" => 4, "GiveBaseBuilderCrateAction" => 5, _ => 0
+					};
+					if (kind == 0)
+					{
+						if (!ca.IsTraitDisabled)
+							throw new InvalidDataException($"{a.Info.Name}: crate action {ca.GetType().Name} not modelled");
+						continue;
+					}
+					body.WriteByte((byte)kind);
+					body.WriteByte((byte)(ca.IsTraitDisabled ? 0 : 1));
+					Be32(body, ci.SelectionShares); Be32(body, ci.TimeDelay);
+					WriteStrs(body, ci.Prerequisites);
+					WriteStrs(body, ci.ExcludedActorTypes);
+					if (kind == 1)
+						Be32(body, (int)F(ci, "Amount"));
+					else if (kind == 2)
+					{
+						var wname = ((string)F(ci, "Weapon")).ToLowerInvariant();
+						body.WriteByte((byte)Weapon(map.Rules.Weapons[wname], wname));
+					}
+					else if (kind == 3)
+					{
+						Be32(body, (int)F(ci, "Levels")); Be32(body, ((WDist)F(ci, "Range")).Length); Be32(body, (int)F(ci, "MaxExtraCollectors"));
+					}
+					else
+					{
+						if (F(ci, "Owner") != null)
+							throw new InvalidDataException($"{a.Info.Name}: GiveUnitCrateAction.Owner not modelled");
+						var units = ((IEnumerable)F(ci, "Units")).Cast<string>().ToList();
+						body.WriteByte((byte)units.Count);
+						var locos = world.WorldActor.TraitsImplementing<Locomotor>().ToList();
+						foreach (var u in units)
+						{
+							var ti = templates.FindIndex(t => t.Info.Name == u);
+							body.WriteByte((byte)(ti < 0 ? 255 : ti));
+							var mi = map.Rules.Actors[u].TraitInfoOrDefault<MobileInfo>();
+							Be16(body, mi == null ? -1 : locos.FindIndex(l => l.Info.Name == mi.Locomotor));
+						}
+						var factions = ((IEnumerable)F(ci, "ValidFactions")).Cast<string>().ToList();
+						var mask = 0;
+						var players = world.Players.ToList();
+						for (var i = 0; i < players.Count; i++)
+							if (factions.Count == 0 || factions.Contains(players[i].Faction.InternalName))
+								mask |= 1 << i;
+						Be32(body, mask);
+						if (kind == 5)
+							Be32(body, (int)F(ci, "NoBaseSelectionShares"));
+					}
+				}
+
+				body.WriteByte((byte)(a.Info.HasTraitInfo<BaseBuildingInfo>() ? 1 : 0));
 
 				var killedOrder = Implementing(a, "INotifyKilled").Select(t => t.GetType().Name).ToList();
 				if (killedOrder.LastIndexOf("FireProjectilesOnDeath") > killedOrder.IndexOf("FireWarheadsOnDeath") && killedOrder.Contains("FireWarheadsOnDeath"))

@@ -13,6 +13,16 @@
 
 namespace openra_port {
 
+// Exit (Buildings/Exit.cs) of a production building.
+struct EcoExit
+{
+    CVec exitCell;
+    WVec spawnOffset;
+    int facing;                         // -1: none (faces from the spawn point to the exit cell)
+    int exitDelay, priority;
+    std::vector<std::string> types;     // ProductionTypes (empty: all)
+};
+
 // The ECO1 actor record (D2kEconomy.WriteActor), for a map actor or a template.
 struct EcoInfo
 {
@@ -89,6 +99,23 @@ struct EcoInfo
     // SpiceBloom
     bool bloom;
     int bloomLifetimeMin, bloomLifetimeMax;
+
+    // Production's exits, RallyPoint (Path offsets from the location), PrimaryBuilding (ECO2)
+    std::vector<EcoExit> exits;
+    bool rallyPoint;
+    std::vector<CVec> rallyPath;
+    bool primaryBuilding;
+    std::vector<std::string> primaryQueues;
+
+    // Cargo
+    bool cargo;
+    int beforeUnload, afterUnload, betweenUnload, passengerFacing;
+    bool ejectOnDeath;
+
+    // RepairableBuilding
+    bool repairable;
+    int repairPercent, repairInterval, repairStep, sellValue;
+    std::vector<int> repairBonuses;
 };
 
 struct EcoQueueItemInfo
@@ -107,6 +134,19 @@ struct ProductionItem
     bool paused, done, started;
 };
 
+// One ClassicProductionQueue of a player (Player/ClassicProductionQueue.cs).
+struct EcoQueue
+{
+    std::string type;
+    bool enabled;
+    int lowPowerModifier;
+    bool speedUp;
+    std::vector<int> speedReduction;
+    int itemLimit, queueLimit;
+    std::vector<EcoQueueItemInfo> items;
+    std::vector<ProductionItem> queue;
+};
+
 struct EcoPlayer
 {
     // PlayerResources
@@ -116,15 +156,7 @@ struct EcoPlayer
     int powerProvided, powerDrained;
     bool wasLowPower;
     std::vector<std::string> prerequisites; // provided by the player actor itself
-    // ClassicProductionQueue@Building
-    bool hasQueue;
-    bool queueEnabled;
-    int lowPowerModifier;
-    bool speedUp;
-    std::vector<int> speedReduction;
-    int itemLimit, queueLimit, infiniteBuildLimit;
-    std::vector<EcoQueueItemInfo> items;
-    std::vector<ProductionItem> queue;
+    std::vector<EcoQueue> queues;           // the ClassicProductionQueues, in trait order
 };
 
 } // namespace openra_port

@@ -140,6 +140,11 @@ namespace OpenRA.WorldHarness
 				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "RefineryInfo"))
 					t.GetType().GetField("ShowTicks").SetValue(t, false);
 
+			// GiveCashCrateAction.UseCashTick: the same FloatingText, after the cash is given.
+			foreach (var info in map.Rules.Actors.Values)
+				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "GiveCashCrateActionInfo"))
+					t.GetType().GetField("UseCashTick").SetValue(t, false);
+
 			for (var attempt = 0; attempt < 50; attempt++)
 			{
 				try
@@ -210,6 +215,13 @@ namespace OpenRA.WorldHarness
 			typeof(WorldRenderer).GetField("TileScale").SetValue(shell, world.Map.Grid.TileScale);
 			world.ScreenMap.WorldLoaded(world, shell);
 
+			// Camera.Position (CameraGlobal) moves WorldRenderer.Viewport: the mission script gets the shell
+			// with a bare Viewport (only its worldRenderer set), so setting the camera is harmless and
+			// changes nothing simulated. The native world records the request for its UI (SimWorld).
+			var viewport = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Viewport));
+			typeof(Viewport).GetField("worldRenderer", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(viewport, shell);
+			typeof(WorldRenderer).GetField("<Viewport>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(shell, viewport);
+
 			foreach (var h in handlers)
 			{
 				InstallMissionTextStandIn(Game.ModData);
@@ -218,7 +230,7 @@ namespace OpenRA.WorldHarness
 				try
 				{
 					var before = world.SharedRandom.TotalCount;
-					h.WorldLoaded(world, null);
+					h.WorldLoaded(world, h.GetType().Name == "LuaScript" ? shell : null);
 					if (before != world.SharedRandom.TotalCount && Environment.GetEnvironmentVariable("WORLDHARNESS_RNGLOG") != null)
 						Console.Error.WriteLine($"worldharness: {h.GetType().Name}.WorldLoaded drew SharedRandom {before} -> {world.SharedRandom.TotalCount}");
 				}

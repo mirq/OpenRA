@@ -455,6 +455,23 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-01 session 35 (worktree agent): **Atreides 02a and 02b, strict parity** -- both maps run
+  identically to OpenRA with their Lua scripts (campaign.lua, utils.lua, the map script and its
+  campaign AI) for 20000-tick games, a win and a loss each (gate 31, 7 runs, Linux PASS; WarpOS parity
+  NOT RUN). Ported: ActorMap position bins + FrozenActorLayer partitions (the enumeration order of
+  FindActorsInCircle / FrozenActorsInCircle: SpreadDamage, AutoTarget, worm scans, bullets,
+  Map.ActorsInCircle) -- the first known approximation is gone; every ClassicProductionQueue per player
+  (Infantry, Vehicle, ...), Production / Exit / RallyPoint / PrimaryBuilding, LeaveProductionActivity /
+  ReturnToCell, RepairableBuilding, Cargo + UnloadCargo + Reinforcements.ReinforceWithTransport (the
+  carryall waves), crates (Crate.OnCrush, all crate actions' shares), the outpost's low-power reveal,
+  Actor.CurrentActivity skipping done activities, and the Lua API the scripts call (Trigger.OnDamaged /
+  OnKilled / OnAllKilled[OrCaptured] / ClearAll / OnAnyProduction, player.Build / IsBot / IsAlliedWith /
+  GetGroundAttackers, actor Stop / Move / AttackMove / CallFunc / Wait / Kill / Health /
+  StartBuildingRepairs, Map.ActorsInCircle / TerrainType, CPos / WPos / WDist, Camera.Position). Packs:
+  ECO2, CMB5, SCR3, shroud v4 (all four maps must be rebuilt). Still approximated: a carryall killed
+  while landed aborts (the delivering carryall is airborne and cannot be targeted; the script's
+  carryall.reinforce is ground-targetable for ~35 ticks with 20000 HP: 39 trikes did 9000 -- no fixture
+  reaches it). Next: board parity of gate 31, the game UI for the new queues / rally points, 03a.
 - 2026-12-01: **Atreides 01a plays to the end on the A4000** (menus, mouse, sidebar production,
   placement, fog, combat, harvesting, Lua mission script, speech on CA0106 16-bit). Board parity
   of gates 27 (4), 28 and 29 (lua, win, lose, long 20000 ticks) identical to OpenRA. Sign-off run:

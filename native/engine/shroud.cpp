@@ -83,7 +83,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     }
     ShroudReader r = { &buf[0], &buf[0] + buf.size(), true };
     const int version = r.U8();
-    if (version != 3)
+    if (version != 4)
     {
         snprintf(err, errLen, "shroud entry version %d unknown (rebuild the mission pack)", version);
         return false;
@@ -117,6 +117,8 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
         Reveal& v = i < actors_.size() ? reveal_[i] : templateReveal_[i - actors_.size()];
         v.reveals = r.U8() != 0;
         v.range = v.minRange = v.threshold = v.type = v.relationships = 0;
+        v.altRange = -1;
+        v.altActive = false;
         if (v.reveals)
         {
             v.range = r.S32();
@@ -126,6 +128,8 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
             v.relationships = r.U8();
             if (v.type > VIS_GROUND)
                 r.ok = false;
+            if (r.U8() != 0) // v4: the low-power variant (RevealsShroud@lowpower, the outpost)
+                v.altRange = r.S32();
         }
         v.onDeath = r.U8() != 0;
         v.deathDuration = v.deathRadius = v.deathRelationships = 0;
@@ -266,6 +270,8 @@ void SimWorld::ShroudActorCreated(Actor& a, int tmpl, CPos location)
         f.targetTypes = 0;
         f.center = a.pos;
         frozen_.push_back(f);
+        if (!f.removed)
+            FrozenPartitionAdd(int(p), a.index); // FrozenActorLayer.Add
     }
     // FrozenUnderFog.Created: a frame end task refreshes the state the players already see.
     if (anyVisible)
@@ -299,6 +305,8 @@ void SimWorld::ShroudAddedToWorld(Actor& a)
         return;
     v.cachedLocation = CellContaining(Projected(a.pos));
     v.cachedPos = a.pos;
+    if (v.altRange >= 0)
+        v.altActive = PowerState(a.ownerIndex) != 0; // CachedTraitDisabled: "disabled" = lowpower
     AddShroudSources(a);
 }
 
@@ -327,12 +335,13 @@ void SimWorld::AddShroudSources(Actor& a)
     Reveal& v = reveal_[size_t(a.index)];
     RemoveShroudSources(a);
     v.cells.clear();
-    if (v.range > v.minRange) // Range: no modifiers, never disabled (PackBuilder)
+    const int range = v.altActive ? v.altRange : v.range; // the enabled RevealsShroud's Range
+    if (range > v.minRange)
     {
         if (v.type == VIS_FOOTPRINT)
         {
             for (size_t c = 0; c < a.occupied.size(); ++c)
-                ProjectedCellsInRange(CenterOfCell(a.occupied[c]), v.minRange, v.range, &v.cells);
+                ProjectedCellsInRange(CenterOfCell(a.occupied[c]), v.minRange, range, &v.cells);
             std::sort(v.cells.begin(), v.cells.end()); // the HashSet union
             v.cells.erase(std::unique(v.cells.begin(), v.cells.end()), v.cells.end());
         }
@@ -340,7 +349,7 @@ void SimWorld::AddShroudSources(Actor& a)
         {
             // GroundPosition: minus DistanceAboveTerrain, i.e. z = 0 on the flat map.
             const WPos pos = v.type == VIS_GROUND ? WPos::Make(a.pos.x, a.pos.y, 0) : a.pos;
-            ProjectedCellsInRange(pos, v.minRange, v.range, &v.cells);
+            ProjectedCellsInRange(pos, v.minRange, range, &v.cells);
         }
     }
     for (size_t p = 0; p < shroud_.size(); ++p)
@@ -355,6 +364,20 @@ void SimWorld::AddShroudSources(Actor& a)
         }
         v.addedTo |= uint32_t(1) << p;
     }
+}
+
+// AffectsShroud.Tick of a RevealsShroud pair (!disabled / disabled): the cells change when the
+// condition does (GrantConditionOnPowerState@LOWPOWER follows PowerManager's isLowPower).
+void SimWorld::ShroudRevealTick(Actor& a)
+{
+    Reveal& v = reveal_[size_t(a.index)];
+    if (!a.inWorld || v.altRange < 0)
+        return;
+    const bool disabled = PowerState(a.ownerIndex) != 0;
+    if (disabled == v.altActive)
+        return;
+    v.altActive = disabled;
+    AddShroudSources(a);
 }
 
 // AffectsShroud.CenterPositionChanged (Mobile.SetCenterPosition -> INotifyCenterPositionChanged).
@@ -437,7 +460,10 @@ void SimWorld::ShroudTick()
             }
             // FrozenActorLayer.Tick: frozenActor.Actor == null once the actor is dead.
             if (!f.visible && (a.isDead || !a.inWorld))
+            {
                 f.removed = true;
+                FrozenPartitionRemove(int(p), int(i));
+            }
         }
     }
 }
@@ -645,7 +671,7 @@ void SimWorld::WriteShroudTrace(FILE* f) const
 int SimWorld::SightRange(const Actor& a) const
 {
     const Reveal& v = reveal_[size_t(a.index)];
-    return v.reveals ? v.range : 2048;
+    return v.reveals ? (v.altActive ? v.altRange : v.range) : 2048;
 }
 
 } // namespace openra_port

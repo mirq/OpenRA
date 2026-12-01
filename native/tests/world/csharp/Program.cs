@@ -135,6 +135,14 @@ namespace OpenRA.WorldHarness
 					// "#<ActorID>" names an actor created during the run (a delivered harvester, a husk).
 					Actor ActorRef(string n) => n.StartsWith('#') ? world.GetActorById(uint.Parse(n[1..])) : mapActors[n];
 					var subject = ActorRef(o[1]);
+					if (o[2] == "PrimaryProducer")
+					{
+						// PrimaryBuilding's deploy order (no target), as its order targeter issues it
+						world.IssueOrder(new Order("PrimaryProducer", subject, false));
+						continue;
+					}
+
+					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.
 					var target = o[2] is "Attack" or "ForceAttack" ? Target.FromActor(ActorRef(o[3]))
 						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));

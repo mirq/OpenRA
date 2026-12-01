@@ -71,6 +71,7 @@ void SimWorld::SetAirPosition(Actor& a, WPos pos)
     a.cell = CellContaining(pos); // TopLeft
     if (!a.inWorld)
         return;
+    MapsUpdatePosition(a); // World.UpdateMaps (only collects: its place among the steps is irrelevant)
     const int altitude = pos.z;
     if (!a.landingCells.empty() && altitude <= e.minAirborneAltitude && a.landingCells.size() == 1 &&
         a.landingCells[0].bits == a.cell.bits)

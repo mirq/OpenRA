@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO1, big-endian; str = u8 length + ASCII:
+// "economy" ECO2, big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -20,9 +20,10 @@
 //   u8 playerCount ("world" order); per player:
 //     i32 Cash, Resources, ResourceCapacity; u8 has PowerManager; i32 PowerProvided, PowerDrained
 //     u8 n; str prerequisites the player actor itself provides
-//     u8 has a Building queue; if 1: i32 LowPowerModifier; u8 SpeedUp; u8 n; i32 BuildTimeSpeedReduction[n];
-//       i32 ItemLimit, QueueLimit, InfiniteBuildLimit; u8 itemCount; per item (Producible order):
-//       u8 template index, i32 cost (GetProductionCost), i32 time (ProductionQueue.GetBuildTime,
+//     u8 queueCount: the player's ClassicProductionQueues in trait order (ECO2; ECO1 had only the
+//       Building queue); per queue: str Type; i32 LowPowerModifier; u8 SpeedUp; u8 n; i32 BuildTimeSpeedReduction[n];
+//       i32 ItemLimit, QueueLimit, InfiniteBuildLimit; u8 itemCount; per item (Producible order, the
+//       templates only): u8 template index, i32 cost (GetProductionCost), i32 time (ProductionQueue.GetBuildTime,
 //       before the ClassicProductionQueue speed-up), i32 BuildLimit, u8 n, str prerequisite[n]
 //   u8 templateCount; per template: str type, then the actor record below
 //   u16 actorCount ("world" actor order); per actor the actor record below
@@ -53,6 +54,14 @@
 //     u8 n landable terrain indices; i32 Carryall.BeforeUnloadDelay; i32 Carryall.LocalOffset x, y, z;
 //     u8 n, str target types airborne (the CMB2 record has the landed ones)
 //   u8 SpiceBloom; if 1: i32 Lifetime min, max
+//   (ECO2) u8 exitCount (enabled Exit traits, trait order); per exit: i16 ExitCell x, y; i32 SpawnOffset
+//     x, y, z; i16 Facing (-1: none); i32 ExitDelay, Priority; u8 n, str ProductionTypes[n]
+//   u8 RallyPoint; if 1: u8 n, per Path cell i16 dx, dy (from the actor's location); u8 PrimaryBuilding;
+//     if 1: u8 n, str ProductionQueues[n]
+//   u8 RepairableBuilding; if 1: i32 RepairPercent, RepairInterval, RepairStep, sell value (GetSellValue);
+//     u8 n, i32 RepairBonuses[n]
+//   u8 Cargo; if 1: i32 BeforeUnloadDelay, AfterUnloadDelay, BetweenUnloadDelay; i16 PassengerFacing;
+//     u8 EjectOnDeath
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -73,7 +82,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO1 = 0x45434F31;
+		public const uint TypeECO2 = 0x45434F32;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -120,7 +129,11 @@ namespace OpenRA.PackBuilder
 			"Contrail", "RenderSpritesEditorOnly", "Health", "ChangesHealth", "Refinery", "Carryall", "DockHost",
 			"DockClientManager", "AttractsWorms", "AppearsOnRadar", "HiddenUnderShroud",
 			"WithIdleAnimation", "LeavesTrails", "WithAttackOverlay",
-			"WithMoveAnimation", "WithMuzzleOverlay",
+			"WithMoveAnimation", "WithMuzzleOverlay", "ThrowsParticle", // ThrowsParticle: CosmeticRandom only
+
+			// Crate: its Tick only disposes the crate after Duration ticks; campaign crates have Duration 0
+			// (asserted in WriteActor).
+			"Crate",
 
 			// modelled: D2kBuilding (terrain damage), Mobile, Aircraft, KillsSelf (+ the
 			// GrantConditionOnTerrain that enables it), SpiceBloom
@@ -155,6 +168,9 @@ namespace OpenRA.PackBuilder
 		static void WriteActor(Stream s, Actor a, World world, List<string> templateNames, CPos origin)
 		{
 			var map = world.Map;
+			var crate = a.Info.TraitInfoOrDefault<CrateInfo>();
+			if (crate != null && crate.Duration != 0)
+				throw new InvalidDataException($"{a.Info.Name}: Crate.Duration (timed removal) not modelled");
 			var prereqs = a.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).Where(p => p != null).ToList();
 			Strs(s, prereqs);
 			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled).ToList();
@@ -165,7 +181,9 @@ namespace OpenRA.PackBuilder
 			var powers = a.TraitsImplementing<Power>().Where(p => !p.IsTraitDisabled).ToList();
 			Be32(s, powers.Sum(p => p.Info.Amount));
 			var scale = a.Info.HasTraitInfo<ScalePowerWithHealthInfo>();
-			if (a.TraitsImplementing<IPowerModifier>().Any(m => m.GetType().Name != "ScalePowerWithHealth"))
+			// PowerMultiplier@POWERDOWN (^DisableOnLowPowerOrPowerDown) needs "powerdown": never granted (no PowerDown orders).
+			if (a.TraitsImplementing<IPowerModifier>().Any(m => m.GetType().Name != "ScalePowerWithHealth" &&
+				!(m.GetType().Name == "PowerMultiplier" && ((dynamic)m).Info.RequiresCondition?.Expression == "powerdown")))
 				throw new InvalidDataException($"{a.Info.Name}: power modifiers other than ScalePowerWithHealth not modelled");
 			s.WriteByte((byte)(scale ? 1 : 0));
 			Be32(s, a.Info.TraitInfos<StoresPlayerResourcesInfo>().Sum(i => i.Capacity));
@@ -396,19 +414,98 @@ namespace OpenRA.PackBuilder
 			{
 				Be32(s, bloom.Lifetime[0]); Be32(s, bloom.Lifetime[1]);
 			}
+
+			// Production's exits (Exit.cs), RallyPoint, PrimaryBuilding (ECO2).
+			var exits = a.TraitsImplementing<Exit>().Where(e => !e.IsTraitDisabled).ToList();
+			if (production.Count > 0 && (a.TraitsImplementing<Exit>().Any(e => e.IsTraitDisabled) ||
+				production.Any(p => p.GetType() != typeof(Production)) || a.Info.TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "ReservableInfo")))
+				throw new InvalidDataException($"{a.Info.Name}: conditional exits / Production variants / Reservable not modelled");
+			s.WriteByte((byte)exits.Count);
+			foreach (var e in exits)
+			{
+				var ei = e.Info;
+				Be16(s, ei.ExitCell.X); Be16(s, ei.ExitCell.Y);
+				Vec(s, ei.SpawnOffset);
+				Be16(s, ei.Facing?.Angle ?? -1);
+				Be32(s, ei.ExitDelay); Be32(s, ei.Priority);
+				Strs(s, ei.ProductionTypes);
+			}
+
+			var rp = a.TraitOrDefault<RallyPoint>();
+			s.WriteByte((byte)(rp != null ? 1 : 0));
+			if (rp != null)
+			{
+				s.WriteByte((byte)rp.Path.Count);
+				foreach (var c in rp.Path)
+				{
+					Be16(s, c.X - a.Location.X); Be16(s, c.Y - a.Location.Y);
+				}
+			}
+
+			var pb = a.TraitOrDefault<PrimaryBuilding>();
+			if (pb != null && (pb.IsTraitDisabled || pb.IsPrimary || pb.Info.ProductionQueues.Length == 0))
+				throw new InvalidDataException($"{a.Info.Name}: PrimaryBuilding state not modelled");
+			s.WriteByte((byte)(pb != null ? 1 : 0));
+			if (pb != null)
+				Strs(s, pb.Info.ProductionQueues);
+
+			var rbs = a.TraitsImplementing<RepairableBuilding>().ToList();
+			if (rbs.Count > 1 || rbs.Any(r => r.IsTraitDisabled || r.Info.RequiresCondition != null || !r.Info.RepairDamageTypes.IsEmpty))
+				throw new InvalidDataException($"{a.Info.Name}: RepairableBuilding settings not modelled");
+			s.WriteByte((byte)rbs.Count);
+			if (rbs.Count == 1)
+			{
+				var ri = rbs[0].Info;
+				Be32(s, ri.RepairPercent); Be32(s, ri.RepairInterval); Be32(s, ri.RepairStep);
+				var csv = a.Info.TraitInfoOrDefault<CustomSellValueInfo>();
+				Be32(s, csv != null ? csv.Value : a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+				s.WriteByte((byte)ri.RepairBonuses.Length);
+				foreach (var b in ri.RepairBonuses)
+					Be32(s, b);
+			}
+
+			var cargo = a.TraitOrDefault<Cargo>();
+			if (cargo != null && (cargo.IsTraitDisabled || cargo.Info.UnloadTerrainTypes.Count > 0 || cargo.Info.InitialUnits.Length > 0 ||
+				cargo.Info.LoadingCondition != null || cargo.Info.LoadedCondition != null || cargo.Info.PassengerConditions.Count > 0 ||
+				a.TraitsImplementing<Cargo>().Count() > 1))
+				throw new InvalidDataException($"{a.Info.Name}: Cargo settings not modelled");
+			s.WriteByte((byte)(cargo != null ? 1 : 0));
+			if (cargo != null)
+			{
+				var ci = cargo.Info;
+				Be32(s, ci.BeforeUnloadDelay); Be32(s, ci.AfterUnloadDelay); Be32(s, ci.BetweenUnloadDelay);
+				Be16(s, ci.PassengerFacing.Angle);
+				s.WriteByte((byte)(ci.EjectOnDeath ? 1 : 0));
+			}
 		}
 
-		// The Building queue items reachable in this map: every prerequisite is provided by the player
-		// actor or by a type the player has or can build (fixed point); items never reachable are left out.
+		// The items of every ClassicProductionQueue reachable in this map, for any player that has queues:
+		// every prerequisite is provided by the player actor or by a type the player has or can build
+		// (fixed point); items never reachable are left out. Building items first (the ECO1 order).
 		public static List<string> Templates(World world)
 		{
-			var player = world.Players.First(p => p.PlayerReference.Playable);
-			var queue = player.PlayerActor.TraitsImplementing<ClassicProductionQueue>().First(q => q.Info.Type == "Building");
+			var types = world.Players.First(p => p.PlayerReference.Playable).PlayerActor.TraitsImplementing<ClassicProductionQueue>()
+				.Select(q => q.Info.Type).ToList();
+			var items = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^' &&
+				x.TraitInfoOrDefault<BuildableInfo>()?.Queue.Any(types.Contains) == true).ToList();
+			var reached = new List<string>();
+			foreach (var player in world.Players.OrderBy(p => p.PlayerReference.Playable ? 0 : 1))
+				if (player.PlayerActor.TraitsImplementing<ClassicProductionQueue>().Any())
+					foreach (var r in Reachable(world, player, items))
+						if (!reached.Contains(r))
+							reached.Add(r);
+
+			var all = reached.Where(n => world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))
+				.Concat(reached.Where(n => !world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))).ToList();
+			return MoreTemplates(world, all);
+		}
+
+		static List<string> Reachable(World world, Player player, List<ActorInfo> items)
+		{
 			var provided = player.PlayerActor.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).ToHashSet();
 			foreach (var a in world.Actors.Where(a => a.Owner == player))
 				foreach (var t in a.TraitsImplementing<ITechTreePrerequisite>())
 					provided.UnionWith(t.ProvidesPrerequisites.Where(p => p != null));
-			var items = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^' && x.TraitInfoOrDefault<BuildableInfo>()?.Queue.Contains("Building") == true).ToList();
 			var reachable = new List<string>();
 			for (var changed = true; changed;)
 			{
@@ -430,7 +527,16 @@ namespace OpenRA.PackBuilder
 				}
 			}
 
-			reachable = items.Select(i => i.Name).Where(reachable.Contains).ToList();
+			// A queue needs a producer: an owned actor or a reachable item with Production of its type.
+			var produced = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<ProductionInfo>())
+				.Concat(reachable.SelectMany(n => world.Map.Rules.Actors[n].TraitInfos<ProductionInfo>()))
+				.SelectMany(pi => pi.Produces).ToHashSet();
+			return items.Where(i => reachable.Contains(i.Name) && i.TraitInfo<BuildableInfo>().Queue.Any(produced.Contains))
+				.Select(i => i.Name).ToList();
+		}
+
+		static List<string> MoreTemplates(World world, List<string> reachable)
+		{
 			var all = new List<string>(reachable);
 			foreach (var name in reachable)
 			{
@@ -583,13 +689,37 @@ namespace OpenRA.PackBuilder
 				var dev = p.PlayerActor.Trait<DeveloperMode>();
 				if (dev.AllTech || dev.FastBuild || dev.BuildAnywhere || dev.UnlimitedPower)
 					throw new InvalidDataException("developer cheats not modelled");
-				var queue = p.PlayerActor.TraitsImplementing<ClassicProductionQueue>().FirstOrDefault(q => q.Info.Type == "Building");
-				s.WriteByte((byte)(queue != null ? 1 : 0));
-				if (queue == null)
-					continue;
+				foreach (var bulk in p.PlayerActor.TraitsImplementing<ProductionQueue>().Where(q => q is not ClassicProductionQueue))
+					if (Field<System.Collections.IDictionary>(bulk, "Producible").Keys.Cast<ActorInfo>().Any(ai => templateNames.Contains(ai.Name)))
+						throw new InvalidDataException($"{bulk.GetType().Name}@{bulk.Info.Type}: items reachable, not modelled");
+				var queues = p.PlayerActor.TraitsImplementing<ClassicProductionQueue>().ToList();
+				s.WriteByte((byte)queues.Count);
+				foreach (var queue in queues)
+					WriteQueue(s, p, queue, templateNames);
+			}
+
+			s.WriteByte((byte)templates.Count);
+			for (var i = 0; i < templates.Count; i++)
+			{
+				CheckTicks(templates[i]);
+				Str(s, templateNames[i]);
+				WriteActor(s, templates[i], world, templateNames, new CPos(0, 0));
+			}
+
+			Be16(s, actors.Count);
+			foreach (var a in actors)
+				WriteActor(s, a, world, templateNames, new CPos(0, 0));
+
+			Console.WriteLine($"  economy: {templates.Count} templates ({string.Join(", ", templateNames)})");
+			return s.ToArray();
+		}
+
+		static void WriteQueue(Stream s, Player p, ClassicProductionQueue queue, List<string> templateNames)
+		{
 				var qi = (ClassicProductionQueueInfo)queue.Info;
-				if (qi.PayUpFront || qi.BuildDurationModifier != 100 || qi.Factions.Count > 0)
-					throw new InvalidDataException("Building queue settings not modelled");
+				Str(s, qi.Type);
+				if (qi.PayUpFront || qi.BuildDurationModifier != 100 || qi.Factions.Count > 0 || qi.InfiniteBuildLimit >= 0)
+					throw new InvalidDataException($"{qi.Type} queue settings not modelled");
 				Be32(s, qi.LowPowerModifier);
 				s.WriteByte((byte)(qi.SpeedUp ? 1 : 0));
 				s.WriteByte((byte)qi.BuildTimeSpeedReduction.Length);
@@ -614,22 +744,6 @@ namespace OpenRA.PackBuilder
 					Be32(s, bi.BuildLimit);
 					Strs(s, bi.Prerequisites);
 				}
-			}
-
-			s.WriteByte((byte)templates.Count);
-			for (var i = 0; i < templates.Count; i++)
-			{
-				CheckTicks(templates[i]);
-				Str(s, templateNames[i]);
-				WriteActor(s, templates[i], world, templateNames, new CPos(0, 0));
-			}
-
-			Be16(s, actors.Count);
-			foreach (var a in actors)
-				WriteActor(s, a, world, templateNames, new CPos(0, 0));
-
-			Console.WriteLine($"  economy: {templates.Count} templates ({string.Join(", ", templateNames)})");
-			return s.ToArray();
 		}
 	}
 }

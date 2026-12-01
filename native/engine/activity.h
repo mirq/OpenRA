@@ -60,6 +60,8 @@ public:
     void Queue(Activity* activity);
     void QueueChild(Activity* activity);
 
+    // Activity.SkipDoneActivities (Actor.CurrentActivity skips done activities when it is read)
+    static Activity* SkipDoneActivities(Activity* first) { return SkipDone(first); }
     Activity* ChildActivity() const { return SkipDone(child_); }
     Activity* NextActivity() const { return SkipDone(next_); }
 
@@ -280,46 +282,86 @@ protected:
     void OnFirstRun(SimWorld& w, SimActor& self);
 };
 
-// OpenRA.Mods.Common/Activities/Move/Drag.cs (no facing): the husk slides from where the unit died to
-// its cell's centre over `length` ticks (Husk.SetCenterPosition).
+// OpenRA.Mods.Common/Activities/Move/Drag.cs. Without a facing: the husk slides from where the unit
+// died to its cell's centre over `length` ticks (Husk.SetCenterPosition). With one (Mobile.LocalMove):
+// a Turn child first, then Mobile.SetCenterPosition each tick.
 class DragActivity : public Activity
 {
 public:
-    DragActivity(WPos start, WPos end, int length) : start_(start), end_(end), length_(length), ticks_(0) { isInterruptible_ = false; }
+    DragActivity(WPos start, WPos end, int length) : start_(start), end_(end), length_(length), ticks_(0), facing_(-1) { isInterruptible_ = false; }
+    DragActivity(WPos start, WPos end, int length, int facing) : start_(start), end_(end), length_(length), ticks_(0), facing_(facing) { isInterruptible_ = false; }
     const char* Name() const { return "Drag"; }
 
 protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
     bool Tick(SimWorld& w, SimActor& self);
 
 private:
     WPos start_, end_;
     int length_, ticks_;
+    int facing_; // -1: the husk's Drag
+};
+
+// Mobile.LeaveProductionActivity (OpenRA.Mods.Common/Traits/Mobile.cs): a produced unit's creation
+// activity: ReturnToCell, then an attack-move to each rally point cell (MoveTo(cell, 1, evaluateNearestMovableCell)).
+class LeaveProductionActivity : public Activity
+{
+public:
+    LeaveProductionActivity(int delay, const std::vector<CPos>& rally) : delay_(delay), rally_(rally) {}
+    const char* Name() const { return "LeaveProductionActivity"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+
+private:
+    int delay_;
+    std::vector<CPos> rally_;
+};
+
+// Mobile.ReturnToCellActivity: from the spawn point (CenterPositionInit) back into the cell grid.
+class ReturnToCellActivity : public Activity
+{
+public:
+    ReturnToCellActivity(int delay, bool recalculateSubCell) : delay_(delay), recalculateSubCell_(recalculateSubCell) { isInterruptible_ = false; }
+    const char* Name() const { return "ReturnToCellActivity"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int delay_;
+    bool recalculateSubCell_;
 };
 
 // OpenRA.Game/Activities/CallFunc.cs: calls a Lua function (a registry reference of the mission
-// script) with the actor, once.
+// script) with the actor, once. noArgs: OpenRA.Mods.Common/Scripting/CallLuaFunc.cs (actor.CallFunc:
+// no arguments; a canceled one disposes its function).
 class CallFuncActivity : public Activity
 {
 public:
-    explicit CallFuncActivity(int ref) : ref_(ref) {}
-    const char* Name() const { return "CallFunc"; }
+    explicit CallFuncActivity(int ref, bool noArgs = false) : ref_(ref), noArgs_(noArgs), released_(false) {}
+    const char* Name() const { return noArgs_ ? "CallLuaFunc" : "CallFunc"; }
+    void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
 
 protected:
     bool Tick(SimWorld& w, SimActor& self);
 
 private:
     int ref_;
+    bool noArgs_, released_;
 };
 
 // OpenRA.Mods.Common/Activities/Move/AttackMoveActivity.cs with Hunt's move: MoveWithinRange(
-// Target.FromCell(target actor's Location, read when the move is created), 2 cells).
-// shortcut: only Hunt's getMove (no Lua AttackMove, no assault move: 01a / 01b call neither). The
-// attack-move condition it grants (OnFirstRun .. OnLastRun) turns off the priorities PackBuilder marked
-// (GrantCondition@IGNORECREEPS for the campaign bot: AutoTargetPriority@CREEPS, i.e. sandworms).
+// Target.FromCell(target actor's Location, read when the move is created), 2 cells); or with
+// mobile.MoveTo(cell, closeEnough, evaluateNearestMovableCell: true) (the script's AttackMove, a produced
+// unit's rally point). No assault move. The attack-move condition it grants (OnFirstRun .. OnLastRun)
+// turns off the priorities PackBuilder marked (GrantCondition@IGNORECREEPS for the campaign bot:
+// AutoTargetPriority@CREEPS, i.e. sandworms).
 class AttackMoveActivity : public Activity
 {
 public:
     AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget);
+    AttackMoveActivity(SimWorld& w, SimActor& self, CPos cell, int closeEnough, bool evaluateNearestMovableCell = true);
     const char* Name() const { return "AttackMoveActivity"; }
 
 protected:
@@ -330,7 +372,10 @@ protected:
 private:
     Activity* GetMove(SimWorld& w, SimActor& self);
 
-    int huntTarget_;
+    int huntTarget_;     // -1: the cell move
+    CPos cell_;
+    int closeEnough_;
+    bool evaluateNearest_;
     bool hasAttackMove_; // AttackMove && AutoTarget traits
     bool runningMoveActivity_;
     bool token_;         // the AttackMoveCondition granted (OnFirstRun .. OnLastRun)

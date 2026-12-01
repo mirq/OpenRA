@@ -279,6 +279,56 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         e.bloomLifetimeMin = r.S32();
         e.bloomLifetimeMax = r.S32();
     }
+
+    const int exits = r.U8(); // ECO2
+    for (int i = 0; i < exits && r.ok; ++i)
+    {
+        EcoExit x;
+        const int cx = r.S16(), cy = r.S16();
+        x.exitCell = CVec::Make(cx, cy);
+        x.spawnOffset = r.Vec();
+        x.facing = r.S16();
+        x.exitDelay = r.S32();
+        x.priority = r.S32();
+        r.Strs(&x.types);
+        e.exits.push_back(x);
+    }
+    e.rallyPoint = r.U8() != 0;
+    if (e.rallyPoint)
+    {
+        const int n = r.U8();
+        for (int i = 0; i < n; ++i)
+        {
+            const int dx = r.S16(), dy = r.S16();
+            e.rallyPath.push_back(CVec::Make(dx, dy));
+        }
+    }
+    e.primaryBuilding = r.U8() != 0;
+    if (e.primaryBuilding)
+        r.Strs(&e.primaryQueues);
+    e.repairable = r.U8() != 0;
+    e.repairPercent = e.repairInterval = e.repairStep = e.sellValue = 0;
+    if (e.repairable)
+    {
+        e.repairPercent = r.S32();
+        e.repairInterval = r.S32();
+        e.repairStep = r.S32();
+        e.sellValue = r.S32();
+        const int n = r.U8();
+        for (int i = 0; i < n; ++i)
+            e.repairBonuses.push_back(r.S32());
+    }
+    e.cargo = r.U8() != 0;
+    e.beforeUnload = e.afterUnload = e.betweenUnload = e.passengerFacing = 0;
+    e.ejectOnDeath = false;
+    if (e.cargo)
+    {
+        e.beforeUnload = r.S32();
+        e.afterUnload = r.S32();
+        e.betweenUnload = r.S32();
+        e.passengerFacing = r.S16();
+        e.ejectOnDeath = r.U8() != 0;
+    }
 }
 
 } // namespace
@@ -309,6 +359,15 @@ void SimWorld::InitEcoFields(Actor& a)
     a.dockReservations.clear();
     a.dockedClient = -1;
     a.bloomTicks = a.bloomGrowTicks = 0;
+    a.rallyPath.clear();
+    a.isPrimary = false;
+    a.repairers.clear();
+    a.repairTicks = 0;
+    a.repairActive = false;
+    a.passengers.clear();
+    a.transport = -1;
+    a.cargoInitialised = false;
+    a.crateCollected = false;
     InitCreepFields(a, false);
 }
 
@@ -316,7 +375,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO1)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO2)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -403,37 +462,35 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         pl.powerDrained = r.S32();
         pl.wasLowPower = pl.powerProvided - pl.powerDrained < 0;
         r.Strs(&pl.prerequisites);
-        pl.hasQueue = r.U8() != 0;
-        pl.queueEnabled = true; // ProductionQueue's constructor: Enabled = IsValidFaction
-        pl.lowPowerModifier = 100;
-        pl.speedUp = false;
-        pl.itemLimit = pl.queueLimit = 0;
-        pl.infiniteBuildLimit = -1;
-        if (!pl.hasQueue)
-            continue;
-        pl.lowPowerModifier = r.S32();
-        pl.speedUp = r.U8() != 0;
-        const int n = r.U8();
-        for (int i = 0; i < n; ++i)
-            pl.speedReduction.push_back(r.S32());
-        pl.itemLimit = r.S32();
-        pl.queueLimit = r.S32();
-        pl.infiniteBuildLimit = r.S32();
-        const int items = r.U8();
-        for (int i = 0; i < items; ++i)
+        pl.queues.resize(size_t(r.U8()));
+        for (size_t q = 0; q < pl.queues.size() && r.ok; ++q)
         {
-            EcoQueueItemInfo it;
-            it.tmpl = r.U8();
-            it.cost = r.S32();
-            it.time = r.S32();
-            it.buildLimit = r.S32();
-            r.Strs(&it.prerequisites);
-            pl.items.push_back(it);
-        }
-        if (pl.infiniteBuildLimit >= 0)
-        {
-            snprintf(err, errLen, "economy: InfiniteBuildLimit not modelled");
-            return false;
+            EcoQueue& eq = pl.queues[q];
+            eq.type = r.Str();
+            eq.enabled = true; // ProductionQueue's constructor: Enabled = IsValidFaction
+            eq.lowPowerModifier = r.S32();
+            eq.speedUp = r.U8() != 0;
+            const int n = r.U8();
+            for (int i = 0; i < n; ++i)
+                eq.speedReduction.push_back(r.S32());
+            eq.itemLimit = r.S32();
+            eq.queueLimit = r.S32();
+            if (r.S32() >= 0)
+            {
+                snprintf(err, errLen, "economy: InfiniteBuildLimit not modelled");
+                return false;
+            }
+            const int items = r.U8();
+            for (int i = 0; i < items; ++i)
+            {
+                EcoQueueItemInfo it;
+                it.tmpl = r.U8();
+                it.cost = r.S32();
+                it.time = r.S32();
+                it.buildLimit = r.S32();
+                r.Strs(&it.prerequisites);
+                eq.items.push_back(it);
+            }
         }
     }
 
@@ -532,6 +589,8 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         a.d2kTicks = e.damageTicks;
         a.ksEnabled = e.killsSelf && e.ksEnabled;
         a.ksLifetime = e.ksLifetime;
+        for (size_t k = 0; k < e.rallyPath.size(); ++k) // RallyPoint.ResetPath
+            a.rallyPath.push_back(a.cell + e.rallyPath[k]);
         if (e.aircraft || e.harvester || e.refinery || e.bloom)
         {
             snprintf(err, errLen, "economy: map actor %lu (%s) of a kind only created at runtime", (unsigned long)a.id,
@@ -638,13 +697,24 @@ int SimWorld::TemplateIndex(const char* type) const
     return -1;
 }
 
-const EcoQueueItemInfo* SimWorld::QueueItemInfo(int player, int tmpl) const
+const EcoQueueItemInfo* SimWorld::QueueItemInfo(int player, int queue, int tmpl) const
 {
-    const EcoPlayer& p = players_[size_t(player)];
-    for (size_t i = 0; i < p.items.size(); ++i)
-        if (p.items[i].tmpl == tmpl)
-            return &p.items[i];
+    const EcoQueue& q = players_[size_t(player)].queues[size_t(queue)];
+    for (size_t i = 0; i < q.items.size(); ++i)
+        if (q.items[i].tmpl == tmpl)
+            return &q.items[i];
     return NULL;
+}
+
+int SimWorld::QueueIndex(int player, const char* type) const
+{
+    if (player < 0 || player >= int(players_.size()))
+        return -1;
+    const EcoPlayer& p = players_[size_t(player)];
+    for (size_t q = 0; q < p.queues.size(); ++q)
+        if (p.queues[q].type == type)
+            return int(q);
+    return -1;
 }
 
 // TechTree.GatherOwnedPrerequisites contains `token`: the player actor's own, or an owned actor's.
@@ -659,6 +729,26 @@ bool SimWorld::HasPrerequisite(int player, const std::string& token) const
             return true;
     }
     return false;
+}
+
+// TechTree.HasPrerequisites ('!' inverts, '~' only hides)
+bool SimWorld::PlayerHasPrerequisites(int player, const std::vector<std::string>& prereqs) const
+{
+    for (size_t i = 0; i < prereqs.size(); ++i)
+    {
+        std::string name;
+        bool negated = false;
+        for (size_t k = 0; k < prereqs[i].size(); ++k)
+        {
+            if (prereqs[i][k] == '!')
+                negated = true;
+            else if (prereqs[i][k] != '~')
+                name += prereqs[i][k];
+        }
+        if (negated == HasPrerequisite(player, name))
+            return false;
+    }
+    return true;
 }
 
 // TechTree.Watcher: HasPrerequisites ('!' inverts, '~' only hides) and the build limit.
@@ -698,19 +788,19 @@ int SimWorld::ProducerCount(int player, const char* type) const
 {
     int n = 0;
     for (size_t i = 0; i < actors_.size(); ++i)
-        if (actors_[i].ownerIndex == player && actors_[i].inWorld && Has(EcoOf(actors_[i]).produces, type))
+        if (actors_[i].ownerIndex == player && actors_[i].inWorld && !actors_[i].isDead && Has(EcoOf(actors_[i]).produces, type))
             ++n;
     return n;
 }
 
 // ClassicProductionQueue.GetBuildTime (ProductionQueue.GetBuildTime is exported as item.time).
-int SimWorld::BuildTime(int player, const EcoQueueItemInfo& item) const
+int SimWorld::BuildTime(int player, int queue, const EcoQueueItemInfo& item) const
 {
-    const EcoPlayer& p = players_[size_t(player)];
+    const EcoQueue& p = players_[size_t(player)].queues[size_t(queue)];
     int time = item.time;
     if (p.speedUp && !p.speedReduction.empty())
     {
-        int count = ProducerCount(player, "Building");
+        int count = ProducerCount(player, p.type.c_str());
         const int len = int(p.speedReduction.size());
         if (count < 1)
             count = 1;
@@ -733,26 +823,44 @@ void SimWorld::RefundItem(int player, ProductionItem& item)
 }
 
 // ProductionQueue.ProductionItem.Tick
-void SimWorld::ItemTick(int player, ProductionItem& item)
+void SimWorld::ItemTick(int player, int queue, ProductionItem& item)
 {
     EcoPlayer& p = players_[size_t(player)];
+    const EcoQueue& q = p.queues[size_t(queue)];
     if (!item.started)
     {
-        const EcoQueueItemInfo* info = QueueItemInfo(player, item.tmpl);
-        const int time = info ? BuildTime(player, *info) : 0;
+        const EcoQueueItemInfo* info = QueueItemInfo(player, queue, item.tmpl);
+        const int time = info ? BuildTime(player, queue, *info) : 0;
         if (time > 0)
             item.remainingTime = item.totalTime = time;
         item.started = true;
     }
     if (item.done)
-        return; // OnComplete: the "ready" notification (UI); buildings wait for PlaceBuilding
+    {
+        // OnComplete (every tick while done): buildings only notify (UI) and wait for PlaceBuilding;
+        // units are built at the frame end (production.cpp).
+        if (!ecoInfo_[size_t(templateEcoBase_ + item.tmpl)].isBuilding)
+        {
+            FrameTask t;
+            t.kind = FT_BUILD_UNIT;
+            t.actor = player;
+            t.arg = item.tmpl;
+            t.cell = CPos::Make(0, 0, 0);
+            t.pos = WPos::Make(0, 0, 0);
+            t.owner = queue;
+            t.facing = -1;
+            t.speed = 0;
+            frameTasks_.push_back(t);
+        }
+        return;
+    }
     if (item.paused)
         return;
     if (p.hasPower && PowerState(player) != 0)
     {
         item.slowdown -= 100;
         if (item.slowdown < 0)
-            item.slowdown = p.lowPowerModifier + item.slowdown;
+            item.slowdown = q.lowPowerModifier + item.slowdown;
         else
             return;
     }
@@ -778,11 +886,11 @@ void SimWorld::ItemTick(int player, ProductionItem& item)
 }
 
 // ClassicProductionQueue.Tick -> ProductionQueue.TickInner (CancelUnbuildableItems, Queue[0].Tick)
-void SimWorld::QueueTick(int player)
+void SimWorld::QueueTick(int player, int queue)
 {
-    EcoPlayer& p = players_[size_t(player)];
-    const bool enabled = ProducerCount(player, "Building") > 0; // no Production trait is ever paused here
-    p.queueEnabled = enabled;
+    EcoQueue& p = players_[size_t(player)].queues[size_t(queue)];
+    const bool enabled = ProducerCount(player, p.type.c_str()) > 0; // no Production trait is ever paused here
+    p.enabled = enabled;
     if (!enabled)
     {
         for (size_t i = 0; i < p.queue.size(); ++i) // ClearQueue
@@ -793,36 +901,47 @@ void SimWorld::QueueTick(int player)
     // CancelUnbuildableItems (by index in reverse)
     for (int i = int(p.queue.size()) - 1; i >= 0; --i)
     {
-        const EcoQueueItemInfo* info = QueueItemInfo(player, p.queue[size_t(i)].tmpl);
-        if (p.queueEnabled && info && ItemBuildable(player, *info))
+        const EcoQueueItemInfo* info = QueueItemInfo(player, queue, p.queue[size_t(i)].tmpl);
+        if (p.enabled && info && ItemBuildable(player, *info))
             continue;
         RefundItem(player, p.queue[size_t(i)]);
         p.queue.erase(p.queue.begin() + i); // EndProduction
     }
 
     if (!p.queue.empty() && enabled)
-        ItemTick(player, p.queue[0]);
+        ItemTick(player, queue, p.queue[0]);
 }
 
 void SimWorld::PlayerTicks()
 {
     for (size_t p = 0; p < players_.size(); ++p)
-        if (players_[p].hasQueue)
-            QueueTick(int(p));
+        for (size_t q = 0; q < players_[p].queues.size(); ++q)
+            QueueTick(int(p), int(q));
 }
 
-// ProductionQueue.ResolveOrder "StartProduction" (BeginProduction with hasPriority = !queued = false)
+// ProductionQueue.ResolveOrder "StartProduction" of every queue that builds `type` (BeginProduction
+// with hasPriority = !queued = false).
 bool SimWorld::StartProduction(int player, const char* type, int count)
 {
     if (player < 0 || player >= int(players_.size()))
         return false;
-    EcoPlayer& p = players_[size_t(player)];
     const int tmpl = TemplateIndex(type);
-    const EcoQueueItemInfo* info = tmpl >= 0 ? QueueItemInfo(player, tmpl) : NULL;
-    if (!p.hasQueue || !info)
-        return false;
-    if (!p.queueEnabled || !ItemBuildable(player, *info))
-        return true; // ignored, as OpenRA ignores it
+    bool any = false;
+    for (size_t q = 0; q < players_[size_t(player)].queues.size() && tmpl >= 0; ++q)
+        if (QueueItemInfo(player, int(q), tmpl))
+        {
+            StartProductionIn(player, int(q), tmpl, count);
+            any = true;
+        }
+    return any;
+}
+
+void SimWorld::StartProductionIn(int player, int queue, int tmpl, int count)
+{
+    EcoQueue& p = players_[size_t(player)].queues[size_t(queue)];
+    const EcoQueueItemInfo* info = QueueItemInfo(player, queue, tmpl);
+    if (!p.enabled || !info || !ItemBuildable(player, *info))
+        return; // ignored, as OpenRA ignores it
 
     int fromLimit = 0x7FFFFFFF;
     int inQueue = 0;
@@ -843,7 +962,7 @@ bool SimWorld::StartProduction(int player, const char* type, int count)
             fromLimit = info->buildLimit - (inQueue + owned);
     }
     if (fromLimit <= 0)
-        return true;
+        return;
 
     const int amount = count < fromLimit ? count : fromLimit;
     for (int n = 0; n < amount; ++n)
@@ -855,7 +974,6 @@ bool SimWorld::StartProduction(int player, const char* type, int count)
         item.totalCost = item.remainingCost = info->cost;
         p.queue.push_back(item);
     }
-    return true;
 }
 
 bool SimWorld::PlaceBuilding(int player, const char* type, CPos topLeft)
@@ -873,16 +991,31 @@ bool SimWorld::PlaceBuilding(int player, const char* type, CPos topLeft)
     return true;
 }
 
-int SimWorld::QueueItemCount(int player) const
+int SimWorld::QueueCount(int player) const
 {
-    return player >= 0 && player < int(players_.size()) ? int(players_[size_t(player)].queue.size()) : 0;
+    return player >= 0 && player < int(players_.size()) ? int(players_[size_t(player)].queues.size()) : 0;
 }
 
-bool SimWorld::QueueItem(int player, int index, SimQueueItem* out) const
+const char* SimWorld::QueueType(int player, int queue) const
 {
-    if (index < 0 || index >= QueueItemCount(player))
+    return players_[size_t(player)].queues[size_t(queue)].type.c_str();
+}
+
+bool SimWorld::QueueEnabled(int player, int queue) const
+{
+    return players_[size_t(player)].queues[size_t(queue)].enabled;
+}
+
+int SimWorld::QueueItemCountAt(int player, int queue) const
+{
+    return queue >= 0 && queue < QueueCount(player) ? int(players_[size_t(player)].queues[size_t(queue)].queue.size()) : 0;
+}
+
+bool SimWorld::QueueItemAt(int player, int queue, int index, SimQueueItem* out) const
+{
+    if (index < 0 || index >= QueueItemCountAt(player, queue))
         return false;
-    const ProductionItem& it = players_[size_t(player)].queue[size_t(index)];
+    const ProductionItem& it = players_[size_t(player)].queues[size_t(queue)].queue[size_t(index)];
     out->type = templateNames_[size_t(it.tmpl)].c_str();
     out->totalTime = it.totalTime;
     out->remainingTime = it.remainingTime;
@@ -893,24 +1026,41 @@ bool SimWorld::QueueItem(int player, int index, SimQueueItem* out) const
     return true;
 }
 
-void SimWorld::BuildableItems(int player, std::vector<std::string>* out) const
+void SimWorld::BuildableItemsAt(int player, int queue, std::vector<std::string>* out) const
 {
     out->clear();
-    if (player < 0 || player >= int(players_.size()))
+    if (queue < 0 || queue >= QueueCount(player))
         return;
-    const EcoPlayer& p = players_[size_t(player)];
-    if (!p.hasQueue || !p.queueEnabled)
+    const EcoQueue& q = players_[size_t(player)].queues[size_t(queue)];
+    if (!q.enabled)
         return;
-    for (size_t i = 0; i < p.items.size(); ++i)
-        if (ItemBuildable(player, p.items[i]))
-            out->push_back(templateNames_[size_t(p.items[i].tmpl)]);
+    for (size_t i = 0; i < q.items.size(); ++i)
+        if (ItemBuildable(player, q.items[i]))
+            out->push_back(templateNames_[size_t(q.items[i].tmpl)]);
+}
+
+int SimWorld::QueueItemCount(int player) const { return QueueItemCountAt(player, QueueIndex(player, "Building")); }
+
+bool SimWorld::QueueItem(int player, int index, SimQueueItem* out) const
+{
+    return QueueItemAt(player, QueueIndex(player, "Building"), index, out);
+}
+
+void SimWorld::BuildableItems(int player, std::vector<std::string>* out) const
+{
+    BuildableItemsAt(player, QueueIndex(player, "Building"), out);
 }
 
 int SimWorld::ItemCost(int player, const char* type) const
 {
     const int tmpl = TemplateIndex(type);
-    const EcoQueueItemInfo* info = tmpl >= 0 && player >= 0 && player < int(players_.size()) ? QueueItemInfo(player, tmpl) : NULL;
-    return info ? info->cost : -1;
+    for (int q = 0; q < QueueCount(player) && tmpl >= 0; ++q)
+    {
+        const EcoQueueItemInfo* info = QueueItemInfo(player, q, tmpl);
+        if (info)
+            return info->cost;
+    }
+    return -1;
 }
 
 // ------------------------------------------------------------------ placement
@@ -1025,10 +1175,21 @@ bool SimWorld::BuildingTiles(const char* type, std::vector<CVec>* tiles) const
 // PlaceBuilding.ResolveOrder's frame end task ("PlaceBuilding", no variants, no replacements).
 void SimWorld::DoPlaceBuilding(int player, int tmpl, CPos topLeft)
 {
-    EcoPlayer& p = players_[size_t(player)];
-    const EcoQueueItemInfo* info = QueueItemInfo(player, tmpl);
-    if (!p.hasQueue || !info || !ItemBuildable(player, *info)) // queue.CanBuild
+    // The first queue that CanBuild the type and has it done.
+    int queue = -1;
+    for (int q = 0; q < QueueCount(player) && queue < 0; ++q)
+    {
+        const EcoQueueItemInfo* qi = QueueItemInfo(player, q, tmpl);
+        if (!qi || !ItemBuildable(player, *qi))
+            continue;
+        const std::vector<ProductionItem>& items = players_[size_t(player)].queues[size_t(q)].queue;
+        for (size_t i = 0; i < items.size(); ++i)
+            if (items[i].done && items[i].tmpl == tmpl)
+                queue = q;
+    }
+    if (queue < 0)
         return;
+    EcoQueue& p = players_[size_t(player)].queues[size_t(queue)];
     size_t item = p.queue.size();
     for (size_t i = 0; i < p.queue.size() && item == p.queue.size(); ++i)
         if (p.queue[i].done && p.queue[i].tmpl == tmpl)
@@ -1142,6 +1303,8 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         }
     }
 
+    for (size_t k = 0; k < e.rallyPath.size(); ++k) // RallyPoint's constructor: ResetPath
+        a.rallyPath.push_back(location + e.rallyPath[k]);
     a.fromCell = a.toCell = a.cell;
     a.fromSub = a.toSub = a.subCell;
     a.oldPos = WPos::Make(0, 0, 0);
@@ -1195,6 +1358,8 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     const Weapon* w = ActorWeapon(added);
     if (w)
         added.burst = w->burst;
+    if (script_)
+        script_->ApplyOwnerAutoTarget(added.index); // the owner's AutoTarget (stance, priorities)
     return added.index;
 }
 
@@ -1207,6 +1372,7 @@ void SimWorld::AddToWorld(int index)
         return;
     const EcoInfo& e = EcoOf(a);
     a.inWorld = true;
+    MapsAddPosition(index); // World.AddToMaps (Mobile / Building / Aircraft / Immobile / Husk AddedToWorld)
     if (script_)
         script_->OnAddedToWorld(index); // ScriptTriggers: the first INotifyAddedToWorld (plan P7)
     ShroudAddedToWorld(a); // RevealsShroud.AddedToWorld
@@ -1259,6 +1425,7 @@ void SimWorld::RemoveFromWorld(int index)
         a.inWorld = true;
     }
     RemoveInfluence(a); // World.Remove
+    MapsRemovePosition(index); // World.RemoveFromMaps
     ShroudRemovedFromWorld(a);
     for (size_t k = 0; k < a.buildingTiles.size(); ++k)
         if (InMap(a.buildingTiles[k]))
@@ -1459,12 +1626,14 @@ void SimWorld::WriteEconomyTrace(FILE* f) const
         const EcoPlayer& pl = players_[p];
         fprintf(f, "P %s %d %d %d %d %d\n", playerNames_[p].c_str(), pl.cash, pl.resources, pl.capacity,
                 pl.hasPower ? pl.powerProvided : -1, pl.hasPower ? pl.powerDrained : -1);
-        for (size_t i = 0; i < pl.queue.size(); ++i)
-        {
-            const ProductionItem& it = pl.queue[i];
-            fprintf(f, "Q %s Building %s %d %d %d %d %d\n", playerNames_[p].c_str(), templateNames_[size_t(it.tmpl)].c_str(),
-                    it.totalTime, it.remainingTime, it.totalCost, it.remainingCost, it.done ? 1 : 0);
-        }
+        for (size_t q = 0; q < pl.queues.size(); ++q)
+            for (size_t i = 0; i < pl.queues[q].queue.size(); ++i)
+            {
+                const ProductionItem& it = pl.queues[q].queue[i];
+                fprintf(f, "Q %s %s %s %d %d %d %d %d\n", playerNames_[p].c_str(), pl.queues[q].type.c_str(),
+                        templateNames_[size_t(it.tmpl)].c_str(), it.totalTime, it.remainingTime, it.totalCost,
+                        it.remainingCost, it.done ? 1 : 0);
+            }
     }
     if (!tracedResourcesValid_)
     {

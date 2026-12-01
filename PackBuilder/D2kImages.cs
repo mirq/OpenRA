@@ -89,7 +89,8 @@ namespace OpenRA.PackBuilder
 				if (render == null || sequence == null)
 					continue;
 				var image = (string)render.GetImage(a);
-				if (!AddImage(image, sequence))
+				// RGBA map actors (harvester.debris, crates): nearest base slots, like the sandworm.
+				if (!AddImage(image, sequence, true))
 					throw new InvalidDataException($"{image} {sequence}: sprite not indexed");
 				var b = BitConverter.GetBytes(a.ActorID);
 				list.Write([b[3], b[2], b[1], b[0]]);

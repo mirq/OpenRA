@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../engine/log.h"
+#include "../engine/ecoact.h"
 #include "../engine/movestep.h"
 #include "../engine/pack.h"
 #include "../engine/simworld.h"
@@ -14,7 +15,7 @@ extern "C" {
 #include "../third_party/lua51/lualib.h"
 }
 
-#define PACK_TYPE_SCR2 0x53435232u // 'SCR2' (mission script, PackBuilder D2kScript)
+#define PACK_TYPE_SCR3 0x53435233u // 'SCR3' (mission script, PackBuilder D2kScript)
 
 namespace openra_port {
 
@@ -22,12 +23,15 @@ namespace {
 
 enum
 {
-    T_IDLE, T_ADDED, T_REMOVED, T_PLAYER_WON, T_PLAYER_LOST, T_OBJ_ADDED, T_OBJ_COMPLETED, T_OBJ_FAILED
+    T_IDLE, T_ADDED, T_REMOVED, T_PLAYER_WON, T_PLAYER_LOST, T_OBJ_ADDED, T_OBJ_COMPLETED, T_OBJ_FAILED,
+    T_DAMAGED, T_KILLED, T_PRODUCTION, T_OTHER_PRODUCTION
 };
 
 const char* const kActorMeta = "ora.Actor";
 const char* const kPlayerMeta = "ora.Player";
 const char* const kCPosMeta = "ora.CPos";
+const char* const kWPosMeta = "ora.WPos";
+const char* const kWDistMeta = "ora.WDist";
 
 struct In
 {
@@ -80,9 +84,25 @@ CPos CPosArg(lua_State* L, int idx)
     return CPos::Make(v[0], v[1], 0);
 }
 
-// Eluant's LuaNumber -> int. shortcut: truncates; only integral numbers reach the 01a bindings
-// (check how Eluant rounds before a script passes fractions to an int parameter).
+// Eluant's LuaNumber -> int (ScriptTypes.TryGetClrValue: (int)double, truncation toward zero).
 int IntArg(lua_State* L, int idx) { return int(luaL_checknumber(L, idx)); }
+
+WPos WPosArg(lua_State* L, int idx)
+{
+    const int32_t* v = static_cast<int32_t*>(luaL_checkudata(L, idx, kWPosMeta));
+    return WPos::Make(v[0], v[1], v[2]);
+}
+
+int WDistArg(lua_State* L, int idx) { return *static_cast<int32_t*>(luaL_checkudata(L, idx, kWDistMeta)); }
+
+void PushWDist(lua_State* L, int length)
+{
+    int32_t* p = static_cast<int32_t*>(lua_newuserdata(L, sizeof(int32_t)));
+    *p = length;
+    luaL_getmetatable(L, kWDistMeta);
+    lua_setmetatable(L, -2);
+}
+
 
 // A Lua table converted to a CLR array (ScriptTypes.TryGetClrValue): the values in lua_next order.
 void TableValues(lua_State* L, int idx, std::vector<int>* refs)
@@ -102,6 +122,20 @@ void Unref(lua_State* L, const std::vector<int>& refs)
 {
     for (size_t i = 0; i < refs.size(); ++i)
         luaL_unref(L, LUA_REGISTRYINDEX, refs[i]);
+}
+
+// A Lua table of actors (ScriptTypes: Actor[]) in lua_next order.
+void ActorList(lua_State* L, int idx, std::vector<int>* out)
+{
+    std::vector<int> refs;
+    TableValues(L, idx, &refs);
+    for (size_t i = 0; i < refs.size(); ++i)
+    {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+        out->push_back(*static_cast<int*>(luaL_checkudata(L, -1, kActorMeta)));
+        lua_pop(L, 1);
+    }
+    Unref(L, refs);
 }
 
 // A bound method (Eluant: a new function per member access). The closures are cached per (function,
@@ -155,12 +189,20 @@ int ActorHasProperty(lua_State* L)
     const int idx = Up2(L);
     const char* name = luaL_checkstring(L, 1);
     const SimActor& a = m->world_.Actors()[size_t(idx)];
-    static const char* const kGeneral[] = { "Type", "Owner", "IsDead", "IsInWorld", "Location", "HasProperty", NULL };
+    static const char* const kGeneral[] = { "Type", "Owner", "IsDead", "IsInWorld", "Location", "CenterPosition",
+                                             "HasProperty", "IsIdle", "Stop", "CallFunc", "Wait", NULL };
     bool has = false;
     for (int i = 0; kGeneral[i]; ++i)
         if (strcmp(name, kGeneral[i]) == 0)
             has = true;
-    if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0) && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
+    const int f = Destroyed(a) ? 0 : m->Flags(idx);
+    if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0) && (f & MissionScript::F_COMBAT))
+        has = true;
+    if (strcmp(name, "Move") == 0 && (f & MissionScript::F_MOBILE))
+        has = true;
+    if ((strcmp(name, "Health") == 0 || strcmp(name, "MaxHealth") == 0 || strcmp(name, "Kill") == 0) && (f & MissionScript::F_HEALTH))
+        has = true;
+    if (strcmp(name, "StartBuildingRepairs") == 0 && (f & MissionScript::F_REPAIRABLE))
         has = true;
     lua_pushboolean(L, has);
     return 1;
@@ -172,6 +214,81 @@ int ActorHunt(lua_State* L)
     MissionScript* m = Self(L);
     SimActor& a = m->world_.ActorAt(Up2(L));
     m->world_.QueueActivity(a, true, m->world_.Own(a, new HuntActivity()));
+    return 0;
+}
+
+// GeneralProperties.Stop: Self.CancelActivity()
+int ActorStop(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    if (a.current)
+        a.current->Cancel(m->world_, a);
+    a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
+    return 0;
+}
+
+// GeneralProperties.CallFunc: QueueActivity(new CallLuaFunc(func))
+int ActorCallFunc(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    lua_pushvalue(L, 1);
+    const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    m->world_.QueueActivity(a, true, m->world_.Own(a, new CallFuncActivity(ref, true)));
+    return 0;
+}
+
+// GeneralProperties.Wait: QueueActivity(new Wait(ticks))
+int ActorWait(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    m->world_.QueueActivity(a, true, m->world_.Own(a, new WaitActivity(IntArg(L, 1), true)));
+    return 0;
+}
+
+// MobileProperties.Move(cell, closeEnough = 0): new Move(self, cell, WDist.FromCells(closeEnough),
+// evaluateNearestMovableCell: true)
+int ActorMove(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    const CPos cell = CPosArg(L, 1);
+    const int closeEnough = lua_gettop(L) >= 2 && !lua_isnil(L, 2) ? IntArg(L, 2) : 0;
+    m->world_.QueueActivity(a, true, m->world_.Own(a, new MoveActivity2(cell, closeEnough, true)));
+    return 0;
+}
+
+// CombatProperties.AttackMove(cell, closeEnough = 0)
+int ActorAttackMove(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    const CPos cell = CPosArg(L, 1);
+    const int closeEnough = lua_gettop(L) >= 2 && !lua_isnil(L, 2) ? IntArg(L, 2) : 0;
+    m->world_.QueueActivity(a, true, m->world_.Own(a, new AttackMoveActivity(m->world_, a, cell, closeEnough)));
+    return 0;
+}
+
+// HealthProperties.Kill(damageTypes = nil): Health.InflictDamage(self, self, MaxHP, ignoreModifiers)
+int ActorKill(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    if (lua_gettop(L) >= 1 && !lua_isnil(L, 1))
+        return luaL_error(L, "Kill with damage types is not supported");
+    m->world_.ScriptKill(Up2(L));
+    return 0;
+}
+
+// RepairableBuildingProperties.StartBuildingRepairs(repairer = Owner)
+int ActorStartBuildingRepairs(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int idx = Up2(L);
+    const int repairer = lua_gettop(L) >= 1 && !lua_isnil(L, 1) ? PlayerArg(L, 1) : m->world_.Actors()[size_t(idx)].ownerIndex;
+    m->world_.StartBuildingRepairs(idx, repairer);
     return 0;
 }
 
@@ -193,8 +310,30 @@ int ActorIndex(lua_State* L)
         m->PushCPos(L, a.cell); // Actor.Location (Mobile: ToCell; buildings: TopLeft)
     else if (strcmp(k, "HasProperty") == 0)
         Closure(L, m, ActorHasProperty, idx);
+    else if (strcmp(k, "CenterPosition") == 0)
+        m->PushWPos(L, a.pos); // GeneralProperties.CenterPosition
+    else if (strcmp(k, "IsIdle") == 0)
+        lua_pushboolean(L, a.current == NULL); // Actor.IsIdle
+    else if (strcmp(k, "Stop") == 0)
+        Closure(L, m, ActorStop, idx);
+    else if (strcmp(k, "CallFunc") == 0)
+        Closure(L, m, ActorCallFunc, idx);
+    else if (strcmp(k, "Wait") == 0)
+        Closure(L, m, ActorWait, idx);
     else if (strcmp(k, "Hunt") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorHunt, idx);
+    else if (strcmp(k, "AttackMove") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
+        Closure(L, m, ActorAttackMove, idx);
+    else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
+        Closure(L, m, ActorMove, idx);
+    else if (strcmp(k, "Health") == 0 && (m->Flags(idx) & MissionScript::F_HEALTH) && !Destroyed(a))
+        lua_pushinteger(L, a.hp);
+    else if (strcmp(k, "MaxHealth") == 0 && (m->Flags(idx) & MissionScript::F_HEALTH) && !Destroyed(a))
+        lua_pushinteger(L, m->world_.MaxHp(a));
+    else if (strcmp(k, "Kill") == 0 && (m->Flags(idx) & MissionScript::F_HEALTH) && !Destroyed(a))
+        Closure(L, m, ActorKill, idx);
+    else if (strcmp(k, "StartBuildingRepairs") == 0 && (m->Flags(idx) & MissionScript::F_REPAIRABLE) && !Destroyed(a))
+        Closure(L, m, ActorStartBuildingRepairs, idx);
     else
         return luaL_error(L, "Actor '%s%s' does not define a property '%s'", a.type.c_str(), IsDead(a) ? " (dead)" : "", k);
     return 1;
@@ -315,6 +454,121 @@ int PlayerActorsByType(lua_State* L)
     return 1;
 }
 
+// PlayerProperties.IsAlliedWith -> Player.IsAlliedWith: RelationshipWith(p) == Ally
+int PlayerIsAlliedWith(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    lua_pushboolean(L, m->world_.Relationship(Up2(L), PlayerArg(L, 1)) == 4);
+    return 1;
+}
+
+// PlayerProperties.GetGroundAttackers: ActorsHavingTrait<AttackBase> (ActorID order) owned, alive, in
+// the world, with Mobile.
+int PlayerGroundAttackers(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int p = Up2(L);
+    const std::vector<SimActor>& actors = m->world_.Actors();
+    lua_newtable(L);
+    int n = 0;
+    for (size_t i = 0; i < actors.size(); ++i)
+    {
+        const SimActor& a = actors[i];
+        if (a.ownerIndex == p && !IsDead(a) && a.inWorld && a.mobileType >= 0 && m->world_.HasAttack(a))
+        {
+            m->PushActor(L, int(i));
+            lua_rawseti(L, -2, ++n);
+        }
+    }
+    return 1;
+}
+
+// ClassicProductionQueueProperties.Build(actorTypes, actionFunc = nil)
+int PlayerBuild(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int p = Up2(L);
+    SimWorld& w = m->world_;
+    std::vector<int> refs;
+    TableValues(L, 1, &refs);
+    std::vector<std::string> types;
+    for (size_t i = 0; i < refs.size(); ++i)
+    {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+        types.push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "");
+        lua_pop(L, 1);
+    }
+    Unref(L, refs);
+    const bool hasFunc = lua_gettop(L) >= 2 && !lua_isnil(L, 2);
+    if (hasFunc)
+        luaL_checktype(L, 2, LUA_TFUNCTION);
+
+    // typeToQueueMap: the first queue of each type's Buildable (one per exported item)
+    std::vector<int> tmpls, queueOf;
+    std::vector<std::string> queueTypes;
+    for (size_t i = 0; i < types.size(); ++i)
+    {
+        const int tmpl = w.TemplateIndex(types[i].c_str());
+        int queue = -1;
+        for (int q = 0; q < w.QueueCount(p) && queue < 0 && tmpl >= 0; ++q)
+            if (w.QueueItemInfo(p, q, tmpl))
+                queue = q;
+        if (queue < 0) // shortcut: only the exported queue items (PackBuilder templates)
+            return luaL_error(L, "Actor of type %s cannot be produced (not exported)", types[i].c_str());
+        tmpls.push_back(tmpl);
+        queueOf.push_back(queue);
+        bool seen = false;
+        for (size_t k = 0; k < queueTypes.size(); ++k)
+            seen |= queueTypes[k] == w.QueueType(p, queue);
+        if (!seen)
+            queueTypes.push_back(w.QueueType(p, queue));
+    }
+    for (size_t k = 0; k < queueTypes.size(); ++k)
+    {
+        for (size_t h = 0; h < m->buildHandlers_.size(); ++h)
+            if (m->buildHandlers_[h].player == p)
+                for (size_t t = 0; t < m->buildHandlers_[h].queues.size(); ++t)
+                    if (m->buildHandlers_[h].queues[t] == queueTypes[k])
+                    {
+                        lua_pushboolean(L, 0);
+                        return 1;
+                    }
+        if (w.QueueItemCountAt(p, w.QueueIndex(p, queueTypes[k].c_str())) > 0)
+        {
+            lua_pushboolean(L, 0);
+            return 1;
+        }
+    }
+    if (hasFunc)
+    {
+        MissionScript::BuildHandler h;
+        h.player = p;
+        h.queues = queueTypes;
+        lua_pushvalue(L, 2);
+        h.func = luaL_ref(L, LUA_REGISTRYINDEX);
+        h.squadSize = int(types.size());
+        m->buildHandlers_.push_back(h);
+    }
+    for (size_t i = 0; i < types.size(); ++i)
+        w.StartProductionIn(p, queueOf[i], tmpls[i], 1); // queue.ResolveOrder(StartProduction(type, 1))
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+int PlayerNewIndex(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int p = PlayerArg(L, 1);
+    const char* k = luaL_checkstring(L, 2);
+    if (strcmp(k, "Cash") == 0) // ResourceProperties.Cash: Math.Max(0, value)
+    {
+        const int v = IntArg(L, 3);
+        m->world_.SetCash(p, v > 0 ? v : 0);
+        return 0;
+    }
+    return luaL_error(L, "Player '%s' does not define a writable property '%s'", m->players_[size_t(p)].name.c_str(), k);
+}
+
 int PlayerIndex(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -356,6 +610,14 @@ int PlayerIndex(lua_State* L)
         Closure(L, m, PlayerHasNoRequiredUnits, p);
     else if (strcmp(k, "GetActorsByType") == 0)
         Closure(L, m, PlayerActorsByType, p);
+    else if (strcmp(k, "IsBot") == 0)
+        lua_pushboolean(L, w.IsBot(p)); // Player.IsBot
+    else if (strcmp(k, "IsAlliedWith") == 0)
+        Closure(L, m, PlayerIsAlliedWith, p);
+    else if (strcmp(k, "GetGroundAttackers") == 0)
+        Closure(L, m, PlayerGroundAttackers, p);
+    else if (strcmp(k, "Build") == 0)
+        Closure(L, m, PlayerBuild, p);
     else
         return luaL_error(L, "Player '%s' does not define a property '%s'", m->players_[size_t(p)].name.c_str(), k);
     return 1;
@@ -388,6 +650,138 @@ int CPosToString(lua_State* L)
 {
     const CPos c = CPosArg(L, 1);
     lua_pushfstring(L, "%d,%d", int(c.X()), int(c.Y()));
+    return 1;
+}
+
+int WPosIndex(lua_State* L)
+{
+    const WPos p = WPosArg(L, 1);
+    const char* k = luaL_checkstring(L, 2);
+    if (strcmp(k, "X") == 0)
+        lua_pushinteger(L, p.x);
+    else if (strcmp(k, "Y") == 0)
+        lua_pushinteger(L, p.y);
+    else if (strcmp(k, "Z") == 0)
+        lua_pushinteger(L, p.z);
+    else
+        return luaL_error(L, "WPos does not define a property '%s'", k);
+    return 1;
+}
+
+int WPosEq(lua_State* L)
+{
+    const WPos a = WPosArg(L, 1), b = WPosArg(L, 2);
+    lua_pushboolean(L, a.x == b.x && a.y == b.y && a.z == b.z);
+    return 1;
+}
+
+int WDistIndex(lua_State* L)
+{
+    const int d = WDistArg(L, 1);
+    const char* k = luaL_checkstring(L, 2);
+    if (strcmp(k, "Length") == 0)
+        lua_pushinteger(L, d);
+    else
+        return luaL_error(L, "WDist does not define a property '%s'", k);
+    return 1;
+}
+
+int WDistEq(lua_State* L)
+{
+    lua_pushboolean(L, WDistArg(L, 1) == WDistArg(L, 2));
+    return 1;
+}
+
+// CoordinateGlobals: CPos.New(x, y), WDist.FromCells(cells), WDist.New(length), WPos.New(x, y, z)
+int CPosNew(lua_State* L)
+{
+    Self(L)->PushCPos(L, CPos::Make(IntArg(L, 1), IntArg(L, 2), 0));
+    return 1;
+}
+
+int WDistFromCells(lua_State* L)
+{
+    PushWDist(L, 1024 * IntArg(L, 1));
+    return 1;
+}
+
+int WDistNew(lua_State* L)
+{
+    PushWDist(L, IntArg(L, 1));
+    return 1;
+}
+
+int WPosNew(lua_State* L)
+{
+    Self(L)->PushWPos(L, WPos::Make(IntArg(L, 1), IntArg(L, 2), IntArg(L, 3)));
+    return 1;
+}
+
+// CameraGlobal.Position: Viewport.Center(value) / CenterPosition. The native world records the request
+// for the UI (MissionScript::CameraPosition); nothing simulated reads it.
+int CameraIndex(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const char* k = luaL_checkstring(L, 2);
+    if (strcmp(k, "Position") != 0)
+        return luaL_error(L, "Table 'Camera' does not define a property '%s'", k);
+    m->PushWPos(L, m->cameraPos_);
+    return 1;
+}
+
+int CameraNewIndex(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const char* k = luaL_checkstring(L, 2);
+    if (strcmp(k, "Position") != 0)
+        return luaL_error(L, "Table 'Camera' does not define a property '%s'", k);
+    m->cameraPos_ = WPosArg(L, 3);
+    m->cameraRequests_++;
+    return 0;
+}
+
+// MapGlobal.ActorsInCircle(location, radius, filter = nil): FindActorsInCircle (ActorMap bin order),
+// filtered by the Lua function.
+int MapActorsInCircle(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const WPos pos = WPosArg(L, 1);
+    const int radius = WDistArg(L, 2);
+    const bool hasFilter = lua_gettop(L) >= 3 && !lua_isnil(L, 3);
+    if (hasFilter)
+        luaL_checktype(L, 3, LUA_TFUNCTION);
+    std::vector<int> found;
+    m->world_.FindActorsInCircle(pos, radius, &found);
+    lua_newtable(L);
+    const int t = lua_gettop(L);
+    int n = 0;
+    for (size_t i = 0; i < found.size(); ++i)
+    {
+        if (hasFilter)
+        {
+            lua_pushvalue(L, 3);
+            m->PushActor(L, found[i]);
+            lua_call(L, 1, 1);
+            const bool keep = lua_toboolean(L, -1) != 0;
+            lua_pop(L, 1);
+            if (!keep)
+                continue;
+        }
+        m->PushActor(L, found[i]);
+        lua_rawseti(L, t, ++n);
+    }
+    return 1;
+}
+
+// MapGlobal.TerrainType(cell): Map.GetTerrainInfo(cell).Type (custom terrain included)
+int MapTerrainType(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const CPos c = CPosArg(L, 1);
+    const char* type = m->world_.TerrainTypeAt(c);
+    if (!type)
+        return luaL_error(L, "cell %d,%d is outside the map", int(c.X()), int(c.Y()));
+    lua_pushstring(L, type);
     return 1;
 }
 
@@ -430,6 +824,94 @@ int RegisterActorTrigger(lua_State* L, int kind)
 }
 
 int TriggerOnIdle(lua_State* L) { return RegisterActorTrigger(L, T_IDLE); }
+int TriggerOnDamaged(lua_State* L) { return RegisterActorTrigger(L, T_DAMAGED); }
+int TriggerOnKilled(lua_State* L) { return RegisterActorTrigger(L, T_KILLED); }
+int TriggerOnProduction(lua_State* L) { return RegisterActorTrigger(L, T_PRODUCTION); }
+
+// TriggerGlobal.OnAnyProduction: the world actor's ScriptTriggers (OnOtherProduction)
+int TriggerOnAnyProduction(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    MissionScript::Trig t;
+    t.kind = T_OTHER_PRODUCTION;
+    lua_pushvalue(L, 1);
+    t.func = luaL_ref(L, LUA_REGISTRYINDEX);
+    t.self = LUA_NOREF;
+    m->worldTriggers_.push_back(t);
+    return 0;
+}
+
+// TriggerGlobal.OnAllKilled / OnAllKilledOrCaptured: OnKilledInternal of every member (duplicates
+// subscribe twice); the function runs when the group is empty.
+int RegisterKillGroup(lua_State* L, bool orCaptured)
+{
+    MissionScript* m = Self(L);
+    luaL_checktype(L, 1, LUA_TTABLE);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    MissionScript::KillGroup g;
+    ActorList(L, 1, &g.group);
+    for (size_t i = 0; i < g.group.size(); ++i)
+        if (!(m->Flags(g.group[i]) & MissionScript::F_TRIGGERS))
+            return luaL_error(L, "Actor '%s' requires the ScriptTriggers trait before attaching a trigger",
+                              m->world_.Actors()[size_t(g.group[i])].type.c_str());
+    lua_pushvalue(L, 2);
+    g.func = luaL_ref(L, LUA_REGISTRYINDEX);
+    g.orCaptured = orCaptured;
+    g.done = false;
+    const int id = int(m->killGroups_.size());
+    m->killGroups_.push_back(g);
+    for (size_t i = 0; i < g.group.size(); ++i)
+    {
+        const size_t a = size_t(g.group[i]);
+        if (m->killedGroups_.size() <= a)
+            m->killedGroups_.resize(a + 1);
+        m->killedGroups_[a].push_back(id);
+    }
+    return 0;
+}
+
+int TriggerOnAllKilled(lua_State* L) { return RegisterKillGroup(L, false); }
+int TriggerOnAllKilledOrCaptured(lua_State* L) { return RegisterKillGroup(L, true); }
+
+// TriggerGlobal.ClearAll -> ScriptTriggers.ClearAll: every trigger list cleared at the frame end.
+int TriggerClearAll(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int idx = ActorArg(L, 1);
+    if (!(m->Flags(idx) & MissionScript::F_TRIGGERS))
+        return luaL_error(L, "Actor '%s' requires the ScriptTriggers trait before attaching a trigger",
+                          m->world_.Actors()[size_t(idx)].type.c_str());
+    MissionScript::Task t;
+    t.kind = 2;
+    t.effect.actor = idx;
+    t.effect.func = -1;
+    m->QueueTask(t);
+    return 0;
+}
+
+// UtilsGlobal.Shuffle: collection.Shuffle(SharedRandom).ToArray() (Util.Shuffle: Fisher-Yates)
+int UtilsShuffle(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    std::vector<int> refs;
+    TableValues(L, 1, &refs);
+    for (size_t i = 0; i + 1 < refs.size(); ++i)
+    {
+        const int j = m->world_.SharedRandom().Next(int(refs.size() - i));
+        const int tmp = refs[i];
+        refs[i] = refs[i + size_t(j)];
+        refs[i + size_t(j)] = tmp;
+    }
+    lua_newtable(L);
+    for (size_t i = 0; i < refs.size(); ++i)
+    {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+        lua_rawseti(L, -2, int(i) + 1);
+    }
+    Unref(L, refs);
+    return 1;
+}
 int TriggerOnAddedToWorld(lua_State* L) { return RegisterActorTrigger(L, T_ADDED); }
 int TriggerOnRemovedFromWorld(lua_State* L) { return RegisterActorTrigger(L, T_REMOVED); }
 
@@ -663,6 +1145,110 @@ int ReinforcementsReinforce(lua_State* L)
     return 1;
 }
 
+// ReinforcementsGlobal.ReinforceWithTransport(owner, actorType, cargoTypes, entryPath, exitPath = nil,
+// actionFunc = nil, exitFunc = nil, dropRange = 3). shortcut: aircraft transports without actionFunc /
+// exitFunc (the d2k campaign's carryall.reinforce); others raise a Lua error.
+int ReinforcementsReinforceWithTransport(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimWorld& w = m->world_;
+    const int owner = PlayerArg(L, 1);
+    const char* type = luaL_checkstring(L, 2);
+    std::vector<std::string> cargoTypes;
+    if (!lua_isnil(L, 3))
+    {
+        std::vector<int> refs;
+        TableValues(L, 3, &refs);
+        for (size_t i = 0; i < refs.size(); ++i)
+        {
+            lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+            cargoTypes.push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "");
+            lua_pop(L, 1);
+        }
+        Unref(L, refs);
+    }
+    std::vector<CPos> entry, exitPath;
+    std::vector<int> refs;
+    TableValues(L, 4, &refs);
+    for (size_t i = 0; i < refs.size(); ++i)
+    {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+        entry.push_back(CPosArg(L, -1));
+        lua_pop(L, 1);
+    }
+    Unref(L, refs);
+    const bool hasExit = lua_gettop(L) >= 5 && !lua_isnil(L, 5);
+    if (hasExit)
+    {
+        refs.clear();
+        TableValues(L, 5, &refs);
+        for (size_t i = 0; i < refs.size(); ++i)
+        {
+            lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+            exitPath.push_back(CPosArg(L, -1));
+            lua_pop(L, 1);
+        }
+        Unref(L, refs);
+    }
+    if ((lua_gettop(L) >= 6 && !lua_isnil(L, 6)) || (lua_gettop(L) >= 7 && !lua_isnil(L, 7)))
+        return luaL_error(L, "ReinforceWithTransport: actionFunc / exitFunc are not supported");
+    const int dropRange = lua_gettop(L) >= 8 && !lua_isnil(L, 8) ? IntArg(L, 8) : 3;
+    if (entry.empty())
+        return luaL_error(L, "entryPath is empty");
+
+    const int tmpl = w.TemplateIndex(type);
+    if (tmpl < 0 || !w.TemplateEco(tmpl).aircraft || !w.TemplateEco(tmpl).cargo)
+        return luaL_error(L, "ReinforceWithTransport: %s is not an exported aircraft transport", type);
+    // CreateActor(owner, actorType, true, entryPath[0], entryPath[1]): CenterPositionInit at cruise altitude,
+    // FacingInit towards the next cell; added at the frame end (Cargo.Created's task comes first).
+    const EcoInfo& e = w.TemplateEco(tmpl);
+    int facing = -1;
+    if (entry.size() > 1)
+        facing = FacingBetween(CPos::Make(0, 0, 0), CPos::Make(entry[1].X() - entry[0].X(), entry[1].Y() - entry[0].Y(), 0),
+                               WAngle::Make(0)).angle;
+    if (!w.HasActorCapacity(1 + cargoTypes.size()))
+        return luaL_error(L, "too many actors created in one tick");
+    const WPos center = WPos::Add(CenterOfCell(entry[0]), WVec::Make(0, 0, e.cruiseAltitude));
+    const int transport = w.CreateTemplateActor(tmpl, owner, entry[0], true, center, facing);
+    w.QueueCargoInit(transport);
+    w.QueueFrameTask(SimWorld::FT_ADD_ACTOR, transport, 0);
+
+    std::vector<int> passengers;
+    for (size_t i = 0; i < cargoTypes.size(); ++i)
+    {
+        const char* error = NULL;
+        const int p = m->CreateScriptActor(cargoTypes[i], owner, entry[0], -1, &error);
+        if (p < 0)
+            return luaL_error(L, "%s '%s'", error, cargoTypes[i].c_str());
+        passengers.push_back(p);
+        w.CargoLoad(transport, p);
+    }
+
+    SimActor& t = w.ActorAt(transport);
+    for (size_t i = 1; i < entry.size(); ++i) // Move(transport, cell): Aircraft.MoveTo(cell, 2) = Fly(.., 2 cells)
+        w.QueueActivity(t, true, w.Own(t, new FlyActivity(CenterOfCell(entry[i]), 2 * 1024, 0, 0)));
+    w.QueueActivity(t, true, w.Own(t, new LandActivity(entry.back(), dropRange * 1024)));
+    w.QueueActivity(t, true, w.Own(t, new UnloadCargoActivity(dropRange * 1024)));
+    if (hasExit)
+    {
+        for (size_t i = 0; i < exitPath.size(); ++i)
+            w.QueueActivity(t, true, w.Own(t, new FlyActivity(CenterOfCell(exitPath[i]), 2 * 1024, 0, 0)));
+        w.QueueActivity(t, true, w.Own(t, new RemoveSelfActivity()));
+    }
+
+    lua_newtable(L);
+    m->PushActor(L, transport);
+    lua_rawseti(L, -2, 1);
+    lua_newtable(L);
+    for (size_t i = 0; i < passengers.size(); ++i)
+    {
+        m->PushActor(L, passengers[i]);
+        lua_rawseti(L, -2, int(i) + 1);
+    }
+    lua_rawseti(L, -2, 2);
+    return 1;
+}
+
 // ------------------------------------------------------------------ Utils (UtilsGlobal.cs)
 
 int UtilsDo(lua_State* L)
@@ -871,7 +1457,8 @@ void Metatable(lua_State* L, MissionScript* m, const char* name, lua_CFunction i
 
 MissionScript::MissionScript(SimWorld& world)
     : world_(world), L_(NULL), fatal_(false), tickRef_(LUA_NOREF), ticksPerSecond_(25), localPlayer_(-1),
-      earlyGameOver_(false), gameOver_(false), tasksDone_(0), tracedMessages_(0), tracedSpeech_(0)
+      earlyGameOver_(false), gameOver_(false), cameraRequests_(0), cameraPos_(WPos::Make(0, 0, 0)), tasksDone_(0),
+      tracedMessages_(0), tracedSpeech_(0)
 {
 }
 
@@ -918,6 +1505,16 @@ void MissionScript::PushPlayer(lua_State* L, int player)
     lua_setmetatable(L, -2);
 }
 
+void MissionScript::PushWPos(lua_State* L, WPos pos)
+{
+    int32_t* p = static_cast<int32_t*>(lua_newuserdata(L, 3 * sizeof(int32_t)));
+    p[0] = pos.x;
+    p[1] = pos.y;
+    p[2] = pos.z;
+    luaL_getmetatable(L, kWPosMeta);
+    lua_setmetatable(L, -2);
+}
+
 void MissionScript::PushCPos(lua_State* L, CPos c)
 {
     int32_t* p = static_cast<int32_t*>(lua_newuserdata(L, 2 * sizeof(int32_t)));
@@ -947,23 +1544,29 @@ int MissionScript::CreateScriptActor(const std::string& type, int owner, CPos lo
         *err = "too many actors created in one tick";
         return -1;
     }
-    const int idx = w.CreateActor(tmpl, owner, location, false, WPos::Make(0, 0, 0), facing, true);
-    // AutoTarget: the record is the local player's template; another owner's Stance (InitialStanceAI
-    // for bots and non-playable owners) and the priorities its conditions enable (stance, bot-owned),
-    // each marked when AttackMove's attack-move condition (-> ignore-creeps for bot owners) turns it off.
-    const OwnerAutoTarget& at = templates_[size_t(tmpl)].owners[size_t(owner)];
-    if (at.present)
-    {
-        SimActor& a = w.actors_[size_t(idx)];
-        a.stance = at.stance;
-        SimWorld::CombatInfo& c = w.combat_[size_t(a.info)];
-        c.prioPriority = at.prioPriority;
-        c.prioValid = at.prioValid;
-        c.prioInvalid = at.prioInvalid;
-        c.prioRelationships = at.prioRelationships;
-        c.prioAttackMoveOff = at.prioAttackMoveOff;
-    }
-    return idx;
+    return w.CreateActor(tmpl, owner, location, false, WPos::Make(0, 0, 0), facing, true);
+}
+
+// AutoTarget of an actor created at runtime: the record is the local player's template; another
+// owner's Stance (InitialStanceAI for bots and non-playable owners) and the priorities its conditions
+// enable (stance, bot-owned), each marked when AttackMove's attack-move condition (-> ignore-creeps for
+// bot owners) turns it off. SimWorld::CreateActor calls it for every template actor.
+void MissionScript::ApplyOwnerAutoTarget(int idx)
+{
+    SimWorld& w = world_;
+    SimActor& a = w.actors_[size_t(idx)];
+    if (a.tmpl < 0 || size_t(a.tmpl) >= templates_.size())
+        return;
+    const OwnerAutoTarget& at = templates_[size_t(a.tmpl)].owners[size_t(a.ownerIndex)];
+    if (!at.present)
+        return;
+    a.stance = at.stance;
+    SimWorld::CombatInfo& c = w.combat_[size_t(a.info)];
+    c.prioPriority = at.prioPriority;
+    c.prioValid = at.prioValid;
+    c.prioInvalid = at.prioInvalid;
+    c.prioRelationships = at.prioRelationships;
+    c.prioAttackMoveOff = at.prioAttackMoveOff;
 }
 
 int MissionScript::Flags(int actor) const
@@ -990,7 +1593,7 @@ void MissionScript::QueueTask(const Task& t)
 bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 {
     const int entry = pack.FindEntry("script");
-    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR2)
+    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR3)
     {
         snprintf(err, errLen, "script entry missing (regenerate the mission pack)");
         return false;
@@ -1041,12 +1644,12 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     }
     mapActors_.resize(size_t(r.U16()));
     for (size_t i = 0; i < mapActors_.size(); ++i)
-        mapActors_[i].flags = r.U8();
+        mapActors_[i].flags = r.U16();
     templates_.resize(size_t(r.U8()));
     for (size_t i = 0; i < templates_.size() && r.ok; ++i)
     {
         ActorFlags& t = templates_[i];
-        t.flags = r.U8();
+        t.flags = r.U16();
         t.owners.resize(size_t(r.U8()));
         if (t.owners.size() != players_.size())
             r.ok = false;
@@ -1147,6 +1750,23 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 
     Metatable(L, this, kActorMeta, ActorIndex, RefEq);
     Metatable(L, this, kPlayerMeta, PlayerIndex, RefEq);
+    luaL_getmetatable(L, kPlayerMeta);
+    lua_pushlightuserdata(L, this);
+    lua_pushcclosure(L, PlayerNewIndex, 1);
+    lua_setfield(L, -2, "__newindex");
+    lua_pop(L, 1);
+    luaL_newmetatable(L, kWPosMeta);
+    lua_pushcfunction(L, WPosIndex);
+    lua_setfield(L, -2, "__index");
+    lua_pushcfunction(L, WPosEq);
+    lua_setfield(L, -2, "__eq");
+    lua_pop(L, 1);
+    luaL_newmetatable(L, kWDistMeta);
+    lua_pushcfunction(L, WDistIndex);
+    lua_setfield(L, -2, "__index");
+    lua_pushcfunction(L, WDistEq);
+    lua_setfield(L, -2, "__eq");
+    lua_pop(L, 1);
     luaL_newmetatable(L, kCPosMeta);
     lua_pushcfunction(L, CPosIndex);
     lua_setfield(L, -2, "__index");
@@ -1160,6 +1780,13 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     lua_newtable(L);
     Field(L, this, "AfterDelay", TriggerAfterDelay);
     Field(L, this, "OnIdle", TriggerOnIdle);
+    Field(L, this, "OnDamaged", TriggerOnDamaged);
+    Field(L, this, "OnKilled", TriggerOnKilled);
+    Field(L, this, "OnProduction", TriggerOnProduction);
+    Field(L, this, "OnAnyProduction", TriggerOnAnyProduction);
+    Field(L, this, "OnAllKilled", TriggerOnAllKilled);
+    Field(L, this, "OnAllKilledOrCaptured", TriggerOnAllKilledOrCaptured);
+    Field(L, this, "ClearAll", TriggerClearAll);
     Field(L, this, "OnAddedToWorld", TriggerOnAddedToWorld);
     Field(L, this, "OnRemovedFromWorld", TriggerOnRemovedFromWorld);
     Field(L, this, "OnAllRemovedFromWorld", TriggerOnAllRemovedFromWorld);
@@ -1185,6 +1812,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 
     lua_newtable(L);
     Field(L, this, "Reinforce", ReinforcementsReinforce);
+    Field(L, this, "ReinforceWithTransport", ReinforcementsReinforceWithTransport);
     lua_setglobal(L, "Reinforcements");
 
     lua_newtable(L);
@@ -1194,6 +1822,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "Where", UtilsWhere);
     Field(L, this, "Random", UtilsRandom);
     Field(L, this, "RandomInteger", UtilsRandomInteger);
+    Field(L, this, "Shuffle", UtilsShuffle);
     lua_setglobal(L, "Utils");
 
     lua_newtable(L);
@@ -1207,6 +1836,29 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     lua_setglobal(L, "DateTime");
 
     lua_newtable(L);
+    Field(L, this, "New", CPosNew);
+    lua_setglobal(L, "CPos");
+    lua_newtable(L);
+    Field(L, this, "New", WPosNew);
+    lua_setglobal(L, "WPos");
+    lua_newtable(L);
+    Field(L, this, "FromCells", WDistFromCells);
+    Field(L, this, "New", WDistNew);
+    lua_setglobal(L, "WDist");
+    lua_newtable(L);
+    lua_newtable(L);
+    lua_pushlightuserdata(L, this);
+    lua_pushcclosure(L, CameraIndex, 1);
+    lua_setfield(L, -2, "__index");
+    lua_pushlightuserdata(L, this);
+    lua_pushcclosure(L, CameraNewIndex, 1);
+    lua_setfield(L, -2, "__newindex");
+    lua_setmetatable(L, -2);
+    lua_setglobal(L, "Camera");
+
+    lua_newtable(L);
+    Field(L, this, "ActorsInCircle", MapActorsInCircle);
+    Field(L, this, "TerrainType", MapTerrainType);
     Field(L, this, "LobbyOptionOrDefault", MapLobbyOptionOrDefault);
     Field(L, this, "LobbyOption", MapLobbyOptionOnly);
     lua_newtable(L);
@@ -1326,6 +1978,8 @@ void MissionScript::RunTask(int task)
     const Task t = tasks_[size_t(task)];
     if (t.kind == 0)
         effects_.push_back(t.effect); // World.Add(effect)
+    else if (t.kind == 2)
+        ClearActorTriggers(t.effect.actor); // ScriptTriggers.Clear's frame end tasks (ClearAll)
     else if (!fatal_)
     {
         // DelayedAction's DoCall: f.Call(); the reference is released afterwards
@@ -1375,6 +2029,161 @@ void MissionScript::RunPlayerTriggers(int player, int kind, bool withId, int id)
 }
 
 void MissionScript::OnIdle(int actor) { RunActorTriggers(actor, T_IDLE); }
+
+void MissionScript::ClearActorTriggers(int actor)
+{
+    if (actorTriggers_.size() <= size_t(actor))
+        return;
+    std::vector<Trig>& t = actorTriggers_[size_t(actor)];
+    for (size_t i = 0; i < t.size(); ++i)
+    {
+        luaL_unref(L_, LUA_REGISTRYINDEX, t[i].func);
+        luaL_unref(L_, LUA_REGISTRYINDEX, t[i].self);
+    }
+    t.clear();
+}
+
+// ScriptTriggers.Damaged: f(self, attacker, damage)
+void MissionScript::OnDamaged(int actor, int attacker, int damage)
+{
+    if (fatal_ || actorTriggers_.size() <= size_t(actor))
+        return;
+    const size_t n = actorTriggers_[size_t(actor)].size();
+    for (size_t i = 0; i < n && !fatal_; ++i)
+    {
+        const Trig t = actorTriggers_[size_t(actor)][i];
+        if (t.kind != T_DAMAGED)
+            continue;
+        lua_rawgeti(L_, LUA_REGISTRYINDEX, t.func);
+        lua_rawgeti(L_, LUA_REGISTRYINDEX, t.self);
+        PushActor(L_, attacker);
+        lua_pushinteger(L_, damage);
+        Call(3);
+    }
+}
+
+// ScriptTriggers.Killed: f(self, killer), then OnKilledInternal (Trigger.OnAllKilled[OrCaptured] groups,
+// in subscription order).
+void MissionScript::OnKilled(int actor, int attacker)
+{
+    if (actorTriggers_.size() > size_t(actor))
+    {
+        const size_t n = actorTriggers_[size_t(actor)].size();
+        for (size_t i = 0; i < n && !fatal_; ++i)
+        {
+            const Trig t = actorTriggers_[size_t(actor)][i];
+            if (t.kind != T_KILLED)
+                continue;
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.func);
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.self);
+            PushActor(L_, attacker);
+            Call(2);
+        }
+    }
+    if (fatal_)
+        return; // a failing callback returns before the internal ones
+    if (killedGroups_.size() <= size_t(actor))
+        return;
+    const std::vector<int> subs = killedGroups_[size_t(actor)];
+    for (size_t k = 0; k < subs.size(); ++k)
+    {
+        KillGroup& g = killGroups_[size_t(subs[k])];
+        bool removed = false;
+        for (size_t i = 0; i < g.group.size() && !removed; ++i)
+            if (g.group[i] == actor)
+            {
+                g.group.erase(g.group.begin() + long(i));
+                removed = true;
+            }
+        if (!removed && g.orCaptured)
+            continue;
+        if (g.group.empty() && !g.done && !fatal_)
+        {
+            g.done = true; // the function is disposed after its call
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, g.func);
+            Call(0);
+        }
+    }
+}
+
+void MissionScript::OnDisposing(int actor) { ClearActorTriggers(actor); }
+
+// Production.DoProduction's notifications (see mission.h).
+void MissionScript::OnProduced(int factory, int unit, const char* queueType, int producer)
+{
+    if (fatal_)
+        return;
+    // the factory's INotifyProduction (when it is not dead): ScriptTriggers.UnitProduced
+    if (factory >= 0 && actorTriggers_.size() > size_t(factory))
+    {
+        const size_t n = actorTriggers_[size_t(factory)].size();
+        for (size_t i = 0; i < n && !fatal_; ++i)
+        {
+            const Trig t = actorTriggers_[size_t(factory)][i];
+            if (t.kind != T_PRODUCTION)
+                continue;
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.func);
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.self);
+            PushActor(L_, unit);
+            Call(2);
+        }
+    }
+    // INotifyOtherProduction: the world actor's ScriptTriggers (OnAnyProduction) ...
+    for (size_t i = 0, n = worldTriggers_.size(); i < n && !fatal_; ++i)
+    {
+        const Trig t = worldTriggers_[i];
+        if (t.kind != T_OTHER_PRODUCTION)
+            continue;
+        lua_rawgeti(L_, LUA_REGISTRYINDEX, t.func);
+        PushActor(L_, producer);
+        PushActor(L_, unit);
+        lua_pushstring(L_, queueType);
+        Call(3);
+    }
+    // ... then the player actors' (ClassicProductionQueueProperties' GlobalProductionHandler: the
+    // factory's owner, the unit's first Buildable queue).
+    const int owner = world_.Actors()[size_t(producer)].ownerIndex;
+    for (size_t h = 0; h < buildHandlers_.size() && !fatal_; ++h)
+    {
+        BuildHandler& b = buildHandlers_[h];
+        if (b.player != owner)
+            continue;
+        bool match = false;
+        for (size_t q = 0; q < b.queues.size(); ++q)
+            match |= b.queues[q] == queueType;
+        if (!match)
+            continue;
+        b.squad.push_back(unit);
+        if (int(b.squad.size()) < b.squadSize)
+            break;
+        const BuildHandler done = b;
+        buildHandlers_.erase(buildHandlers_.begin() + long(h)); // productionHandlers.Remove(q)
+        lua_rawgeti(L_, LUA_REGISTRYINDEX, done.func);
+        lua_newtable(L_);
+        int k = 0;
+        for (size_t i = 0; i < done.squad.size(); ++i)
+            if (!IsDead(world_.Actors()[size_t(done.squad[i])]))
+            {
+                PushActor(L_, done.squad[i]);
+                lua_rawseti(L_, -2, ++k);
+            }
+        Call(1);
+        luaL_unref(L_, LUA_REGISTRYINDEX, done.func);
+        break;
+    }
+}
+
+void MissionScript::CallLuaFunc(int ref)
+{
+    if (!fatal_)
+    {
+        lua_rawgeti(L_, LUA_REGISTRYINDEX, ref);
+        Call(0);
+    }
+    luaL_unref(L_, LUA_REGISTRYINDEX, ref);
+}
+
+void MissionScript::ReleaseRef(int ref) { luaL_unref(L_, LUA_REGISTRYINDEX, ref); }
 
 void MissionScript::OnAddedToWorld(int actor)
 {
@@ -1551,10 +2360,35 @@ void SimWorld::ReserveScriptActors()
         combat_.reserve(combat_.size() + 4 * spare);
 }
 
+void SimWorld::ScriptCallLuaFunc(int ref)
+{
+    if (script_)
+        script_->CallLuaFunc(ref);
+}
+
+void SimWorld::ScriptReleaseRef(int ref)
+{
+    if (script_)
+        script_->ReleaseRef(ref);
+}
+
 void SimWorld::ScriptCallFunc(int ref, Actor& a)
 {
     if (script_)
         script_->CallFunc(ref, a.index);
+}
+
+bool SimWorld::IssueAttackMoveAt(int index, CPos cell)
+{
+    if (index < 0 || index >= int(actors_.size()) || !script_)
+        return false;
+    Actor& a = actors_[size_t(index)];
+    if (!(script_->Flags(index) & MissionScript::F_ATTACKMOVE) || a.mobileType < 0 || !a.inWorld)
+        return false;
+    // Map.Clamp: orders target the map; MoveIntoShroud is true (PackBuilder refuses otherwise)
+    const CPos target = NearestMoveableCell(a, cell);
+    QueueActivity(a, false, Own(a, new AttackMoveActivity(*this, a, target, 8, false)));
+    return true;
 }
 
 bool SimWorld::HasAttackMove(const Actor& a) const

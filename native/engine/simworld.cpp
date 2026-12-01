@@ -182,7 +182,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB4, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB5, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -511,6 +511,60 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             d.maxDamage = r.S32();
             c.deathProjectiles.push_back(d);
         }
+        c.crate = r.U8() != 0; // CMB5
+        const int nca = r.U8();
+        for (int k = 0; k < nca && r.ok; ++k)
+        {
+            CrateAction ca;
+            ca.kind = r.U8();
+            ca.enabled = r.U8() != 0;
+            ca.shares = r.S32();
+            ca.timeDelay = r.S32();
+            for (int list = 0; list < 2; ++list)
+            {
+                const int n = r.U8();
+                for (int j = 0; j < n; ++j)
+                {
+                    const int len = r.U8();
+                    std::string str;
+                    for (int q = 0; q < len; ++q)
+                        str += char(r.U8());
+                    (list == 0 ? ca.prerequisites : ca.excluded).push_back(str);
+                }
+            }
+            ca.amount = ca.weapon = ca.levels = ca.range = ca.maxExtra = ca.noBaseShares = 0;
+            ca.factionPlayers = 0;
+            if (ca.kind == 1)
+                ca.amount = r.S32();
+            else if (ca.kind == 2)
+            {
+                ca.weapon = r.U8();
+                if (ca.weapon >= int(weapons_.size()))
+                    r.ok = false;
+            }
+            else if (ca.kind == 3)
+            {
+                ca.levels = r.S32();
+                ca.range = r.S32();
+                ca.maxExtra = r.S32();
+            }
+            else if (ca.kind == 4 || ca.kind == 5)
+            {
+                const int n = r.U8();
+                for (int j = 0; j < n; ++j)
+                {
+                    ca.units.push_back(r.U8());
+                    ca.unitLocomotors.push_back(r.S16());
+                }
+                ca.factionPlayers = uint32_t(r.S32());
+                if (ca.kind == 5)
+                    ca.noBaseShares = r.S32();
+            }
+            else
+                r.ok = false;
+            c.crateActions.push_back(ca);
+        }
+        c.baseBuilding = r.U8() != 0;
     }
     if (!r.ok || r.p != r.end)
     {
@@ -693,6 +747,18 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         !LoadEconomy(pack, err, errLen) || !LoadCreeps(pack, err, errLen) || !LoadUnits(pack, err, errLen))
         return false;
 
+    // The map actors were added to the world (World.AddToMaps) and frozen (FrozenUnderFog.Created) in
+    // ActorID order; the ActorMap has not ticked yet.
+    InitSpatial();
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        if (actors_[i].inWorld)
+            MapsAddPosition(int(i));
+        for (size_t p = 0; p < shroud_.size(); ++p)
+            if (!frozen_[i * shroud_.size() + p].removed)
+                FrozenPartitionAdd(int(p), int(i));
+    }
+
     for (size_t i = 0; i < actors_.size(); ++i)
     {
         Actor& a = actors_[i];
@@ -770,8 +836,10 @@ void SimWorld::InitCtx(Actor& a)
 
 void SimWorld::QueueActivity(Actor& a, bool queued, Activity* act)
 {
+    a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
     if (!queued && a.current != NULL)
         a.current->Cancel(*this, a); // Actor.CancelActivity
+    a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
     if (a.current == NULL)
         a.current = act;
     else
@@ -923,11 +991,12 @@ void SimWorld::SetLocation(Actor& a, CPos from, int fromSub, CPos to, int toSub)
     a.isBlocking = false;
 }
 
-// Mobile.SetCenterPosition (the ActorMap position bins are not modelled: queries scan all actors),
+// Mobile.SetCenterPosition (World.UpdateMaps: the ActorMap position bins, spatial.cpp),
 // then INotifyCenterPositionChanged: RevealsShroud.
 void SimWorld::SetCenterPosition(Actor& a, WPos pos)
 {
     a.pos = pos;
+    MapsUpdatePosition(a);
     ShroudCenterPositionChanged(a);
 }
 
@@ -1588,17 +1657,14 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
     (void)w;
     const Actor& attacker = actors_[size_t(firedBy)];
     const int outer = wh.range.back();
-    // World.FindActorsOnCircle(pos, outer): FindActorsInCircle(pos, outer + LargestActorRadius).
-    // shortcut: visits actors in actor order, not ActorMap bin order; only the order of several
-    // victims of one impact depends on it (none in the supported runs).
-    const int64_t r = int64_t(outer) + largestActorRadius_;
-    for (size_t i = 0; i < actors_.size(); ++i)
+    // World.FindActorsOnCircle(pos, outer): FindActorsInCircle(pos, outer + LargestActorRadius), in
+    // ActorMap bin order (spatial.cpp).
+    std::vector<int> found;
+    FindActorsInCircle(pos, outer + largestActorRadius_, &found);
+    for (size_t n = 0; n < found.size(); ++n)
     {
+        const size_t i = size_t(found[n]);
         Actor& victim = actors_[i];
-        if (!victim.inWorld)
-            continue;
-        if (WPos::Diff(victim.pos, pos).HorizontalLengthSquared() > r * r)
-            continue;
 
         // DamageWarhead.IsValidAgainst
         const CombatInfo& vc = CombatOf(victim);
@@ -1724,7 +1790,15 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     if (victim.hp > vc.maxHp)
         victim.hp = vc.maxHp;
 
-    // INotifyDamage, in the actor's trait order (PackBuilder checks TakeCover before AutoTarget).
+    // INotifyDamage, in the actor's trait order: ScriptTriggers first (every exported actor type), then
+    // TakeCover before AutoTarget (PackBuilder).
+    if (script_)
+    {
+        const int vi = victim.index;
+        script_->OnDamaged(vi, attacker, damage);
+        if (&victim != &actors_[size_t(vi)])
+            SimAbort(); // shortcut: a Lua OnDamaged callback must not reallocate the actor list
+    }
     if (vc.hasTakeCover && damage > 0 && (damageTypes & vc.tcDamageTriggers) != 0)
     {
         if (!victim.isProne)
@@ -1796,10 +1870,9 @@ SimTarget SimWorld::ScanForTarget(Actor& a, bool allowMove, bool allowTurn, bool
     return SimTarget::Invalid();
 }
 
-// AutoTarget.ChooseTarget: the actors in range the owner can see, then (when the unit may move)
-// the owner's visible frozen actors in range. shortcut: candidates are visited in actor order, not
-// ActorMap / FrozenActorLayer bin order (only ties between equally distant targets of equal
-// priority depend on it).
+// AutoTarget.ChooseTarget: the actors in range the owner can see (FindActorsInCircle), then (when the
+// unit may move) the owner's visible frozen actors in range (FrozenActorsInCircle), in OpenRA's bin
+// order (spatial.cpp).
 SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
 {
     const CombatInfo& c = CombatOf(a);
@@ -1810,21 +1883,21 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         return chosen;
 
     const int range = c.atScanRadius > 0 ? c.atScanRadius * 1024 : ArmamentMaxRange(a);
-    const int64_t r2 = int64_t(range) * range;
     const Weapon* w = ActorWeapon(a);
     // TargetFrozenActors is false for every supported attack (PackBuilder).
-    const size_t passes = allowMove ? 2 : 1;
-    for (size_t n = 0; n < passes * actors_.size(); ++n)
+    std::vector<int> inRange, frozenInRange;
+    FindActorsInCircle(a.pos, range, &inRange);
+    if (allowMove)
+        FrozenActorsInCircle(a.ownerIndex, a.pos, range, &frozenInRange);
+    for (size_t n = 0; n < inRange.size() + frozenInRange.size(); ++n)
     {
-        const size_t i = n % actors_.size();
+        const size_t i = size_t(n < inRange.size() ? inRange[n] : frozenInRange[n - inRange.size()]);
         const Actor& t = actors_[i];
         SimTarget target;
         int owner;
         uint32_t types;
-        if (n < actors_.size())
+        if (n < inRange.size())
         {
-            if (!t.inWorld || WPos::Diff(t.pos, a.pos).HorizontalLengthSquared() > r2)
-                continue;
             target = SimTarget::FromActor(int(i));
             if (!TargetValid(target))
                 continue;
@@ -1840,8 +1913,6 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         {
             // FrozenActorLayer.FrozenActorsInCircle(world, self.CenterPosition, scanRange)
             const Frozen* f = FrozenOf(a.ownerIndex, int(i));
-            if (!f || f->owner < 0 || !f->visible || WPos::Diff(f->center, a.pos).HorizontalLengthSquared() > r2)
-                continue;
             if (c.targetRelationships == 1 && Relationship(a.ownerIndex, f->owner) == 4)
                 continue;
             if (shroud_[size_t(a.ownerIndex)].isBot && t.isDead)
@@ -2025,12 +2096,15 @@ void SimWorld::TraitTicks(Actor& a)
         OverlaysAnimTick(a); // RenderSprites (the overlays' animations)
     if (e.d2k)
         BuildingTick(a);
+    ShroudRevealTick(a); // AffectsShroud.Tick (a RevealsShroud pair switched by "disabled")
     if (e.killsSelf)
         KillsSelfTick(a);
     if (e.aircraft)
         AircraftTick(a);
     if (e.bloom)
         BloomTick(a);
+    if (a.eco >= 0 && EcoOf(a).repairable && a.inWorld)
+        RepairTick(a); // RepairableBuilding (after D2kBuilding, before WithDamageOverlay)
     if (!a.overlays.empty())
         OverlaysTick(a); // WithDamageOverlay (after D2kBuilding in the buildings' trait order)
     if (!a.inWorld && Disposed(a))
@@ -2158,8 +2232,9 @@ void SimWorld::Tick()
         if (actors_[i].inWorld)
             ActorTick(actors_[i]);
 
-    // The world actor's ITick traits come before the player actors': ActorSpawnManager (plan P9),
-    // then LuaScript (plan P7).
+    // The world actor's ITick traits come before the player actors': ActorMap, ActorSpawnManager
+    // (plan P9), then LuaScript (plan P7).
+    ActorMapTick();
     SpawnManagerTick();
     if (script_)
         script_->Tick();
@@ -2186,6 +2261,7 @@ void SimWorld::Tick()
     // Frame end tasks, in the order they were queued (orders, actor phase, trait phase, effects).
     effects_.clear(); // every InstantHit removes itself at the frame end of the tick it was created
     RunFrameTasks();
+    pendingUnits_.clear();
 }
 
 void SimWorld::QueueFrameTask(int kind, int actor, int arg)
@@ -2231,6 +2307,60 @@ void SimWorld::RunFrameTask(FrameTask t)
             RemoveFromWorld(t.actor);
         WormDisposing(actors_[size_t(t.actor)]); // INotifyActorDisposing: Sandworm
         break;
+    case FT_BUILD_UNIT:
+        BuildUnitTask(t.actor, t.owner, t.arg); // production.cpp
+        break;
+    case FT_PRODUCE:
+        ProduceTask(t.arg);
+        break;
+    case FT_CRATE_CASH:
+        players_[size_t(t.actor)].cash += t.arg; // PlayerResources.ChangeCash (GiveCash)
+        break;
+    case FT_CRATE_LEVEL:
+    {
+        Actor& r = actors_[size_t(t.actor)];
+        if (!r.isDead && r.eco >= 0)
+        {
+            // GainsExperience.GiveLevels: up to MaxLevel, as the experience the level needs
+            const UnitInfo& u = UnitOf(r);
+            const int maxLevel = int(u.required.size());
+            const int newLevel = r.level + t.arg < maxLevel ? r.level + t.arg : maxLevel;
+            if (maxLevel > 0 && newLevel > 0)
+                GiveExperience(r, u.required[size_t(newLevel - 1)] - r.experience);
+        }
+        break;
+    }
+    case FT_CRATE_UNITS:
+        CrateGiveUnits(t.actor, t.arg);
+        break;
+    case FT_CARGO_INIT:
+    {
+        // Cargo.Created's task: initialised; per passenger Passenger.Transport, INotifyEnteredCargo
+        // (Passenger: an idle passenger queues Mobile.ReturnToCell), INotifyPassengerEntered (no listener).
+        Actor& tr = actors_[size_t(t.actor)];
+        tr.cargoInitialised = true;
+        for (size_t i = 0; i < tr.passengers.size(); ++i)
+        {
+            Actor& p = actors_[size_t(tr.passengers[i])];
+            p.transport = t.actor;
+            if (p.current == NULL && p.mobileType >= 0)
+                QueueActivity(p, true, Own(p, new ReturnToCellActivity(0, false)));
+        }
+        break;
+    }
+    case FT_UNLOADED:
+    {
+        Actor& p = actors_[size_t(t.actor)];
+        if (Disposed(p))
+            break;
+        SetPosition(p, t.cell, t.arg); // IPositionable.SetPosition(actor, cell, subCell)
+        SetCenterPosition(p, t.pos);
+        if (p.current) // Passenger.OnBeforeAddedToWorld: CancelActivity
+            p.current->Cancel(*this, p);
+        p.current = Activity::SkipDoneActivities(p.current); // Actor.CurrentActivity
+        AddToWorld(t.actor);
+        break;
+    }
     case FT_PROJECTILE:
     {
         const PendingProjectile p = pendingProjectiles_[size_t(t.arg)];

@@ -189,8 +189,8 @@ namespace OpenRA.PackBuilder
 					cells[y * bw + x] = slot;
 				}
 
-			if (slotData.Count > 255)
-				throw new InvalidDataException($"{slotData.Count} unique tiles (limit 255)");
+			if (slotData.Count > 4096)
+				throw new InvalidDataException($"{slotData.Count} unique tiles (limit 4096)");
 			return (slotData.ToArray(), cells, bw, bh);
 		}
 
