@@ -82,7 +82,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     }
     ShroudReader r = { &buf[0], &buf[0] + buf.size(), true };
     const int version = r.U8();
-    if (version != 2)
+    if (version != 3)
     {
         snprintf(err, errLen, "shroud entry version %d unknown (rebuild the mission pack)", version);
         return false;
@@ -133,6 +133,14 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
             v.deathDuration = r.S32();
             v.deathRadius = r.S32();
             v.deathRelationships = r.U8();
+        }
+        v.onFire = r.U8() != 0; // RevealOnFire (v3)
+        v.fireDuration = v.fireRadius = v.fireRelationships = 0;
+        if (v.onFire)
+        {
+            v.fireDuration = r.S32();
+            v.fireRadius = r.S32();
+            v.fireRelationships = r.U8();
         }
         v.visibility = r.U8();
         v.visRelationships = v.visType = 0;

@@ -1,0 +1,792 @@
+// engine/creeps.cpp -- plan P9: what Arrakis does on its own in a long game (SimWorld members).
+// Ported, each function citing its C# source:
+//   OpenRA.Mods.D2k/Traits/SpiceBloom.cs (Tick's burst, SeedResources, FireProjectilesEffect),
+//   OpenRA.Mods.Common/Projectiles/Bullet.cs (the draws and the flight length),
+//   Warheads/CreateResourceWarhead.cs, Traits/World/ResourceLayer.cs (CanAddResource, AddResource),
+//   Traits/FireWarheadsOnDeath.cs, Traits/SpawnActorOnDeath.cs, Traits/KillsSelf.cs (the lifetime draw),
+//   Traits/World/ActorSpawnManager.cs + Traits/ActorSpawner.cs, Traits/Wanders.cs,
+//   OpenRA.Mods.D2k/Traits/Sandworm.cs, AttractsWorms.cs, AttackSwallow.cs, Activities/SwallowActor.cs,
+//   Traits/Player/HarvesterInsurance.cs, OpenRA.Mods.Common/Traits/RevealOnFire.cs.
+// The data comes from PackBuilder's "creeps" entry (D2kCreeps.cs) and the CMB3 / shroud v3 records.
+#include <stdlib.h>
+#include <string.h>
+
+#include "ecoact.h"
+#include "log.h"
+#include "moveact.h"
+#include "simworld.h"
+#include "../script/mission.h"
+
+namespace openra_port {
+
+namespace {
+
+struct CrpReader
+{
+    const uint8_t* p;
+    const uint8_t* end;
+    bool ok;
+
+    bool Need(size_t n)
+    {
+        if (!ok || size_t(end - p) < n)
+            ok = false;
+        return ok;
+    }
+    int U8() { return Need(1) ? *p++ : 0; }
+    int U16()
+    {
+        if (!Need(2))
+            return 0;
+        const int v = PackFile::ReadU16(p);
+        p += 2;
+        return v;
+    }
+    int32_t S32()
+    {
+        if (!Need(4))
+            return 0;
+        const int32_t v = int32_t(PackFile::ReadU32(p));
+        p += 4;
+        return v;
+    }
+    std::string Str()
+    {
+        const int n = U8();
+        if (!Need(size_t(n)))
+            return std::string();
+        std::string s(reinterpret_cast<const char*>(p), size_t(n));
+        p += n;
+        return s;
+    }
+    void Strs(std::vector<std::string>* out)
+    {
+        const int n = U8();
+        for (int i = 0; i < n; ++i)
+            out->push_back(Str());
+    }
+};
+
+// int2.Lerp
+int Lerp(int a, int b, int mul, int div) { return a + (b - a) * mul / div; }
+
+// Util.RandomInRange (1 or 2 values; none: 0)
+int RandomInRange(MersenneTwister& r, const std::vector<int>& range)
+{
+    if (range.empty())
+        return 0;
+    if (range.size() == 1)
+        return range[0];
+    return r.Next(range[0], range[1]);
+}
+
+// C# int division of each component (WVec / int)
+WVec DivV(const WVec& v, int d) { return WVec::Make(v.x / d, v.y / d, v.z / d); }
+
+} // namespace
+
+// ------------------------------------------------------------------ loading
+
+bool SimWorld::LoadCreeps(const PackFile& pack, char* err, size_t errLen)
+{
+    const int idx = pack.FindEntry("creeps");
+    std::vector<uint8_t> buf;
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_CRP1)
+    {
+        snprintf(err, errLen, "creeps entry missing (rebuild the mission pack)");
+        return false;
+    }
+    buf.resize(pack.EntrySize(idx));
+    if (buf.empty() || !pack.ReadEntryConst(idx, &buf[0], buf.size()))
+    {
+        snprintf(err, errLen, "creeps entry unreadable");
+        return false;
+    }
+    CrpReader r = { &buf[0], &buf[0] + buf.size(), true };
+    const int templates = int(ecoInfo_.size()) - templateEcoBase_;
+
+    SpawnManager& m = spawnManager_;
+    m.present = r.U8() != 0;
+    m.enabled = false;
+    m.minimum = m.maximum = m.initialDelay = m.spawnCountdown = m.actorsPresent = 0;
+    m.owner = 0;
+    if (m.present)
+    {
+        m.enabled = r.U8() != 0;
+        m.minimum = r.S32();
+        m.maximum = r.S32();
+        m.initialDelay = r.S32();
+        m.spawnCountdown = r.S32();
+        m.actorsPresent = r.S32();
+        const int ni = r.U8();
+        for (int i = 0; i < ni; ++i)
+            m.interval.push_back(r.S32());
+        const int na = r.U8();
+        for (int i = 0; i < na; ++i)
+        {
+            m.actors.push_back(r.U8());
+            if (m.actors.back() >= templates)
+                r.ok = false;
+        }
+        m.owner = r.U8();
+        r.Strs(&m.types);
+        if (m.owner >= int(playerNames_.size()) || m.interval.empty() || m.interval.size() > 2 || m.actors.empty())
+            r.ok = false;
+    }
+    if (r.U8() != int(playerNames_.size()))
+        r.ok = false;
+    for (size_t p = 0; p < playerNames_.size(); ++p)
+        insurance_.push_back(uint8_t(r.U8()));
+
+    if (r.U16() != templateEcoBase_)
+        r.ok = false;
+    creepInfo_.resize(ecoInfo_.size());
+    for (size_t i = 0; i < creepInfo_.size() && r.ok; ++i)
+    {
+        if (int(i) == templateEcoBase_ && r.U8() != templates)
+            r.ok = false;
+        CreepInfo& c = creepInfo_[i];
+        c.spawner = r.U8() != 0;
+        if (c.spawner)
+            r.Strs(&c.spawnerTypes);
+        c.attracts = r.U8() != 0;
+        c.intensity = 0;
+        if (c.attracts)
+        {
+            c.intensity = r.S32();
+            const int n = r.U8();
+            for (int k = 0; k < n; ++k)
+                c.awRange.push_back(r.S32());
+            for (int k = 0; k < n; ++k)
+                c.awFalloff.push_back(r.S32());
+            if (n == 0)
+                r.ok = false;
+        }
+        c.worm = r.U8() != 0;
+        c.wanderRadius = c.reduceDelay = c.minMoveDelay = c.maxMoveDelay = 0;
+        c.rescan = c.maxSearch = c.ignoreNoise = c.chanceToDisappear = 0;
+        if (c.worm)
+        {
+            c.wanderRadius = r.S32();
+            c.reduceDelay = r.S32();
+            c.minMoveDelay = r.S32();
+            c.maxMoveDelay = r.S32();
+            c.rescan = r.S32();
+            c.maxSearch = r.S32();
+            c.ignoreNoise = r.S32();
+            c.chanceToDisappear = r.S32();
+        }
+        c.bloomSpawn = r.U8();
+        if (c.bloomSpawn == 255)
+            c.bloomSpawn = -1;
+        else if (c.bloomSpawn >= templates)
+            r.ok = false;
+        c.bloomSpawnProbability = r.S32();
+        const int nd = r.U8();
+        for (int k = 0; k < nd; ++k)
+            c.ksDelay.push_back(r.S32());
+    }
+    if (!r.ok || r.p != r.end)
+    {
+        snprintf(err, errLen, "creeps entry inconsistent");
+        return false;
+    }
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        InitCreepFields(actors_[i], false);
+        if (CreepOf(actors_[i]).worm)
+        {
+            snprintf(err, errLen, "creeps: a sandworm on the map at tick 0 (not modelled)");
+            return false;
+        }
+    }
+    return true;
+}
+
+// The constructors' state: Wanders (countdown draw), Sandworm; KillsSelf's lifetime draw for actors
+// created at runtime (map actors come with their exported lifetime).
+void SimWorld::InitCreepFields(Actor& a, bool created)
+{
+    a.wanderCountdown = a.ticksIdle = 0;
+    a.effectiveMoveRadius = 0;
+    a.wormCountdown = 0;
+    a.wormAttacking = a.wormMovingToTarget = a.wormDisposed = false;
+    if (!created || a.eco < 0 || creepInfo_.empty())
+        return;
+    const CreepInfo& c = CreepOf(a);
+    if (EcoOf(a).killsSelf && !c.ksDelay.empty())
+        a.ksLifetime = RandomInRange(sharedRandom_, c.ksDelay); // KillsSelf's constructor
+    if (c.worm)
+    {
+        a.effectiveMoveRadius = c.wanderRadius;
+        a.wanderCountdown = sharedRandom_.Next(c.minMoveDelay, c.maxMoveDelay); // Wanders' constructor
+    }
+}
+
+int SimWorld::BloomStage(const Actor& a) const
+{
+    if (a.eco < 0 || !EcoOf(a).bloom || a.bloomGrowTicks <= 0)
+        return -1;
+    return 3 * a.bloomTicks / a.bloomGrowTicks; // SpiceBloom.Tick: GrowthSequences.Length * ticks / growTicks
+}
+
+// ------------------------------------------------------------------ resources
+
+// ResourceLayer.CanAddResource(type, cell, 1) for the map's single resource type.
+bool SimWorld::CanAddResource(CPos cell) const
+{
+    if (!CanStayInCell(cell)) // Map.Contains
+        return false;
+    const size_t c = CellIndex(cell);
+    if (resources_[c] != 0)
+        return resources_[c] + 1 <= resourceMaxDensity_;
+    if (1 > resourceMaxDensity_)
+        return false;
+    // AllowResourceAt: no ramps on the supported maps (flat d2k terrain); the cell's terrain (custom
+    // terrain included) is allowed; every building there accepts the resource's terrain type.
+    if ((resourceAllowed_ & (uint64_t(1) << terrain_[c])) == 0)
+        return false;
+    const std::vector<int>& b = buildingInfluence_[c];
+    for (size_t i = 0; i < b.size(); ++i)
+        if ((EcoOf(actors_[size_t(b[i])]).terrainTypes & (uint64_t(1) << resourceTerrain_)) == 0)
+            return false;
+    return true;
+}
+
+// ResourceLayer.AddResource(type, cell, amount): a new cell starts at density 1 (CreateResourceCell
+// clamps 0 to 1) and gets the resource's terrain type.
+void SimWorld::AddResource(CPos cell, int amount)
+{
+    if (!InMap(cell))
+        return;
+    const size_t c = CellIndex(cell);
+    if (resources_[c] == 0)
+    {
+        const int old = terrain_[c];
+        SetCustomTerrain(cell, resourceTerrain_);
+        resources_[c] = 1;
+        bool changed = false;
+        for (size_t l = 0; l < locomotors_.size(); ++l)
+            if (locoTerrain_[l][size_t(old)].cost != locoTerrain_[l][terrain_[c]].cost)
+                changed = true;
+        if (changed)
+            RebuildPathFinders();
+    }
+    const int density = resources_[c] + amount;
+    resources_[c] = uint8_t(density < resourceMaxDensity_ ? density : resourceMaxDensity_);
+}
+
+// WeaponInfo.Impact(Target.FromPos(pos), firedBy): the warheads in order (no delays: PackBuilder).
+void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy)
+{
+    const Weapon& w = weapons_[size_t(weapon)];
+    std::vector<int> modifiers; // firepower modifiers: 100% (PackBuilder)
+    for (size_t i = 0; i < w.warheads.size(); ++i)
+    {
+        const Warhead& wh = w.warheads[i];
+        if (wh.kind == 1)
+            SpreadDamage(w, wh, pos, firedBy, modifiers);
+        else if (wh.kind == 3)
+        {
+            // CreateResourceWarhead.DoImpact (DistanceAboveTerrain is pos.Z on the flat map)
+            if (wh.resource != resourceName_)
+            {
+                LogLine("simworld: CreateResource of %s (not modelled)", wh.resource.c_str());
+                abort();
+            }
+            if (pos.z > 0) // AirThreshold: 128? shortcut: impacts here are on the ground (z 0)
+                continue;
+            std::vector<CPos> cells;
+            FindTilesInAnnulus(CellContaining(pos), wh.sizeInner, wh.sizeOuter, &cells);
+            for (size_t k = 0; k < cells.size(); ++k)
+            {
+                if (!CanAddResource(cells[k]))
+                    continue;
+                const int splash = sharedRandom_.Next(1, resourceMaxDensity_ - resources_[CellIndex(cells[k])]);
+                AddResource(cells[k], splash);
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ the spice bloom's burst
+
+// SpiceBloom.Tick's self.Kill(self): Health.Kill -> INotifyKilled in the bloom's trait order
+// (SpawnActorOnDeath, SpiceBloom.SeedResources, FireWarheadsOnDeath; PackBuilder PACKBUILDER_TRAITS),
+// then Dispose (RemoveOnDeath) at the frame end; SpawnActorOnDeath creates its actor after that.
+void SimWorld::BloomKill(Actor& a)
+{
+    const CombatInfo& cb = CombatOf(a);
+    const CreepInfo& cr = CreepOf(a);
+    a.hp = 0;
+    a.isDead = true;
+
+    // SpawnActorOnDeath.Killed
+    bool spawn = false;
+    if (cr.bloomSpawn >= 0 && a.inWorld)
+        spawn = sharedRandom_.Next(100) <= cr.bloomSpawnProbability;
+
+    // SpiceBloom.Killed -> SeedResources
+    if (cb.bloomWeapon >= 0)
+    {
+        const int pieces = Lerp(cb.bursts[0], cb.bursts[1], a.bloomTicks, a.bloomGrowTicks);
+        const int range = Lerp(cb.bloomRange[0], cb.bloomRange[1], a.bloomTicks, a.bloomGrowTicks);
+        std::vector<CPos> cells, empty;
+        FindTilesInAnnulus(a.cell, 1, range, &cells);
+        for (size_t i = 0; i < cells.size(); ++i)
+            if (resources_[CellIndex(cells[i])] == 0 && CanAddResource(cells[i]))
+                empty.push_back(cells[i]);
+        CreepEffect e;
+        e.kind = 0;
+        e.removed = false;
+        e.firedBy = a.index;
+        e.weapon = cb.bloomWeapon;
+        e.source = a.pos;
+        e.delay = e.delayInfo = cb.burstInterval;
+        e.target = a.pos;
+        e.ticks = e.length = 0;
+        for (int i = 0; i < pieces; ++i)
+        {
+            const std::vector<CPos>& from = empty.empty() ? cells : empty;
+            if (from.empty())
+            {
+                LogLine("simworld: a spice bloom with no cell to seed (C# throws)");
+                abort();
+            }
+            const CPos cell = from[size_t(sharedRandom_.Next(int(from.size())))];
+            e.stack.push_back(CenterOfCell(cell)); // projectiles.Push
+        }
+        pendingEffects_.push_back(e);
+        QueueFrameTask(FT_ADD_EFFECT, a.index, int(pendingEffects_.size()) - 1);
+    }
+
+    FireDeathWeapons(a, a.index);
+    QueueFrameTask(FT_BLOOM_REMOVE, a.index, spawn ? 1 : 0);
+}
+
+// FireWarheadsOnDeath.Killed for each enabled one (trait order).
+void SimWorld::FireDeathWeapons(Actor& a, int killer)
+{
+    const CombatInfo& cb = CombatOf(a);
+    for (size_t i = 0; i < cb.deathWeapons.size(); ++i)
+    {
+        const DeathWeapon& d = cb.deathWeapons[i];
+        if (!a.inWorld)
+            return;
+        if (sharedRandom_.Next(100) > d.chance)
+            continue;
+        // ChooseWeaponForExplosion
+        int weapon = d.weapon;
+        const Weapon* arm = ActorWeapon(a);
+        if (arm)
+        {
+            if (sharedRandom_.Next(100) > d.loadedChance)
+                weapon = d.emptyWeapon;
+            else if (a.fireDelay > 0) // the (single) armament IsReloading
+                weapon = d.emptyWeapon;
+        }
+        if (weapon == 255)
+            continue;
+        const int source = d.killer ? killer : a.index;
+        if (d.footprint)
+        {
+            for (size_t k = 0; k < a.occupied.size(); ++k) // BuildingInfo.OccupiedTiles(self.Location)
+                WeaponImpact(weapon, CenterOfCell(a.occupied[k]), source);
+        }
+        else
+            WeaponImpact(weapon, a.pos, source);
+    }
+}
+
+// The effect pass for the creeps' effects (World.effects order among themselves).
+// shortcut: they tick after the mission script's effects (DelayedAction / SpawnActorEffect); only a
+// script effect created before a burst whose action interacts with a bullet's impact in the same tick
+// could tell the difference.
+void SimWorld::TickCreepEffects()
+{
+    const size_t n = creepEffects_.size();
+    for (size_t i = 0; i < n; ++i)
+    {
+        if (creepEffects_[i].removed)
+            continue;
+        if (creepEffects_[i].kind == 0)
+        {
+            // FireProjectilesEffect.Tick
+            CreepEffect& e = creepEffects_[i];
+            if (e.stack.empty())
+            {
+                e.removed = true;
+                continue;
+            }
+            if (--e.delay > 0)
+                continue;
+            e.delay = e.delayInfo;
+            const WPos target = e.stack.back();
+            e.stack.pop_back();
+            const Weapon& w = weapons_[size_t(e.weapon)];
+            if (w.projectile != 2)
+            {
+                LogLine("simworld: a bloom weapon without a Bullet (not ported)");
+                abort();
+            }
+            // Bullet's constructor: LaunchAngle, then Speed (Next(low, high) draws only for a range)
+            sharedRandom_.Next(w.angleMin, w.angleMax);
+            const int speed = sharedRandom_.Next(w.speedMin, w.speedMax);
+            CreepEffect b;
+            b.kind = 1;
+            b.removed = false;
+            b.firedBy = e.firedBy;
+            b.weapon = e.weapon;
+            b.source = e.source;
+            b.target = target;
+            b.delay = b.delayInfo = 0;
+            b.ticks = 0;
+            const int len = WPos::Diff(target, e.source).Length() / speed;
+            b.length = len > 1 ? len : 1;
+            pendingEffects_.push_back(b);
+            QueueFrameTask(FT_ADD_EFFECT, e.firedBy, int(pendingEffects_.size()) - 1);
+        }
+        else
+        {
+            // Bullet.Tick: explodes when ticks reaches length (the arc ends on the target).
+            CreepEffect& b = creepEffects_[i];
+            if (b.ticks++ < b.length)
+                continue;
+            b.removed = true;
+            const int weapon = b.weapon, firedBy = b.firedBy;
+            const WPos pos = b.target;
+            WeaponImpact(weapon, pos, firedBy); // may not touch creepEffects_ (adds go to pendingEffects_)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ ActorSpawnManager
+
+// ActorSpawnManager.Tick (the world actor's ITick, before LuaScript)
+void SimWorld::SpawnManagerTick()
+{
+    SpawnManager& m = spawnManager_;
+    if (!m.present || !m.enabled)
+        return;
+    if (--m.initialDelay > 0)
+        return;
+    if (m.maximum < 1 || m.actorsPresent >= m.maximum)
+        return;
+    if (--m.spawnCountdown > 0 && m.actorsPresent >= m.minimum)
+        return;
+
+    // GetRandomSpawnPoint: ActorsWithTrait<ActorSpawner> (actor order), enabled, matching types.
+    struct Pick
+    {
+        static int Point(SimWorld& w)
+        {
+            std::vector<int> points;
+            for (size_t i = 0; i < w.actors_.size(); ++i)
+            {
+                const Actor& a = w.actors_[i];
+                if (Disposed(a) || a.eco < 0 || !w.CreepOf(a).spawner)
+                    continue;
+                const std::vector<std::string>& t = w.CreepOf(a).spawnerTypes;
+                bool match = t.empty();
+                for (size_t k = 0; k < t.size() && !match; ++k)
+                    for (size_t j = 0; j < w.spawnManager_.types.size(); ++j)
+                        if (t[k] == w.spawnManager_.types[j])
+                            match = true;
+                if (match)
+                    points.push_back(int(i));
+            }
+            return points.empty() ? -1 : points[size_t(w.sharedRandom_.Next(int(points.size())))];
+        }
+    };
+    int point = Pick::Point(*this);
+    if (point < 0)
+        return;
+    m.spawnCountdown = RandomInRange(sharedRandom_, m.interval);
+    do
+    {
+        QueueFrameTask(FT_SPAWN_CREEP, point, 0); // SpawnActor
+        m.actorsPresent++;
+        point = Pick::Point(*this);
+    } while (m.actorsPresent < m.minimum && point >= 0);
+    // shortcut: C# would throw on a null spawn point inside the loop (Minimum > 1 with no spawner left)
+}
+
+// Sandworm.Disposing
+void SimWorld::WormDisposing(Actor& a)
+{
+    if (a.eco < 0 || !CreepOf(a).worm || a.wormDisposed)
+        return;
+    spawnManager_.actorsPresent--;
+    a.wormDisposed = true;
+}
+
+// ------------------------------------------------------------------ Wanders + Sandworm
+
+// WorldExtensions.WithPathFrom: PathExistsForLocomotor (terrain only) from the actor's cell.
+bool SimWorld::WormPathExists(const Actor& a, CPos to) const
+{
+    const HierarchicalPathFinder* hpf = locomotors_[size_t(mobileTypes_[size_t(a.mobileType)].locomotor)].hpfNone;
+    return hpf && hpf->PathExists(CellContaining(a.pos), to);
+}
+
+// INotifyBecomingIdle: Wanders.OnBecomingIdle
+void SimWorld::WormBecomingIdle(Actor& a)
+{
+    const CreepInfo& c = CreepOf(a);
+    a.wanderCountdown = sharedRandom_.Next(c.minMoveDelay, c.maxMoveDelay);
+}
+
+// Wanders.TickIdle -> PickTargetLocation -> Sandworm.DoAction
+void SimWorld::WandersTickIdle(Actor& a)
+{
+    const CreepInfo& c = CreepOf(a);
+    if (--a.wanderCountdown > 0)
+        return;
+    const WAngle yaw = WAngle::FromFacing(sharedRandom_.Next(255));
+    const WPos target = WPos::Add(a.pos, RotateYaw(WVec::Make(0, -1024 * a.effectiveMoveRadius, 0), yaw));
+    const CPos cell = CellContaining(target);
+    if (!CanStayInCell(cell))
+    {
+        if (++a.ticksIdle % c.reduceDelay == 0)
+            a.effectiveMoveRadius--;
+        return;
+    }
+    a.ticksIdle = 0;
+    a.effectiveMoveRadius = c.wanderRadius;
+
+    // Sandworm.DoAction
+    a.wormMovingToTarget = false;
+    RescanForTargets(a);
+    if (a.wormMovingToTarget)
+        return;
+    // mobile.MoveWithinRange(Target.FromCell(cell, SubCell.Any), WDist.FromCells(1))
+    const SimTarget t = SimTarget::FromPos(CenterOfCell(cell));
+    QueueActivity(a, true, Own(a, new MoveWithinRangeActivity(*this, a, t, 0, 1024, CenterOfCell(cell))));
+}
+
+// Sandworm.Tick
+void SimWorld::SandwormTick(Actor& a)
+{
+    if (--a.wormCountdown > 0 || a.wormAttacking || !a.inWorld)
+        return;
+    RescanForTargets(a);
+}
+
+// AttackBase.HasAnyValidWeapons(Target.FromActor(target), reloadingIsInvalid) for AttackSwallow.
+bool SimWorld::AttackHasAnyValidWeapons(Actor& a, int target, bool reloadingIsInvalid)
+{
+    if (CombatOf(a).swallow && !CanEnterCell(a, actors_[size_t(target)].cell, BLOCK_NONE))
+        return false;
+    const Weapon* w = ActorWeapon(a);
+    if (!w || (reloadingIsInvalid && a.fireDelay > 0))
+        return false;
+    return WeaponValidAgainstTarget(a, *w, SimTarget::FromActor(target));
+}
+
+bool SimWorld::SwallowCanEnter(const Actor& self, int target)
+{
+    return CanEnterCell(self, actors_[size_t(target)].cell, BLOCK_NONE);
+}
+
+// Sandworm.RescanForTargets. shortcut: FindActorsInCircle visits actors in actor order, not
+// ActorMap bin order: only the FirstOrDefault among several valid victims within 3 cells depends on
+// it (the noise sum does not).
+void SimWorld::RescanForTargets(Actor& a)
+{
+    const CreepInfo& c = CreepOf(a);
+    a.wormCountdown = c.rescan;
+
+    // If close enough, we don't care about other actors (C#).
+    const int64_t r1 = int64_t(c.ignoreNoise) * c.ignoreNoise;
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& t = actors_[i];
+        if (!t.inWorld || WPos::Diff(t.pos, a.pos).HorizontalLengthSquared() > r1)
+            continue;
+        if (!WormPathExists(a, CellContaining(t.pos)))
+            continue;
+        if (!AttackHasAnyValidWeapons(a, int(i), false))
+            continue;
+        // AttackBase.AttackTarget(target, AutoTarget, queued: false, allowMove: true)
+        const SimTarget target = SimTarget::FromActor(int(i));
+        if (!TargetValidFor(target))
+            return;
+        QueueActivity(a, false, Own(a, new AttackActivity(*this, a, target, true, false)));
+        return;
+    }
+
+    // The noise of the AttractsWorms actors in range.
+    const int64_t r2 = int64_t(c.maxSearch) * c.maxSearch;
+    WVec noise = WVec::Make(0, 0, 0);
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& t = actors_[i];
+        if (!t.inWorld || t.eco < 0 || WPos::Diff(t.pos, a.pos).HorizontalLengthSquared() > r2)
+            continue;
+        if (!WormPathExists(a, CellContaining(t.pos)))
+            continue;
+        const CreepInfo& tc = CreepOf(t);
+        if (!tc.attracts || !CanEnterCell(a, t.cell, BLOCK_NONE))
+            continue;
+        // AttractsWorms.AttractionAtPosition
+        const WVec d = WPos::Diff(t.pos, a.pos);
+        const int length = d.Length();
+        if (length > tc.awRange.back() || length == 0)
+            continue;
+        const WVec direction = DivV(WVec::Make(1024 * d.x, 1024 * d.y, 1024 * d.z), length);
+        int percentage = 0;
+        int inner = tc.awRange[0];
+        for (size_t k = 1; k < tc.awRange.size(); ++k)
+        {
+            const int outer = tc.awRange[k];
+            if (outer > length)
+            {
+                percentage = Lerp(tc.awFalloff[k - 1], tc.awFalloff[k], length - inner, outer - inner);
+                break;
+            }
+            inner = outer;
+        }
+        const WVec v = DivV(WVec::Make(direction.x * tc.intensity * percentage, direction.y * tc.intensity * percentage,
+                                       direction.z * tc.intensity * percentage), 100);
+        noise = WVec::Make(noise.x + v.x, noise.y + v.y, noise.z + v.z);
+    }
+    if (noise.x == 0 && noise.y == 0 && noise.z == 0)
+        return;
+
+    CPos moveTo = CellContaining(WPos::Add(a.pos, noise));
+    while (!CanStayInCell(moveTo) || !CanEnterCell(a, moveTo, BLOCK_NONE))
+    {
+        if (moveTo.bits == a.cell.bits)
+        {
+            if (a.current)
+                a.current->Cancel(*this, a);
+            return;
+        }
+        noise = DivV(noise, 2);
+        moveTo = CellContaining(WPos::Add(a.pos, noise));
+    }
+    if (moveTo.bits == a.cell.bits)
+    {
+        if (a.current)
+            a.current->Cancel(*this, a);
+        return;
+    }
+    QueueActivity(a, false, Own(a, new MoveActivity2(moveTo, 3, false))); // mobile.MoveTo(moveTo, 3)
+    a.wormMovingToTarget = true;
+}
+
+// AttackSwallow.DoAttack
+void SimWorld::SwallowDoAttack(Actor& self, const SimTarget& t)
+{
+    // AttackFrontal.CanAttack: AttackBase.CanAttack + TargetInFiringArc
+    bool can = t.type == SimTarget::ACTOR && self.inWorld && TargetValidFor(t);
+    if (can)
+        can = AttackHasAnyValidWeapons(self, t.actor, true) && TargetInFiringArc(self, t);
+    if (!can)
+    {
+        if (self.current)
+            self.current->Cancel(*this, self); // self.CancelActivity()
+        return;
+    }
+    if (!ArmamentValidFor(self, t, true)) // ChooseArmamentsForTarget(target, true).FirstOrDefault()
+        return;
+    if (!TargetInRange(t, self.pos, ArmamentMaxRange(self)))
+        return;
+    QueueActivity(self, false, Own(self, new SwallowActorActivity(t.actor)));
+}
+
+bool SwallowActorActivity::Tick(SimWorld& w, SimActor& self)
+{
+    return w.SwallowTick(self, this, target_, &stance_, &countdown_, &burrow_);
+}
+
+// SwallowActor.Tick (the "attacking" condition is cosmetic here: idle animation, sound, trails)
+bool SimWorld::SwallowTick(Actor& self, Activity* act, int target, int* stance, int* countdown, CPos* burrow)
+{
+    (void)act;
+    const CombatInfo& cb = CombatOf(self);
+    if (*stance == 0)
+    {
+        *stance = 1;
+        *countdown = cb.attackDelay;
+        *burrow = self.cell;
+        return false;
+    }
+    if (*stance == 1)
+    {
+        if (--*countdown > 0)
+            return false;
+        const CPos targetLocation = actors_[size_t(target)].cell;
+        const CVec d = CPosDiff(*burrow, targetLocation);
+        if (d.Length() > 1) // the target has moved too far away
+            return true;
+        if (!CanEnterCell(self, targetLocation, BLOCK_NONE)) // the target reached solid ground
+            return true;
+
+        // ActorMap.GetActorsAt(targetLocation), valid for the weapon
+        std::vector<uint32_t> ids;
+        std::vector<int> subs;
+        map_.GetInfluenceAt(targetLocation, &ids, &subs);
+        std::vector<int> victims;
+        const Weapon* w = ActorWeapon(self);
+        for (size_t i = 0; i < ids.size(); ++i)
+        {
+            const int v = int(ids[i]) - 1; // ActorMap slots follow the actor list
+            if (v == self.index || v < 0 || v >= int(actors_.size()))
+                continue;
+            bool dup = false;
+            for (size_t k = 0; k < victims.size(); ++k)
+                dup = dup || victims[k] == v;
+            if (!dup && w && WeaponValidAgainstTarget(self, *w, SimTarget::FromActor(v)))
+                victims.push_back(v);
+        }
+        if (victims.empty())
+            return true;
+
+        *stance = 2;
+        *countdown = cb.returnDelay;
+        self.wormAttacking = true;
+
+        // AttackTargets
+        for (size_t i = 0; i < victims.size(); ++i)
+            QueueFrameTask(FT_SWALLOW, victims[i], 0);
+        SetPosition(self, targetLocation, SUBCELL_ANY);
+        CheckFire(self, SimTarget::FromActor(target));
+        return false;
+    }
+    if (--*countdown > 0)
+        return false;
+    self.wormAttacking = false;
+    // There is a chance that the worm would just go away after attacking (C#).
+    if (sharedRandom_.Next(100) <= CreepOf(self).chanceToDisappear)
+    {
+        if (self.current)
+            self.current->Cancel(*this, self);
+        QueueFrameTask(FT_DISPOSE_ACTOR, self.index, 0); // AddFrameEndTask(w => self.Dispose())
+    }
+    return true;
+}
+
+// RevealOnFire.Attacking: the attacker is revealed to the target's owner (and its allies).
+void SimWorld::RevealOnFire(Actor& a, const SimTarget& t)
+{
+    const Reveal& v = reveal_[size_t(a.index)];
+    if (!v.onFire)
+        return;
+    int player = -1;
+    if (t.type == SimTarget::ACTOR)
+        player = actors_[size_t(t.actor)].ownerIndex;
+    else if (t.type == SimTarget::FROZEN && !actors_[size_t(t.actor)].isDead)
+        player = actors_[size_t(t.actor)].ownerIndex;
+    if (player < 0 || (script_ && script_->WinState(player) != MissionScript::WIN_UNDEFINED))
+        return;
+    FrameTask f;
+    f.kind = FT_REVEAL;
+    f.actor = a.index;
+    f.arg = player;
+    f.cell = a.cell;
+    f.pos = a.pos;
+    frameTasks_.push_back(f);
+}
+
+} // namespace openra_port

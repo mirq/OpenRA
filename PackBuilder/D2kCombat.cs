@@ -53,7 +53,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kCombat
 	{
-		public const uint TypeCMB2 = 0x434D4232;
+		public const uint TypeCMB3 = 0x434D4233;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -171,10 +171,30 @@ namespace OpenRA.PackBuilder
 				throw new InvalidDataException($"weapon {name}: TargetActorCenter / burst target offsets not supported");
 
 			dynamic p = w.Projectile;
-			if (p == null || w.Projectile.GetType().Name != "InstantHitInfo" || (bool)p.Blockable)
-				throw new InvalidDataException($"weapon {name}: only non-blockable InstantHit projectiles are supported");
-			Be32(s, ((WDist)p.Inaccuracy).Length);
-			s.WriteByte((byte)(int)p.InaccuracyType);
+			if (p == null)
+				s.WriteByte(0); // no projectile: Armament fires nothing (WormJaw); Impact only via FireWarheadsOnDeath
+			else if (w.Projectile.GetType().Name == "InstantHitInfo" && !(bool)p.Blockable)
+			{
+				s.WriteByte(1);
+				Be32(s, ((WDist)p.Inaccuracy).Length);
+				s.WriteByte((byte)(int)p.InaccuracyType);
+			}
+			else if (w.Projectile.GetType().Name == "BulletInfo")
+			{
+				// Bullet: the draws (LaunchAngle, Speed) and the flight length; the arc's height never
+				// decides the impact here (pitch 0..255, flat map), so only the end point matters.
+				var speed = ((IEnumerable)p.Speed).Cast<WDist>().ToList();
+				var angle = ((IEnumerable)p.LaunchAngle).Cast<WAngle>().ToList();
+				if ((bool)p.Blockable || (int)p.BounceCount != 0 || ((WDist)p.AirburstAltitude).Length != 0 ||
+					((WDist)p.Inaccuracy).Length != 0 || angle.Any(x => x.Angle >= 256) || speed.Count > 2 || angle.Count > 2 ||
+					((IEnumerable)p.Sequences).Cast<object>().Count() > 1 || ((IEnumerable)p.TrailSequences).Cast<object>().Count() > 1)
+					throw new InvalidDataException($"weapon {name}: Bullet settings not modelled");
+				s.WriteByte(2);
+				Be32(s, speed[0].Length); Be32(s, speed[^1].Length);
+				Be32(s, angle[0].Angle); Be32(s, angle[^1].Angle);
+			}
+			else
+				throw new InvalidDataException($"weapon {name}: projectile {w.Projectile.GetType().Name} not supported");
 
 			s.WriteByte((byte)w.Warheads.Length);
 			foreach (var wh in w.Warheads)
@@ -219,6 +239,20 @@ namespace OpenRA.PackBuilder
 							throw new InvalidDataException($"weapon {name}: CreateEffect Inaccuracy draws SharedRandom (not modelled)");
 						s.WriteByte(2);
 						break;
+					case "CreateResourceWarhead":
+					{
+						var size = ((IEnumerable)d.Size).Cast<int>().ToList();
+						s.WriteByte(3);
+						Be32(s, size[0]);
+						Be32(s, size.Count > 1 && size[1] > 0 ? size[1] : 0);
+						Str(s, (string)d.AddsResourceType);
+						break;
+					}
+
+					case "TargetDamageWarhead" when p == null:
+						// never impacts: a weapon without projectile only fires notifications (WormJaw)
+						s.WriteByte(2);
+						break;
 					case "DamagesConcreteWarhead":
 						// shortcut: concrete is not modelled; BuildableTerrainLayer.HitTile is a no-op without concrete.
 						s.WriteByte(2);
@@ -258,6 +292,14 @@ namespace OpenRA.PackBuilder
 			body.WriteByte((byte)templates.Count);
 			foreach (var a in templates)
 				WriteOne(a);
+
+			int Weapon(WeaponInfo w, string wname)
+			{
+				var wi = WeaponIndex(weapons, w);
+				if (wi == weaponNames.Count)
+					weaponNames.Add(wname);
+				return wi;
+			}
 
 			void WriteOne(Actor a)
 			{
@@ -349,8 +391,8 @@ namespace OpenRA.PackBuilder
 						throw new InvalidDataException($"{a.Info.Name}: IOverrideAutoTarget not supported");
 				}
 
-				var attacks = Traits(a, "AttackFrontal").Cast<dynamic>().ToList();
-				if (Implementing(a, "IIssueOrder").Any(t => t.GetType().Name.StartsWith("Attack", StringComparison.Ordinal) && t.GetType().Name != "AttackFrontal" && t.GetType().Name != "AttackMove"))
+				var attacks = Traits(a, "AttackFrontal").Concat(Traits(a, "AttackSwallow")).Cast<dynamic>().ToList();
+				if (Implementing(a, "IIssueOrder").Any(t => t.GetType().Name.StartsWith("Attack", StringComparison.Ordinal) && t.GetType().Name is not "AttackFrontal" and not "AttackSwallow" and not "AttackMove"))
 					throw new InvalidDataException($"{a.Info.Name}: attack traits other than AttackFrontal not supported");
 				if (attacks.Count > 1)
 					throw new InvalidDataException($"{a.Info.Name}: more than one AttackFrontal");
@@ -360,10 +402,17 @@ namespace OpenRA.PackBuilder
 				else
 				{
 					var ab = attacks[0];
-					if ((bool)ab.IsTraitDisabled || (bool)ab.Info.AttackRequiresEnteringCell || (bool)ab.Info.TargetFrozenActors)
+					var swallow = ((object)ab).GetType().Name == "AttackSwallow";
+					if ((bool)ab.IsTraitDisabled || (bool)ab.Info.AttackRequiresEnteringCell != swallow || (bool)ab.Info.TargetFrozenActors)
 						throw new InvalidDataException($"{a.Info.Name}: unsupported AttackFrontal settings");
-					body.WriteByte(1);
+					body.WriteByte((byte)(swallow ? 2 : 1));
 					Be16(body, ((WAngle)ab.Info.FacingTolerance).Angle);
+					if (swallow)
+					{
+						var si = ((object)ab).GetType().GetField("Info").GetValue((object)ab);
+						Be32(body, Field<int>(si, "AttackDelay")); Be32(body, Field<int>(si, "ReturnDelay"));
+					}
+
 					var arms = ((IEnumerable)ab.Armaments).Cast<dynamic>().ToList();
 					body.WriteByte((byte)arms.Count);
 					foreach (var arm in arms)
@@ -451,6 +500,41 @@ namespace OpenRA.PackBuilder
 					WriteSequence(body, seqs, image, string.IsNullOrEmpty(attack) ? null : attack);
 					var prone = prefix != null && !string.IsNullOrEmpty(attack) && seqs.HasSequence(image, prefix + attack) ? prefix + attack : attack;
 					WriteSequence(body, seqs, image, string.IsNullOrEmpty(attack) ? null : prone);
+				}
+
+				// SpiceBloom (plan P9): the weapon its burst fires, Bursts, Range, BurstInterval.
+				var bloom = Traits(a, "SpiceBloom").FirstOrDefault();
+				if (bloom == null)
+					body.WriteByte(0);
+				else
+				{
+					dynamic bi = Field<object>(bloom, "info");
+					var bname = ((string)bi.Weapon).ToLowerInvariant();
+					if (((IEnumerable)bi.GrowthTerrainTypes).Cast<object>().Any())
+						throw new InvalidDataException($"{a.Info.Name}: SpiceBloom.GrowthTerrainTypes not modelled");
+					body.WriteByte(1);
+					body.WriteByte((byte)Weapon(map.Rules.Weapons[bname], bname));
+					var bursts = ((IEnumerable)bi.Bursts).Cast<int>().ToList();
+					var brange = ((IEnumerable)bi.Range).Cast<int>().ToList();
+					Be32(body, bursts[0]); Be32(body, bursts[1]); Be32(body, brange[0]); Be32(body, brange[1]);
+					Be32(body, (int)bi.BurstInterval);
+				}
+
+				// FireWarheadsOnDeath (INotifyKilled, in trait order), the enabled ones (no conditions).
+				var fwods = Traits(a, "FireWarheadsOnDeath").Cast<dynamic>().Where(t => !(bool)t.IsTraitDisabled).ToList();
+				body.WriteByte((byte)fwods.Count);
+				foreach (var f in fwods)
+				{
+					dynamic fi = f.Info;
+					if (fi.RequiresCondition != null || ((IEnumerable)fi.DeathTypes).Cast<object>().Any() || (int)fi.DamageThreshold != 0 ||
+						(WVec)fi.Offset != WVec.Zero)
+						throw new InvalidDataException($"{a.Info.Name}: FireWarheadsOnDeath settings not modelled");
+					body.WriteByte((byte)(fi.WeaponInfo == null ? 255 : Weapon((WeaponInfo)fi.WeaponInfo, ((string)fi.Weapon).ToLowerInvariant())));
+					body.WriteByte((byte)(fi.EmptyWeaponInfo == null ? 255 : Weapon((WeaponInfo)fi.EmptyWeaponInfo, ((string)fi.EmptyWeapon).ToLowerInvariant())));
+					Be32(body, (int)fi.Chance); Be32(body, (int)fi.LoadedChance);
+					// ExplosionType.Footprint (0) on a building: one impact per occupied cell
+					body.WriteByte((byte)((int)fi.Type == 0 && a.TraitOrDefault<OpenRA.Mods.Common.Traits.Building>() != null ? 1 : 0));
+					body.WriteByte((byte)((int)fi.DamageSource == 2 ? 1 : 0)); // 0 Self (Parent: self, no parent here), 1 Killer
 				}
 
 				// The native world calls these traits in a fixed order (SimWorld::TraitTicks, TickIdle,

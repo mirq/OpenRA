@@ -3,12 +3,14 @@
 // the native sim does not model is a hard error, so a pack never silently describes another game.
 //
 // "shroud" SHR1, big-endian:
-//   u8 version (2)
+//   u8 version (3)
 //   u8 playerCount (= the "world" entry's, World.Players order); per player: u8 IsBot
 //   u16 actorCount (= the "world" entry's actors, same order); per actor:
 //     u8 RevealsShroud (0/1); if 1: i32 Range, MinRange, MoveRecalculationThreshold;
 //       u8 Type (0 Footprint, 1 CenterPosition, 2 GroundPosition); u8 ValidRelationships
 //     u8 RevealOnDeath (0/1); if 1: i32 Duration, Radius; u8 RevealForRelationships
+//     u8 RevealOnFire (0/1, v3); if 1: i32 Duration, Radius; u8 RevealForRelationships (every
+//       armament of the actor is one of its ArmamentNames)
 //     u8 default visibility (0 none: always visible, 1 HiddenUnderFog, 2 FrozenUnderFog);
 //       if 1: u8 AlwaysVisibleRelationships, u8 Type;
 //       if 2: u8 AlwaysVisibleRelationships, u8 n, per footprint cell i16 x, y
@@ -42,7 +44,7 @@ namespace OpenRA.PackBuilder
 		public static byte[] Export(World world, List<Actor> actors, List<Actor> templates)
 		{
 			using var ms = new MemoryStream();
-			ms.WriteByte(2);
+			ms.WriteByte(3);
 
 			ms.WriteByte((byte)world.Players.Length);
 			foreach (var p in world.Players)
@@ -93,8 +95,8 @@ namespace OpenRA.PackBuilder
 					ms.WriteByte((byte)(int)info.ValidRelationships);
 				}
 
-				if (a.TraitsImplementing<object>().Any(t => t.GetType().Name is "RevealsMap" or "RevealOnFire" or "CreatesShroud"))
-					throw new InvalidDataException($"{a.Info.Name}: RevealsMap / RevealOnFire / CreatesShroud not modelled");
+				if (a.TraitsImplementing<object>().Any(t => t.GetType().Name is "RevealsMap" or "CreatesShroud"))
+					throw new InvalidDataException($"{a.Info.Name}: RevealsMap / CreatesShroud not modelled");
 				var rods = a.TraitsImplementing<object>().Where(t => t.GetType().Name == "RevealOnDeath").Cast<dynamic>().ToList();
 				if (rods.Count > 1)
 					throw new InvalidDataException($"{a.Info.Name}: more than one RevealOnDeath");
@@ -106,6 +108,25 @@ namespace OpenRA.PackBuilder
 					if (info.RequiresCondition != null || (bool)rods[0].IsTraitDisabled || !(bool)info.RevealGeneratedShroud ||
 						((IEnumerable)info.DeathTypes).Cast<object>().Any())
 						throw new InvalidDataException($"{a.Info.Name}: RevealOnDeath with conditions / DeathTypes / passive visibility not modelled");
+					ms.WriteByte(1);
+					Be32(ms, (int)info.Duration);
+					Be32(ms, ((WDist)info.Radius).Length);
+					ms.WriteByte((byte)(int)info.RevealForRelationships);
+				}
+
+				var rofs = a.TraitsImplementing<object>().Where(t => t.GetType().Name == "RevealOnFire").Cast<dynamic>().ToList();
+				if (rofs.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: more than one RevealOnFire");
+				if (rofs.Count == 0)
+					ms.WriteByte(0);
+				else
+				{
+					var info = rofs[0].Info;
+					var names = ((IEnumerable)info.ArmamentNames).Cast<string>().ToList();
+					var arms = a.TraitsImplementing<object>().Where(t => t.GetType().Name == "Armament").Cast<dynamic>();
+					if (info.RequiresCondition != null || (bool)rofs[0].IsTraitDisabled || !(bool)info.RevealGeneratedShroud ||
+						arms.Any(x => !names.Contains((string)x.Info.Name)))
+						throw new InvalidDataException($"{a.Info.Name}: RevealOnFire with conditions / armament names / passive visibility not modelled");
 					ms.WriteByte(1);
 					Be32(ms, (int)info.Duration);
 					Be32(ms, ((WDist)info.Radius).Length);

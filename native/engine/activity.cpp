@@ -638,7 +638,7 @@ bool MoveWithinRangeActivity::Tick(SimWorld& w, SimActor& self)
 AttackActivity::AttackActivity(SimWorld& w, SimActor& self, const SimTarget& target, bool allowMovement, bool forceAttack)
     : target_(target), lastVisibleTarget_(SimTarget::Invalid()), lastVisibleMaximumRange_(0), useLastVisibleTarget_(false),
       allowMove_(allowMovement && self.mobileType >= 0), forceAttack_(forceAttack), minRange_(0), maxRange_(0),
-      attackStatus_(UNABLE), wasMoving_(false), hasRunCooldown_(false), cooldownTicks_(0)
+      attackStatus_(UNABLE), swallow_(w.IsSwallowAttack(self)), wasMoving_(false), hasRunCooldown_(false), cooldownTicks_(0)
 {
     childHasPriority_ = false;
     // The target may become hidden between the initial order request and the first tick (C#)
@@ -709,8 +709,10 @@ bool AttackActivity::Tick(SimWorld& w, SimActor& self)
     if (IsCanceling())
         return true;
 
-    bool targetIsHiddenActor;
-    target_ = w.RecalculateTarget(target_, self.ownerIndex, &targetIsHiddenActor);
+    bool targetIsHiddenActor = false;
+    // SwallowTarget.RecalculateTarget: worms ignore visibility.
+    if (!swallow_)
+        target_ = w.RecalculateTarget(target_, self.ownerIndex, &targetIsHiddenActor);
     if (!targetIsHiddenActor && w.TargetValid(target_) && target_.type == SimTarget::ACTOR)
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target_));
@@ -759,6 +761,10 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
     if (!w.TargetValidFor(target_))
         return UNABLE;
 
+    // AttackRequiresEnteringCell (AttackSwallow)
+    if (swallow_ && !w.SwallowCanEnter(self, target_.actor))
+        return UNABLE;
+
     // !TargetFrozenActors (every supported attack, PackBuilder) && !forceAttack && frozen target:
     // move within sight range to reveal it.
     if (!forceAttack_ && target_.type == SimTarget::FROZEN)
@@ -805,7 +811,10 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
     }
 
     attackStatus_ |= ATTACKING;
-    w.CheckFire(self, target_); // DoAttack (AttackFrontal not paused)
+    if (swallow_)
+        w.SwallowDoAttack(self, target_); // SwallowTarget.DoAttack -> AttackSwallow.DoAttack
+    else
+        w.CheckFire(self, target_); // DoAttack (AttackFrontal not paused)
     return ATTACKING;
 }
 

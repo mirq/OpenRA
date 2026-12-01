@@ -208,7 +208,8 @@ class AttackActivity : public Activity
 {
 public:
     AttackActivity(SimWorld& w, SimActor& self, const SimTarget& target, bool allowMovement, bool forceAttack);
-    const char* Name() const { return "Attack"; }
+    // AttackSwallow.SwallowTarget (plan P9) when the actor's attack is AttackSwallow.
+    const char* Name() const { return swallow_ ? "SwallowTarget" : "Attack"; }
 
 protected:
     bool Tick(SimWorld& w, SimActor& self);
@@ -227,9 +228,27 @@ private:
     bool forceAttack_;
     int minRange_, maxRange_;
     int attackStatus_;
+    bool swallow_;
     // MoveCooldownHelper
     bool wasMoving_, hasRunCooldown_;
     int cooldownTicks_;
+};
+
+// OpenRA.Mods.D2k/Activities/SwallowActor.cs (plan P9; the body is SimWorld::SwallowTick, creeps.cpp).
+class SwallowActorActivity : public Activity
+{
+public:
+    explicit SwallowActorActivity(int target) : target_(target), stance_(0), countdown_(0), burrow_(CPos::Make(0, 0, 0)) {}
+    const char* Name() const { return "SwallowActor"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int target_;
+    int stance_; // AttackState: 0 Uninitialized, 1 Burrowed, 2 Attacking
+    int countdown_;
+    CPos burrow_;
 };
 
 // ---- plan P7: the activities the mission script queues (Hunt, CallFunc) and their children
