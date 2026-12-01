@@ -1198,6 +1198,21 @@ void Game::DrawActors(FrameBuffer& fb)
             if (a.owner == kBankPlayers[b])
                 bank = b;
         uint8_t lut[256];
+        const int cargo = world_->CargoOf(a);
+        if (cargo >= 0 && ImageFor(size_t(cargo)) >= 0)
+        {
+            // Carryall.Render: the carried unit's preview at the carrier's position + LocalOffset (0,0,-128),
+            // facing as the carrier, drawn under it.
+            const SimWorld::Actor& c = actors[size_t(cargo)];
+            const std::vector<int>& cf = images_[size_t(ImageFor(size_t(cargo)))];
+            const SpriteFrame& g = mission_->Sprites().frames[cf[size_t(FacingIndex(a.facing, int(cf.size())))]];
+            int cbank = -1;
+            for (int b = 0; b < 3; ++b)
+                if (c.owner == kBankPlayers[b])
+                    cbank = b;
+            BuildPlayerLutRange(cbank, 240, 16, 128, lut);
+            BlitSprite(fb, g.pixels, g.w, g.h, x - f.ox + g.ox, y - f.oy + g.oy + 128 * 32 / 1024, lut);
+        }
         BuildPlayerLutRange(bank, 240, 16, 128, lut);
         BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
         const int turret = order[o] < turretImage_.size() ? turretImage_[order[o]] : -1;
