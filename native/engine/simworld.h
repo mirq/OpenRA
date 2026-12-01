@@ -980,7 +980,7 @@ private:
     const CreepInfo& CreepOf(const Actor& a) const { return creepInfo_[size_t(a.eco)]; }
     void InitCreepFields(Actor& a, bool created);
     void SpawnManagerTick();
-    void BloomKill(Actor& a);
+    void BloomKill(Actor& a, int killer = -1); // killer: the damage source (-1: self, its natural end)
     void FireDeathWeapons(Actor& a, int killer);
     void WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector<int>* damageModifiers = NULL);
     bool CanAddResource(CPos cell) const;

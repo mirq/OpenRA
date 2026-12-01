@@ -2019,6 +2019,13 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         }
     }
 
+    if (victim.hp == 0 && victim.eco >= 0 && EcoOf(victim).bloom)
+    {
+        // a spice bloom killed by damage (a shell's spread, Atreides 04): SpiceBloom.Killed bursts as at its end
+        victim.deathTypes = damageTypes;
+        BloomKill(victim, attacker);
+        return;
+    }
     if (victim.hp == 0)
     {
         victim.isDead = true;
@@ -2428,6 +2435,10 @@ void SimWorld::Tick()
         if (actors_[i].inWorld)
             ActorTick(actors_[i]);
 
+    // TraitContainer.ApplyToAllTimed iterates a span taken before the trait phase: actors created from
+    // here on (the world actor's ActorMap proximity triggers, LuaScript, any trait) tick next tick.
+    const size_t tickable = actors_.size();
+
     // The world actor's ITick traits come before the player actors': ActorMap, ActorSpawnManager
     // (plan P9), then LuaScript (plan P7).
     ActorMapTick();
@@ -2440,7 +2451,7 @@ void SimWorld::Tick()
 
     // World.ApplyToActorsWithTrait<ITick>: every actor not disposed, also one created but not yet in
     // the world (a Reinforcements actor waiting for its SpawnActorEffect, carried cargo).
-    for (size_t i = 0; i < actors_.size(); ++i)
+    for (size_t i = 0; i < tickable; ++i)
         if (actors_[i].inWorld || !Disposed(actors_[i]))
             TraitTicks(actors_[i]);
 

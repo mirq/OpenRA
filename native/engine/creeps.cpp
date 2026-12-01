@@ -326,7 +326,7 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
 // SpiceBloom.Tick's self.Kill(self): Health.Kill -> INotifyKilled in the bloom's trait order
 // (SpawnActorOnDeath, SpiceBloom.SeedResources, FireWarheadsOnDeath; PackBuilder PACKBUILDER_TRAITS),
 // then Dispose (RemoveOnDeath) at the frame end; SpawnActorOnDeath creates its actor after that.
-void SimWorld::BloomKill(Actor& a)
+void SimWorld::BloomKill(Actor& a, int killer)
 {
     const CombatInfo& cb = CombatOf(a);
     const CreepInfo& cr = CreepOf(a);
@@ -372,7 +372,7 @@ void SimWorld::BloomKill(Actor& a)
         QueueFrameTask(FT_ADD_EFFECT, a.index, int(pendingEffects_.size()) - 1);
     }
 
-    FireDeathWeapons(a, a.index);
+    FireDeathWeapons(a, killer < 0 ? a.index : killer);
     QueueFrameTask(FT_BLOOM_REMOVE, a.index, spawn ? 1 : 0);
 }
 
