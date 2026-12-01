@@ -10,6 +10,7 @@
 #include "../engine/camera.h"
 #include "../engine/livescene.h"
 #include "../engine/simworld.h"
+#include "../script/mission.h"
 #include "../audio/sounds.h"
 #include "../platform/input.h"
 #include "../platform/platform_frame.h"
@@ -117,6 +118,10 @@ private:
     void SyncActors();
     int LoadImageEntry(const PackFile& pack, const std::string& image, std::vector<std::string>* names);
     void DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0);
+    // The mission script's lines (TextNotificationsDisplay: 8 lines, 10 s), the mission text and
+    // the result once the local player has won or lost.
+    void DrawScriptUi(InputState& in, FrameBuffer& fb);
+    long resultTick_;   // sim tick the local player's WinState became decided, -1 while undecided
     void DrawPlacement(FrameBuffer& fb, const InputState& in);
     std::vector<std::pair<std::string, int> > typeImage_; // actor type -> images_ index
     std::vector<std::pair<std::string, Icon> > icons_;    // actor type -> production icon

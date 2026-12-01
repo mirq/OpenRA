@@ -113,6 +113,7 @@ ScrollSettings GameSettings::Scroll() const
 Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
+    resultTick_ = -1;
     concreteTiles_ = 0;
     spiceVariants_ = spiceFrames_ = 0;
     displayCash_ = 0;
@@ -214,7 +215,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     PackFile pack;
     delete world_;
     world_ = new SimWorld();
-    if (!pack.Load(path, err, sizeof(err), 512) || !world_->Load(pack, err, sizeof(err)) || !LoadImages(pack))
+    if (!pack.Load(path, err, sizeof(err), 512) || !world_->Load(pack, err, sizeof(err)) ||
+        !world_->StartScript(pack, err, sizeof(err)) || !LoadImages(pack))
     {
         snprintf(status_, sizeof(status_), "%.90s", err[0] ? err : "actor images unreadable");
         LogLine("game: mission %s world: %s", path, status_);
@@ -273,6 +275,7 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         LogLine("game: mission sounds unreadable; playing silent");
     orders_.clear();
     placing_.clear();
+    resultTick_ = -1;
     displayCash_ = localIndex_ >= 0 ? world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_) : 0;
     simTick_ = 0;
     camera_.x = 100;
@@ -499,6 +502,7 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     if (!placing_.empty() && in.mouseX < kMapViewW)
         DrawPlacement(fb, in);
     DrawSidebar(in, fb);
+    DrawScriptUi(in, fb);
     // The selection box being dragged.
     if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
         (abs(in.mouseX - pressX_) > 4 || abs(in.mouseY - pressY_) > 4))
@@ -743,6 +747,55 @@ void Game::DrawHealthBar(FrameBuffer& fb, const SimWorld::Actor& a, int x, int y
                 i < fill ? barColour_[key][line == 1 ? 0 : 1] : barColour_[key][line == 1 ? 3 : 2];
         }
     }
+}
+
+void Game::DrawScriptUi(InputState& in, FrameBuffer& fb)
+{
+    const MissionScript* script = world_->Script();
+    if (!script)
+        return;
+    const int now = world_->WorldTick();
+    // TextNotificationsDisplay@CHAT_DISPLAY: the newest lines (LogLength 8) for 10 s, bottom-up.
+    // shortcut: 10 s as 250 ticks of game time rather than wall time.
+    const std::vector<ScriptMessage>& lines = script->Messages();
+    int y = kH - 8;
+    for (int i = int(lines.size()) - 1, shown = 0; i >= 0 && shown < 8; --i)
+    {
+        if (now - lines[size_t(i)].tick > 250)
+            break;
+        char prefix[64];
+        snprintf(prefix, sizeof(prefix), "%s:", lines[size_t(i)].prefix.c_str());
+        const int pw = lines[size_t(i)].prefix.empty() ? 0 : ui_.TextWidth(FONT_BOLD, prefix) + 4;
+        // Wrapped to the map view; measure first, then draw from the bottom up.
+        const int height = ui_.WrappedText(fb, FONT_REGULAR, lines[size_t(i)].text.c_str(), 8 + pw, -10000,
+                                           kMapViewW - 16 - pw, COLOUR_WHITE, 0, 0);
+        y -= height;
+        if (pw)
+            ui_.Text(fb, FONT_BOLD, prefix, 8, y, COLOUR_YELLOW);
+        ui_.WrappedText(fb, FONT_REGULAR, lines[size_t(i)].text.c_str(), 8 + pw, y, kMapViewW - 16 - pw,
+                        COLOUR_WHITE, 0, kH);
+        y -= 2;
+        ++shown;
+    }
+    // MISSION_TEXT (UserInterface.SetMissionText): centred at the top of the map view.
+    if (!script->MissionText().empty())
+        ui_.Text(fb, FONT_BOLD, script->MissionText().c_str(), 0, 30, COLOUR_WHITE, ALIGN_CENTER, kMapViewW);
+    // The result: once the local player's WinState is decided, after OpenRA's GameOverDelay.
+    if (localIndex_ < 0 || script->WinState(localIndex_) == MissionScript::WIN_UNDEFINED)
+        return;
+    if (resultTick_ < 0)
+        resultTick_ = simTick_;
+    if (simTick_ - resultTick_ < 38) // shortcut: GameOverDelay 1500 ms as 38 ticks
+        return;
+    const bool won = script->WinState(localIndex_) == MissionScript::WIN_WON;
+    const int w = 260, h = 120, x = (kMapViewW - w) / 2, py = (kH - h) / 2;
+    ui_.Panel(fb, "dialog", x, py, w, h);
+    char title[64];
+    snprintf(title, sizeof(title), "%s", won ? ui_.Str("label-mission-accomplished", "Accomplished")
+                                             : ui_.Str("label-mission-failed", "Failed"));
+    ui_.Text(fb, FONT_BIG_BOLD, title, x, py + 20, COLOUR_WHITE, ALIGN_CENTER, w);
+    if (ui_.Button(fb, in, ui_.Str("button-leave", "Leave"), x + (w - 140) / 2, py + h - 45, 140, 30))
+        screen_ = MISSIONS;
 }
 
 void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
@@ -1583,7 +1636,28 @@ int Game::OrderCursor(const InputState& in)
 
 void Game::PauseMenu(InputState& in, FrameBuffer& fb)
 {
-    const int w = 200, h = 170, x = (kW - w) / 2, y = (kH - h) / 2, bx = x + (w - 140) / 2;
+    // GameInfoObjectivesLogic: the local player's objectives and their state, above the buttons.
+    const MissionScript* script = world_ ? world_->Script() : NULL;
+    if (script && localIndex_ >= 0 && script->HasObjectives(localIndex_))
+    {
+        const std::vector<ScriptObjective>& obj = script->Objectives(localIndex_);
+        const int ow = 400, oh = 40 + 22 * int(obj.size()), ox = (kW - ow) / 2, oy = 20;
+        ui_.Panel(fb, "dialog", ox, oy, ow, oh);
+        ui_.Text(fb, FONT_BOLD, ui_.Str("button-game-info-objectives", "Objectives"), ox, oy + 10, COLOUR_WHITE,
+                 ALIGN_CENTER, ow);
+        for (size_t i = 0; i < obj.size(); ++i)
+        {
+            const int ly = oy + 34 + 22 * int(i);
+            const char* state = obj[i].state == ScriptObjective::COMPLETED ? ui_.Str("label-mission-accomplished", "Accomplished")
+                              : obj[i].state == ScriptObjective::FAILED ? ui_.Str("label-mission-failed", "Failed")
+                                                                         : ui_.Str("label-mission-in-progress", "In progress");
+            ui_.Text(fb, FONT_REGULAR, obj[i].description.c_str(), ox + 12, ly,
+                     obj[i].required ? COLOUR_WHITE : COLOUR_GREY);
+            ui_.Text(fb, FONT_REGULAR, state, ox + ow - 12 - 110, ly,
+                     obj[i].state == ScriptObjective::FAILED ? COLOUR_RED : COLOUR_YELLOW, ALIGN_RIGHT, 110);
+        }
+    }
+    const int w = 200, h = 170, x = (kW - w) / 2, y = (kH - h) / 2 + 60, bx = x + (w - 140) / 2;
     ui_.Panel(fb, "dialog", x, y, w, h);
     ui_.Text(fb, FONT_BOLD, ui_.Str("label-menu-buttons-title", "Options"), x, y + 18, COLOUR_WHITE, ALIGN_CENTER, w);
     if (ui_.Button(fb, in, "Resume", bx, y + 55, 140, 30) || in.keyPressed[KEY_ESCAPE])
