@@ -63,6 +63,7 @@ namespace OpenRA.WorldHarness
 			Log.AddChannel("perf", null);
 			Log.AddChannel("lua", null);
 			Log.AddChannel("sync", null);
+			Log.AddChannel("sound", null); // Sound.Play of a clip the content lacks (the fremen's KILLGUY*.AUD, Atreides 04)
 			try
 			{
 				return Run(args[0], args[1], args[2], int.Parse(args[3]), args[4], args.Length == 6);

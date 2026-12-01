@@ -70,6 +70,8 @@
 //   (ECO3) u8 no IOccupySpace (the upgrades: World.Add without the ActorMap)
 //   (ECO4) u8 Transforms; if 1: u8 IntoActor template (255: none); i16 Facing; i16 Offset x, y
 //   (ECO4) u8 WithMakeAnimation pausing Mobile; if 1: i32 sequence Length, Tick
+//   (ECO5) u8 LineBuild; if 1: i32 Range, u8 n + str NodeTypes; u8 LineBuildNode; if 1: u8 n + str Types;
+//     u8 WithWallSpriteBody ("wall")
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -531,6 +533,30 @@ namespace OpenRA.PackBuilder
 				var seq = map.Sequences.GetSequence((string)image, make.Sequence);
 				Be32(s, seq.Length); Be32(s, seq.Tick);
 			}
+
+			// ECO5: LineBuild (walls): u8 has; i32 Range; strs NodeTypes. LineBuildNode: u8 has; strs Types (the four
+			// default Connections). WithWallSpriteBody of Type "wall": u8 (the UI's connection mask, SimWorld::WallConnections).
+			var lb = a.Info.TraitInfoOrDefault<LineBuildInfo>();
+			if (lb != null && (lb.SegmentType != null || lb.SegmentsRequireNode || a.Info.HasTraitInfo<ReplacementInfo>()))
+				throw new InvalidDataException($"{a.Info.Name}: LineBuild SegmentType / SegmentsRequireNode / Replacement not modelled");
+			s.WriteByte((byte)(lb != null ? 1 : 0));
+			if (lb != null)
+			{
+				Be32(s, lb.Range);
+				Strs(s, lb.NodeTypes.OrderBy(t => t, StringComparer.Ordinal));
+			}
+
+			var node = a.Info.TraitInfoOrDefault<LineBuildNodeInfo>();
+			if (node != null && !node.Connections.SequenceEqual([new CVec(1, 0), new CVec(0, 1), new CVec(-1, 0), new CVec(0, -1)]))
+				throw new InvalidDataException($"{a.Info.Name}: LineBuildNode.Connections not modelled");
+			s.WriteByte((byte)(node != null ? 1 : 0));
+			if (node != null)
+				Strs(s, node.Types.OrderBy(t => t, StringComparer.Ordinal));
+
+			var wall = a.Info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "WithWallSpriteBodyInfo").Select(t => Field<string>(t, "Type")).ToList();
+			if (wall.Any(w => w != "wall") || wall.Count > 1)
+				throw new InvalidDataException($"{a.Info.Name}: WithWallSpriteBody types other than one \"wall\" not modelled");
+			s.WriteByte((byte)wall.Count);
 		}
 
 		// The items of every ClassicProductionQueue reachable in this map, for any player that has queues:
