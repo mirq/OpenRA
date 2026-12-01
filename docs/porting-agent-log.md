@@ -1136,3 +1136,13 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - WarpOS parity gate 34 (04 prod / lose / normal / hard): identical on the A4000. The 04-prod board trace is
   340 MB (turret lines): it fits the board's 395 MB fast RAM with 15 MB to spare; longer fixtures would need
   the trace split or written to PI0: directly.
+- Board game run, mission 04 (`--mission atreides-04 --replay orders-04-prod.txt`, build aeb83945aa, CA0106
+  16 bit sound): 13172 frames, 42 late, 0 late sim ticks; per frame work ~13 ms, present 2-3.5 ms, input
+  1.4-3.8 ms; wait sometimes 0 (frame budget nearly used). Isolated ~85 ms frames: each carryall drop rebuilt
+  both hierarchical path finders twice (landing and take-off; also building add / remove), ~4.6 ms per
+  rebuild on Linux. Found by per-tick and per-phase timing in `--simworld` (temporary, not committed;
+  `perf` is not allowed on this PC: perf_event_paranoid 4).
+- d1de14a06f: the BlockedByActor.None finder is rebuilt only when cell costs changed (it ignores actors).
+  Native traces of all 37 gate fixtures byte-identical before / after (A/B script: run old and new
+  binaries, `cmp` the traces). 04-prod 20000 ticks: 12.4 s -> 11.4 s on Linux. The Immovable finder still
+  rebuilds fully: porting OpenRA's RebuildDirtyGrids is handed to a worktree agent.
