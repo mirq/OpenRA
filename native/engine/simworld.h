@@ -62,6 +62,19 @@
 //     (as OpenRA's ResolveOrder does) -- call CanPlaceBuilding first, as PlaceBuildingOrderGenerator does.
 //   * StartProduction of a type the pack left out (repair_pad, mcv: "unexported") aborts the run (SimAbort).
 //
+// Atreides 05 ("economy" ECO6, "shroud" v5; engine/carryall.cpp): the player carryall ferrying its owner's harvesters
+// (AutoCarryall, PickupUnit, Land on the cargo, AttachUnit, DeliverUnit; the cargo's "notmobile" pause), a map
+// aircraft's creation (AssociateWithAirfieldActivity), the carryall's airborne / cruising RevealsShroud pair, transit-only
+// building cells (the repair pad: passable, nobody can stop there), footprint triggers (Trigger.OnEnteredFootprint),
+// the frigate (a non-sliding, hovering Cargo transport). For the UI:
+//   * CargoOf(carrier): the actor a carryall carries (out of the world; draw it under the carryall), -1 none;
+//     CarrierOf(a): the carryall carrying `a`, -1 none. Carryalls are ordinary aircraft actors (type "carryall").
+//   * not ported (no order exists for them; the game must not offer them): capturing (engineers: Captures /
+//     CaptureActor; the script's Trigger.OnCapture never fires), the repair pad (RepairsUnits / Resupply; it is a
+//     map actor without a Repair order), starport purchases (BulkProductionQueue / ProductionStarport: the
+//     Smugglers' starport is exported without production), selling (actor.Sell aborts), player-built carryalls
+//     (high_tech_factory is not exported).
+//
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
 #ifndef OPENRA_NATIVE_ENGINE_SIMWORLD_H
@@ -372,6 +385,8 @@ public:
     int BloomStage(const Actor& a) const;
     // The actor has a position (IOccupySpace): false for upgrades (03a / 03b; see the header).
     bool HasPosition(const Actor& a) const { return a.eco < 0 || !EcoOf(a).noSpace; }
+    int CargoOf(const Actor& carrier) const { return carrier.carrying ? carrier.cargo : -1; }  // Carryall.Carryable
+    int CarrierOf(const Actor& a) const { return a.carryAttached ? a.carrier : -1; }          // Carryable.Carrier (attached)
     bool WormAttacking(const Actor& a) const { return a.wormAttacking; }
     bool IsSwallowAttack(const Actor& a) const { return CombatOf(a).swallow; }
     // Hooks for the sandworm's activities (SwallowActor, AttackSwallow's SwallowTarget).
