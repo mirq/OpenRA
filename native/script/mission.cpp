@@ -1770,6 +1770,10 @@ void MissionScript::Fatal(const char* what)
         LogLine("Fatal Lua Error: %s", what);
     fatal_ = true;
     error_ = what;
+    // A Lua error here is a binding or a path the native world does not port (OpenRA's scripts run without
+    // errors in the reference): stop instead of diverging silently.
+    LogLine("simworld: Lua error (an unported script API or path)");
+    SimAbort();
 }
 
 // ScriptContext's calls into Lua: a Lua error is a fatal script error (FatalError ends the game).
