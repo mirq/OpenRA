@@ -262,6 +262,9 @@ public:
     // The same orders for the actor at `index` (the UI's handle; actors without a map name too).
     bool IssueMoveAt(int index, CPos cell);
     bool IssueAttackAt(int index, int target, bool forceAttack);
+    // An "AttackMove" order (AttackMove.ResolveOrder: NearestMoveableCell, then AttackMoveActivity with
+    // MoveTo(cell, 8)). False without the AttackMove trait (the mission script's flags: Lua runs only).
+    bool IssueAttackMoveAt(int index, CPos cell);
     // Health.MaxHP of an actor (0: no health).
     int MaxHp(const Actor& a) const;
     // Index of the map actor `name` (map.yaml key), -1 if none.

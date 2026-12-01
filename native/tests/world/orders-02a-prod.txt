@@ -1,0 +1,26 @@
+# Atreides 02a production (gate 31, run WITH Lua): wind traps and two barracks (#53, #59), light
+# infantry from the Infantry queue (Production.Produce: random exits, LeaveProductionActivity /
+# ReturnToCell, the rally point), the primary building switched, a refinery and a light factory with
+# trikes from the Vehicle queue.
+10 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 24 7
+301 @Atreides StartProduction barracks 1
+700 @Atreides PlaceBuilding barracks 28 6
+720 @Atreides StartProduction light_inf 3
+721 @Atreides StartProduction barracks 1
+1100 @Atreides PlaceBuilding barracks 31 6
+1101 @Atreides StartProduction light_inf 2
+1200 #59 SetRallyPoint 27 15
+1300 #53 PrimaryProducer
+1301 @Atreides StartProduction light_inf 3
+1302 @Atreides StartProduction refinery 1
+2200 @Atreides PlaceBuilding refinery 28 10
+2300 @Atreides StartProduction wind_trap 1
+3000 @Atreides PlaceBuilding wind_trap 26 10
+2301 @Atreides StartProduction light_factory 1
+3300 #59 PrimaryProducer
+3301 @Atreides StartProduction light_inf 2
+3500 #53 SetRallyPoint 30 16
+4600 @Atreides PlaceBuilding light_factory 31 9
+4700 @Atreides StartProduction trike 3
+6000 #59 SetRallyPoint 22 15

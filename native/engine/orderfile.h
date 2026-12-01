@@ -1,6 +1,8 @@
 // engine/orderfile.h -- OpenRA.WorldHarness order files: read once, applied before each tick.
 //   "<tick> <map actor> Move <x> <y>", "<tick> <map actor> Attack|ForceAttack <target map actor>",
-//   "<tick> @<player> StartProduction <type> <count>", "<tick> @<player> PlaceBuilding <type> <x> <y>"
+//   "<tick> @<player> StartProduction <type> <count>" (every queue that builds the type),
+//   "<tick> @<player> PlaceBuilding <type> <x> <y>", "<tick> <building> SetRallyPoint <x> <y>",
+//   "<tick> <building> PrimaryProducer" (toggles PrimaryBuilding), "<tick> <unit> AttackMove <x> <y>"
 //   (an actor name "#<ActorID>" names an actor created during the run: a delivered harvester, a husk)
 // An order given at <tick> takes effect at SimWorld::OrderTick(<tick>), as in the harness. Used by
 // --simworld (parity traces) and by the game's --replay (a parity order file played on screen).

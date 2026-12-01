@@ -361,7 +361,7 @@ class AttackMoveActivity : public Activity
 {
 public:
     AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget);
-    AttackMoveActivity(SimWorld& w, SimActor& self, CPos cell, int closeEnough);
+    AttackMoveActivity(SimWorld& w, SimActor& self, CPos cell, int closeEnough, bool evaluateNearestMovableCell = true);
     const char* Name() const { return "AttackMoveActivity"; }
 
 protected:
@@ -375,6 +375,7 @@ private:
     int huntTarget_;     // -1: the cell move
     CPos cell_;
     int closeEnough_;
+    bool evaluateNearest_;
     bool hasAttackMove_; // AttackMove && AutoTarget traits
     bool runningMoveActivity_;
     bool token_;         // the AttackMoveCondition granted (OnFirstRun .. OnLastRun)

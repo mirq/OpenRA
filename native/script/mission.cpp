@@ -2378,6 +2378,19 @@ void SimWorld::ScriptCallFunc(int ref, Actor& a)
         script_->CallFunc(ref, a.index);
 }
 
+bool SimWorld::IssueAttackMoveAt(int index, CPos cell)
+{
+    if (index < 0 || index >= int(actors_.size()) || !script_)
+        return false;
+    Actor& a = actors_[size_t(index)];
+    if (!(script_->Flags(index) & MissionScript::F_ATTACKMOVE) || a.mobileType < 0 || !a.inWorld)
+        return false;
+    // Map.Clamp: orders target the map; MoveIntoShroud is true (PackBuilder refuses otherwise)
+    const CPos target = NearestMoveableCell(a, cell);
+    QueueActivity(a, false, Own(a, new AttackMoveActivity(*this, a, target, 8, false)));
+    return true;
+}
+
 bool SimWorld::HasAttackMove(const Actor& a) const
 {
     const int f = script_ ? script_->Flags(a.index) : 0;

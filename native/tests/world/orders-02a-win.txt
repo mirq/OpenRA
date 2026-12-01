@@ -1,0 +1,173 @@
+# Atreides 02a won (gate 31, run WITH Lua): wind traps, a barracks, a refinery and a light factory;
+# light infantry and trikes gather south of the base (rally points), then everything attack-moves into
+# the Harkonnen base (AttackMove orders, generated per unit). The Harkonnen base and forces fall:
+# KillHarkonnen completes, the Atreides win (EarlyGameOver), the Harkonnen lose.
+10 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 24 7
+301 @Atreides StartProduction barracks 1
+700 @Atreides PlaceBuilding barracks 28 6
+720 @Atreides StartProduction light_inf 8
+721 @Atreides StartProduction refinery 1
+800 #53 SetRallyPoint 26 17
+1500 @Atreides PlaceBuilding refinery 31 9
+1501 @Atreides StartProduction wind_trap 1
+1900 @Atreides PlaceBuilding wind_trap 26 10
+1901 @Atreides StartProduction light_factory 1
+2600 @Atreides PlaceBuilding light_factory 28 10
+2700 @Atreides StartProduction trike 10
+5200 #7 AttackMove 23 29
+5200 #9 AttackMove 24 29
+5200 #10 AttackMove 25 29
+5200 #11 AttackMove 23 30
+5200 #12 AttackMove 24 30
+5200 #13 AttackMove 25 30
+5200 #15 AttackMove 23 31
+5200 #16 AttackMove 24 31
+5200 #55 AttackMove 25 31
+5200 #56 AttackMove 23 29
+5200 #57 AttackMove 24 29
+5200 #58 AttackMove 25 29
+5200 #59 AttackMove 23 30
+5200 #61 AttackMove 24 30
+5200 #62 AttackMove 25 30
+5200 #63 AttackMove 23 31
+5200 #76 AttackMove 24 31
+5200 #82 AttackMove 25 31
+5200 #84 AttackMove 23 29
+5200 #86 AttackMove 24 29
+5200 #87 AttackMove 25 29
+5200 #88 AttackMove 23 30
+5200 #89 AttackMove 24 30
+5200 #90 AttackMove 25 30
+5200 #91 AttackMove 23 31
+5200 #94 AttackMove 24 31
+5900 #7 AttackMove 23 42
+5900 #9 AttackMove 24 42
+5900 #10 AttackMove 25 42
+5900 #11 AttackMove 23 43
+5900 #12 AttackMove 24 43
+5900 #13 AttackMove 25 43
+5900 #15 AttackMove 23 44
+5900 #16 AttackMove 24 44
+5900 #55 AttackMove 25 44
+5900 #56 AttackMove 23 42
+5900 #57 AttackMove 24 42
+5900 #58 AttackMove 25 42
+5900 #59 AttackMove 23 43
+5900 #61 AttackMove 24 43
+5900 #63 AttackMove 25 43
+5900 #76 AttackMove 23 44
+5900 #82 AttackMove 24 44
+5900 #84 AttackMove 25 44
+5900 #87 AttackMove 23 42
+5900 #88 AttackMove 24 42
+5900 #89 AttackMove 25 42
+5900 #90 AttackMove 23 43
+5900 #91 AttackMove 24 43
+5900 #94 AttackMove 25 43
+7000 #7 AttackMove 22 45
+7000 #9 AttackMove 23 45
+7000 #10 AttackMove 24 45
+7000 #11 AttackMove 22 46
+7000 #12 AttackMove 23 46
+7000 #13 AttackMove 24 46
+7000 #16 AttackMove 22 47
+7000 #55 AttackMove 23 47
+7000 #56 AttackMove 24 47
+7000 #57 AttackMove 22 45
+7000 #58 AttackMove 23 45
+7000 #59 AttackMove 24 45
+7000 #61 AttackMove 22 46
+7000 #63 AttackMove 23 46
+7000 #76 AttackMove 24 46
+7000 #82 AttackMove 22 47
+7000 #84 AttackMove 23 47
+7000 #88 AttackMove 24 47
+7000 #89 AttackMove 22 45
+7000 #90 AttackMove 23 45
+7000 #91 AttackMove 24 45
+7000 #94 AttackMove 22 46
+7300 #7 Attack #36
+7300 #9 Attack #39
+7300 #10 Attack #36
+7300 #11 Attack #39
+7300 #12 Attack #36
+7300 #13 Attack #39
+7300 #16 Attack #36
+7300 #55 Attack #39
+7300 #56 Attack #36
+7300 #57 Attack #39
+7300 #58 Attack #36
+7300 #59 Attack #39
+7300 #61 Attack #36
+7300 #63 Attack #39
+7300 #76 Attack #36
+7300 #82 Attack #39
+7300 #84 Attack #36
+7300 #88 Attack #39
+7300 #89 Attack #36
+7300 #90 Attack #39
+7300 #91 Attack #36
+7300 #94 Attack #39
+8000 #7 Attack #37
+8000 #9 Attack #38
+8000 #10 Attack #34
+8000 #11 Attack #37
+8000 #12 Attack #38
+8000 #13 Attack #34
+8000 #16 Attack #37
+8000 #55 Attack #38
+8000 #56 Attack #34
+8000 #57 Attack #37
+8000 #58 Attack #38
+8000 #61 Attack #34
+8000 #76 Attack #37
+8000 #82 Attack #38
+8000 #84 Attack #34
+8000 #88 Attack #37
+8000 #89 Attack #38
+8000 #90 Attack #34
+8000 #91 Attack #37
+8800 #7 Attack #107
+8800 #10 Attack #108
+8800 #11 Attack #19
+8800 #12 Attack #107
+8800 #13 Attack #108
+8800 #16 Attack #19
+8800 #55 Attack #107
+8800 #56 Attack #108
+8800 #57 Attack #19
+8800 #58 Attack #107
+8800 #76 Attack #108
+8800 #82 Attack #19
+8800 #84 Attack #107
+8800 #88 Attack #108
+8800 #89 Attack #19
+8800 #90 Attack #107
+8800 #91 Attack #108
+9800 #7 Attack #17
+9800 #11 Attack #18
+9800 #12 Attack #8
+9800 #16 Attack #17
+9800 #55 Attack #18
+9800 #57 Attack #8
+9800 #58 Attack #17
+9800 #76 Attack #18
+9800 #82 Attack #8
+9800 #88 Attack #17
+9800 #89 Attack #18
+9800 #90 Attack #8
+9800 #91 Attack #17
+11000 #7 Attack #24
+11000 #11 Attack #22
+11000 #12 Attack #14
+11000 #16 Attack #24
+11000 #55 Attack #22
+11000 #57 Attack #14
+11000 #58 Attack #24
+11000 #76 Attack #22
+11000 #82 Attack #14
+11000 #88 Attack #24
+11000 #89 Attack #22
+11000 #90 Attack #14
+11000 #91 Attack #24

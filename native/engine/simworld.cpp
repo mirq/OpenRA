@@ -1690,7 +1690,6 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
         }
         const int damage = ApplyPercentageModifiers(wh.damage, &mods[0], int(mods.size()));
         InflictDamage(victim, firedBy, damage, wh.damageTypes);
-        if (getenv("SPLASHDBG")) { static int last = -1; static int lt = -1; if (lt == worldTick_ && int(i) < last) fprintf(stderr, "SPLASH out of order tick %d: %d after %d dmg %d hp %d\n", worldTick_, int(i), last, damage, victim.hp); lt = worldTick_; last = int(i); }
     }
 }
 

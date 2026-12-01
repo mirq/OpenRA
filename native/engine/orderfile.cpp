@@ -26,7 +26,10 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
             continue;
         if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
             continue;
-        if (strcmp(o.verb, "Move") == 0 && sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
+        if ((strcmp(o.verb, "Move") == 0 || strcmp(o.verb, "SetRallyPoint") == 0 || strcmp(o.verb, "AttackMove") == 0) &&
+            sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
+            orders_.push_back(o);
+        else if (strcmp(o.verb, "PrimaryProducer") == 0)
             orders_.push_back(o);
         else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0) &&
                  sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
@@ -70,8 +73,20 @@ void OrderFile::Apply(SimWorld& world, long t) const
         }
         const int subject = o.name[0] == '#' ? world.FindActorById(uint32_t(atol(o.name + 1))) : world.FindMapActor(o.name);
         const int target = o.targetId >= 0 ? world.FindActorById(uint32_t(o.targetId)) : o.target;
-        const bool ok = subject >= 0 && (o.target >= 0 ? target >= 0 && world.IssueAttackAt(subject, target, strcmp(o.verb, "ForceAttack") == 0)
-                                                       : world.IssueMoveAt(subject, CPos::Make(o.x, o.y, 0)));
+        bool ok;
+        if (strcmp(o.verb, "SetRallyPoint") == 0)
+            ok = subject >= 0 && world.SetRallyPoint(subject, CPos::Make(o.x, o.y, 0));
+        else if (strcmp(o.verb, "AttackMove") == 0)
+            ok = subject >= 0 && world.IssueAttackMoveAt(subject, CPos::Make(o.x, o.y, 0));
+        else if (strcmp(o.verb, "PrimaryProducer") == 0)
+        {
+            ok = subject >= 0;
+            if (ok)
+                world.SetPrimaryBuilding(subject, !world.IsPrimaryBuilding(world.Actors()[size_t(subject)]));
+        }
+        else
+            ok = subject >= 0 && (o.target >= 0 ? target >= 0 && world.IssueAttackAt(subject, target, strcmp(o.verb, "ForceAttack") == 0)
+                                                 : world.IssueMoveAt(subject, CPos::Make(o.x, o.y, 0)));
         if (!ok)
             fprintf(stderr, "orders: no map actor %s for its order\n", o.name);
     }
