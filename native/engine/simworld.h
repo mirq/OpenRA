@@ -49,6 +49,19 @@
 //   * a sandworm.script is an ordinary sandworm actor (type "sandworm.script"; BloomStage / WormAttacking as
 //     for "sandworm"); while `mobilePaused` it shows its make animation ("mouth", body frame Actor::body.frame).
 //
+// Atreides 04 ("combat" CMB6, "economy" ECO5, "units" UNT2; engine/turret.cpp): AttackTurreted / AttackFollow +
+// Turreted (combat tanks, gun turrets), several armaments per actor (the fremen), Armament recoil, walls
+// (BlocksProjectiles stops blockable Bullets; LineBuild placement), map spice blooms (also killed by damage),
+// SpawnActorOnDeath offsets (frigate debris), actor.Guard (AttackMove + Follow), ActorMap proximity triggers,
+// Actor.Create. Actors created during the trait phase (proximity triggers, LuaScript) tick from the next tick.
+// For the UI:
+//   * TurretFacing(a): the turret's world yaw as OpenRA draws it (quantized to the turret sprite's facings),
+//     -1 without a turret; the turret sprite sits at the body (WithSpriteTurret offset as in the render pack).
+//   * WallConnections(a): the wall sprite frame (bit 1 a wall/turret above, 2 right, 4 below, 8 left), -1 if the
+//     actor is not a wall connector. PlaceBuilding of a wall is the LineBuild order: it places without a check
+//     (as OpenRA's ResolveOrder does) -- call CanPlaceBuilding first, as PlaceBuildingOrderGenerator does.
+//   * StartProduction of a type the pack left out (repair_pad, mcv: "unexported") aborts the run (SimAbort).
+//
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
 #ifndef OPENRA_NATIVE_ENGINE_SIMWORLD_H

@@ -455,6 +455,18 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-01 session 38 (worktree agent): **Atreides 04, strict parity (partial: no win fixture)** -- gate 34
+  (prod 20000 easy, lose 16000, normal 16000, hard 9500, all compare_world identical incl. turret facings as "U"
+  lines): Linux PASS; WarpOS parity NOT RUN; C# baseline PASS (509/0/2); gates 1-34 PASS. Ported (engine/turret.cpp
+  and the files named in the log): AttackFollow + AttackTurreted + Turreted (IOverrideAutoTarget, opportunity fire,
+  AttackFollow's AttackActivity), several armaments per actor (the fremen), Armament recoil, Bullet.Blockable +
+  BlocksProjectiles (walls), LineBuild placement, map spice blooms and blooms killed by damage, SpawnActorOnDeath
+  offsets, Harvester.Created's FindAndDeliverResources for produced harvesters, actor.Guard (AttackMove + Follow),
+  ActorMap proximity triggers, Actor.Create, Beacon.New (no-op), WVec / WPos+WVec, Player.Color; actors created
+  during the trait phase tick from the next tick (TraitContainer span). Packs: combat CMB6, economy ECO5, units UNT2
+  (every pack must be rebuilt). UI: SimWorld::TurretFacing, WallConnections. Not delivered: an 04 win fixture (no
+  scripted order file found that beats the Harkonnen); repair_pad and mcv are not exported (ordering one aborts).
+
 - 2026-12-01 session 37 (worktree agent): **Atreides 03a / 03b above easy, strict parity** -- the three gaps
   session 36 left are closed (gate 33, 4 runs, Linux PASS; WarpOS parity NOT RUN; gates 27-32 still
   identical). (1) The campaign bot: the harness client is now the host (IsAdmin), so OpenRA activates the
