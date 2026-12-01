@@ -459,9 +459,11 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   placement, fog, combat, harvesting, Lua mission script, speech on CA0106 16-bit). Board parity
   of gates 27 (4), 28 and 29 (lua, win, lose, long 20000 ticks) identical to OpenRA. Sign-off run:
   the winning order file replayed through the game reaches "Accomplished" (video). 01b runs.
-  Open: the remaining unported paths a human game can reach (husks, crushing, second refinery,
-  carryall landing search, terrain damage, self-repair, concrete damage) -- agent at work;
-  the later campaign missions (02a+), radar (needs an outpost, not in 01a), music.
+  Gate 30 (husks, crushing, veterancy, concrete damage, two refineries, carryall landing,
+  nudging; 01a and 01b) identical on Linux and on the board. Plan phases P0-P9 are done for
+  01a/01b. Still reachable but approximated (silent, rare): splash damage on several actors in
+  one blast visits victims in actor order; a carryall killed while landed aborts.
+  Next: the later campaign missions (02a+), radar (outpost), music.
 - 2026-12-01 session 34 (worktree agent): **the rest of a game of 01a / 01b, strict parity** --
   new pack entry `units` (UNT1, PackBuilder `D2kUnits.cs`, native `engine/units.cpp`); `combat` CMB4
   (DamagesConcrete, death traits with condition truth tables, attack-move flags on priorities);

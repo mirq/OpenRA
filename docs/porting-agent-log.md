@@ -911,3 +911,6 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   (1,10). Exercised but not decisive in a fixture: ClosestDock occupancy, the attack-move
   ignore-creeps (no Harkonnen hunter met a worm), infantry crushing (only one bloom per game).
 - Outside the repo: only `scratchpad/rest-agent/` (packs, traces, edit scripts). `bin/` outputs.
+- Merged the rest agent (session 34, gate 30). Board parity (ora35 = 212dd85608): veteran 3000,
+  husk 3500, crush 3800, tworef 7000, carryall 3600, 01b-rest 4500 ticks identical to C#.
+  Gates 27-30: C# baseline PASS / Linux parity PASS / WarpOS parity PASS.
