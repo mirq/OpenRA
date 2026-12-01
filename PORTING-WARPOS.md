@@ -455,6 +455,14 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-01: **Atreides 01a plays to the end on the A4000** (menus, mouse, sidebar production,
+  placement, fog, combat, harvesting, Lua mission script, speech on CA0106 16-bit). Board parity
+  of gates 27 (4), 28 and 29 (lua, win, lose, long 20000 ticks) identical to OpenRA. Sign-off run:
+  the winning order file replayed through the game reaches "Accomplished" (video). 01b runs.
+  Open: the remaining unported paths a human game can reach (husks, crushing, second refinery,
+  carryall landing search, terrain damage, self-repair, concrete damage) -- agent at work;
+  the later campaign missions (02a+), radar (needs an outpost, not in 01a), music.
+
 - Last updated: 2026-12-01 session 33 (worktree agent: P9 long game -- bloom, worms, building deaths). Before: 2026-12-01 session 31, 2026-11-30 session 28. The plan approved on 2026-11-30 (menu, settings, mouse,
   Atreides 01a playable; strict C# parity; Lua 5.1; D2k look) replaces the milestone order above
   as P0..P9 (see `next_steps.md`). Done: P0; P1 (mouse, software cursor, edge/drag scroll, board
