@@ -158,6 +158,16 @@ private:
     std::vector<uint8_t> concreteArt_;
     int concreteTiles_;
     std::vector<uint8_t> concreteShown_;
+    // Death art (PackBuilder "death.<type>") and the effects playing.
+    struct DeathSeq { std::string damageType; int tickMs; std::vector<int> frames; };
+    struct DeathArtInfo { std::string type; int kind; std::vector<DeathSeq> seqs; };
+    struct Effect { WPos pos; const DeathSeq* seq; long start; int bank; };
+    bool LoadDeathArt(const PackFile& pack);
+    void SpawnDeaths();
+    void DrawEffects(FrameBuffer& fb);
+    std::vector<DeathArtInfo> deathArt_;
+    std::vector<Effect> effects_;
+    std::vector<bool> wasInWorld_;
     void DrawShroudSprite(FrameBuffer& fb, const ShroudSprite& s, int x0, int y0);
     std::vector<uint8_t> shroudArt_;
     std::vector<ShroudSprite> shroudSprites_[2];    // [0] shroud, [1] fog: variant * perVariant + i

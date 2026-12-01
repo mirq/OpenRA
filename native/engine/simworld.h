@@ -75,6 +75,7 @@ struct SimActor
     // Health
     int hp;
     bool isDead;
+    uint32_t deathTypes;   // damage types of the killing blow (presentation: WithDeathAnimation)
     bool disposing;
 
     // AutoTarget
@@ -187,6 +188,9 @@ public:
     int ResourceMaxDensity() const { return resourceMaxDensity_; }
     // BuildableTerrainLayer: the cell has concrete (a D2kBuilding laid its concrete terrain there).
     bool HasConcrete(CPos cell) const;
+    // Target/damage/armor type names: bit i of a mask (e.g. Actor::deathTypes) is name i.
+    int CombatNameCount() const { return int(combatNames_.size()); }
+    const char* CombatName(int i) const { return combatNames_[size_t(i)].c_str(); }
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);

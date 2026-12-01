@@ -501,6 +501,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         a.isBlocking = false;
         a.hp = -1;
         a.isDead = false;
+        a.deathTypes = 0;
         a.disposing = false;
         a.stance = 0;
         a.nextScanTime = 0;
@@ -1501,6 +1502,7 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     if (victim.hp == 0)
     {
         victim.isDead = true;
+        victim.deathTypes = damageTypes;
         // INotifyKilled: no simulation effect in the supported rules (WithDeathAnimation picks
         // from a one-element list: no SharedRandom draw). Actor.Dispose: removed at the frame end.
         QueueFrameTask(FT_DISPOSE, victim.index, 0);

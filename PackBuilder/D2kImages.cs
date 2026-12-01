@@ -31,6 +31,7 @@ namespace OpenRA.PackBuilder
 		const uint TypeTIM1 = 0x54494D31;
 		const uint TypeICN1 = 0x49434E31;
 		const uint TypeSPC1 = 0x53504331;
+		const uint TypeDTH1 = 0x44544831;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -129,6 +130,20 @@ namespace OpenRA.PackBuilder
 				}
 			}
 
+			// Death art per type (initial actors and runtime types): "death.<type>" DTH1, see DeathArt.
+			var deathTypes = actors.Select(a => a.Info.Name).Concat(templateTypes).Distinct().ToList();
+			var deaths = 0;
+			foreach (var type in deathTypes)
+			{
+				var data = DeathArt(world, world.Map.Rules.Actors[type], faction, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, spriteOf);
+				if (data != null)
+				{
+					entries.Add(("death." + type, TypeDTH1, data));
+					deaths++;
+				}
+			}
+
+			Console.WriteLine($"  death art: {deaths} types");
 			foreach (var (image, data) in images)
 				entries.Add(("img." + image, TypeIMG1, data));
 			var local = Encoding.ASCII.GetBytes(world.LocalPlayer?.InternalName ?? "");
@@ -144,6 +159,74 @@ namespace OpenRA.PackBuilder
 			typeImages.CopyTo(tim);
 			entries.Add(("typeimg", TypeTIM1, tim.ToArray()));
 			Console.WriteLine($"  images: {images.Count} ({string.Join(", ", images.Keys)}) for {count} actors and {typeCount} types; {icons} icons");
+		}
+
+		// "death.<type>" DTH1: u8 kind; kind 1 = WithDeathAnimation (player palette): u8 count, count *
+		// (str damage type, u16 tick ms, u8 frames, frames * u16 sprite) in DeathTypes order; kind 2 =
+		// FireWarheadsOnDeath's CreateEffect explosion (effect palette): the same, damage type "".
+		// Frames are the sequence at facing 0, as the death Animation plays it.
+		static byte[] DeathArt(World world, ActorInfo info, string faction, Map spriteMap, byte[] indexMap, byte[] palette,
+			List<byte[]> sprites, List<(int W, int H)> spriteDims, List<(int X, int Y)> spriteOffsets, Dictionary<Sprite, int> spriteOf)
+		{
+			int SpriteIndex(Sprite s)
+			{
+				if (spriteOf.TryGetValue(s, out var index))
+					return index;
+				index = sprites.Count;
+				spriteOf[s] = index;
+				// RGBA effect frames go through the nearest-colour conversion (Icon); indexed ones are remapped.
+				var px = Icon(s, indexMap, palette);
+				sprites.Add(px.Skip(4).ToArray());
+				spriteDims.Add((s.Bounds.Width, s.Bounds.Height));
+				spriteOffsets.Add(((int)s.Offset.X - s.Bounds.Width / 2, (int)s.Offset.Y - s.Bounds.Height / 2));
+				return index;
+			}
+
+			void Sequence(MemoryStream ms, string image, string name, string damageType)
+			{
+				var seq = spriteMap.Sequences.GetSequence(image, name);
+				Str(ms, damageType);
+				Be16(ms, seq.Tick);
+				ms.WriteByte((byte)seq.Length);
+				for (var f = 0; f < seq.Length; f++)
+					Be16(ms, SpriteIndex(seq.GetSprite(f, WAngle.Zero)));
+			}
+
+			dynamic rsi = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "RenderSpritesInfo");
+			dynamic wda = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "WithDeathAnimationInfo");
+			using var ms = new MemoryStream();
+			if (rsi != null && wda != null)
+			{
+				var image = (string)rsi.GetImage(info, faction);
+				var types = ((System.Collections.IEnumerable)wda.DeathTypes).Cast<dynamic>().ToList();
+				ms.WriteByte(1);
+				ms.WriteByte((byte)types.Count);
+				foreach (var kv in types)
+				{
+					var suffixes = ((IEnumerable<string>)kv.Value).ToList();
+					if (suffixes.Count != 1)
+						throw new InvalidDataException($"{info.Name}: death type {kv.Key} with several sequences (SharedRandom draw) not supported");
+					Sequence(ms, image, (string)wda.DeathSequence + suffixes[0], (string)kv.Key);
+				}
+
+				return ms.ToArray();
+			}
+
+			dynamic fwd = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "FireWarheadsOnDeathInfo");
+			if (fwd == null)
+				return null;
+			var weapon = world.Map.Rules.Weapons[((string)fwd.Weapon).ToLowerInvariant()];
+			dynamic effect = weapon.Warheads.Cast<dynamic>().FirstOrDefault(w => w.GetType().Name == "CreateEffectWarhead");
+			if (effect == null)
+				return null;
+			var explosions = ((IEnumerable<string>)effect.Explosions).ToList();
+			if (explosions.Count == 0)
+				return null;
+			ms.WriteByte(2);
+			ms.WriteByte(1);
+			// shortcut: CreateEffectWarhead picks among several Explosions with World.LocalRandom; the first.
+			Sequence(ms, (string)effect.Image, explosions[0], "");
+			return ms.ToArray();
 		}
 
 		static void Str(Stream s, string v)

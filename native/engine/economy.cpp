@@ -1125,6 +1125,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.moveResult = MOVE_INPROGRESS;
     a.isBlocking = false;
     a.isDead = false;
+    a.deathTypes = 0;
     a.disposing = false;
     a.nextScanTime = 0;
     a.fireDelay = a.burst = a.ticksSinceLastShot = a.currentBarrel = 0;

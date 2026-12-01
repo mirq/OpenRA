@@ -235,6 +235,10 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         return false;
     }
     UpdateSpice(true);
+    effects_.clear();
+    wasInWorld_.clear();
+    if (!LoadDeathArt(pack))
+        LogLine("game: death art unreadable; deaths are not animated");
     if (!LoadShroudArt(pack))
     {
         snprintf(status_, sizeof(status_), "mission pack: shroud art missing or unreadable");
@@ -469,6 +473,7 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
     DrawSpice(fb);
     DrawActors(fb);
+    DrawEffects(fb);
     DrawShroud(fb);
     if (!placing_.empty() && in.mouseX < kMapViewW)
         DrawPlacement(fb, in);
@@ -532,6 +537,7 @@ void Game::SimTick()
     UpdateShroudEdges(false);
     UpdateSpice(false);
     SyncActors();
+    SpawnDeaths();
 }
 
 bool Game::LoadImages(const PackFile& pack)
@@ -1027,6 +1033,120 @@ bool Game::Seen(const SimWorld::Actor& a) const
 {
     // shortcut: frozen actors (enemy buildings under fog) are not drawn yet; 01a has none.
     return localIndex_ < 0 || world_->CanBeViewedByPlayer(a, localIndex_);
+}
+
+bool Game::LoadDeathArt(const PackFile& pack)
+{
+    deathArt_.clear();
+    for (uint32_t e = 0; e < pack.EntryCount(); ++e)
+    {
+        if (pack.EntryType(int(e)) != PACK_TYPE_DTH1)
+            continue;
+        std::vector<uint8_t> b(pack.EntrySize(int(e)));
+        if (b.size() < 2 || !pack.ReadEntryConst(int(e), &b[0], b.size()))
+            return false;
+        DeathArtInfo d;
+        d.type = pack.EntryName(int(e)) + 6; // after "death."
+        size_t p = 0;
+        d.kind = b[p++];
+        const int count = b[p++];
+        for (int i = 0; i < count; ++i)
+        {
+            DeathSeq s;
+            if (p >= b.size() || p + 1 + b[p] + 3 > b.size())
+                return false;
+            s.damageType.assign(reinterpret_cast<const char*>(&b[p + 1]), b[p]);
+            p += 1 + b[p];
+            s.tickMs = PackFile::ReadU16(&b[p]);
+            const int frames = b[p + 2];
+            p += 3;
+            if (p + 2u * frames > b.size() || s.tickMs <= 0)
+                return false;
+            for (int f = 0; f < frames; ++f)
+            {
+                const int sprite = PackFile::ReadU16(&b[p + 2 * f]);
+                if (sprite >= mission_->Sprites().frameCount)
+                    return false;
+                s.frames.push_back(sprite);
+            }
+            p += 2u * frames;
+            d.seqs.push_back(s);
+        }
+        if (p != b.size())
+            return false;
+        deathArt_.push_back(d);
+    }
+    return true;
+}
+
+// WithDeathAnimation.Killed (the first DeathTypes entry the killing blow's damage types contain;
+// one sequence each, so no SharedRandom draw) or FireWarheadsOnDeath's CreateEffect explosion, for
+// actors that died this tick where the local player can see them.
+void Game::SpawnDeaths()
+{
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    wasInWorld_.resize(actors.size(), true);
+    static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
+    for (size_t i = 0; i < actors.size(); ++i)
+    {
+        const SimWorld::Actor& a = actors[i];
+        const bool died = wasInWorld_[i] && !a.inWorld && a.isDead;
+        wasInWorld_[i] = a.inWorld;
+        if (!died)
+            continue;
+        const DeathArtInfo* art = NULL;
+        for (size_t k = 0; k < deathArt_.size(); ++k)
+            if (deathArt_[k].type == a.type)
+                art = &deathArt_[k];
+        if (!art || art->seqs.empty())
+            continue;
+        const CPos cell = CPos::Make(a.pos.x / 1024, a.pos.y / 1024, 0);
+        if (localIndex_ >= 0 && !world_->IsVisible(localIndex_, cell))
+            continue;
+        const DeathSeq* seq = NULL;
+        if (art->kind == 2)
+            seq = &art->seqs[0];
+        else
+            for (size_t k = 0; k < art->seqs.size() && !seq; ++k)
+                for (int bit = 0; bit < world_->CombatNameCount() && bit < 32; ++bit)
+                    if ((a.deathTypes & (1u << bit)) && art->seqs[k].damageType == world_->CombatName(bit))
+                        seq = &art->seqs[k];
+        if (!seq)
+            continue; // no FallbackSequence in the supported rules: OpenRA plays nothing either
+        Effect fx;
+        fx.pos = a.pos;
+        fx.seq = seq;
+        fx.start = simTick_;
+        fx.bank = -1;
+        if (art->kind == 1) // DeathSequencePalette "player"
+            for (int b = 0; b < 3; ++b)
+                if (a.owner == kBankPlayers[b])
+                    fx.bank = b;
+        effects_.push_back(fx);
+    }
+}
+
+void Game::DrawEffects(FrameBuffer& fb)
+{
+    for (size_t i = 0; i < effects_.size();)
+    {
+        const Effect& fx = effects_[i];
+        // Animation.Tick(40) per world tick: frame = elapsed ms / the sequence's Tick.
+        const int frame = int((simTick_ - fx.start) * 40 / fx.seq->tickMs);
+        if (frame >= int(fx.seq->frames.size()))
+        {
+            effects_.erase(effects_.begin() + long(i));
+            continue;
+        }
+        const SpriteFrame& f = mission_->Sprites().frames[fx.seq->frames[size_t(frame)]];
+        const int x = (fx.pos.x - world_->BoundsX() * 1024) * 32 / 1024 - camera_.x + f.ox;
+        const int y = (fx.pos.y - fx.pos.z - world_->BoundsY() * 1024) * 32 / 1024 - camera_.y + f.oy;
+        uint8_t lut[256];
+        BuildPlayerLutRange(fx.bank, 240, 16, 128, lut);
+        if (x < kMapViewW)
+            BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+        ++i;
+    }
 }
 
 bool Game::LoadSpiceArt(const PackFile& pack)
