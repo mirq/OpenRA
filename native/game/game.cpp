@@ -237,7 +237,11 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     static const char* const kDifficultyIds[3] = { "easy", "normal", "hard" };
     bool ok = pack.Load(path, err, sizeof(err), 2048) && world_->Load(pack, err, sizeof(err));
     if (ok)
+    {
         world_->SetLobbyOption("difficulty", kDifficultyIds[settings_.difficulty]);
+        if (replayPath_[0]) // a replay's "lobby" lines win: the run must match the recorded one
+            OrderFile::ReadLobbyOptions(replayPath_, *world_);
+    }
     if (!ok || !world_->StartScript(pack, err, sizeof(err)) || !LoadImages(pack))
     {
         snprintf(status_, sizeof(status_), "%.90s", err[0] ? err : "actor images unreadable");
