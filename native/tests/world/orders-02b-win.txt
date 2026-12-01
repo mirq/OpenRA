@@ -1,0 +1,153 @@
+# Atreides 02b won (gate 31, run WITH Lua): the production of orders-02b-prod, then every unit attack-moves into
+# the Harkonnen base and attacks its buildings and the remaining units (orders generated per unit): the
+# Atreides win (KillHarkonnen), the Harkonnen lose.
+10 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 31 6
+301 @Atreides StartProduction barracks 1
+700 @Atreides PlaceBuilding barracks 33 5
+720 @Atreides StartProduction light_inf 8
+800 #41 SetRallyPoint 30 15
+721 @Atreides StartProduction refinery 1
+1500 @Atreides PlaceBuilding refinery 28 3
+1501 @Atreides StartProduction wind_trap 1
+1900 @Atreides PlaceBuilding wind_trap 31 3
+1901 @Atreides StartProduction light_factory 1
+2600 @Atreides PlaceBuilding light_factory 25 4
+2700 @Atreides StartProduction trike 10
+5200 #6 AttackMove 16 29
+5200 #7 AttackMove 17 29
+5200 #8 AttackMove 18 29
+5200 #9 AttackMove 16 30
+5200 #10 AttackMove 17 30
+5200 #12 AttackMove 18 30
+5200 #14 AttackMove 16 31
+5200 #42 AttackMove 17 31
+5200 #43 AttackMove 18 31
+5200 #45 AttackMove 16 29
+5200 #46 AttackMove 17 29
+5200 #47 AttackMove 18 29
+5200 #48 AttackMove 16 30
+5200 #49 AttackMove 17 30
+5200 #51 AttackMove 18 30
+5200 #62 AttackMove 16 31
+5200 #63 AttackMove 17 31
+5200 #65 AttackMove 18 31
+5200 #67 AttackMove 16 29
+5200 #69 AttackMove 17 29
+5200 #70 AttackMove 18 29
+5200 #72 AttackMove 16 30
+5200 #74 AttackMove 17 30
+5200 #75 AttackMove 18 30
+5200 #78 AttackMove 16 31
+5900 #6 AttackMove 15 40
+5900 #7 AttackMove 16 40
+5900 #8 AttackMove 17 40
+5900 #9 AttackMove 15 41
+5900 #10 AttackMove 16 41
+5900 #12 AttackMove 17 41
+5900 #14 AttackMove 15 42
+5900 #42 AttackMove 16 42
+5900 #43 AttackMove 17 42
+5900 #45 AttackMove 15 40
+5900 #46 AttackMove 16 40
+5900 #47 AttackMove 17 40
+5900 #48 AttackMove 15 41
+5900 #49 AttackMove 16 41
+5900 #51 AttackMove 17 41
+5900 #62 AttackMove 15 42
+5900 #63 AttackMove 16 42
+5900 #65 AttackMove 17 42
+5900 #67 AttackMove 15 40
+5900 #69 AttackMove 16 40
+5900 #72 AttackMove 17 40
+5900 #74 AttackMove 15 41
+5900 #75 AttackMove 16 41
+5900 #78 AttackMove 17 41
+7000 #6 AttackMove 13 43
+7000 #7 AttackMove 14 43
+7000 #8 AttackMove 15 43
+7000 #9 AttackMove 13 44
+7000 #10 AttackMove 14 44
+7000 #12 AttackMove 15 44
+7000 #14 AttackMove 13 45
+7000 #42 AttackMove 14 45
+7000 #43 AttackMove 15 45
+7000 #45 AttackMove 13 43
+7000 #46 AttackMove 14 43
+7000 #47 AttackMove 15 43
+7000 #48 AttackMove 13 44
+7000 #49 AttackMove 14 44
+7000 #51 AttackMove 15 44
+7000 #62 AttackMove 13 45
+7000 #67 AttackMove 14 45
+7000 #69 AttackMove 15 45
+7000 #72 AttackMove 13 43
+7000 #74 AttackMove 14 43
+7000 #75 AttackMove 15 43
+7000 #78 AttackMove 13 44
+7300 #6 Attack #27
+7300 #7 Attack #29
+7300 #8 Attack #27
+7300 #9 Attack #29
+7300 #10 Attack #27
+7300 #12 Attack #29
+7300 #14 Attack #27
+7300 #42 Attack #29
+7300 #43 Attack #27
+7300 #46 Attack #29
+7300 #47 Attack #27
+7300 #48 Attack #29
+7300 #49 Attack #27
+7300 #51 Attack #29
+7300 #62 Attack #27
+7300 #67 Attack #29
+7300 #69 Attack #27
+7300 #72 Attack #29
+7300 #74 Attack #27
+7300 #75 Attack #29
+7300 #78 Attack #27
+8000 #6 Attack #28
+8000 #8 Attack #26
+8000 #10 Attack #25
+8000 #14 Attack #28
+8000 #46 Attack #26
+8000 #47 Attack #25
+8000 #62 Attack #28
+8000 #69 Attack #26
+8000 #72 Attack #25
+8000 #74 Attack #28
+8000 #75 Attack #26
+8000 #78 Attack #25
+8800 #6 Attack #24
+8800 #8 Attack #23
+8800 #10 Attack #22
+8800 #14 Attack #24
+8800 #47 Attack #23
+8800 #62 Attack #22
+8800 #69 Attack #24
+8800 #72 Attack #23
+8800 #74 Attack #22
+8800 #75 Attack #24
+8800 #78 Attack #23
+9800 #6 Attack #21
+9800 #8 Attack #13
+9800 #10 Attack #11
+9800 #14 Attack #21
+9800 #47 Attack #13
+9800 #62 Attack #11
+9800 #69 Attack #21
+9800 #72 Attack #13
+9800 #74 Attack #11
+9800 #75 Attack #21
+9800 #78 Attack #13
+11000 #6 Attack #16
+11000 #8 Attack #16
+11000 #10 Attack #16
+11000 #14 Attack #16
+11000 #47 Attack #16
+11000 #62 Attack #16
+11000 #69 Attack #16
+11000 #72 Attack #16
+11000 #74 Attack #16
+11000 #75 Attack #16
+11000 #78 Attack #16

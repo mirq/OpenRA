@@ -1,0 +1,15 @@
+# Atreides 02b production (gate 31, run WITH Lua): a wind trap, a barracks with a rally point, light
+# infantry, a refinery, a light factory and trikes.
+10 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 31 6
+301 @Atreides StartProduction barracks 1
+700 @Atreides PlaceBuilding barracks 33 5
+720 @Atreides StartProduction light_inf 8
+800 #41 SetRallyPoint 30 15
+721 @Atreides StartProduction refinery 1
+1500 @Atreides PlaceBuilding refinery 28 3
+1501 @Atreides StartProduction wind_trap 1
+1900 @Atreides PlaceBuilding wind_trap 31 3
+1901 @Atreides StartProduction light_factory 1
+2600 @Atreides PlaceBuilding light_factory 25 4
+2700 @Atreides StartProduction trike 10
