@@ -373,11 +373,12 @@ namespace OpenRA.PackBuilder
 					Be32(body, isCircle ? ((WDist)shape.Radius).Length : 0);
 				}
 
-				// Mobile actors target their CenterPosition; others list their (static) positions.
+				// Mobile actors, aircraft and husks target their CenterPosition; others list their (static) positions.
 				var mobile = a.TraitsImplementing<IOccupySpace>().FirstOrDefault(t => t.GetType().Name == "Mobile");
 				// No IOccupySpace (upgrade.*: produced into the world without a position): nothing targetable.
 				var positions = a.OccupiesSpace == null ? [] : a.GetTargetablePositions().ToList();
-				if (mobile != null || Traits(a, "Aircraft").Any())
+				// Husks too: Drag moves them (their HitShape follows CenterPosition).
+				if (mobile != null || Traits(a, "Aircraft").Any() || Traits(a, "Husk").Any())
 				{
 					if (positions.Count != 1 || positions[0] != a.CenterPosition)
 						throw new InvalidDataException($"{a.Info.Name}: mobile actor with targetable offsets");
@@ -464,7 +465,9 @@ namespace OpenRA.PackBuilder
 						// make animation's build-incomplete (^Defense): the native world refuses runtime turrets with it.
 						dynamic fi = ab.Info;
 						var pause = ((BooleanExpression)fi.PauseOnCondition)?.Expression;
-						if ((bool)ab.IsTraitPaused || (pause != null && pause != "build-incomplete") || fi.RequiresCondition != null ||
+						// A template turret (the bot's DefenseTypes) is created with its make animation: paused by
+						// build-incomplete; the native world aborts when one is built at runtime.
+						if (((bool)ab.IsTraitPaused && pause != "build-incomplete") || (pause != null && pause != "build-incomplete") || fi.RequiresCondition != null ||
 							Traits(a, "Rearmable").Any() || ((IEnumerable)fi.Turrets).Cast<string>().Count() != 1)
 							throw new InvalidDataException($"{a.Info.Name}: unsupported AttackTurreted settings");
 						body.WriteByte((byte)((bool)fi.OpportunityFire ? 1 : 0));

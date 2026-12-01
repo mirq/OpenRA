@@ -131,6 +131,8 @@ bool TurnActivity::Tick(SimWorld& w, SimActor& self)
 {
     if (IsCanceling())
         return true;
+    if (self.mobileType >= 0 && SimWorld::MobilePaused(self))
+        return false;
     if (desired_.angle == self.facing)
         return true;
     self.facing = TickFacing(WAngle::Make(self.facing), desired_, w.TurnSpeed(self)).angle;
@@ -205,7 +207,7 @@ void MoveActivity2::OnLastRun(SimWorld& w, SimActor& self)
 void MoveActivity2::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
 {
     // Move.Cancel(self, keepQueue, forceClearPath = false)
-    if (pathValid && w.CanStayInCell(self.toCell))
+    if (pathValid && w.MobileCanStayInCell(self.toCell))
         path.clear();
     Activity::Cancel(w, self, keepQueue);
 }
@@ -224,14 +226,14 @@ bool MoveActivity2::Tick(SimWorld& w, SimActor& self)
 {
     self.turnToMove = false;
 
-    if (IsCanceling() && w.CanStayInCell(self.toCell))
+    if (IsCanceling() && w.MobileCanStayInCell(self.toCell))
     {
         path.clear();
         self.moveResult = SimWorld::MOVE_CANCELED;
         return true;
     }
 
-    if (self.mobilePaused) // mobile.IsTraitPaused (PauseOnCondition: sandworm.script while "eating")
+    if (SimWorld::MobilePaused(self)) // mobile.IsTraitPaused (sandworm.script while "eating"; "notmobile": carried / locked)
         return false;
 
     if (alreadyAtDestination_)
@@ -321,7 +323,7 @@ bool MoveActivity2::PopPath(SimWorld& w, SimActor& self, CPos* cell, int* subCel
         // Are we close enough?
         const int cellRange = nearEnoughCells_;
         const CVec d = CPosDiff(self.toCell, destination_);
-        if (d.x * d.x + d.y * d.y <= cellRange * cellRange && w.CanStayInCell(self.toCell))
+        if (d.x * d.x + d.y * d.y <= cellRange * cellRange && w.MobileCanStayInCell(self.toCell))
         {
             if (path.size() < 2)
             {
@@ -510,7 +512,7 @@ Activity* MovePartActivity::OnComplete(SimWorld& w, SimActor& self)
     bool again;
     if (move_->PopPath(w, self, &nextCell, &nextSub, &again))
     {
-        if (IsTurn(w, self, nextCell))
+        if (!SimWorld::MobilePaused(self) && IsTurn(w, self, nextCell))
         {
             const WVec nextSubcellOffset = w.OffsetOfSubCell(nextSub);
             Activity* ret = w.Own(self, new MovePartActivity(
@@ -568,13 +570,13 @@ bool MoveWithinRangeActivity::AtCorrectRange(SimWorld& w, WPos origin) const
 bool MoveWithinRangeActivity::ShouldStop(SimWorld& w, SimActor& self) const
 {
     // HACK (C#): This works around the pathfinder not returning the shortest path
-    return AtCorrectRange(w, self.pos) && w.CanInteractWithGroundLayer(self) && w.CanStayInCell(self.cell);
+    return AtCorrectRange(w, self.pos) && w.CanInteractWithGroundLayer(self) && w.MobileCanStayInCell(self.cell);
 }
 
 bool MoveWithinRangeActivity::ShouldRepath(SimWorld& w, SimActor& self, CPos targetLocation) const
 {
     return lastVisibleTargetLocation_.bits != targetLocation.bits &&
-        (!AtCorrectRange(w, self.pos) || !w.CanInteractWithGroundLayer(self) || !w.CanStayInCell(self.cell));
+        (!AtCorrectRange(w, self.pos) || !w.CanInteractWithGroundLayer(self) || !w.MobileCanStayInCell(self.cell));
 }
 
 bool MoveWithinRangeActivity::CalculatePath(SimWorld& w, SimActor& self, BlockedByActor check, std::vector<CPos>* path)
@@ -593,7 +595,7 @@ bool MoveWithinRangeActivity::CalculatePath(SimWorld& w, SimActor& self, Blocked
         for (size_t i = 0; i < annulus.size(); ++i)
         {
             const CPos c = annulus[i];
-            if (w.CanStayInCell(c) && w.CanEnterCell(self, c, BLOCK_ALL) &&
+            if (w.MobileCanStayInCell(c) && w.CanEnterCell(self, c, BLOCK_ALL) &&
                 AtCorrectRange(w, WPos::Add(CenterOfCell(c), w.OffsetOfSubCell(self.fromSub))))
                 searchCells_.push_back(c);
         }

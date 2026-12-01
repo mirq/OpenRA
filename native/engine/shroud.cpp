@@ -84,7 +84,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     }
     ShroudReader r = { &buf[0], &buf[0] + buf.size(), true };
     const int version = r.U8();
-    if (version != 4)
+    if (version != 5)
     {
         snprintf(err, errLen, "shroud entry version %d unknown (rebuild the mission pack)", version);
         return false;
@@ -120,6 +120,8 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
         v.range = v.minRange = v.threshold = v.type = v.relationships = 0;
         v.altRange = -1;
         v.altActive = false;
+        v.airPair = false;
+        v.airState = 0;
         if (v.reveals)
         {
             v.range = r.S32();
@@ -129,8 +131,12 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
             v.relationships = r.U8();
             if (v.type > VIS_GROUND)
                 r.ok = false;
-            if (r.U8() != 0) // v4: the low-power variant (RevealsShroud@lowpower, the outpost)
+            const int variant = r.U8(); // v4: 1 the low-power variant (the outpost); v5: 2 the carryall's airborne pair
+            if (variant > 2)
+                r.ok = false;
+            if (variant != 0)
                 v.altRange = r.S32();
+            v.airPair = variant == 2;
         }
         v.onDeath = r.U8() != 0;
         v.deathDuration = v.deathRadius = v.deathRelationships = 0;
@@ -307,7 +313,9 @@ void SimWorld::ShroudAddedToWorld(Actor& a)
         return;
     v.cachedLocation = CellContaining(Projected(a.pos));
     v.cachedPos = a.pos;
-    if (v.altRange >= 0)
+    if (v.airPair)
+        v.airState = a.cruising ? 2 : a.airborne ? 1 : 0; // CachedTraitDisabled of RevealsShroud@lifting_low / _high
+    else if (v.altRange >= 0)
         v.altActive = PowerState(a.ownerIndex) != 0; // CachedTraitDisabled: "disabled" = lowpower
     AddShroudSources(a);
 }
@@ -337,7 +345,7 @@ void SimWorld::AddShroudSources(Actor& a)
     Reveal& v = reveal_[size_t(a.index)];
     RemoveShroudSources(a);
     v.cells.clear();
-    const int range = v.altActive ? v.altRange : v.range; // the enabled RevealsShroud's Range
+    const int range = RevealRangeNow(v); // the enabled RevealsShroud's Range
     if (range > v.minRange)
     {
         if (v.type == VIS_FOOTPRINT)
@@ -377,6 +385,19 @@ void SimWorld::ShroudRevealTick(Actor& a)
     Reveal& v = reveal_[size_t(a.index)];
     if (!a.inWorld || !v.reveals)
         return;
+    if (v.airPair)
+    {
+        // Two RevealsShroud (Range 2c512 RequiresCondition !airborne, 1c256 !cruising), both GroundPosition: one
+        // source with the larger enabled range reveals the same cells (visibility is count > 0). Each trait's
+        // Tick updates when its CachedTraitDisabled changes (or its cachedRange is still the initial zero).
+        const int state = a.cruising ? 2 : a.airborne ? 1 : 0;
+        if ((v.rangeCached || state == 2) && state == v.airState)
+            return;
+        v.rangeCached = true;
+        v.airState = state;
+        AddShroudSources(a);
+        return;
+    }
     const bool disabled = v.altRange >= 0 ? PowerState(a.ownerIndex) != 0 : v.altActive;
     if (v.rangeCached && disabled == v.altActive)
         return;
@@ -686,7 +707,15 @@ void SimWorld::WriteShroudTrace(FILE* f) const
 int SimWorld::SightRange(const Actor& a) const
 {
     const Reveal& v = reveal_[size_t(a.index)];
-    return v.reveals ? (v.altActive ? v.altRange : v.range) : 2048;
+    return v.reveals ? RevealRangeNow(v) : 2048;
+}
+
+// RevealsShroud.Range of the enabled trait (AffectsShroud.Range: zero while CachedTraitDisabled).
+int SimWorld::RevealRangeNow(const Reveal& v)
+{
+    if (v.airPair)
+        return v.airState == 0 ? v.range : v.airState == 1 ? v.altRange : 0;
+    return v.altActive ? v.altRange : v.range;
 }
 
 } // namespace openra_port

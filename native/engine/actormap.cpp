@@ -15,6 +15,8 @@ void ActorMap::AddInfluence(uint32_t id, CPos cell, int subCell)
 {
     Entry e = { cell.bits, id, subCell };
     influence_.push_back(e);
+    if (track_)
+        touched_.push_back(uint32_t(cell.bits));
 }
 
 void ActorMap::RemoveInfluence(uint32_t id, CPos cell)
@@ -22,6 +24,8 @@ void ActorMap::RemoveInfluence(uint32_t id, CPos cell)
     for (size_t i = influence_.size(); i-- > 0;)
         if (influence_[i].id == id && influence_[i].cellBits == cell.bits)
             influence_.erase(influence_.begin() + i);
+    if (track_)
+        touched_.push_back(uint32_t(cell.bits));
 }
 
 void ActorMap::GetInfluenceAt(CPos cell, std::vector<uint32_t>* ids, std::vector<int>* subCells) const
@@ -64,7 +68,7 @@ bool ActorMap::HasFreeSubCell(CPos cell, int subCellCount) const
 
 static bool IsMovable(const Actor& a) { return a.kind == MOBILE_MOVING || a.kind == MOBILE_STATIONARY; }
 
-// Locomotor.UpdateCellBlocking (no temporary blockers / transit cells).
+// Locomotor.UpdateCellBlocking (no temporary blockers).
 CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell, bool sharesCell, int subCellCount)
 {
     uint8_t cellFlag = CELLFLAG_FREE;
@@ -87,6 +91,9 @@ CellCache UpdateCellBlocking(const World& w, const ActorMap& map, CPos cell, boo
 
         const bool isMovable = IsMovable(a);
         const bool isMoving = a.kind == MOBILE_MOVING;
+
+        if (map.IsTransit(ids[i], cell))
+            cellFlag |= CELLFLAG_TRANSIT_ONLY;
 
         if (a.hasCrushable)
         {
@@ -121,7 +128,7 @@ static bool IsAlly(const World& w, int a, int b)
 
 // Locomotor.IsBlockedBy
 bool IsBlockedByActor(const World& w, const Actor& mover, const Actor& other, uint32_t ignoreActor,
-                        BlockedByActor check, uint8_t cellFlag)
+                        BlockedByActor check, uint8_t cellFlag, const ActorMap* map, CPos cell)
 {
     if (other.id == ignoreActor)
         return false;
@@ -133,6 +140,10 @@ bool IsBlockedByActor(const World& w, const Actor& mover, const Actor& other, ui
         return false;
 
     if (check <= BLOCK_STATIONARY && (cellFlag & CELLFLAG_MOVING) && otherIsMoving)
+        return false;
+
+    // Transit only tiles should not block movement
+    if ((cellFlag & CELLFLAG_TRANSIT_ONLY) && map != 0 && map->IsTransit(other.id, cell))
         return false;
 
     if (!(cellFlag & CELLFLAG_CRUSHABLE) || w.locomotorCrushesEmpty)
@@ -158,7 +169,7 @@ bool IsBlockedForEntry(const World& w, const ActorMap& map, const CellCache& cac
     std::vector<uint32_t> ids;
     map.GetActorsAt(cell, &ids);
     for (size_t i = 0; i < ids.size(); ++i)
-        if (IsBlockedByActor(w, mover, map.Get(ids[i]), ignoreActor, check, cache.cellFlag))
+        if (IsBlockedByActor(w, mover, map.Get(ids[i]), ignoreActor, check, cache.cellFlag, &map, cell))
             return true;
     return false;
 }
@@ -184,7 +195,7 @@ bool IsBlockedForEntrySub(const World& w, const ActorMap& map, const CellCache& 
             continue;
         if (ignoreSelf && ids[i] == mover.id)
             return false; // Any actor blocking us will prevent our movement, *unless* we are one of those actors.
-        const bool blocked = IsBlockedByActor(w, mover, map.Get(ids[i]), ignoreActor, check, cache.cellFlag);
+        const bool blocked = IsBlockedByActor(w, mover, map.Get(ids[i]), ignoreActor, check, cache.cellFlag, &map, cell);
         if (!ignoreSelf && blocked)
             return true;
         isBlocked = isBlocked || blocked;

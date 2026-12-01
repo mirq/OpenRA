@@ -116,8 +116,99 @@ void SimWorld::ActorMapTick()
     }
     binAdd_.clear();
 
-    // (cell triggers: none ported) then the proximity triggers, in id order
+    // the cell triggers, then the proximity triggers, in id order
+    CellTriggerTick();
     ProximityTick();
+}
+
+// ActorMap.AddCellTrigger: the footprint's cells in the map get the trigger in cellTriggerInfluence; dirty
+// (it notifies the actors already inside). Ids come from the counter the proximity triggers share.
+int SimWorld::AddCellTrigger(const std::vector<CPos>& cells, int entryRef)
+{
+    CellTrigger t;
+    t.footprint = cells;
+    t.dirty = true;
+    t.influencing = true;
+    t.entryRef = entryRef;
+    t.id = nextTriggerId_++;
+    cellTriggers_.push_back(t);
+    map_.TrackTouched();
+    return t.id;
+}
+
+// ActorMap.RemoveCellTrigger: out of cellTriggerInfluence only (the dictionary keeps it: it never gets dirty again).
+void SimWorld::RemoveCellTrigger(int id)
+{
+    for (size_t i = 0; i < cellTriggers_.size(); ++i)
+        if (cellTriggers_[i].id == id)
+            cellTriggers_[i].influencing = false;
+}
+
+// ActorMap.AddInfluence / RemoveInfluence: Dirty for the triggers of every touched cell (in the map).
+void SimWorld::CellTriggersDirty()
+{
+    std::vector<uint32_t>& touched = map_.Touched();
+    for (size_t k = 0; k < touched.size(); ++k)
+    {
+        CPos c;
+        c.bits = int32_t(touched[k]);
+        if (!InMap(c))
+            continue;
+        for (size_t i = 0; i < cellTriggers_.size(); ++i)
+        {
+            CellTrigger& t = cellTriggers_[i];
+            if (!t.influencing)
+                continue;
+            for (size_t f = 0; f < t.footprint.size(); ++f)
+                if (t.footprint[f].bits == c.bits)
+                    t.dirty = true;
+        }
+    }
+    touched.clear();
+}
+
+// CellTrigger.Tick: currentActors = Footprint.SelectMany(ActorMap.GetActorsAt) (HashSet, insertion order; each
+// cell's influence list newest first, disposed actors skipped), then onActorEntered for the new ones.
+void SimWorld::CellTriggerTick()
+{
+    for (size_t i = 0; i < cellTriggers_.size(); ++i)
+    {
+        CellTriggersDirty();
+        if (!cellTriggers_[i].dirty)
+            continue;
+        const std::vector<int> old = cellTriggers_[i].current;
+        std::vector<int> now;
+        std::vector<uint32_t> ids;
+        std::vector<int> subs;
+        for (size_t f = 0; f < cellTriggers_[i].footprint.size(); ++f)
+        {
+            map_.GetInfluenceAt(cellTriggers_[i].footprint[f], &ids, &subs);
+            for (size_t k = 0; k < ids.size(); ++k)
+            {
+                const int a = int(ids[k]) - 1;
+                if (Disposed(actors_[size_t(a)]))
+                    continue;
+                bool dup = false;
+                for (size_t j = 0; j < now.size() && !dup; ++j)
+                    dup = now[j] == a;
+                if (!dup)
+                    now.push_back(a);
+            }
+        }
+        cellTriggers_[i].current = now;
+        const int entryRef = cellTriggers_[i].entryRef, id = cellTriggers_[i].id;
+        if (entryRef != -2 && script_)
+            for (size_t k = 0; k < now.size(); ++k)
+            {
+                bool was = false;
+                for (size_t j = 0; j < old.size() && !was; ++j)
+                    was = old[j] == now[k];
+                if (!was)
+                    script_->ProximityCallback(entryRef, now[k], id);
+            }
+        CellTriggersDirty(); // callbacks that changed influence dirty the triggers at once ...
+        cellTriggers_[i].dirty = false; // ... but this one ends clean (Dirty = false after its callbacks)
+    }
 }
 
 // ActorMap.AddProximityTrigger (vRange 0): registered in BinsInBox(pos - range, pos + range); dirty.
@@ -134,19 +225,23 @@ int SimWorld::AddProximityTrigger(WPos pos, int range, int entryRef, int exitRef
     t.dirty = true;
     t.entryRef = entryRef;
     t.exitRef = exitRef;
+    t.id = nextTriggerId_++;
     proxTriggers_.push_back(t);
-    return int(proxTriggers_.size()) - 1;
+    return t.id;
 }
 
 // ActorMap.RemoveProximityTrigger: out of the bins (the dictionary keeps it), then Dispose: the exit
 // callback for every actor inside.
 void SimWorld::RemoveProximityTrigger(int id)
 {
-    if (id < 0 || id >= int(proxTriggers_.size()))
+    size_t k = 0;
+    while (k < proxTriggers_.size() && proxTriggers_[k].id != id)
+        ++k;
+    if (k == proxTriggers_.size())
         return;
-    proxTriggers_[size_t(id)].inBins = false;
-    const std::vector<int> inside = proxTriggers_[size_t(id)].current; // copy: callbacks may change triggers
-    const int exitRef = proxTriggers_[size_t(id)].exitRef;
+    proxTriggers_[k].inBins = false;
+    const std::vector<int> inside = proxTriggers_[k].current; // copy: callbacks may change triggers
+    const int exitRef = proxTriggers_[k].exitRef;
     if (exitRef != -2 && script_)
         for (size_t i = 0; i < inside.size(); ++i)
             script_->ProximityCallback(exitRef, inside[i], id);
@@ -195,7 +290,7 @@ void SimWorld::ProximityTick()
                 for (size_t j = 0; j < old.size() && !was; ++j)
                     was = old[j] == now[k];
                 if (!was)
-                    script_->ProximityCallback(entryRef, now[k], int(i));
+                    script_->ProximityCallback(entryRef, now[k], proxTriggers_[i].id);
             }
         if (exitRef != -2 && script_)
             for (size_t k = 0; k < old.size(); ++k)
@@ -204,7 +299,7 @@ void SimWorld::ProximityTick()
                 for (size_t j = 0; j < now.size() && !still; ++j)
                     still = now[j] == old[k];
                 if (!still)
-                    script_->ProximityCallback(exitRef, old[k], int(i));
+                    script_->ProximityCallback(exitRef, old[k], proxTriggers_[i].id);
             }
         proxTriggers_[i].dirty = false;
     }

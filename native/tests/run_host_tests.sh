@@ -322,11 +322,11 @@ fi
 # PlaceBuilding of a wall = the LineBuild order), map spice blooms (also killed by a shell), the sietch's production
 # (Fremen.Build nsfremen) and guards (actor.Guard: AttackMove + Follow), proximity triggers (HarkonnenRally1's
 # reinforcements, the fremen leaving the sietch), Actor.Create (upgrade.barracks, invisibleBlocker), frigate debris.
-# Runs: production (easy, 20000), lose (easy), normal, hard. Needs $D2K_OUT/04/mission.pack (PackBuilder d2kmap ... atreides-04).
-step "34 04 with Lua (4 runs) identical to OpenRA"
+# Runs: production (easy, 20000), win (easy, 15500: won 15244), lose (easy), normal, hard. Needs $D2K_OUT/04/mission.pack (PackBuilder d2kmap ... atreides-04).
+step "34 04 with Lua (5 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/04/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run04 in orders-04-prod:20000 orders-04-lose:16000 orders-04-normal:16000 orders-04-hard:9500; do
+	for run04 in orders-04-prod:20000 orders-04-win:15500 orders-04-lose:16000 orders-04-normal:16000 orders-04-hard:9500; do
 		o04=${run04%%:*}; n04=${run04##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-04 \
 			native/tests/world/$o04.txt $n04 /tmp/opencode/m34-cs.trace >/tmp/opencode/m34-cs.log 2>&1 )
@@ -339,6 +339,30 @@ if [ -f "$D2K_OUT/04/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bi
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 04/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
+# Atreides 05 WITH its Lua scripts: the Harkonnen carryall ferrying its harvesters (AutoCarryall: PickupUnit, Land on
+# the cargo, the "notmobile" pause), the map aircraft's creation, the repair pad's transit-only cells, footprint (cell)
+# triggers (Trigger.OnEnteredFootprint), CVec, Utils.FormatTime (the contraband timer), the Smugglers' frigate (a
+# non-sliding, hovering Cargo transport) landing at the starport at 15000, the campaign bot above easy.
+# Runs: production (easy, 20000; lost 14236), lose (easy, 8500: lost 8177), normal (20000), hard (20000).
+# Needs $D2K_OUT/05/mission.pack (PackBuilder d2kmap ... atreides-05).
+step "35 05 with Lua (4 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/05/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run05 in orders-05-prod:20000 orders-05-lose:8500 orders-05-normal:20000 orders-05-hard:20000; do
+		o05=${run05%%:*}; n05=${run05##*:}
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-05 \
+			native/tests/world/$o05.txt $n05 /tmp/opencode/m35-cs.trace >/tmp/opencode/m35-cs.log 2>&1 )
+		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/05/mission.pack" \
+			--orders ../../tests/world/$o05.txt --ticks $n05 --trace /tmp/opencode/m35-n.trace >/tmp/opencode/m35-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/m35-cs.trace /tmp/opencode/m35-n.trace 2>&1) \
+			&& r="$r$o05: $c; " || { r="$r$o05: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f /tmp/opencode/m35-cs.trace /tmp/opencode/m35-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 05/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's

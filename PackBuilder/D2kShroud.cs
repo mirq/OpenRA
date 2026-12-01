@@ -3,14 +3,16 @@
 // the native sim does not model is a hard error, so a pack never silently describes another game.
 //
 // "shroud" SHR1, big-endian:
-//   u8 version (4)
+//   u8 version (5)
 //   u8 playerCount (= the "world" entry's, World.Players order); per player: u8 IsBot
 //   u16 actorCount (= the "world" entry's actors, same order); per actor:
 //     u8 RevealsShroud (0/1); if 1: i32 Range, MinRange, MoveRecalculationThreshold;
 //       u8 Type (0 Footprint, 1 CenterPosition, 2 GroundPosition); u8 ValidRelationships;
 //       u8 low-power variant (v4: ^DisableOnLowPowerOrPowerDown: this one RequiresCondition !disabled, a
 //       second RevealsShroud RequiresCondition disabled; disabled = lowpower (GrantConditionOnPowerState
-//       Low|Critical) || powerdown (never: no PowerDown orders)); if 1: i32 its Range
+//       Low|Critical) || powerdown (never: no PowerDown orders)); if 1: i32 its Range;
+//       2 (v5): the player carryall's pair, this one RequiresCondition !airborne, a second one (same
+//       MinRange / threshold / Type / relationships) RequiresCondition !cruising; i32 its Range
 //     u8 RevealOnDeath (0/1); if 1: i32 Duration, Radius; u8 RevealForRelationships
 //     u8 RevealOnFire (0/1, v3); if 1: i32 Duration, Radius; u8 RevealForRelationships (every
 //       armament of the actor is one of its ArmamentNames)
@@ -47,7 +49,7 @@ namespace OpenRA.PackBuilder
 		public static byte[] Export(World world, List<Actor> actors, List<Actor> templates)
 		{
 			using var ms = new MemoryStream();
-			ms.WriteByte(4);
+			ms.WriteByte(5);
 
 			ms.WriteByte((byte)world.Players.Length);
 			foreach (var p in world.Players)
@@ -102,6 +104,22 @@ namespace OpenRA.PackBuilder
 					affects.RemoveAt(1);
 				}
 
+				var airPair = false;
+				if (affects.Count == 2 && affects.All(t => t.GetType().Name == "RevealsShroud") &&
+					affects[0].Info.RequiresCondition?.Expression == "!airborne" && affects[1].Info.RequiresCondition?.Expression == "!cruising")
+				{
+					// carryall (AutoCarryall): Aircraft grants airborne / cruising by altitude (CruisingCondition at
+					// CruiseAltitude); the native world keeps one source with the larger enabled range (same visibility).
+					var r0 = affects[0].Info; var r1 = affects[1].Info;
+					if ((WDist)r0.MinRange != (WDist)r1.MinRange || (int)r0.Type != (int)r1.Type || (int)r0.Type != 2 ||
+						(int)r0.ValidRelationships != (int)r1.ValidRelationships || (WDist)r0.MoveRecalculationThreshold != (WDist)r1.MoveRecalculationThreshold ||
+						(int)r1.MaxHeightDelta >= 0 || !(bool)r1.RevealGeneratedShroud || ((WDist)r1.Range).Length > ((WDist)r0.Range).Length)
+						throw new InvalidDataException($"{a.Info.Name}: airborne / cruising RevealsShroud pair not modelled");
+					alt = affects[1];
+					airPair = true;
+					affects.RemoveAt(1);
+				}
+
 				if (affects.Any(t => t.GetType().Name != "RevealsShroud") || affects.Count > 1)
 					throw new InvalidDataException($"{a.Info.Name}: only one RevealsShroud (no CreatesShroud) is modelled");
 				if (Implementing(a, "IRevealsShroudModifier").Any())
@@ -112,7 +130,7 @@ namespace OpenRA.PackBuilder
 				{
 					var rs = affects[0];
 					var info = rs.Info;
-					var paired = info.RequiresCondition?.Expression == "!disabled";
+					var paired = info.RequiresCondition?.Expression == "!disabled" || airPair;
 					if ((info.RequiresCondition != null && !paired) || (!paired && (bool)rs.IsTraitDisabled) || (int)info.MaxHeightDelta >= 0 || !(bool)info.RevealGeneratedShroud)
 						throw new InvalidDataException($"{a.Info.Name}: RevealsShroud with conditions / MaxHeightDelta / passive visibility not modelled");
 					ms.WriteByte(1);
@@ -121,7 +139,7 @@ namespace OpenRA.PackBuilder
 					Be32(ms, ((WDist)info.MoveRecalculationThreshold).Length);
 					ms.WriteByte((byte)(int)info.Type);
 					ms.WriteByte((byte)(int)info.ValidRelationships);
-					ms.WriteByte((byte)(alt != null ? 1 : 0));
+					ms.WriteByte((byte)(alt == null ? 0 : airPair ? 2 : 1));
 					if (alt != null)
 					{
 						if ((int)alt.Info.MaxHeightDelta >= 0 || !(bool)alt.Info.RevealGeneratedShroud)

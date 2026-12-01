@@ -30,6 +30,7 @@ enum
 const char* const kActorMeta = "ora.Actor";
 const char* const kPlayerMeta = "ora.Player";
 const char* const kCPosMeta = "ora.CPos";
+const char* const kCVecMeta = "ora.CVec";
 const char* const kWPosMeta = "ora.WPos";
 const char* const kWDistMeta = "ora.WDist";
 const char* const kWVecMeta = "ora.WVec";
@@ -310,7 +311,10 @@ int ActorProduce(lua_State* L)
         return luaL_error(L, "Produce with a faction variant or production type is not supported");
     const int tmpl = m->world_.TemplateIndex(type);
     if (tmpl < 0) // shortcut: only the exported types (PackBuilder templates)
-        return luaL_error(L, "Unknown actor type '%s' (not exported)", type);
+    {
+        LogLine("simworld: Lua Produce of %s (a type the pack does not export)", type);
+        SimAbort();
+    }
     m->world_.QueueActivity(a, true, m->world_.Own(a, new ScriptProduceActivity(tmpl)));
     return 0;
 }
@@ -337,6 +341,8 @@ int ActorDeploy(lua_State* L)
     m->world_.DeployTransform(Up2(L));
     return 0;
 }
+
+int ActorSell(lua_State* L);
 
 int ActorIndex(lua_State* L)
 {
@@ -386,6 +392,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorGuard, idx);
     else if (strcmp(k, "Produce") == 0 && (m->Flags(idx) & MissionScript::F_PRODUCTION) && !Destroyed(a))
         Closure(L, m, ActorProduce, idx);
+    else if (strcmp(k, "Sell") == 0 && !Destroyed(a))
+        Closure(L, m, ActorSell, idx);
     else
         return luaL_error(L, "Actor '%s%s' does not define a property '%s'", a.type.c_str(), IsDead(a) ? " (dead)" : "", k);
     return 1;
@@ -565,8 +573,13 @@ int PlayerBuild(lua_State* L)
         for (int q = 0; q < w.QueueCount(p) && queue < 0 && tmpl >= 0; ++q)
             if (w.QueueItemInfo(p, q, tmpl))
                 queue = q;
-        if (queue < 0) // shortcut: only the exported queue items (PackBuilder templates)
-            return luaL_error(L, "Actor of type %s cannot be produced (not exported)", types[i].c_str());
+        if (queue < 0 && tmpl < 0) // shortcut: only the exported queue items (PackBuilder templates)
+        {
+            LogLine("simworld: Lua Build of %s (a type the pack does not export)", types[i].c_str());
+            SimAbort();
+        }
+        if (queue < 0)
+            return luaL_error(L, "Actor of type %s cannot be produced", types[i].c_str());
         tmpls.push_back(tmpl);
         queueOf.push_back(queue);
         bool seen = false;
@@ -788,6 +801,25 @@ int WDistEq(lua_State* L)
 int CPosNew(lua_State* L)
 {
     Self(L)->PushCPos(L, CPos::Make(IntArg(L, 1), IntArg(L, 2), 0));
+    return 1;
+}
+
+// CVec.New(x, y); CPos + CVec (CPos.operator+), CVec + CVec
+int CVecNew(lua_State* L)
+{
+    int32_t* p = static_cast<int32_t*>(lua_newuserdata(L, 2 * sizeof(int32_t)));
+    p[0] = IntArg(L, 1);
+    p[1] = IntArg(L, 2);
+    luaL_getmetatable(L, kCVecMeta);
+    lua_setmetatable(L, -2);
+    return 1;
+}
+
+int CPosAdd(lua_State* L)
+{
+    const CPos a = CPosArg(L, 1);
+    const int32_t* v = static_cast<int32_t*>(luaL_checkudata(L, 2, kCVecMeta));
+    Self(L)->PushCPos(L, CPos::Make(a.X() + v[0], a.Y() + v[1], 0));
     return 1;
 }
 
@@ -1046,11 +1078,93 @@ int TriggerProximity(lua_State* L, bool entered)
 int TriggerOnEnteredProximityTrigger(lua_State* L) { return TriggerProximity(L, true); }
 int TriggerOnExitedProximityTrigger(lua_State* L) { return TriggerProximity(L, false); }
 
+// TriggerGlobal.OnEnteredFootprint(cells, func(a, id)): ActorMap.AddCellTrigger(cells, onEntry, null); the id.
+int TriggerOnEnteredFootprint(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    luaL_checktype(L, 1, LUA_TTABLE);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    std::vector<CPos> cells;
+    for (int i = 1;; ++i)
+    {
+        lua_rawgeti(L, 1, i);
+        if (lua_isnil(L, -1))
+        {
+            lua_pop(L, 1);
+            break;
+        }
+        cells.push_back(CPosArg(L, -1));
+        lua_pop(L, 1);
+    }
+    lua_pushvalue(L, 2);
+    const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    lua_pushinteger(L, m->world_.AddCellTrigger(cells, ref));
+    return 1;
+}
+
+// TriggerGlobal.RemoveFootprintTrigger(id)
+int TriggerRemoveFootprintTrigger(lua_State* L)
+{
+    Self(L)->world_.RemoveCellTrigger(IntArg(L, 1));
+    return 0;
+}
+
+// TriggerGlobal.OnCapture(actor, func): ScriptTriggers' OnCapture list. Captures are not ported (the native
+// world has no Captures / CaptureActor: an engineer can never capture), so the callback can never run.
+int TriggerOnCapture(lua_State* L)
+{
+    ActorArg(L, 1);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    return 0;
+}
+
 // TriggerGlobal.RemoveProximityTrigger(id)
 int TriggerRemoveProximityTrigger(lua_State* L)
 {
     Self(L)->world_.RemoveProximityTrigger(IntArg(L, 1));
     return 0;
+}
+
+// UtilsGlobal.FormatTime(ticks, leadingMinuteZero = true): WidgetUtils.FormatTime(ticks, leadingMinuteZero, 40)
+int UtilsFormatTime(lua_State* L)
+{
+    const int ticks = IntArg(L, 1);
+    const bool leading = lua_gettop(L) >= 2 ? lua_toboolean(L, 2) != 0 : true;
+    // (int)Math.Ceiling(ticks * 40 / 1000f): exact for the mission timers (|ticks * 40| < 2^24)
+    const int t = ticks * 40;
+    const int seconds = t >= 0 ? (t + 999) / 1000 : -((-t) / 1000);
+    const int minutes = seconds / 60;
+    char buf[32];
+    if (minutes >= 60)
+        snprintf(buf, sizeof(buf), "%d:%02d:%02d", minutes / 60, minutes % 60, seconds % 60);
+    else if (leading)
+        snprintf(buf, sizeof(buf), "%02d:%02d", minutes, seconds % 60);
+    else
+        snprintf(buf, sizeof(buf), "%d:%02d", minutes, seconds % 60);
+    lua_pushstring(L, buf);
+    return 1;
+}
+
+// HSLColor.FromHex(value) (ColorGlobal): a colour for Media.DisplayMessage only (presentation): the hex string.
+int ColorFromHex(lua_State* L)
+{
+    const char* v = luaL_checkstring(L, 1);
+    const size_t n = strlen(v);
+    bool ok = n == 6 || n == 8;
+    for (size_t i = 0; i < n && ok; ++i)
+        ok = (v[i] >= '0' && v[i] <= '9') || (v[i] >= 'a' && v[i] <= 'f') || (v[i] >= 'A' && v[i] <= 'F');
+    if (!ok)
+        return luaL_error(L, "Invalid hex color string '%s'", v);
+    lua_pushstring(L, v);
+    return 1;
+}
+
+// SellableProperties.Sell (05's SmugglersAttack, after the starport is killed or captured): not ported.
+int ActorSell(lua_State* L)
+{
+    (void)L;
+    LogLine("simworld: actor.Sell (Sellable) not ported");
+    SimAbort();
 }
 
 // ActorGlobal.Create(type, addToWorld, initTable): World.CreateActor(addToWorld, type, inits) -- World.Add
@@ -1377,11 +1491,14 @@ int ReinforcementsReinforceWithTransport(lua_State* L)
 
     const int tmpl = w.TemplateIndex(type);
     if (tmpl < 0 || !w.TemplateEco(tmpl).aircraft || !w.TemplateEco(tmpl).cargo)
-        return luaL_error(L, "ReinforceWithTransport: %s is not an exported aircraft transport", type);
+    {
+        LogLine("simworld: ReinforceWithTransport: %s is not an exported aircraft transport", type);
+        SimAbort();
+    }
     // CreateActor(owner, actorType, true, entryPath[0], entryPath[1]): CenterPositionInit at cruise altitude,
     // FacingInit towards the next cell; added at the frame end (Cargo.Created's task comes first).
     const EcoInfo& e = w.TemplateEco(tmpl);
-    int facing = -1;
+    int facing = 0; // no next cell: FacingInit absent, Aircraft.InitialFacing (0: PackBuilder asserts it)
     if (entry.size() > 1)
         facing = FacingBetween(CPos::Make(0, 0, 0), CPos::Make(entry[1].X() - entry[0].X(), entry[1].Y() - entry[0].Y(), 0),
                                WAngle::Make(0)).angle;
@@ -1653,6 +1770,10 @@ void MissionScript::Fatal(const char* what)
         LogLine("Fatal Lua Error: %s", what);
     fatal_ = true;
     error_ = what;
+    // A Lua error here is a binding or a path the native world does not port (OpenRA's scripts run without
+    // errors in the reference): stop instead of diverging silently.
+    LogLine("simworld: Lua error (an unported script API or path)");
+    SimAbort();
 }
 
 // ScriptContext's calls into Lua: a Lua error is a fatal script error (FatalError ends the game).
@@ -1713,6 +1834,8 @@ int MissionScript::CreateScriptActor(const std::string& type, int owner, CPos lo
     const int tmpl = w.TemplateIndex(type.c_str());
     if (tmpl < 0) // shortcut: only the types PackBuilder exported as templates can be created
     {
+        LogLine("simworld: script actor %s (a type the pack does not export)", type.c_str());
+        SimAbort();
         *err = "Unknown actor type";
         return -1;
     }
@@ -1954,7 +2077,12 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     lua_pushcfunction(L, WDistEq);
     lua_setfield(L, -2, "__eq");
     lua_pop(L, 1);
+    luaL_newmetatable(L, kCVecMeta);
+    lua_pop(L, 1);
     luaL_newmetatable(L, kCPosMeta);
+    lua_pushlightuserdata(L, this);
+    lua_pushcclosure(L, CPosAdd, 1);
+    lua_setfield(L, -2, "__add");
     lua_pushcfunction(L, CPosIndex);
     lua_setfield(L, -2, "__index");
     lua_pushcfunction(L, CPosEq);
@@ -1986,6 +2114,9 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "OnEnteredProximityTrigger", TriggerOnEnteredProximityTrigger);
     Field(L, this, "OnExitedProximityTrigger", TriggerOnExitedProximityTrigger);
     Field(L, this, "RemoveProximityTrigger", TriggerRemoveProximityTrigger);
+    Field(L, this, "OnEnteredFootprint", TriggerOnEnteredFootprint);
+    Field(L, this, "RemoveFootprintTrigger", TriggerRemoveFootprintTrigger);
+    Field(L, this, "OnCapture", TriggerOnCapture);
     lua_setglobal(L, "Trigger");
 
     lua_newtable(L);
@@ -2026,6 +2157,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "Random", UtilsRandom);
     Field(L, this, "RandomInteger", UtilsRandomInteger);
     Field(L, this, "Shuffle", UtilsShuffle);
+    Field(L, this, "FormatTime", UtilsFormatTime);
     lua_setglobal(L, "Utils");
 
     lua_newtable(L);
@@ -2041,6 +2173,12 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     lua_newtable(L);
     Field(L, this, "New", CPosNew);
     lua_setglobal(L, "CPos");
+    lua_newtable(L);
+    Field(L, this, "New", CVecNew);
+    lua_setglobal(L, "CVec");
+    lua_newtable(L);
+    Field(L, this, "FromHex", ColorFromHex);
+    lua_setglobal(L, "HSLColor");
     lua_newtable(L);
     Field(L, this, "New", WPosNew);
     lua_setglobal(L, "WPos");

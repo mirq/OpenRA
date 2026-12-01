@@ -1,0 +1,10 @@
+# Atreides 05 production (gate 35, run WITH Lua, easy): the barracks and the light factory build light infantry,
+# troopers and trikes (rally points near the refinery), the Harkonnen carryall ferries its harvesters (AutoCarryall),
+# the carryall waves and the Harkonnen attacks hit the base.
+10 @Atreides StartProduction light_inf 10
+20 @Atreides StartProduction trike 10
+30 #53 SetRallyPoint 54 55
+40 #51 SetRallyPoint 50 54
+2000 @Atreides StartProduction trooper 6
+2500 @Atreides StartProduction light_inf 10
+4000 @Atreides StartProduction trike 10
