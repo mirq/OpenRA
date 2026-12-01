@@ -443,8 +443,7 @@ void SimWorld::ShroudTick()
 }
 
 // RevealOnDeath.Killed: at the frame end, before the actor is disposed, a RevealShroudEffect at its
-// position. shortcut: the owner's WinState is assumed Undefined (no win / loss without the mission
-// script); check it once P7 runs the Lua objectives.
+// position, while the owner's WinState is Undefined (the mission script's objectives; no script: always).
 void SimWorld::ShroudActorKilled(const Actor& a)
 {
     const Reveal& v = reveal_[size_t(a.index)];

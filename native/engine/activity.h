@@ -313,9 +313,9 @@ private:
 
 // OpenRA.Mods.Common/Activities/Move/AttackMoveActivity.cs with Hunt's move: MoveWithinRange(
 // Target.FromCell(target actor's Location, read when the move is created), 2 cells).
-// shortcut: only Hunt's getMove (no Lua AttackMove, no assault move). The attack-move condition it
-// grants is not modelled: in d2k it only matters for bot owners (GrantCondition@IGNORECREEPS turns
-// off AutoTargetPriority@CREEPS), i.e. only against Creep targets (sandworms, not in the fixtures).
+// shortcut: only Hunt's getMove (no Lua AttackMove, no assault move: 01a / 01b call neither). The
+// attack-move condition it grants (OnFirstRun .. OnLastRun) turns off the priorities PackBuilder marked
+// (GrantCondition@IGNORECREEPS for the campaign bot: AutoTargetPriority@CREEPS, i.e. sandworms).
 class AttackMoveActivity : public Activity
 {
 public:

@@ -595,8 +595,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
     shroud_.resize(playerNames.size());
     for (size_t i = 0; i < playerNames.size(); ++i)
         shroud_[i].name = playerNames[i];
-    // shortcut: locomotor Crushes and actor Crushable are not exported yet (no crushing); export
-    // them when a fixture needs infantry crushed by vehicles.
+    // Locomotor Crushes and Crushable come with the "units" entry (LoadUnits: one World per locomotor).
     world_.locomotorCrushesEmpty = true;
 
     actors_.resize(size_t(r.U16()));

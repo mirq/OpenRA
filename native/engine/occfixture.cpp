@@ -37,6 +37,8 @@ Actor MakeActor(int kind, int owner, int crush)
     a.hasCrushable = crush != 0;
     a.crushableMask = crush == 1 ? 7u : (crush == 2 ? 4u : 0u); // all / {P2}
     a.crushableResult = crush == 1;
+    a.crushClasses = 0; // the precomputed answers above (no per-locomotor Crushable)
+    a.crushedByFriendlies = false;
     return a;
 }
 

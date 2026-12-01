@@ -104,6 +104,7 @@ namespace OpenRA.PackBuilder
 			var typeCount = 0;
 			var icons = 0;
 			var templateTypes = D2kEconomy.Templates(world);
+			D2kEconomy.AddHusks(world, templateTypes); // the husks killed units leave (D2kUnits)
 			Console.WriteLine($"  images: runtime types {string.Join(", ", templateTypes)}");
 			foreach (var type in templateTypes)
 			{

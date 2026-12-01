@@ -269,7 +269,7 @@ void SimWorld::CrushActor(Actor& victim, Actor& crusher)
 // WarnCrush (Crushable: a Mobile victim draws SharedRandom and may get a Nudge).
 void SimWorld::MobileCrush(Actor& self, bool onCrush)
 {
-    if (self.pos.z != 0 || self.mobileType < 0 || unitInfo_.empty()) // !self.IsAtGroundLevel()
+    if (!self.inWorld || self.pos.z != 0 || self.mobileType < 0 || unitInfo_.empty() || !InMap(self.cell)) // !IsAtGroundLevel()
         return;
     const uint32_t crushes = locomotors_[size_t(mobileTypes_[size_t(self.mobileType)].locomotor)].crushes;
     if (crushes == 0 || !InMap(self.toCell))
