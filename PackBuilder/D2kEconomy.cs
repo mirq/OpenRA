@@ -553,12 +553,13 @@ namespace OpenRA.PackBuilder
 			{
 				var ti = tr[0].Info;
 				var into = world.Map.Rules.Actors[ti.IntoActor];
-				// Transforms into a building (the mcv deploying): exported with template 255, the native world aborts on Deploy.
-				var intoBuilding = into.HasTraitInfo<BuildingInfo>();
-				if (!intoBuilding && (a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
-					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "INotifyTransform"))))
-					throw new InvalidDataException($"{a.Info.Name}: Transforms with a make animation / notifications not modelled");
-				var index = intoBuilding ? -1 : templateNames.IndexOf(ti.IntoActor);
+				// Transforms into a building (the mcv deploying, Atreides 06): Transforms.CanDeploy = World.CanPlaceBuilding
+				// (the native world: CanPlaceBuildingAt ignoring the actor itself).
+				if (a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
+					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name is "INotifyTransform" or "ITransformActorInitModifier")) ||
+					ti.RequiresCondition != null || ti.PauseOnCondition != null || tr[0].IsTraitPaused)
+					throw new InvalidDataException($"{a.Info.Name}: Transforms with a make animation / notifications / conditions not modelled");
+				var index = templateNames.IndexOf(ti.IntoActor);
 				s.WriteByte((byte)(index < 0 ? 255 : index));
 				Be16(s, ti.Facing.Angle);
 				Be16(s, ti.Offset.X); Be16(s, ti.Offset.Y);

@@ -1063,8 +1063,8 @@ private:
     void PowerRemoveActor(Actor& a);
     int ProducerCount(int player, const char* type) const;
     void DoPlaceBuilding(int player, int tmpl, CPos topLeft);
-    bool CanPlaceBuildingAt(int tmpl, CPos topLeft) const;
-    bool IsCellBuildable(int tmpl, CPos cell) const;            // [BuildingUtils.IsCellBuildable]
+    bool CanPlaceBuildingAt(int tmpl, CPos topLeft, int toIgnore = -1) const; // [World.CanPlaceBuilding]
+    bool IsCellBuildable(int tmpl, CPos cell, int toIgnore = -1) const;      // [BuildingUtils.IsCellBuildable]
     void LineBuildPlace(int player, int tmpl, CPos topLeft);    // [PlaceBuilding.ResolveOrder "LineBuild"]
     bool IsCloseEnoughToBase(int player, int tmpl, CPos topLeft) const;
     bool AnyBuildingAt(CPos cell, int except) const;
@@ -1369,9 +1369,13 @@ private:
 
     // ---- the campaign bot (engine/bot.cpp, "bot" BOT1): ModularBot + BaseBuilderBotModule
   public:
-    // TransformProperties.Deploy (the script's actor.Deploy(), 03b's HarvesterDebris): queues the Transform
-    // activity; at its frame end the actor is replaced by its IntoActor (production.cpp). False: no Transforms.
-    bool DeployTransform(int index);
+    // Transforms.DeployTransform: TransformProperties.Deploy (the script's actor.Deploy(), 03b's HarvesterDebris;
+    // queued) or the "DeployTransform" order (the mcv, not queued): queues the Transform activity; at its frame end
+    // the actor is replaced by its IntoActor (production.cpp). False: no Transforms. A non-queued order where the
+    // building does not fit (CanDeployTransform false) would issue ClearBlockersOrders: not ported (SimAbort) --
+    // the UI shows the deploy-blocked cursor and does not send it.
+    bool DeployTransform(int index, bool queued = true);
+    bool CanDeployTransform(int index) const;   // [Transforms.CanDeploy]: World.CanPlaceBuilding ignoring the actor
     void TransformTask(int index);
     enum { BODY_MAKE = 3 }; // a body PlayThen of WithMakeAnimation (harvest.cpp: 1 dock, 2 undock)
     // World.Add order of every effect (script DelayedAction / SpawnActorEffect, Bullets, InstantHits,

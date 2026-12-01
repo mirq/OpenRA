@@ -29,7 +29,7 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
         if ((strcmp(o.verb, "Move") == 0 || strcmp(o.verb, "SetRallyPoint") == 0 || strcmp(o.verb, "AttackMove") == 0) &&
             sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
             orders_.push_back(o);
-        else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0)
+        else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0)
             orders_.push_back(o);
         else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0 || strcmp(o.verb, "CaptureActor") == 0 ||
              strcmp(o.verb, "Repair") == 0) &&
@@ -116,6 +116,8 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
             if (ok)
                 world.Sell(subject);
         }
+        else if (strcmp(o.verb, "DeployTransform") == 0) // Transforms' deploy order (the mcv), not queued
+            ok = subject >= 0 && world.DeployTransform(subject, false);
         else if (strcmp(o.verb, "CaptureActor") == 0)
             ok = subject >= 0 && target >= 0 && world.IssueCaptureAt(subject, target);
         else if (strcmp(o.verb, "Repair") == 0)

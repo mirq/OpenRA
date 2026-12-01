@@ -1205,19 +1205,20 @@ bool SimWorld::AnyBuildingAt(CPos cell, int except) const
 }
 
 // BuildingUtils.CanPlaceBuilding / IsCellBuildable (no Replaceable actors, flat map: no ramps).
-bool SimWorld::CanPlaceBuildingAt(int tmpl, CPos topLeft) const
+bool SimWorld::CanPlaceBuildingAt(int tmpl, CPos topLeft, int toIgnore) const
 {
     const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
     if (e.allowInvalidPlacement)
         return true;
     for (size_t k = 0; k < e.tiles.size(); ++k)
-        if (!IsCellBuildable(tmpl, topLeft + e.tiles[k]))
+        if (!IsCellBuildable(tmpl, topLeft + e.tiles[k], toIgnore))
             return false;
     return true;
 }
 
-// BuildingUtils.IsCellBuildable (no Replacement: PackBuilder; AllowInvalidPlacement is handled by the caller)
-bool SimWorld::IsCellBuildable(int tmpl, CPos c) const
+// BuildingUtils.IsCellBuildable (no Replacement: PackBuilder; AllowInvalidPlacement is handled by the caller);
+// toIgnore: an actor index (-1: none) skipped among the cell's actors (Transforms.CanDeploy: the mcv itself)
+bool SimWorld::IsCellBuildable(int tmpl, CPos c, int toIgnore) const
 {
     const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
     if (!CanStayInCell(c)) // Map.Contains
@@ -1225,8 +1226,9 @@ bool SimWorld::IsCellBuildable(int tmpl, CPos c) const
     std::vector<uint32_t> ids;
     std::vector<int> subs;
     map_.GetInfluenceAt(c, &ids, &subs);
-    if (!ids.empty())
-        return false;
+    for (size_t k = 0; k < ids.size(); ++k)
+        if (toIgnore < 0 || ids[k] != actors_[size_t(toIgnore)].mapSlot)
+            return false;
     return (e.terrainTypes & (uint64_t(1) << terrain_[CellIndex(c)])) != 0;
 }
 
