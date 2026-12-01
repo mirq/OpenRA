@@ -320,5 +320,8 @@ Traps on the real board (all found 2026-11-28):
   mode; `enabled=0` turns sound off.
 - `openra.ini` cannot be read from PI0: by the PPC; run from a copy in `RAM:ora/` for tests.
 - Files fetched with wget have no `e` bit: `Protect FILE +e` before `Run`.
+- When the Amiga's TCP/IP is down (wget rc 20 after a reboot), copy files to the TF Pi share
+  with `scp FILE mirek@a314.local:/home/mirek/a314shared/openra/` and on the Amiga
+  `Copy PI0:openra/FILE RAM:d/` (68k copies from PI0: work; PPC fopen from PI0: does not).
 - Getting a file back from the board (e.g. a trace): run a tiny HTTP POST receiver on the PC
   and `System:C/wget -q -O RAM:up.txt --post-file=RAM:FILE http://<pc>:<port>/NAME`.

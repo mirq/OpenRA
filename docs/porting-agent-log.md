@@ -762,3 +762,12 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   scroll at the screen edge with a 414 px map view. Board (ora26, CA0106 16-bit), mission with a
   unit moving: work 9.4 ms, present 2.9 ms, input 1.7 ms, 0 late frames (shroud edge masks are
   cached per cell and updated from ShroudChanges; uncached it was work 11.6 ms).
+- Game: production sidebar (cash counter as IngameCashCounterLogic, power excess, Building tab +
+  ProductionPalette icons, READY, placement preview + PlaceBuilding), runtime actor images
+  (PackBuilder "typeimg"/"icon.<type>"). Board (ora27): wind trap built, placed, power 50 -> 150,
+  refinery unlocked; work ~10 ms, present ~1.7 ms, 0 late frames.
+- Board incidents: one run (ora26) vanished while leaving the mission (no quit line, its screen
+  and AHI left allocated; the next run blocked). Not reproduced: the same abort+quit path is clean
+  on Linux under AddressSanitizer. Watch for it. After the following reboot the Amiga's TCP/IP
+  did not work (wget rc 20); files went `scp` -> TF Pi share (`mirek@a314.local:a314shared/openra`)
+  -> `Copy PI0:... RAM:d/` instead. Left on the board: ora27 running from RAM:ora with data in RAM:d/.
