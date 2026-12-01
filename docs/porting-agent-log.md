@@ -1221,3 +1221,6 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   world changes); gates 28-34 place / remove buildings and land carryalls against OpenRA.
 - Outside the repo: `~/d2k-hpf/` (baseline source export + build, gate.log, timing.py). Remove with
   `rm -rf ~/d2k-hpf`. `bin/` in the worktree (WorldHarness build). No processes left running.
+- `run_all_tests.sh` on a second Linux PC (the user's, with the WarpOS cross toolchain), build 49e03fe60b: OpenRA,
+  harness, PackBuilder and the eight mission packs built from scratch; 35 PASS, 0 FAIL, 0 NOT RUN (gate 3
+  included; C# baseline 509/0/2). The bundle-unpack step was not exercised (data already in place).
