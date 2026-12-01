@@ -1026,6 +1026,12 @@ bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
     if (index < 0 || index >= int(actors_.size()))
         return false;
     Actor& a = actors_[size_t(index)];
+    if (forceAttack && ForceFireIgnoresActors(a))
+    {
+        // AttackOrderTargeter.CanTargetActor refuses it: the order would target the ground (not ported)
+        LogLine("simworld: ForceAttack on an actor by %s (ForceFireIgnoresActors: a ground attack, not ported)", a.type.c_str());
+        SimAbort();
+    }
     const SimTarget t = ActorTarget(target);
     if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t))
         AttackTarget(a, t, false, true, forceAttack); // AttackBase.ResolveOrder

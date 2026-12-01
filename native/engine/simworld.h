@@ -83,6 +83,20 @@
 //     body's "make" frame then), refunds and leaves infantry (SpawnActorsOnSell).
 //   * "Repair": IssueRepairAt(unit, repairPad) / CanRepairAt(unit, pad) (Repairable: a damaged vehicle; Resupply).
 //
+// Atreides 06a / 06b ("combat" CMB7; engine/missile.cpp): the siege tank (AttackFrontal with TargetFrozenActors -- it
+// auto-targets frozen actors without moving -- and a Turreted that never turns), the Missile projectile (missile tank,
+// the rocket turret's TowerMissile, DebrisMissile), the RevealMap crate, the rocket turret paused at low power, runtime
+// gun turrets (paused while their make animation plays), the mcv's deploy, several carryalls of one player. For the UI:
+//   * "DeployTransform": DeployTransform(mcv, false) / CanDeployTransform(mcv) (the deploy / deploy-blocked cursor). A
+//     blocked non-queued deploy would issue ClearBlockersOrders in OpenRA: not ported (SimAbort) -- only send the order
+//     when CanDeployTransform is true. The construction yard replaces the mcv at the frame end (a new actor).
+//   * ForceFireIgnoresActors(a) (siege tank): OpenRA's AttackOrderTargeter refuses a force-fire on an actor (the
+//     order becomes a ground attack). There is no ground-attack order here yet: do not send IssueAttackAt(.., true)
+//     for such an actor (a plain attack is fine).
+//   * AttackPaused(a): the turret's attack is paused (low power or its make animation): draw it idle.
+//   * not ported: the PowerDown order (^DisableOnLowPowerOrPowerDown's "powerdown" is never granted), aircraft
+//     production (ProductionFromMapEdge: carryalls are unexported, StartProduction of one aborts).
+//
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
 #ifndef OPENRA_NATIVE_ENGINE_SIMWORLD_H

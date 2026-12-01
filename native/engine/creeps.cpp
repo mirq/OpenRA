@@ -281,6 +281,7 @@ void SimWorld::AddResource(CPos cell, int amount)
 // WeaponInfo.Impact(Target.FromPos(pos), firedBy): the warheads in order (no delays: PackBuilder).
 void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector<int>* damageModifiers)
 {
+    if (worldTick_ >= 12040 && worldTick_ <= 12090) fprintf(stderr, "IMPACT %d %s %d,%d,%d by %d\n", worldTick_, weapons_[size_t(weapon)].name.c_str(), pos.x, pos.y, pos.z, firedBy >= 0 ? int(actors_[size_t(firedBy)].id) : -1); // TEMP
     const Weapon& w = weapons_[size_t(weapon)];
     // firepower modifiers: the armament's (rank) for its projectiles, else 100% (PackBuilder)
     const std::vector<int> modifiers = damageModifiers ? *damageModifiers : std::vector<int>();
@@ -536,6 +537,7 @@ bool SimWorld::TickBullet(CreepEffect& b, WPos* impact)
         return true;
     }
     const bool reached = b.ticks++ >= b.length;
+    if (actors_[size_t(b.firedBy)].id == 157 && worldTick_ > 12040) fprintf(stderr, "BUL %d %s t%d/%d pos %d,%d,%d tgt %d,%d src %d,%d bounces %d\n", worldTick_, w.name.c_str(), b.ticks, b.length, b.pos.x, b.pos.y, b.pos.z, b.target.x, b.target.y, b.source.x, b.source.y, b.remainingBounces); // TEMP
     const bool bounce = b.remainingBounces > 0;
     if (reached && bounce)
     {
