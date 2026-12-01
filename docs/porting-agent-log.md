@@ -1221,3 +1221,40 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   world changes); gates 28-34 place / remove buildings and land carryalls against OpenRA.
 - Outside the repo: `~/d2k-hpf/` (baseline source export + build, gate.log, timing.py). Remove with
   `rm -rf ~/d2k-hpf`. `bin/` in the worktree (WorldHarness build). No processes left running.
+
+## Session 40 — 2026-12-01 (worktree agent; Atreides 05 win + the rest of 05, strict parity)
+- Worktree branch reset to `amiga` (027fcf55c7); `amiga` 54a294713e (incremental path finders) merged in before the final run.
+  Scratch: `~/d2k-agent06/` (packs in `out/`, `tt/05` = 05 pack used during generation, scripts packs.sh / cmp.sh /
+  runn.sh / ana.py / gen05.py / gen05s.py (controllers that step the native world), strategies s1.txt / s2.txt, logs).
+- Ported (engine/capture.cpp; C# file cited per function): Captures / CaptureManager / Capturable (CanTarget,
+  ValidCapturesWithLowestSabotageThreshold, StartCapture / CancelCapture, currentCaptors + IDisableEnemyAutoTarget in
+  AutoTarget.ChooseTarget, BeingCaptured), Activities/CaptureActor.cs + Enter.cs, Move/MoveAdjacentTo.cs (general, actor /
+  frozen targets), Move/LocalMoveIntoTarget.cs, Actor.ChangeOwnerSync (World.Remove/Add without disposing, Generation++:
+  SimTarget gained `gen`, SimWorld::ActorTarget stamps it, TargetValid checks it; RallyPoint.ResetPath; FrozenUnderFog
+  .OnOwnerChanged; D2kBuilding keeps its creation owner's tech tree), INotifyCapture (ScriptTriggers.OnCapture +
+  OnCapturedInternal for Trigger.OnAllKilledOrCaptured), the "CaptureActor" order. Sellable.Sell + Activities/Sell.cs
+  (refund, SpawnActorsOnSell.Emit with its SharedRandom picks), WithMakeAnimation of runtime buildings (build-incomplete
+  while the make animation plays forward on creation / backwards on a sale: Capturable and Sellable off), Lua actor.Sell,
+  the "Sell" order. Repairable "Repair" order + Activities/Resupply.cs for ground units (MoveOnto the pad, RepairTick paid in
+  cash, AutoCarryable RequestTransport / MovementCancelled, leave by the pad's RallyPoint), RepairsUnits. Lua actor.Patrol
+  (CombatProperties.Patrol incl. loop) -- NOT exercised by any fixture (SendPatrol not reached in 05).
+- Found by the traces: a MAP aircraft (05's Harkonnen carryall) switched to the landed target types of the wrong combat
+  record (templateCombatBase_ + tmpl with tmpl -1) when it descended below MinAirborneAltitude: troopers could not shoot it
+  while it landed to ferry a harvester (CombatInfo::landedTargetTypes now).
+- Not ported (SimAbort with a log line): capturing husks (TransformOnCapture), refineries / silos / docks / transports
+  (StoresPlayerResources, DockHost, Cargo, Carryall), the owner change of an actor with AutoTarget (stance), selling an actor
+  with another INotifySold (refinery DockHost, repair pad Reservable), aircraft repair, BulkProductionQueue /
+  ProductionStarport purchases (the starport is captured but buys nothing), an mcv's Deploy into a construction yard.
+- Pack format: `units` UNT2 -> UNT3 (CaptureManager / Captures / Capturable per record), `economy` ECO6 -> ECO7 (make
+  animation kind 2 for buildings, Sellable + SpawnActorsOnSell, RepairsUnits, Repairable); the mcv is exported (Transforms
+  into a building -> template 255). Old packs are refused; every pack must be rebuilt:
+  `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-<map> ~/d2k-content/base OUT[/<map>]/mission.pack
+  OUT[...]/mission.render mission ~/d2k-support` (`~/d2k-agent06/packs.sh`). `~/d2k-out` was NOT regenerated.
+- Harness (additive): orders `CaptureActor <target>`, `Repair <target>`, `Sell`; Sellable.ShowTicks off (FloatingText
+  needs fonts). Native orderfile.cpp: the same three.
+- Fixtures (WITH Lua, easy): orders-05-win 10500 (barracks captured 10371, Atreides win 10446), -starport 9500 (starport
+  captured, contraband frigate, Lua Sell of the Smugglers' wind traps), -sell 1200, -repair 1500. Gate 35 now 8 runs.
+- 06a / 06b / 07 (PackBuilder probe): 06a stops at siege_tank (AttackFrontal TargetFrozenActors + ForceFireIgnoresActors:
+  AutoTarget on frozen actors when not allowed to move, artillery), 06b at large_gun_turret (AttackTurreted PauseOnCondition
+  `disabled || build-incomplete`: paused at low power), 07 at missile_tank (AttackFrontal settings). Lua beyond the native
+  API: Map.ClosestEdgeCell (06a, 06b, 07), Map.CenterOfCell (07). Their AI scripts use SendPatrol (actor.Patrol, now ported).
