@@ -231,6 +231,9 @@ bool MoveActivity2::Tick(SimWorld& w, SimActor& self)
         return true;
     }
 
+    if (self.mobilePaused) // mobile.IsTraitPaused (PauseOnCondition: sandworm.script while "eating")
+        return false;
+
     if (alreadyAtDestination_)
     {
         self.moveResult = SimWorld::MOVE_REACHED;

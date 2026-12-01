@@ -26,6 +26,22 @@ private:
     int remaining_;
 };
 
+// Activities/Transform.cs (Transforms.GetTransformActivity: no make animation, no building, not an
+// aircraft -- PackBuilder): OnFirstRun turns to Facing, Tick queues DoTransform's frame end task (production.cpp).
+class TransformActivity : public Activity
+{
+public:
+    explicit TransformActivity(int facing) : facing_(facing) {}
+    const char* Name() const { return "Transform"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int facing_;
+};
+
 // ProductionProperties.Produce: new WaitFor(() => any Production trait produces the type) (production.cpp)
 class ScriptProduceActivity : public Activity
 {

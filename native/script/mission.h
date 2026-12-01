@@ -88,7 +88,12 @@ public:
 
     // ---- SimWorld's hooks (engine/simworld.cpp), in World.Tick's order
     void Tick();                       // LuaScript.Tick (the world actor's ITick)
-    void TickEffects();                // DelayedAction / SpawnActorEffect (the effect pass)
+    // DelayedAction / SpawnActorEffect in the effect pass (SimWorld ticks every effect in World.Add order)
+    size_t EffectCount() const { return effects_.size(); }
+    bool EffectLive(size_t i) const { return !effects_[i].removed; }
+    uint32_t EffectSeq(size_t i) const { return effects_[i].seq; }
+    void TickEffect(size_t i);
+    void CompactEffects();
     void RunTask(int task);            // SimWorld::FT_SCRIPT
     void OnIdle(int actor);            // ScriptTriggers.TickIdle (first INotifyIdle of every actor)
     void OnAddedToWorld(int actor);    // ScriptTriggers.AddedToWorld (first INotifyAddedToWorld)
@@ -137,6 +142,7 @@ public:
     };
     struct Effect // DelayedAction / SpawnActorEffect
     {
+        uint32_t seq; // World.Add order (SimWorld::NextEffectSeq)
         bool spawn, removed;
         int delay;
         int func;  // DelayedAction: the function; SpawnActorEffect: the CallFunc (-1: none)

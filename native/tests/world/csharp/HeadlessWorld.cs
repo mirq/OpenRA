@@ -59,7 +59,9 @@ namespace OpenRA.WorldHarness
 			new(modData, modData.ModFiles.OpenPackage(Path.GetFullPath(mapDir)));
 
 		// noLua: without the map's LuaScript (PackBuilder and the nolua parity runs; plan P7 runs with it).
-		public static World Create(ModData modData, string mapDir, bool noLua, out OrderManager om)
+		// lobbyOptions: lobby option values (e.g. "difficulty" -> "hard") as the lobby sets them.
+		public static World Create(ModData modData, string mapDir, bool noLua, out OrderManager om,
+			IReadOnlyDictionary<string, string> lobbyOptions = null)
 		{
 			var map = LoadMap(modData, mapDir);
 			modData.PrepareMap(map);
@@ -76,8 +78,13 @@ namespace OpenRA.WorldHarness
 				Faction = slot.Value.NodeWithKeyOrDefault("Faction")?.Value.Value ?? "Random",
 				Color = Game.Settings.Player.Color,
 				PreferredColor = Game.Settings.Player.Color,
-				State = Session.ClientState.Ready
+				State = Session.ClientState.Ready,
+
+				// The single-player host: Game.IsHost, so the map's bot players get their bot (Player.Activate).
+				IsAdmin = true
 			});
+			foreach (var kv in lobbyOptions ?? new Dictionary<string, string>())
+				om.LobbyInfo.GlobalSettings.LobbyOptions[kv.Key] = new Session.LobbyOptionState { Value = kv.Value };
 
 			// Player construction asks Game.IsHost, which reads the (internal) static OrderManager.
 			typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, om);

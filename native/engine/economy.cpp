@@ -163,6 +163,7 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
             e.damageThresholdPercent = r.S32();
             e.startOnThreshold = r.U8() != 0;
             e.concrete = r.U8() != 0;
+            r.Strs(&e.concretePrerequisites); // ECO4
             e.concretePickAny = r.U8() != 0;
             e.concreteW = r.U8();
             e.concreteH = r.U8();
@@ -330,6 +331,23 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         e.ejectOnDeath = r.U8() != 0;
     }
     e.noSpace = r.U8() != 0; // ECO3
+    e.hasTransform = r.U8() != 0; // ECO4: Transforms
+    e.transformTmpl = e.transformFacing = -1;
+    e.transformOffset = CVec::Make(0, 0);
+    if (e.hasTransform)
+    {
+        e.transformTmpl = r.U8();
+        e.transformFacing = r.S16();
+        const int ox = r.S16();
+        e.transformOffset = CVec::Make(ox, r.S16());
+    }
+    e.makePause = r.U8() != 0; // ECO4: WithMakeAnimation pausing Mobile
+    e.makeLength = e.makeTick = 0;
+    if (e.makePause)
+    {
+        e.makeLength = r.S32();
+        e.makeTick = r.S32();
+    }
 }
 
 } // namespace
@@ -339,6 +357,7 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
 void SimWorld::InitEcoFields(Actor& a)
 {
     a.eco = -1;
+    a.mobilePaused = false;
     a.tmpl = -1;
     a.buildingTiles.clear();
     a.powerTracked = false;
@@ -376,7 +395,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO3)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO4)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -928,8 +947,11 @@ void SimWorld::QueueTick(int player, int queue)
 void SimWorld::PlayerTicks()
 {
     for (size_t p = 0; p < players_.size(); ++p)
+    {
+        BotTick(int(p)); // ModularBot comes before the ClassicProductionQueues (bot.cpp)
         for (size_t q = 0; q < players_[p].queues.size(); ++q)
             QueueTick(int(p), int(q));
+    }
 }
 
 // ProductionQueue.ResolveOrder "StartProduction" of every queue that builds `type` (BeginProduction
@@ -1387,6 +1409,7 @@ void SimWorld::AddToWorld(int index)
         return;
     const EcoInfo& e = EcoOf(a);
     a.inWorld = true;
+    BotIndexAdded(index); // World.Add: ActorAdded (the bot modules' ActorIndexes)
     if (!e.noSpace)
         MapsAddPosition(index); // World.AddToMaps (Mobile / Building / Aircraft / Immobile / Husk AddedToWorld)
     if (script_)
@@ -1432,6 +1455,7 @@ void SimWorld::RemoveFromWorld(int index)
 {
     Actor& a = actors_[size_t(index)];
     const EcoInfo& e = EcoOf(a);
+    BotIndexRemoved(index); // World.Remove: ActorRemoved
     if (script_)
     {
         // World.Remove: IsInWorld = false, then INotifyRemovedFromWorld with ScriptTriggers first
@@ -1499,7 +1523,8 @@ void SimWorld::BuildingAddedToWorld(Actor& a)
     const EcoInfo& e = EcoOf(a);
     if (!e.d2k)
         return;
-    if (e.concrete)
+    // D2kBuilding.AddedToWorld: ConcretePrerequisites asked of the owner's tech tree (campaign bots: global-auto-concrete)
+    if (e.concretePrerequisites.empty() ? e.concrete : PlayerHasPrerequisites(a.ownerIndex, e.concretePrerequisites))
     {
         if (!e.concretePickAny)
         {

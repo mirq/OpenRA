@@ -293,6 +293,30 @@ else
 	echo "NOT RUN (no 03a/mission.pack / 03b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Atreides 03a / 03b above easy ("lobby difficulty normal|hard" in the order file): the script's
+# Ordos.GrantCondition("base-rebuilder") enables BaseBuilderBotModule@Ordos (rally points, building choice and
+# placement, refineries, the campaign bot's auto concrete; its World.LocalRandom is the harness's BotTickSwap
+# stream), the always-ticking ResourceMapBotModule, UnloadCargo's blocked exits (03a hard); 03b's
+# HarvesterDebris.Deploy() (Transforms -> sandworm.script, WithMakeAnimation pausing its Mobile).
+step "33 03a / 03b difficulties + debris transform (4 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run in "orders-03a-normal 14000 03a" "orders-03a-hard 16000 03a" "orders-03b-normal 20000 03b" "orders-03b-debris 9000 03b"; do
+		set -- $run
+		o=$1; n=$2; m=$3
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
+			native/tests/world/$o.txt $n /tmp/opencode/m33-cs.trace >/tmp/opencode/m33-cs.log 2>&1 )
+		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
+			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m33-n.trace >/tmp/opencode/m33-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/m33-cs.trace /tmp/opencode/m33-n.trace 2>&1) \
+			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f /tmp/opencode/m33-cs.trace /tmp/opencode/m33-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 03a/mission.pack / 03b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

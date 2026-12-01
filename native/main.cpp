@@ -1030,10 +1030,10 @@ int RunSimWorldMode(int argc, char** argv)
     if (getenv("SIMWORLD_LOG"))
         LogInit(getenv("SIMWORLD_LOG"), NULL); // debug aid: the SimAbort reasons (LogLine)
     PackFile pack;
-    char err[160];
+    char err[160] = "cannot read the order file";
     static SimWorld world;
     if (!pack.Load(packPath, err, sizeof(err), 2048) || !world.Load(pack, err, sizeof(err)) ||
-        (lua && !world.StartScript(pack, err, sizeof(err))))
+        !OrderFile::ReadLobbyOptions(ordersPath, world) || (lua && !world.StartScript(pack, err, sizeof(err))))
     {
         fprintf(stderr, "simworld: %s\n", err);
         StopWaker();
@@ -1060,6 +1060,8 @@ int RunSimWorldMode(int argc, char** argv)
     printf("simworld: %ld ticks, %u actors\n", ticks, (unsigned)world.Actors().size());
     if (world.Script() && world.Script()->FatalError())
         fprintf(stderr, "simworld: Lua: %s\n", world.Script()->Error().c_str());
+    if (getenv("SIMWORLD_LOG"))
+        LogFlushAtExit();
     StopWaker();
     return ok ? 0 : 1;
 }

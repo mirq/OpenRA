@@ -74,16 +74,22 @@ namespace OpenRA.WorldHarness
 
 		static int Run(string supportDir, string mapDir, string ordersPath, int ticks, string outPath, bool noLua)
 		{
+			var lines = File.ReadAllLines(ordersPath)
+				.Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#'))
+				.Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
+
+			// "lobby <option id> <value>": a lobby option (e.g. "lobby difficulty hard"), set before the world exists.
+			var lobby = lines.Where(o => o[0] == "lobby").ToDictionary(o => o[1], o => o[2]);
+			var orders = lines.Where(o => o[0] != "lobby").ToList();
+
 			var modData = HeadlessWorld.LoadModData(supportDir);
-			var world = HeadlessWorld.Create(modData, mapDir, noLua, out var om);
+			var world = HeadlessWorld.Create(modData, mapDir, noLua, out var om, lobby);
 			var map = world.Map;
 
 			var mapActors = HeadlessWorld.MapActors(world);
 			if (!noLua)
 				InstallSpeechRecorder(world);
-			var orders = File.ReadAllLines(ordersPath)
-				.Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#'))
-				.Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
+			BotTickSwap.Install(world);
 
 			using var trace = new StreamWriter(outPath);
 			var resources = new Dictionary<CPos, (string, int)>();
@@ -422,6 +428,81 @@ namespace OpenRA.WorldHarness
 				var id = 0;
 				foreach (var o in mo.Objectives)
 					t.WriteLine($"O {pl.InternalName} {id++} {o.Type} {(o.Required ? 1 : 0)} {o.State}");
+			}
+		}
+	}
+
+	// Bot modules draw from World.LocalRandom, which OpenRA seeds from the clock and shares with cosmetic
+	// code (sound variants, explosion sequences, smoke): a bot's choices are not reproducible. The harness
+	// gives every IBotTick module of an active ModularBot its own stream, MersenneTwister(BotSeed), in place
+	// of World.LocalRandom while the module ticks; a module enabled since its last tick first redoes its
+	// TraitEnabled with that stream (BaseBuilderBotModule draws its initial delays there). Nothing else
+	// changes: the module's code is OpenRA's. The native world follows the same rule (SimWorld::botRandom_).
+	public class BotTickSwap : DispatchProxy
+	{
+		public const int BotSeed = 0;
+		static readonly OpenRA.Support.MersenneTwister BotRandom = new(BotSeed);
+		static readonly FieldInfo LocalRandom = typeof(World).GetField("LocalRandom");
+
+		object inner;
+		Actor self;
+		bool wasEnabled;
+
+		public static void Install(World world)
+		{
+			foreach (var p in world.Players.Where(p => p.IsBot))
+				foreach (var bot in p.PlayerActor.TraitsImplementing<object>().Where(t => t.GetType().Name == "ModularBot"))
+				{
+					var field = bot.GetType().GetField("tickModules", BindingFlags.Instance | BindingFlags.NonPublic);
+					if (field.GetValue(bot) is not Array modules)
+						continue; // not activated
+					var type = modules.GetType().GetElementType();
+					if (Environment.GetEnvironmentVariable("WORLDHARNESS_BOTLOG") != null)
+						Console.Error.WriteLine($"bot: {p.InternalName} {modules.Length} modules wrapped");
+					for (var i = 0; i < modules.Length; i++)
+					{
+						var proxy = (BotTickSwap)Create(type, typeof(BotTickSwap));
+						proxy.inner = modules.GetValue(i);
+						proxy.self = p.PlayerActor;
+						modules.SetValue(proxy, i);
+					}
+				}
+		}
+
+		// IBotTick.BotTick(IBot), called by ModularBot.Tick for every module (the proxy is never disabled).
+		protected override object Invoke(MethodInfo method, object[] args)
+		{
+			if (Environment.GetEnvironmentVariable("WORLDHARNESS_BOTLOG") != null && self.World.WorldTick < 3)
+				Console.Error.WriteLine($"bot: {inner.GetType().Name} disabled {(inner as IDisabledTrait)?.IsTraitDisabled}");
+			if (inner is IDisabledTrait d && d.IsTraitDisabled)
+			{
+				wasEnabled = false;
+				return null;
+			}
+
+			var world = self.World;
+			var keep = world.LocalRandom;
+			LocalRandom.SetValue(world, BotRandom);
+			try
+			{
+				if (!wasEnabled)
+					inner.GetType().GetMethod("TraitEnabled", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(inner, [self]);
+				wasEnabled = true;
+				var result = method.Invoke(inner, args);
+
+				// Debug aid: WORLDHARNESS_BOTLOG=1 lists the bot's queued orders and its stream's draw count (stderr).
+				if (Environment.GetEnvironmentVariable("WORLDHARNESS_BOTLOG") != null)
+				{
+					var queue = (Queue<Order>)args[0].GetType().GetField("orders", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(args[0]);
+					Console.Error.WriteLine($"bot: tick {world.WorldTick} draws {BotRandom.TotalCount} queued " +
+						string.Join(" | ", queue.Select(o => $"{o.OrderString} {o.Subject?.ActorID} {o.TargetString} {(o.Target.Type == TargetType.Terrain ? world.Map.CellContaining(o.Target.CenterPosition).ToString() : "")}")));
+				}
+
+				return result;
+			}
+			finally
+			{
+				LocalRandom.SetValue(world, keep);
 			}
 		}
 	}

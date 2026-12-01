@@ -22,7 +22,7 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
         memset(&o, 0, sizeof(o));
         o.target = -1;
         char targetName[48];
-        if (line[0] == '#')
+        if (line[0] == '#' || strncmp(line, "lobby ", 6) == 0) // lobby options: ReadLobbyOptions
             continue;
         if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
             continue;
@@ -55,12 +55,37 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
     return true;
 }
 
+bool OrderFile::ReadLobbyOptions(const char* path, SimWorld& world)
+{
+    FILE* of = fopen(path, "r");
+    if (!of)
+        return false;
+    char line[160], id[48], value[48];
+    while (fgets(line, sizeof(line), of))
+        if (sscanf(line, "lobby %47s %47s", id, value) == 2)
+            world.SetLobbyOption(id, value);
+    fclose(of);
+    return true;
+}
+
+// The orders of one net frame in OpenRA's order of issue: per issue tick, the bot's (issued during the
+// previous tick) before the order file's (issued before this tick), each in queue / file order.
 void OrderFile::Apply(SimWorld& world, long t) const
+{
+    for (long k = t - 6; k <= t; ++k)
+        if (k >= 0 && SimWorld::OrderTick(k) == t)
+        {
+            world.ApplyBotOrders(t, k);
+            ApplyIssued(world, k);
+        }
+}
+
+void OrderFile::ApplyIssued(SimWorld& world, long k) const
 {
     for (size_t i = 0; i < orders_.size(); ++i)
     {
         const Order& o = orders_[i];
-        if (SimWorld::OrderTick(o.tick) != t)
+        if (o.tick != k)
             continue;
         if (o.name[0] == '@')
         {

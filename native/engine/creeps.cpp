@@ -412,17 +412,12 @@ void SimWorld::FireDeathWeapons(Actor& a, int killer)
     }
 }
 
-// The effect pass for the creeps' effects (World.effects order among themselves).
-// shortcut: they tick after the mission script's effects (DelayedAction / SpawnActorEffect); only a
-// script effect created before a burst whose action interacts with a bullet's impact in the same tick
-// could tell the difference.
-void SimWorld::TickCreepEffects()
+// One creeps' effect (FireProjectilesEffect / Bullet) in the effect pass (TickEffectPass: World.Add order).
+void SimWorld::TickCreepEffect(size_t i)
 {
-    const size_t n = creepEffects_.size();
-    for (size_t i = 0; i < n; ++i)
     {
         if (creepEffects_[i].removed)
-            continue;
+            return;
         if (creepEffects_[i].kind == 0)
         {
             // FireProjectilesEffect.Tick
@@ -430,10 +425,10 @@ void SimWorld::TickCreepEffects()
             if (e.stack.empty())
             {
                 e.removed = true;
-                continue;
+                return;
             }
             if (--e.delay > 0)
-                continue;
+                return;
             e.delay = e.delayInfo;
             const WPos target = e.stack.back();
             e.stack.pop_back();
@@ -451,7 +446,7 @@ void SimWorld::TickCreepEffects()
         {
             WPos pos;
             if (!TickBullet(creepEffects_[i], &pos))
-                continue;
+                return;
             creepEffects_[i].removed = true; // Explode: removed at the frame end
             const int weapon = creepEffects_[i].weapon, firedBy = creepEffects_[i].firedBy;
             const std::vector<int> mods = creepEffects_[i].damageModifiers; // copy: impacts may add effects

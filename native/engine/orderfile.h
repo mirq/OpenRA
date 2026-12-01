@@ -21,11 +21,15 @@ class OrderFile
 public:
     // Reads `path`; map actor names are resolved against `world` (loaded). False if unreadable.
     bool Load(const char* path, const SimWorld& world);
-    // Issues the orders that take effect at tick `t` (call right before SimWorld::Tick).
+    // Issues the orders that take effect at tick `t` (call right before SimWorld::Tick), the bot's included.
     void Apply(SimWorld& world, long t) const;
+    // "lobby <option id> <value>" lines (e.g. "lobby difficulty hard"): SimWorld::SetLobbyOption for each.
+    // Call after SimWorld::Load, before StartScript.
+    static bool ReadLobbyOptions(const char* path, SimWorld& world);
     size_t Count() const { return orders_.size(); }
 
 private:
+    void ApplyIssued(SimWorld& world, long issued) const;
     struct Order { long tick; char name[48]; char verb[24]; char type[48]; int x, y; int target; long targetId; };
     std::vector<Order> orders_;
 };

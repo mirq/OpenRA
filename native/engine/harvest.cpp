@@ -112,6 +112,11 @@ void SimWorld::BodyAnimTick(Actor& a)
             Activity* after = a.bodyAfter;
             const int kind = a.bodyAfterKind;
             PlayBodyRepeating(a); // CancelCustomAnimation (then dock-loop for a dock: repeating too)
+            if (kind == BODY_MAKE)
+            {
+                QueueFrameTask(FT_MAKE_DONE, a.index, 0); // WithMakeAnimation: the frame end RevokeCondition
+                return;
+            }
             bool alive = false;
             for (size_t i = 0; i < a.activities.size(); ++i)
                 if (a.activities[i] == after)

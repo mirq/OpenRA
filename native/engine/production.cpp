@@ -535,9 +535,16 @@ bool UnloadCargoActivity::Tick(SimWorld& w, SimActor& self)
         }
         if (found < 0)
         {
-            // shortcut: NotifyBlocker(BlockedExitCells) is not ported (aborts): no exit was blocked so far
-            LogLine("simworld: UnloadCargo with every exit cell blocked (not ported)");
-            SimAbort();
+            // self.NotifyBlocker(BlockedExitCells(actor)): the adjacent cells blocked only by transient actors
+            // (CanEnterCell All != None, lazily per cell), then wait 10 ticks (found by 03a hard).
+            std::vector<CPos> adjacent;
+            w.CargoAdjacentCells(self, &adjacent);
+            SimActor& p = w.ActorAt(passenger);
+            for (size_t i = 0; i < adjacent.size(); ++i)
+                if (w.CanEnterCell(p, adjacent[i], BLOCK_ALL) != w.CanEnterCell(p, adjacent[i], BLOCK_NONE))
+                    w.NotifyBlocker(self, adjacent[i]);
+            QueueChild(w.Own(self, new WaitActivity(10, true)));
+            return false;
         }
         w.CargoUnload(self);
         w.QueueUnloaded(passenger, cells[size_t(found)], sub, spawn);
@@ -754,6 +761,78 @@ bool ReturnToCellActivity::Tick(SimWorld& w, SimActor& self)
     const int facing = delta.HorizontalLengthSquared() != 0 ? delta.Yaw().angle : self.facing;
     QueueChild(w.Own(self, new DragActivity(pos, to, length, facing)));
     return true;
+}
+
+// ---------------------------------------------------------------- Traits/Transforms.cs, Activities/Transform.cs
+
+// TransformProperties.Deploy -> Transforms.DeployTransform(queued: true): QueueActivity(true, Transform).
+bool SimWorld::DeployTransform(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    if (a.eco < 0 || !EcoOf(a).hasTransform)
+        return false;
+    QueueActivity(a, true, Own(a, new TransformActivity(EcoOf(a).transformFacing)));
+    return true;
+}
+
+void TransformActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (self.facing < 0) // IFacingInfo (the Husk has one)
+        return;
+    if (self.facing != facing_ && self.mobileType < 0)
+    {
+        LogLine("simworld: a Transform turning a non-mobile actor (not ported)");
+        SimAbort();
+    }
+    QueueChild(w.Own(self, new TurnActivity(WAngle::Make(facing_))));
+}
+
+// Transform.Tick: CanDeploy (no building: true), no INotifyTransform, no make animation (PackBuilder):
+// DoTransform's frame end task.
+bool TransformActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (IsCanceling())
+        return true;
+    w.QueueFrameTask(SimWorld::FT_TRANSFORM, self.index, 0);
+    return true;
+}
+
+// DoTransform's frame end task: Dispose, then CreateActor(IntoActor, Location + Offset, Owner, Facing,
+// HealthInit(HP * 100 / MaxHP)); the new actor's WithMakeAnimation (Created) grants its condition.
+void SimWorld::TransformTask(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    if (a.isDead || a.disposing)
+        return;
+    const EcoInfo e = EcoOf(a);
+    if (e.transformTmpl == 255)
+    {
+        LogLine("simworld: Transforms into a type the pack does not have");
+        SimAbort();
+    }
+    const int percent = CombatOf(a).maxHp > 0 ? int(int64_t(a.hp) * 100 / CombatOf(a).maxHp) : 100;
+    const int owner = a.ownerIndex;
+    const CPos cell = a.cell + e.transformOffset;
+    DisposeActor(a);
+    const int idx = CreateActor(e.transformTmpl, owner, cell, false, WPos::Make(0, 0, 0), e.transformFacing, true);
+    Actor& n = actors_[size_t(idx)];
+    if (CombatOf(n).maxHp > 0)
+        n.hp = int(int64_t(percent) * CombatOf(n).maxHp / 100); // Health: HealthInit percentage of HP
+    const EcoInfo& ne = EcoOf(n);
+    if (ne.makePause)
+    {
+        // WithMakeAnimation.Forward: GrantCondition, WithSpriteBody.PlayCustomAnimation(Sequence)
+        n.mobilePaused = true;
+        n.body.hasTickFunc = true;
+        n.body.then = true;
+        n.body.frame = 0;
+        n.body.length = ne.makeLength;
+        n.body.tick = ne.makeTick;
+        n.body.timeUntilNextFrame = ne.makeTick;
+        n.bodyAfter = NULL;
+        n.bodyAfterKind = BODY_MAKE;
+    }
+    AddToWorld(idx);
 }
 
 } // namespace openra_port

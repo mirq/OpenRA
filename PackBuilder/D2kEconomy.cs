@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO3 (ECO3: + the load deliveries at the end), big-endian; str = u8 length + ASCII:
+// "economy" ECO4 (ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -39,7 +39,8 @@
 //     (TerrainTypes); u8 RequiresBuildableArea; if 1: u8 Adjacent, u8 n, str area types;
 //     u8 n, str GivesBuildableArea types (enabled)
 //     u8 D2kBuilding; if 1: i32 Damage, DamageInterval; u8 n damage terrain indices; i32 DamageThreshold;
-//       u8 StartOnThreshold; u8 concrete (ConcretePrerequisites met or none); u8 PickAny; u8 w, h;
+//       u8 StartOnThreshold; u8 concrete (ConcretePrerequisites met or none); (ECO4) u8 n; str ConcretePrerequisites[n]
+//       (evaluated for the owner when the building is added); u8 PickAny; u8 w, h;
 //       u8 n, u8 terrain index per template tile; then state: i32 totalTiles, safeTiles, damageThreshold, damageTicks
 //   u8 KillsSelf; if 1: u8 enabled, u8 RemoveInstead, i32 lifetime (remaining), u8 enabled by a
 //     GrantConditionOnTerrain; if 1: u8 n terrain indices; u8 has SpawnActorOnDeath,
@@ -66,6 +67,8 @@
 //   u8 Cargo; if 1: i32 BeforeUnloadDelay, AfterUnloadDelay, BetweenUnloadDelay; i16 PassengerFacing;
 //     u8 EjectOnDeath
 //   (ECO3) u8 no IOccupySpace (the upgrades: World.Add without the ActorMap)
+//   (ECO4) u8 Transforms; if 1: u8 IntoActor template (255: none); i16 Facing; i16 Offset x, y
+//   (ECO4) u8 WithMakeAnimation pausing Mobile; if 1: i32 sequence Length, Tick
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -86,7 +89,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO3 = 0x45434F33;
+		public const uint TypeECO4 = 0x45434F34;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -250,6 +253,9 @@ namespace OpenRA.PackBuilder
 					var techTree = a.Owner.PlayerActor.TraitOrDefault<TechTree>();
 					var concrete = di.ConcretePrerequisites.Length == 0 || techTree == null || techTree.HasPrerequisites(di.ConcretePrerequisites);
 					s.WriteByte((byte)(concrete ? 1 : 0));
+					s.WriteByte((byte)di.ConcretePrerequisites.Length);
+					foreach (var cp in di.ConcretePrerequisites)
+						Str(s, cp);
 					var ti = (ITemplatedTerrainInfo)map.Rules.TerrainInfo;
 					var template = ti.Templates[di.ConcreteTemplate];
 					s.WriteByte((byte)(template.PickAny ? 1 : 0));
@@ -485,6 +491,39 @@ namespace OpenRA.PackBuilder
 
 			// ECO3: no IOccupySpace (upgrade.*: in the world, never in the ActorMap, not targetable)
 			s.WriteByte((byte)(a.OccupiesSpace == null ? 1 : 0));
+
+			// ECO4: Transforms (the script's actor.Deploy(): 03b's harvester.debris -> sandworm.script)
+			var tr = a.TraitsImplementing<Transforms>().Where(t => !t.IsTraitDisabled).ToList();
+			if (tr.Count > 1)
+				throw new InvalidDataException($"{a.Info.Name}: several Transforms not modelled");
+			s.WriteByte((byte)(tr.Count == 1 ? 1 : 0));
+			if (tr.Count == 1)
+			{
+				var ti = tr[0].Info;
+				var into = world.Map.Rules.Actors[ti.IntoActor];
+				if (into.HasTraitInfo<BuildingInfo>() || a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
+					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "INotifyTransform")))
+					throw new InvalidDataException($"{a.Info.Name}: Transforms into a building / with a make animation / notifications not modelled");
+				var index = templateNames.IndexOf(ti.IntoActor);
+				s.WriteByte((byte)(index < 0 ? 255 : index));
+				Be16(s, ti.Facing.Angle);
+				Be16(s, ti.Offset.X); Be16(s, ti.Offset.Y);
+			}
+
+			// ECO4: WithMakeAnimation whose condition pauses Mobile (sandworm.script: "eating" while the mouth plays
+			// on creation); its body sequence's length and tick
+			var make = a.Info.TraitInfoOrDefault<WithMakeAnimationInfo>();
+			var mob = a.Info.TraitInfoOrDefault<MobileInfo>();
+			var pauses = make != null && mob?.PauseOnCondition != null && mob.PauseOnCondition.Variables.Contains(make.Condition);
+			if (pauses && mob.PauseOnCondition.Expression != make.Condition)
+				throw new InvalidDataException($"{a.Info.Name}: Mobile.PauseOnCondition {mob.PauseOnCondition.Expression} not modelled");
+			s.WriteByte((byte)(pauses ? 1 : 0));
+			if (pauses)
+			{
+				var image = Traits(a, "RenderSprites").Cast<dynamic>().First().GetImage(a);
+				var seq = map.Sequences.GetSequence((string)image, make.Sequence);
+				Be32(s, seq.Length); Be32(s, seq.Tick);
+			}
 		}
 
 		// The items of every ClassicProductionQueue reachable in this map, for any player that has queues:
@@ -566,6 +605,10 @@ namespace OpenRA.PackBuilder
 			foreach (var name in all.ToList())
 				if (world.Map.Rules.Actors[name].HasTraitInfo<SpiceBloomInfo>())
 					all.AddRange(world.Map.Rules.Actors[name].TraitInfos<SpawnActorOnDeathInfo>().Select(s => s.Actor));
+			// What a map actor's Transforms turns it into (the script's Deploy: 03b's debris -> sandworm.script).
+			foreach (var a in world.Actors)
+				foreach (var t in a.Info.TraitInfos<TransformsInfo>())
+					all.Add(t.IntoActor);
 			var asm = world.WorldActor.Info.TraitInfoOrDefault<ActorSpawnManagerInfo>();
 			if (asm != null)
 				all.AddRange(asm.Actors);

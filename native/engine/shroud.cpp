@@ -491,15 +491,15 @@ void SimWorld::ShroudActorKilled(const Actor& a)
     e.duration = v.deathDuration;
     e.ticks = 0;
     e.addedTo = 0;
+    e.seq = ++effectSeq_; // World.Add order (the effect pass ticks in it)
     revealEffects_.push_back(e);
 }
 
 // RevealShroudEffect.Tick (delay 0): the cells are added on its first tick and removed after
 // `duration` ticks (then the effect removes itself at the frame end).
-void SimWorld::TickRevealEffects()
+// One per call (TickEffectPass: World.Add order); true when done (the pass drops it afterwards).
+bool SimWorld::TickRevealEffect(size_t i)
 {
-    size_t keep = 0;
-    for (size_t i = 0; i < revealEffects_.size(); ++i)
     {
         RevealEffect& e = revealEffects_[i];
         if (e.ticks == 0 && e.radius != 0)
@@ -523,10 +523,8 @@ void SimWorld::TickRevealEffects()
                     for (size_t c = 0; c < e.cells.size(); ++c)
                         shroud_[p].visibleCount[size_t(e.cells[c])]--;
         e.ticks++;
-        if (!done)
-            revealEffects_[keep++] = e;
+        return done;
     }
-    revealEffects_.resize(keep);
 }
 
 int SimWorld::PlayerIndex(const char* name) const

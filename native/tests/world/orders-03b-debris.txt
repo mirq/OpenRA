@@ -1,0 +1,12 @@
+# Atreides 03b debris (gate 33, run WITH Lua): the quads and trikes drive north and force-fire on the
+# HarvesterDebris (harvester.debris: RequiresForceFire); below half health the script's Trigger.OnDamaged calls
+# self.Deploy() (Transforms: the Transform activity, then the frame end CreateActor of sandworm.script with the
+# debris' health percentage; WithMakeAnimation grants "eating", pausing its Mobile, while the mouth plays).
+5 Actor16 Move 49 16
+5 Actor18 Move 50 16
+5 Actor19 Move 51 16
+5 Actor22 Move 52 16
+500 Actor16 ForceAttack HarvesterDebris
+500 Actor18 ForceAttack HarvesterDebris
+500 Actor19 ForceAttack HarvesterDebris
+500 Actor22 ForceAttack HarvesterDebris

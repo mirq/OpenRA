@@ -50,7 +50,8 @@ struct EcoInfo
     uint64_t damageTerrain;
     int damageThresholdPercent;
     bool startOnThreshold;
-    bool concrete;                      // lays the concrete template on AddedToWorld
+    bool concrete;                      // lays the concrete template on AddedToWorld (the record owner's answer)
+    std::vector<std::string> concretePrerequisites; // D2kBuilding.ConcretePrerequisites (ECO4): asked for the owner
     bool concretePickAny;
     int concreteW, concreteH;
     std::vector<int> concreteTiles;     // terrain index per template tile
@@ -112,6 +113,13 @@ struct EcoInfo
     int beforeUnload, afterUnload, betweenUnload, passengerFacing;
     bool ejectOnDeath;
     bool noSpace;          // no IOccupySpace (upgrade.*): in the world, not in the ActorMap or the trace
+
+    // Transforms (ECO4; the script's actor.Deploy) and a WithMakeAnimation whose condition pauses Mobile
+    bool hasTransform;
+    int transformTmpl, transformFacing; // template 255: not exported
+    CVec transformOffset;
+    bool makePause;
+    int makeLength, makeTick;
 
     // RepairableBuilding
     bool repairable;

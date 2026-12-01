@@ -204,6 +204,8 @@ int ActorHasProperty(lua_State* L)
         has = true;
     if (strcmp(name, "StartBuildingRepairs") == 0 && (f & MissionScript::F_REPAIRABLE))
         has = true;
+    if (strcmp(name, "Deploy") == 0 && f != 0 && a.eco >= 0 && m->world_.EcoOf(a).hasTransform)
+        has = true;
     if (strcmp(name, "Produce") == 0 && (f & MissionScript::F_PRODUCTION))
         has = true;
     lua_pushboolean(L, has);
@@ -310,6 +312,14 @@ int ActorProduce(lua_State* L)
     return 0;
 }
 
+// TransformProperties.Deploy: Transforms.DeployTransform(queued: true)
+int ActorDeploy(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    m->world_.DeployTransform(Up2(L));
+    return 0;
+}
+
 int ActorIndex(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -352,6 +362,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorKill, idx);
     else if (strcmp(k, "StartBuildingRepairs") == 0 && (m->Flags(idx) & MissionScript::F_REPAIRABLE) && !Destroyed(a))
         Closure(L, m, ActorStartBuildingRepairs, idx);
+    else if (strcmp(k, "Deploy") == 0 && a.eco >= 0 && m->world_.EcoOf(a).hasTransform && !Destroyed(a))
+        Closure(L, m, ActorDeploy, idx);
     else if (strcmp(k, "Produce") == 0 && (m->Flags(idx) & MissionScript::F_PRODUCTION) && !Destroyed(a))
         Closure(L, m, ActorProduce, idx);
     else
@@ -594,11 +606,19 @@ int PlayerHasPrerequisites(lua_State* L)
 }
 
 // PlayerProperties.GrantCondition(condition, duration = 0): ExternalCondition on the player actor.
-// shortcut: no player-actor condition consumer is modelled (03a / 03b grant "base-rebuilder", the
-// BaseBuilderBotModule, only above easy): a Lua error instead of a silent difference.
+// Only the conditions of the exported bot modules are modelled (engine/bot.cpp: 03a / 03b grant
+// "base-rebuilder" above easy); any other is a Lua error instead of a silent difference.
 int PlayerGrantCondition(lua_State* L)
 {
-    return luaL_error(L, "GrantCondition('%s') on a player is not modelled (BaseBuilderBotModule)", luaL_checkstring(L, 1));
+    MissionScript* m = Self(L);
+    const char* condition = luaL_checkstring(L, 1);
+    if (lua_gettop(L) >= 2 && luaL_checkinteger(L, 2) != 0)
+        return luaL_error(L, "GrantCondition('%s') with a duration is not modelled", condition);
+    const int token = m->world_.GrantPlayerCondition(Up2(L), condition);
+    if (token < 0)
+        return luaL_error(L, "GrantCondition('%s') on a player is not modelled", condition);
+    lua_pushinteger(L, token);
+    return 1;
 }
 
 int PlayerNewIndex(lua_State* L)
@@ -1681,6 +1701,9 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     {
         lobby_[i].first = r.Str();
         lobby_[i].second = r.Str();
+        for (size_t k = 0; k < world_.lobbyOverrides_.size(); ++k) // the lobby's choice (SimWorld::SetLobbyOption)
+            if (world_.lobbyOverrides_[k].first == lobby_[i].first)
+                lobby_[i].second = world_.lobbyOverrides_[k].second;
     }
     std::vector<std::pair<std::string, std::string> > scripts(size_t(r.U8()));
     for (size_t i = 0; i < scripts.size(); ++i)
@@ -1981,44 +2004,44 @@ void MissionScript::Tick()
     Call(0);
 }
 
-// The effect pass for the script's effects, in the order they were added (World.effects).
-void MissionScript::TickEffects()
+// One of the script's effects in the effect pass (SimWorld::TickEffectPass: World.effects order).
+void MissionScript::TickEffect(size_t i)
 {
-    const size_t n = effects_.size(); // effects added during the pass tick from the next one
-    for (size_t i = 0; i < n; ++i)
+    Effect& e = effects_[i];
+    if (e.removed)
+        return;
+    if (!e.spawn)
     {
-        Effect& e = effects_[i];
-        if (e.removed)
-            continue;
-        if (!e.spawn)
+        // DelayedAction.Tick: if (--delay <= 0) world.AddFrameEndTask(w => { w.Remove(this); a(); })
+        if (--e.delay <= 0)
         {
-            // DelayedAction.Tick: if (--delay <= 0) world.AddFrameEndTask(w => { w.Remove(this); a(); })
-            if (--e.delay <= 0)
-            {
-                e.removed = true; // removed at that frame end; it does not tick again before
-                Task t;
-                t.kind = 1;
-                t.effect = e;
-                QueueTask(t);
-            }
-            continue;
+            e.removed = true; // removed at that frame end; it does not tick again before
+            Task t;
+            t.kind = 1;
+            t.effect = e;
+            QueueTask(t);
         }
-
-        // SpawnActorEffect.Tick
-        if (e.delay-- > 0)
-            continue;
-        e.removed = true; // world.AddFrameEndTask(w => w.Remove(this))
-        const int actor = e.actor;
-        const std::vector<CPos> path = e.path;
-        const int func = e.func;
-        world_.AddToWorld(actor); // world.Add(actor) (may run Lua: effects_ may grow)
-        SimActor& a = world_.ActorAt(actor);
-        if (a.mobileType >= 0)
-            for (size_t j = 0; j < path.size(); ++j) // actor.QueueActivity(move.MoveTo(path[j], 2))
-                world_.QueueActivity(a, true, world_.Own(a, new MoveActivity2(path[j], 2, false)));
-        if (func >= 0)
-            world_.QueueActivity(a, true, world_.Own(a, new CallFuncActivity(func)));
+        return;
     }
+
+    // SpawnActorEffect.Tick
+    if (e.delay-- > 0)
+        return;
+    e.removed = true; // world.AddFrameEndTask(w => w.Remove(this))
+    const int actor = e.actor;
+    const std::vector<CPos> path = e.path;
+    const int func = e.func;
+    world_.AddToWorld(actor); // world.Add(actor) (may run Lua: effects_ may grow; `e` is not used after)
+    SimActor& a = world_.ActorAt(actor);
+    if (a.mobileType >= 0)
+        for (size_t j = 0; j < path.size(); ++j) // actor.QueueActivity(move.MoveTo(path[j], 2))
+            world_.QueueActivity(a, true, world_.Own(a, new MoveActivity2(path[j], 2, false)));
+    if (func >= 0)
+        world_.QueueActivity(a, true, world_.Own(a, new CallFuncActivity(func)));
+}
+
+void MissionScript::CompactEffects()
+{
     size_t keep = 0;
     for (size_t i = 0; i < effects_.size(); ++i)
         if (!effects_[i].removed)
@@ -2030,7 +2053,10 @@ void MissionScript::RunTask(int task)
 {
     const Task t = tasks_[size_t(task)];
     if (t.kind == 0)
+    {
         effects_.push_back(t.effect); // World.Add(effect)
+        effects_.back().seq = world_.NextEffectSeq();
+    }
     else if (t.kind == 2)
         ClearActorTriggers(t.effect.actor); // ScriptTriggers.Clear's frame end tasks (ClearAll)
     else if (!fatal_)

@@ -1,6 +1,7 @@
 // engine/simworld.cpp -- see simworld.h. Functions cite their C# source.
 #include "simworld.h"
 
+#include <algorithm>
 #include <stdlib.h>
 #include <string.h>
 
@@ -123,7 +124,7 @@ int ApplyPercentageModifiers(int number, const int* percentages, int count)
 
 SimWorld::SimWorld()
     : mapW_(0), mapH_(0), heuristicWeight_(100), subCellCount_(0), defaultSubCell_(0), largestActorRadius_(0),
-      worldTick_(0), sharedRandom_(0)
+      worldTick_(0), sharedRandom_(0), effectSeq_(0), conditionTokens_(0), botRandom_(0)
 {
     script_ = NULL;
     memset(&world_, 0, sizeof(world_));
@@ -745,7 +746,8 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
 
     playerNames_ = playerNames;
     if (!LoadPathing(pack, err, errLen) || !LoadCombat(pack, err, errLen) || !LoadShroud(pack, err, errLen) ||
-        !LoadEconomy(pack, err, errLen) || !LoadCreeps(pack, err, errLen) || !LoadUnits(pack, err, errLen))
+        !LoadEconomy(pack, err, errLen) || !LoadCreeps(pack, err, errLen) || !LoadUnits(pack, err, errLen) ||
+        !LoadBot(pack, err, errLen))
         return false;
 
     // The map actors were added to the world (World.AddToMaps) and frozen (FrozenUnderFog.Created) in
@@ -1633,6 +1635,7 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
         // tick's effect pass (Bullet.Tick: no impact on its first tick), with the armament's modifiers.
         CreepEffect b = MakeBullet(CombatOf(a).weapon, a.index, source, passiveTarget, &UnitModifiers(a, MOD_INACCURACY));
         b.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
+        b.seq = ++effectSeq_;
         creepEffects_.push_back(b);
         RevealOnFire(a, t);
         return;
@@ -1674,6 +1677,7 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
     }
     else
         p.target = SimTarget::FromPos(passiveTarget);
+    p.seq = ++effectSeq_;
     effects_.push_back(p); // World.Add: ticks in this tick's effect pass
     RevealOnFire(a, t);
 }
@@ -2131,7 +2135,7 @@ void SimWorld::TraitTicks(Actor& a)
     const CombatInfo& c = CombatOf(a);
     const EcoInfo& e = EcoOf(a);
 
-    if (e.harvester)
+    if (e.harvester || e.makePause)
         BodyAnimTick(a); // RenderSprites
     if (!a.overlays.empty())
         OverlaysAnimTick(a); // RenderSprites (the overlays' animations)
@@ -2265,6 +2269,7 @@ void SimWorld::SweepActivities(Actor& a)
 // World.Tick
 void SimWorld::Tick()
 {
+    ApplyBotOrders(worldTick_, 0x7FFFFFFFL); // the bot's orders not run by OrderFile::Apply (the game)
     if (script_)
         ReserveScriptActors();
     ++worldTick_;
@@ -2289,20 +2294,86 @@ void SimWorld::Tick()
         if (actors_[i].inWorld || !Disposed(actors_[i]))
             TraitTicks(actors_[i]);
 
-    // Effects in World.effects order: the script's DelayedAction / SpawnActorEffect are always older
-    // than this tick's InstantHits; RevealShroudEffect commutes with them (no frame end task order).
-    if (script_)
-        script_->TickEffects();
-    TickCreepEffects();
-    for (size_t i = 0; i < effects_.size(); ++i)
-        if (!effects_[i].removed)
-            TickInstantHit(effects_[i]);
-    TickRevealEffects();
+    TickEffectPass();
 
     // Frame end tasks, in the order they were queued (orders, actor phase, trait phase, effects).
     effects_.clear(); // every InstantHit removes itself at the frame end of the tick it was created
     RunFrameTasks();
     pendingUnits_.clear();
+}
+
+namespace {
+struct EffectRef
+{
+    uint32_t seq;
+    int kind; // 0 script, 1 creeps, 2 InstantHit, 3 RevealShroudEffect
+    size_t index;
+};
+struct BySeq
+{
+    bool operator()(const EffectRef& a, const EffectRef& b) const { return a.seq < b.seq; }
+};
+} // namespace
+
+// World.Tick's effect pass: World.effects in the order they were added (World.Add), over the script's
+// effects, the creeps' (FireProjectilesEffect, Bullet), InstantHits and RevealShroudEffects. Effects added
+// during the pass do not tick in it (OpenRA adds them at a frame end), except InstantHits created by an
+// impact here (none so far; kept as before: they tick at the end of the pass).
+void SimWorld::TickEffectPass()
+{
+    std::vector<EffectRef> refs;
+    if (script_)
+        for (size_t i = 0; i < script_->EffectCount(); ++i)
+            if (script_->EffectLive(i))
+            {
+                EffectRef r = { script_->EffectSeq(i), 0, i };
+                refs.push_back(r);
+            }
+    for (size_t i = 0; i < creepEffects_.size(); ++i)
+        if (!creepEffects_[i].removed)
+        {
+            EffectRef r = { creepEffects_[i].seq, 1, i };
+            refs.push_back(r);
+        }
+    const size_t instantHits = effects_.size();
+    for (size_t i = 0; i < instantHits; ++i)
+        if (!effects_[i].removed)
+        {
+            EffectRef r = { effects_[i].seq, 2, i };
+            refs.push_back(r);
+        }
+    for (size_t i = 0; i < revealEffects_.size(); ++i)
+    {
+        EffectRef r = { revealEffects_[i].seq, 3, i };
+        refs.push_back(r);
+    }
+    std::sort(refs.begin(), refs.end(), BySeq());
+    std::vector<uint8_t> revealDone(revealEffects_.size(), 0);
+    for (size_t k = 0; k < refs.size(); ++k)
+    {
+        const EffectRef& r = refs[k];
+        if (r.kind == 0)
+            script_->TickEffect(r.index);
+        else if (r.kind == 1)
+            TickCreepEffect(r.index);
+        else if (r.kind == 2)
+        {
+            if (!effects_[r.index].removed)
+                TickInstantHit(effects_[r.index]);
+        }
+        else
+            revealDone[r.index] = TickRevealEffect(r.index) ? 1 : 0;
+    }
+    for (size_t i = instantHits; i < effects_.size(); ++i)
+        if (!effects_[i].removed)
+            TickInstantHit(effects_[i]);
+    if (script_)
+        script_->CompactEffects();
+    size_t keep = 0;
+    for (size_t i = 0; i < revealEffects_.size(); ++i)
+        if (i >= revealDone.size() || !revealDone[i])
+            revealEffects_[keep++] = revealEffects_[i];
+    revealEffects_.resize(keep);
 }
 
 void SimWorld::QueueFrameTask(int kind, int actor, int arg)
@@ -2374,6 +2445,12 @@ void SimWorld::RunFrameTask(FrameTask t)
     case FT_CRATE_UNITS:
         CrateGiveUnits(t.actor, t.arg);
         break;
+    case FT_TRANSFORM:
+        TransformTask(t.actor);
+        break;
+    case FT_MAKE_DONE:
+        actors_[size_t(t.actor)].mobilePaused = false; // RevokeCondition (Mobile resumes: no ActorMap change)
+        break;
     case FT_CARGO_INIT:
     {
         // Cargo.Created's task: initialised; per passenger Passenger.Transport, INotifyEnteredCargo
@@ -2406,11 +2483,15 @@ void SimWorld::RunFrameTask(FrameTask t)
     {
         const PendingProjectile p = pendingProjectiles_[size_t(t.arg)];
         if (weapons_[size_t(p.weapon)].projectile != 0)
+        {
             creepEffects_.push_back(MakeBullet(p.weapon, p.firedBy, p.source, p.target)); // Create + World.Add
+            creepEffects_.back().seq = ++effectSeq_;
+        }
         break;
     }
     case FT_ADD_EFFECT:
         creepEffects_.push_back(pendingEffects_[size_t(t.arg)]); // World.Add
+        creepEffects_.back().seq = ++effectSeq_;
         break;
     case FT_BLOOM_REMOVE:
     {
@@ -2481,6 +2562,7 @@ void SimWorld::RunFrameTask(FrameTask t)
         e.duration = v.fireDuration;
         e.ticks = 0;
         e.addedTo = 0;
+        e.seq = ++effectSeq_;
         revealEffects_.push_back(e);
         break;
     }

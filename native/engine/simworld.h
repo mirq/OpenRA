@@ -47,6 +47,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "activity.h"
@@ -198,6 +199,7 @@ struct SimActor
     int transport;
     bool cargoInitialised;
     bool crateCollected; // Crate.collected
+    bool mobilePaused;   // Mobile.IsTraitPaused (PauseOnCondition granted by WithMakeAnimation: sandworm.script)
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -313,6 +315,10 @@ public:
     // pack's "script" entry as OpenRA's LuaScript does at WorldLoaded (scripts, then WorldLoaded());
     // from then on Tick() calls the script's Tick, triggers and delayed actions in OpenRA's order.
     bool StartScript(const PackFile& pack, char* err, size_t errLen);
+    // A lobby option's value (ScriptLobbyDropdown, e.g. "difficulty" = "easy" / "normal" / "hard"; the pack holds
+    // the map's default): call before StartScript. Map.LobbyOption / LobbyOptionOrDefault return it.
+    void SetLobbyOption(const char* id, const char* value) { lobbyOverrides_.push_back(std::make_pair(std::string(id), std::string(value))); }
+    std::vector<std::pair<std::string, std::string> > lobbyOverrides_;
     // NULL while no script runs. The UI reads messages, mission text, objectives, win states and
     // speech notifications there (script/mission.h).
     const MissionScript* Script() const { return script_; }
@@ -532,7 +538,9 @@ public:
         FT_UNLOADED = 23,      // UnloadCargo's frame end task (actor = passenger, cell, arg = sub-cell, pos = spawn)
         FT_CRATE_CASH = 24,    // GiveCashCrateAction (actor = player, arg = amount)
         FT_CRATE_LEVEL = 25,   // LevelUpCrateAction (actor = recipient, arg = levels)
-        FT_CRATE_UNITS = 26    // GiveUnitCrateAction (actor = collector, arg = pendingCrates_ index)
+        FT_CRATE_UNITS = 26,   // GiveUnitCrateAction (actor = collector, arg = pendingCrates_ index)
+        FT_TRANSFORM = 27,     // Transform.DoTransform's task (actor = the transforming actor)
+        FT_MAKE_DONE = 28      // WithMakeAnimation.Forward's completion: RevokeCondition (actor)
     };
 
 private:
@@ -674,6 +682,7 @@ private:
     };
     struct InstantHit
     {
+        uint32_t seq; // World.Add order (SimWorld::effectSeq_)
         int firedBy;
         int weapon;
         WPos source;
@@ -854,6 +863,7 @@ private:
     };
     struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1)
     {
+        uint32_t seq;
         int kind;
         bool removed;
         int firedBy, weapon;
@@ -878,7 +888,6 @@ private:
     void WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector<int>* damageModifiers = NULL);
     bool CanAddResource(CPos cell) const;
     void AddResource(CPos cell, int amount);
-    void TickCreepEffects();
     void SandwormTick(Actor& a);
     void WandersTickIdle(Actor& a);
     void WormBecomingIdle(Actor& a);
@@ -1011,9 +1020,9 @@ private:
     void ShroudRevealTick(Actor& a);
     void ShroudTick();                     // the player actors' Shroud + FrozenActorLayer ticks
     void ShroudActorKilled(const Actor& a); // RevealOnDeath's frame-end task (adds the effect)
-    void TickRevealEffects();              // RevealShroudEffect.Tick (the effect pass)
     struct RevealEffect
     {
+        uint32_t seq;
         WPos pos;
         int owner, radius, relationships, duration, ticks;
         std::vector<int> cells;
@@ -1069,6 +1078,102 @@ private:
     ActorMap map_;
     World world_;
     MersenneTwister sharedRandom_;
+
+    // ---- the campaign bot (engine/bot.cpp, "bot" BOT1): ModularBot + BaseBuilderBotModule
+  public:
+    // TransformProperties.Deploy (the script's actor.Deploy(), 03b's HarvesterDebris): queues the Transform
+    // activity; at its frame end the actor is replaced by its IntoActor (production.cpp). False: no Transforms.
+    bool DeployTransform(int index);
+    void TransformTask(int index);
+    enum { BODY_MAKE = 3 }; // a body PlayThen of WithMakeAnimation (harvest.cpp: 1 dock, 2 undock)
+    // World.Add order of every effect (script DelayedAction / SpawnActorEffect, Bullets, InstantHits,
+    // RevealShroudEffects): World.Tick's effect pass ticks them in it.
+    uint32_t NextEffectSeq() { return ++effectSeq_; }
+  private:
+    uint32_t effectSeq_;
+    void TickEffectPass();
+    void TickCreepEffect(size_t i);
+    bool TickRevealEffect(size_t i); // true: done (removed at the frame end)
+  public:
+    // PlayerConditionProperties.GrantCondition(condition): ExternalCondition on the player actor; a bot
+    // module requiring it is enabled (TraitEnabled). Returns the token, -1 if no such condition.
+    int GrantPlayerCondition(int player, const char* condition);
+    // ProductionQueue.ResolveOrder "CancelProduction" on the player actor (every queue: the last item of
+    // `type`, refunded), `count` times.
+    void CancelProduction(int player, const char* type, int count);
+    // The bot's orders (ModularBot.QueueOrder -> World.IssueOrder) take effect like the UI's: an order
+    // issued during the tick that made WorldTick() == k runs at OrderTick(k). OrderFile::Apply runs them
+    // per issue tick before the order file's own (OpenRA's order of issue); Tick() runs any left over.
+    void ApplyBotOrders(long tick, long issuedUpTo);
+  private:
+    // .NET HashSet<Actor> enumeration order (ActorIndex): insertion order with freed slots reused LIFO.
+    struct DotNetSet
+    {
+        std::vector<int> entries; // -1: free
+        std::vector<int> freeList;
+        void Add(int v);
+        void Remove(int v);
+    };
+    struct BotModuleInfo
+    {
+        std::string condition;
+        std::vector<std::string> categories; // BuildingQueues, then DefenseQueues
+        std::vector<std::string> conyards, refineries, powers, productions, techs, silos, defenses;
+        int minBaseRadius, maxBaseRadius, minExcessPower, maxExcessPower, excessPowerIncrement, excessPowerThreshold;
+        int initialRefineries, additionalRefineries, inactiveDelay, activeDelay, randomBonusDelay, maxFailed;
+        int maxResourceCells, newProductionCash, newProductionChance, rallyScanRadius, minCash, rallyInterval;
+        int resourceInterval, tolerateOnCash;
+        std::vector<int> expansionTolerate, forceExpansionTolerate;
+        std::vector<std::pair<std::string, int> > fractions, limits;
+    };
+    struct BotBuilder // BaseBuilderQueueManager
+    {
+        int waitTicks, failCount;
+        bool hasKeepsFailing;
+        std::string lastFailed;
+    };
+    struct BotOrder { int kind; int player; int actor; int tmpl; CPos cell; long issued; };
+    struct BotState
+    {
+        bool enabled, firstTick, resourceMapTicked;
+        int assignTicks, resourceTicks;
+        std::vector<int> rallyStack;
+        bool hasResourceCenter;
+        CPos resourceCenter;
+        std::vector<std::pair<int, int> > beingProduced; // template, count
+        DotNetSet refineries, powers, conyards, productions;
+        std::vector<BotBuilder> builders;
+        int currentBuilder;
+        std::vector<BotOrder> queued; // ModularBot.orders
+    };
+    struct BotBuildingInfo { int power; bool unsupported; };
+    bool LoadBot(const PackFile& pack, char* err, size_t errLen);
+    void BotTick(int player);                         // ModularBot.Tick
+    void BaseBuilderTick(int player);                 // BaseBuilderBotModule.BotTick
+    void BuilderTick(int player, int builder);        // BaseBuilderQueueManager.Tick
+    bool BuilderTickQueue(int player, int builder, int queue, const std::vector<int>& buildings, bool* queuedThisTick);
+    int ChooseBuildingToBuild(int player, int builder, int queue, const std::vector<int>& buildings, int minExcessPower);
+    bool ChooseBuildLocation(int player, int builder, int tmpl, bool refinery, CPos* out);
+    bool BotFindPos(int player, int tmpl, CPos center, CPos target, int minRange, int maxRange, CPos* out);
+    void BotSetRallyPoint(int player, int actor);
+    bool BotRallyPointValid(const Actor& producer, CPos cell, const std::vector<int>& locomotors) const;
+    bool BotCellBuildable(const EcoInfo& e, CPos cell) const; // World.IsCellBuildable(cell, null, bi)
+    void BotIndexAdded(int index);                    // ActorIndex: World.ActorAdded / ActorRemoved
+    void BotIndexRemoved(int index);
+    bool BotNameIn(const std::vector<std::string>& v, const Actor& a) const;
+    int BotPower(int tmpl) const;                     // the EnabledByDefault Power sum of a building type
+    int BotRandomBaseCenter(int player, CPos* out);   // GetRandomBaseCenter
+    void BotQueue(int player, int kind, int actor, int tmpl, CPos cell);
+    enum { BOT_START = 1, BOT_PLACE = 2, BOT_CANCEL = 3, BOT_RALLY = 4 };
+    std::vector<uint8_t> botPlayers_;                 // Player.IsBot with an active ModularBot
+    std::vector<BotModuleInfo> botModules_;           // shortcut: one module per condition, all players share them
+    std::vector<int> botModuleOf_;                    // per player: the enabled module, -1
+    std::vector<BotState> bots_;                      // per player
+    std::vector<std::pair<std::string, BotBuildingInfo> > botBuildings_;
+    std::vector<BotOrder> botIssued_;                 // World.IssueOrder'ed, waiting for their net frame
+    int conditionTokens_;
+    int resourceMapInterval_;                         // ResourceMapBotModule.UpdateResourceMapInverval (-1: none)
+    MersenneTwister botRandom_;                       // World.LocalRandom of the bot modules (harness: BotTickSwap)
 };
 
 } // namespace openra_port
