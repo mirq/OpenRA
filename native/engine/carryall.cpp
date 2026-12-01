@@ -8,10 +8,13 @@
 // carry offsets, the carryables' CarriedCondition / LockedCondition "notmobile" pausing Mobile.
 #include "ecoact.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <algorithm>
 
+#include "../script/mission.h"
 #include "log.h"
 #include "simworld.h"
 
@@ -38,9 +41,15 @@ bool SimWorld::ValidAutoCarryDistance(const Actor& self, CPos destination) const
     return l.hpfNone == NULL || !l.hpfNone->PathExists(self.cell, destination);
 }
 
+// The "notmobile" condition (Carryable's carried / locked tokens): Mobile.TraitPaused / TraitResumed call
+// ActorMap.UpdateOccupiedCells -- the Locomotor cell cache sees the new state at once.
 void SimWorld::SetNotMobile(Actor& a, int delta)
 {
+    const bool was = MobilePaused(a);
     a.notMobile += delta;
+    const bool now = MobilePaused(a);
+    if (was != now && a.mobileType >= 0 && a.inWorld)
+        map_.SetKind(a.mapSlot, now ? NOT_MOBILE : (a.movementTypes & MT_HORIZONTAL) ? MOBILE_MOVING : MOBILE_STATIONARY);
 }
 
 // Carryable.Reserve
@@ -314,7 +323,18 @@ void SimWorld::DetachCarryable(Actor& c)
 void SimWorld::AttachUnitTask(int carrier, int cargoIndex)
 {
     Actor& cargo = actors_[size_t(cargoIndex)];
-    RemoveFromWorld(cargoIndex);
+    // World.Remove (not a death): ScriptTriggers, Mobile's influence, the ActorMap position, RevealsShroud; the
+    // activities, dock reservations and the Mobile cells stay (the carried harvester resumes after the drop).
+    BotIndexRemoved(cargoIndex);
+    if (script_)
+    {
+        cargo.inWorld = false;
+        script_->OnRemovedFromWorld(cargoIndex);
+        cargo.inWorld = true;
+    }
+    RemoveInfluence(cargo);
+    MapsRemovePosition(cargoIndex);
+    ShroudRemovedFromWorld(cargo);
     cargo.inWorld = false;
     if (!cargo.carryAttached)
     {

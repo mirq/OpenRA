@@ -15,6 +15,8 @@ void ActorMap::AddInfluence(uint32_t id, CPos cell, int subCell)
 {
     Entry e = { cell.bits, id, subCell };
     influence_.push_back(e);
+    if (track_)
+        touched_.push_back(uint32_t(cell.bits));
 }
 
 void ActorMap::RemoveInfluence(uint32_t id, CPos cell)
@@ -22,6 +24,8 @@ void ActorMap::RemoveInfluence(uint32_t id, CPos cell)
     for (size_t i = influence_.size(); i-- > 0;)
         if (influence_[i].id == id && influence_[i].cellBits == cell.bits)
             influence_.erase(influence_.begin() + i);
+    if (track_)
+        touched_.push_back(uint32_t(cell.bits));
 }
 
 void ActorMap::GetInfluenceAt(CPos cell, std::vector<uint32_t>* ids, std::vector<int>* subCells) const

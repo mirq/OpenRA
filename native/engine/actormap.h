@@ -44,6 +44,7 @@ struct Actor
 class ActorMap
 {
 public:
+    ActorMap() : track_(false) {}
     uint32_t Add(const Actor& a);            // assigns the next stable ID
     void AddInfluence(uint32_t id, CPos cell, int subCell = 0); // subCell 0 = SubCell.FullCell
     void RemoveInfluence(uint32_t id, CPos cell); // every node of `id` in `cell` (RemoveInfluenceInner)
@@ -64,6 +65,10 @@ public:
         return false;
     }
     bool HasTransit() const { return !transit_.empty(); }
+    // ActorMap.AddInfluence / RemoveInfluence mark the cell triggers of the cell dirty: the touched cells are
+    // collected once a cell trigger exists (SimWorld drains them).
+    void TrackTouched() { track_ = true; }
+    std::vector<uint32_t>& Touched() { return touched_; }
     const Actor& Get(uint32_t id) const { return actors_[id - 1]; }
     // Crushable (ICrushable.CrushableBy for every crushing locomotor: the same answer for all of them)
     void SetCrushable(uint32_t id, uint32_t classes, bool friendlies)
@@ -80,6 +85,8 @@ private:
     std::vector<Actor> actors_;
     std::vector<Entry> influence_;
     std::vector<std::pair<uint32_t, uint32_t> > transit_; // (id, cell bits)
+    std::vector<uint32_t> touched_;
+    bool track_;
 };
 
 struct World

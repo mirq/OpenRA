@@ -658,7 +658,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
         a.bloomTicks = e.bloomTicks0;
         for (size_t k = 0; k < e.rallyPath.size(); ++k) // RallyPoint.ResetPath
             a.rallyPath.push_back(a.cell + e.rallyPath[k]);
-        if ((e.aircraft || e.harvester) && a.inWorld) // not in the world: a load delivery (Load)
+        if (e.harvester && a.inWorld) // not in the world: a load delivery (Load); map aircraft: AircraftCreationActivity
         {
             snprintf(err, errLen, "economy: map actor %lu (%s) of a kind only created at runtime", (unsigned long)a.id,
                      a.type.c_str());

@@ -127,6 +127,7 @@ SimWorld::SimWorld()
       worldTick_(0), sharedRandom_(0), effectSeq_(0), conditionTokens_(0), botRandom_(0)
 {
     script_ = NULL;
+    nextTriggerId_ = 0;
     memset(&world_, 0, sizeof(world_));
     memset(bounds_, 0, sizeof(bounds_));
 }
@@ -1024,6 +1025,10 @@ int SimWorld::WaitAverage(const Actor& a) const { (void)a; return 40; }
 // Mobile.OccupiedCells: one cell when not moving between cells; sharing locomotors only hold ToCell.
 void SimWorld::AddInfluence(Actor& a)
 {
+    // ActorMap.AddInfluence -> CellUpdated: the Locomotor's cell cache reads Mobile.IsTraitPaused now (a carryable
+    // locked by its carryall in this tick's actor phase is immovable for the actors that tick after it).
+    if (MobilePaused(a))
+        map_.SetKind(a.mapSlot, NOT_MOBILE);
     const bool shares = locomotors_[size_t(mobileTypes_[size_t(a.mobileType)].locomotor)].sharesCell;
     a.occupied.clear();
     a.occupiedSubCell.clear();

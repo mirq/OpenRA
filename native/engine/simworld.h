@@ -397,6 +397,8 @@ public:
     // the callbacks are Lua registry refs (-2: none); ids number from 0 in creation order.
     int AddProximityTrigger(WPos pos, int range, int entryRef, int exitRef);   // [ActorMap.AddProximityTrigger]
     void RemoveProximityTrigger(int id);                                       // [ActorMap.RemoveProximityTrigger]
+    int AddCellTrigger(const std::vector<CPos>& cells, int entryRef);         // [ActorMap.AddCellTrigger] (no exit)
+    void RemoveCellTrigger(int id);                                            // [ActorMap.RemoveCellTrigger]
     void MapsUpdatePosition(const Actor& a);                                       // [World.UpdateMaps]
 
     int MapWidth() const { return mapW_; }
@@ -1202,8 +1204,20 @@ private:
         bool inBins, dirty;
         std::vector<int> current;           // currentActors (HashSet: insertion order)
         int entryRef, exitRef;
+        int id;                             // ActorMap.nextTriggerId (shared with the cell triggers)
     };
     std::vector<ProximityTrigger> proxTriggers_; // the Dictionary: never shrinks
+    struct CellTrigger // ActorMap.CellTrigger (Atreides 05: Trigger.OnEnteredFootprint)
+    {
+        std::vector<CPos> footprint;
+        bool dirty, influencing;            // influencing: still in cellTriggerInfluence (RemoveCellTrigger)
+        std::vector<int> current;
+        int entryRef, id;
+    };
+    std::vector<CellTrigger> cellTriggers_; // the Dictionary: never shrinks
+    int nextTriggerId_;
+    void CellTriggersDirty();
+    void CellTriggerTick();
     void ProximityDirtyBin(int row, int col);
     void ProximityTick();
     void FrozenBounds(int actor, int* l, int* t, int* r, int* b) const;
