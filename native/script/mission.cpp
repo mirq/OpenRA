@@ -1498,7 +1498,7 @@ int ReinforcementsReinforceWithTransport(lua_State* L)
     // CreateActor(owner, actorType, true, entryPath[0], entryPath[1]): CenterPositionInit at cruise altitude,
     // FacingInit towards the next cell; added at the frame end (Cargo.Created's task comes first).
     const EcoInfo& e = w.TemplateEco(tmpl);
-    int facing = -1;
+    int facing = 0; // no next cell: FacingInit absent, Aircraft.InitialFacing (0: PackBuilder asserts it)
     if (entry.size() > 1)
         facing = FacingBetween(CPos::Make(0, 0, 0), CPos::Make(entry[1].X() - entry[0].X(), entry[1].Y() - entry[0].Y(), 0),
                                WAngle::Make(0)).angle;

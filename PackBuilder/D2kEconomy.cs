@@ -419,7 +419,7 @@ namespace OpenRA.PackBuilder
 				var carryall = a.TraitOrDefault<Carryall>();
 				var cargoTransport = carryall == null && a.Info.HasTraitInfo<CargoInfo>();
 				if (ai.Repulsable || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || !ai.VTOL || ai.TurnToLand || (carryall == null && !cargoTransport) ||
-					(ai.CanHover && !cargoTransport))
+					(ai.CanHover && !cargoTransport) || ai.InitialFacing != WAngle.Zero)
 					throw new InvalidDataException($"{a.Info.Name}: Aircraft settings not modelled");
 				s.WriteByte(1);
 				Be32(s, ai.CruiseAltitude.Length); Be32(s, ai.Speed);

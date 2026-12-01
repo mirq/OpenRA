@@ -369,7 +369,10 @@ bool FlyActivity::Tick(SimWorld& w, SimActor& self)
     const WVec move = e.canSlide ? w.FlyStep(self, desiredFacing) : w.FlyStep(self, WAngle::Make(self.facing));
     if (insideMinRange)
     {
-        FlyTick(w, self, desiredFacing, e.cruiseAltitude, WVec::Make(-move.x, -move.y, -move.z));
+        if (e.canSlide)
+            FlyTick(w, self, desiredFacing, e.cruiseAltitude, WVec::Make(-move.x, -move.y, -move.z));
+        else
+            FlyTick(w, self, WAngle::Make(desiredFacing.angle + 512), e.cruiseAltitude, move);
         return false;
     }
 
@@ -399,8 +402,17 @@ bool FlyActivity::Tick(SimWorld& w, SimActor& self)
 
     if (!e.canSlide)
     {
-        LogLine("simworld: a non-sliding aircraft turn circle (not ported)");
-        SimAbort();
+        // The minimal turn circle (CalculateTurnRadius(MovementSpeed, TurnSpeed)); keep flying away while the
+        // target is inside it (the frigate).
+        const int turnSpeed = w.AircraftTurnSpeed(self).angle;
+        const int turnRadius = turnSpeed > 0 ? 180 * e.airSpeed / turnSpeed : 0;
+        const int dir = WAngle::Make(self.facing - desiredFacing.angle).angle < 512 ? -1 : 1; // Util.GetTurnDirection
+        const WAngle centerFacing = WAngle::Make(self.facing + dir * 256);
+        WVec c = RotateYaw(WVec::Make(0, -1024, 0), centerFacing);
+        c = WVec::Make(c.x * turnRadius / 1024, c.y * turnRadius / 1024, c.z * turnRadius / 1024);
+        const WPos turnCenter = WPos::Add(self.pos, c);
+        if (WPos::Diff(target_, turnCenter).HorizontalLengthSquared() < int64_t(turnRadius) * turnRadius)
+            desiredFacing = WAngle::Make(self.facing);
     }
 
     // previousPositions.Add

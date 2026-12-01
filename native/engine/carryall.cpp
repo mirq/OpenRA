@@ -243,6 +243,10 @@ bool SimWorld::RequestTransportNotify(Actor& c, Actor& cargo)
 // Aircraft.OnBecomingIdle, then AutoCarryall.OnBecomingIdle (the carryall's INotifyBecomingIdle order).
 void SimWorld::AircraftBecomingIdle(Actor& a)
 {
+    // RemoveSelf disposed it this tick (the script transport leaving the map): what OnBecomingIdle queues
+    // never runs (Dispose at the frame end).
+    if (a.disposing)
+        return;
     const EcoInfo& e = EcoOf(a);
     if (e.idleBehavior != 0)
     {
