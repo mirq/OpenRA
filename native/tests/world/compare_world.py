@@ -23,26 +23,27 @@ The mission script (plan P7): per tick the new chat lines "M <prefix>: <text>", 
 objectives "W <player> <WinState>" and "O <player> <id> <type> <required> <state>" (compared as one
 list per tick and kind).
 """
+import gzip
 import sys
 
 FIELDS = ('x', 'y', 'z', 'facing', 'activity', 'hp')
 
 
-def load(path):
-    ticks = {}
-    draws = {}
-    other = {}  # tick -> {('S', player), ('F', player, id), ('P', player), ('Q',), ('R',): fields}
-    cur = None
-    with open(path) as f:
+def ticks_of(path):
+    """Yield (tick, draws, actors, other) one tick at a time: traces of 20000 ticks are >100 MB, and
+    holding two of them as dicts took several GB (it hung an 8 GB PC)."""
+    opener = gzip.open if path.endswith('.gz') else open
+    t = draws = cur = curo = None
+    with opener(path, 'rt') as f:
         for line in f:
             p = line.rstrip('\n').split(' ')
             if not p or not p[0]:
                 continue
             if p[0] == 'T':
-                t = int(p[1])
-                cur = ticks.setdefault(t, {})
-                curo = other.setdefault(t, {})
-                draws[t] = int(p[3]) if len(p) > 3 else None
+                if t is not None:
+                    yield t, draws, cur, curo
+                t, cur, curo = int(p[1]), {}, {}
+                draws = int(p[3]) if len(p) > 3 else None
             elif p[0] == 'A':
                 cur[int(p[1])] = (p[2], int(p[4]), int(p[5]), int(p[6]), int(p[7]), p[8], int(p[9]))
             elif p[0] == 'S':
@@ -53,38 +54,49 @@ def load(path):
                 curo[('P', p[1])] = tuple(p[2:])
             elif p[0] in ('Q', 'R', 'C', 'E', 'M', 'N', 'X', 'W', 'O'):
                 curo[(p[0],)] = curo.get((p[0],), ()) + (' '.join(p[1:]),)
-    return ticks, draws, other
+    if t is not None:
+        yield t, draws, cur, curo
 
 
 def main():
-    (exp, exp_draws, exp_o), (act, act_draws, act_o) = load(sys.argv[1]), load(sys.argv[2])
-    if not exp or len(exp) != len(act):
-        print(f'compare_world: C# trace has {len(exp)} ticks, native {len(act)} (a run crashed or stopped early)')
-        return 1
     first = {}
     first_o = {}
     first_draw = None
-    for t in sorted(exp):
-        if t not in act:
-            print(f'tick {t}: missing in the native trace')
+    n_exp = n_act = 0
+    exp_it, act_it = ticks_of(sys.argv[1]), ticks_of(sys.argv[2])
+    for e_tick in exp_it:
+        n_exp += 1
+        a_tick = next(act_it, None)
+        if a_tick is None:
+            break
+        n_act += 1
+        t, e_draws, e_actors, e_other = e_tick
+        at, a_draws, a_actors, a_other = a_tick
+        if at != t:
+            print(f'tick {t}: the native trace has tick {at} instead')
             return 1
-        if first_draw is None and exp_draws[t] != act_draws.get(t):
-            first_draw = (t, exp_draws[t], act_draws.get(t))
-        for aid, e in exp[t].items():
-            a = act[t].get(aid)
+        if first_draw is None and e_draws != a_draws:
+            first_draw = (t, e_draws, a_draws)
+        for aid, e in e_actors.items():
+            a = a_actors.get(aid)
             if a is None:
                 first.setdefault(aid, (t, e[0], 'missing', e, None))
             elif a[1:] != e[1:]:
                 first.setdefault(aid, (t, e[0], 'state', e, a))
-        for aid, a in act[t].items():
-            if aid not in exp[t]:
+        for aid, a in a_actors.items():
+            if aid not in e_actors:
                 first.setdefault(aid, (t, a[0], 'extra', None, a))
-        for k in set(exp_o[t]) | set(act_o[t]):
-            e, a = exp_o[t].get(k), act_o[t].get(k)
+        for k in set(e_other) | set(a_other):
+            e, a = e_other.get(k), a_other.get(k)
             if e != a:
                 first_o.setdefault(k, (t, e, a))
+    n_exp += sum(1 for _ in exp_it)
+    n_act += sum(1 for _ in act_it)
+    if not n_exp or n_exp != n_act:
+        print(f'compare_world: C# trace has {n_exp} ticks, native {n_act} (a run crashed or stopped early)')
+        return 1
     if not first and not first_o and first_draw is None:
-        print(f'compare_world: {len(exp)} ticks identical (actors, shroud, frozen actors, economy, script)')
+        print(f'compare_world: {n_exp} ticks identical (actors, shroud, frozen actors, economy, script)')
         return 0
     if first_draw is not None:
         print(f'SharedRandom draws first differ at tick {first_draw[0]}: C# {first_draw[1]} native {first_draw[2]}')
