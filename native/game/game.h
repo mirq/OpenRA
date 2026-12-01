@@ -148,6 +148,7 @@ private:
     Sounds sounds_;
     std::vector<std::vector<int> > images_;   // per image: sprite index per facing
     std::vector<int> actorImage_;             // per world actor (index): image, -1 none
+    std::vector<int> turretImage_;            // per world actor (index): "<type>^turret" image, -1 none
     std::vector<bool> unitSelected_;          // per world actor (index)
     std::string localPlayer_;
     std::vector<PendingOrder> orders_;

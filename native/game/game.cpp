@@ -716,6 +716,7 @@ bool Game::LoadImages(const PackFile& pack)
     images_.clear();
     std::vector<std::string> imageNames;
     actorImage_.assign(world_->Actors().size(), -1);
+    turretImage_.clear();
     for (int i = 0; i < count; ++i)
     {
         if (p + 5 > b.size())
@@ -808,6 +809,13 @@ int Game::LoadImageEntry(const PackFile& pack, const std::string& image, std::ve
     return int(images_.size()) - 1;
 }
 
+// Util.IndexFacing: the sprite whose facing is nearest.
+static int FacingIndex(int facing, int n)
+{
+    const int step = 1024 / n;
+    return facing < 0 ? 0 : (((facing + step / 2) & 1023) / step) % n;
+}
+
 int Game::ImageFor(size_t index) const
 {
     const SimWorld::Actor& a = world_->Actors()[index];
@@ -838,6 +846,15 @@ void Game::SyncActors()
                 image = typeImage_[t].second;
         actorImage_.push_back(image);
         unitSelected_.push_back(false);
+    }
+    while (turretImage_.size() < actors.size()) // map actors too: typeimg "<type>^turret"
+    {
+        const std::string key = actors[turretImage_.size()].type + "^turret";
+        int turret = -1;
+        for (size_t t = 0; t < typeImage_.size(); ++t)
+            if (typeImage_[t].first == key)
+                turret = typeImage_[t].second;
+        turretImage_.push_back(turret);
     }
 }
 
@@ -1173,8 +1190,8 @@ void Game::DrawActors(FrameBuffer& fb)
         int x, y, w, h;
         ActorRect(a, &x, &y, &w, &h);
         const std::vector<int>& facings = images_[size_t(ImageFor(order[o]))];
-        const int step = 1024 / int(facings.size());
-        const int k = a.facing < 0 ? 0 : ((a.facing + step / 2) & 1023) / step;
+        const int wall = world_->WallConnections(a); // WithWallSpriteBody: the frame is the connection mask
+        const int k = wall >= 0 ? wall : FacingIndex(a.facing, int(facings.size()));
         const SpriteFrame& f = mission_->Sprites().frames[facings[size_t(k) % facings.size()]];
         int bank = -1;
         for (int b = 0; b < 3; ++b)
@@ -1183,6 +1200,14 @@ void Game::DrawActors(FrameBuffer& fb)
         uint8_t lut[256];
         BuildPlayerLutRange(bank, 240, 16, 128, lut);
         BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+        const int turret = order[o] < turretImage_.size() ? turretImage_[order[o]] : -1;
+        if (turret >= 0 && world_->TurretFacing(a) >= 0)
+        {
+            // WithSpriteTurret: the turret sprite over the body at the actor's position (body x/y minus the body offset).
+            const std::vector<int>& tf = images_[size_t(turret)];
+            const SpriteFrame& t = mission_->Sprites().frames[tf[size_t(FacingIndex(world_->TurretFacing(a), int(tf.size())))]];
+            BlitSprite(fb, t.pixels, t.w, t.h, x - f.ox + t.ox, y - f.oy + t.oy, lut);
+        }
         if (unitSelected_[order[o]])
         {
             // Selection brackets: 4 px corners around the sprite.

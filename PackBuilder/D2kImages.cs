@@ -45,21 +45,24 @@ namespace OpenRA.PackBuilder
 			var images = new Dictionary<string, byte[]>();
 
 			// IMG1 for an image's body sequence: its sprites by facing (new ones appended to the pack).
-			// key: the pack name ("img.<key>"), the image by default.
-			bool AddImage(string image, string sequence, bool allowRgba = false, string key = null)
+			// key: the pack name ("img.<key>"), the image by default. frames: the sequence's frames
+			// instead of its facings (WithWallSpriteBody: frame = the connection mask).
+			bool AddImage(string image, string sequence, bool allowRgba = false, string key = null, bool frames = false)
 			{
 				key ??= image;
 				if (images.ContainsKey(key))
 					return true;
 				var seq = spriteMap.Sequences.GetSequence(image, sequence);
-				for (var k = 0; k < seq.Facings; k++)
-					if (!allowRgba && seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings)).Sheet.Type != SheetType.Indexed)
+				var n = frames ? seq.Length : seq.Facings;
+				Sprite SpriteAt(int k) => frames ? seq.GetSprite(k) : seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings));
+				for (var k = 0; k < n; k++)
+					if (!allowRgba && SpriteAt(k).Sheet.Type != SheetType.Indexed)
 						return false;
 				using var ms = new MemoryStream();
-				Be16(ms, seq.Facings);
-				for (var k = 0; k < seq.Facings; k++)
+				Be16(ms, n);
+				for (var k = 0; k < n; k++)
 				{
-					var s = seq.GetSprite(0, new WAngle(k * 1024 / seq.Facings));
+					var s = SpriteAt(k);
 					if (!spriteOf.TryGetValue(s, out var index))
 					{
 						index = sprites.Count;
@@ -78,6 +81,20 @@ namespace OpenRA.PackBuilder
 				return true;
 			}
 
+			static bool Has(ActorInfo info, string traitInfo) => info.TraitInfos<TraitInfo>().Any(t => t.GetType().Name == traitInfo);
+
+			// Turreted actors: the WithSpriteTurret art as "img.<image>^turret", typeimg "<type>^turret".
+			// shortcut: the default "turret" sequence and no Turreted.Offset (0 for the 04 tanks).
+			var turrets = new List<(string Type, string Image)>();
+			void AddTurret(ActorInfo info, string image, string type)
+			{
+				if (!Has(info, "WithSpriteTurretInfo") || turrets.Any(t => t.Type == type)
+					|| !spriteMap.Sequences.HasSequence(image, "turret"))
+					return;
+				if (AddImage(image, "turret", false, image + "^turret"))
+					turrets.Add((type, image + "^turret"));
+			}
+
 			using var actorImages = new MemoryStream();
 			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).OrderBy(a => a.ActorID).ToList();
 			var count = 0;
@@ -90,8 +107,9 @@ namespace OpenRA.PackBuilder
 					continue;
 				var image = (string)render.GetImage(a);
 				// RGBA map actors (harvester.debris, crates): nearest base slots, like the sandworm.
-				if (!AddImage(image, sequence, true))
+				if (!AddImage(image, sequence, true, null, Has(a.Info, "WithWallSpriteBodyInfo")))
 					throw new InvalidDataException($"{image} {sequence}: sprite not indexed");
+				AddTurret(a.Info, image, a.Info.Name);
 				var b = BitConverter.GetBytes(a.ActorID);
 				list.Write([b[3], b[2], b[1], b[0]]);
 				var name = Encoding.ASCII.GetBytes(image);
@@ -139,7 +157,9 @@ namespace OpenRA.PackBuilder
 				var image = (string)rsi.GetImage(info, faction);
 				// shortcut: RGBA bodies are accepted for unowned (Creeps) art only -- the sandworm; player art
 				// must be indexed to keep its colour remap.
-				if (AddImage(image, sequence, info.TraitInfoOrDefault<RequiresSpecificOwnersInfo>() != null))
+				AddTurret(info, image, type);
+				if (AddImage(image, sequence, info.TraitInfoOrDefault<RequiresSpecificOwnersInfo>() != null, null,
+					Has(info, "WithWallSpriteBodyInfo")))
 				{
 					Str(typeImages, type);
 					Str(typeImages, image);
@@ -181,6 +201,13 @@ namespace OpenRA.PackBuilder
 			list.Position = 0;
 			list.CopyTo(actorImages);
 			entries.Add(("actimg", TypeAIM1, actorImages.ToArray()));
+			foreach (var (type, image) in turrets)
+			{
+				Str(typeImages, type + "^turret");
+				Str(typeImages, image);
+				typeCount++;
+			}
+
 			using var tim = new MemoryStream();
 			Be16(tim, typeCount);
 			typeImages.Position = 0;
