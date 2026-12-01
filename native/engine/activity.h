@@ -33,11 +33,13 @@ struct SimTarget
     int actor;
     WPos pos;
     int viewer; // FROZEN only
+    int gen;    // ACTOR: the actor's generation when targeted (Target.generation; a capture invalidates it)
 
-    static SimTarget Invalid() { SimTarget t = { INVALID, -1, WPos::Make(0, 0, 0), -1 }; return t; }
-    static SimTarget FromActor(int index) { SimTarget t = { ACTOR, index, WPos::Make(0, 0, 0), -1 }; return t; }
-    static SimTarget FromPos(WPos p) { SimTarget t = { TERRAIN, -1, p, -1 }; return t; }
-    static SimTarget FromFrozen(int index, int viewer) { SimTarget t = { FROZEN, index, WPos::Make(0, 0, 0), viewer }; return t; }
+    static SimTarget Invalid() { SimTarget t = { INVALID, -1, WPos::Make(0, 0, 0), -1, 0 }; return t; }
+    // Use SimWorld::ActorTarget (it stamps the generation); this one is generation 0.
+    static SimTarget FromActor(int index) { SimTarget t = { ACTOR, index, WPos::Make(0, 0, 0), -1, 0 }; return t; }
+    static SimTarget FromPos(WPos p) { SimTarget t = { TERRAIN, -1, p, -1, 0 }; return t; }
+    static SimTarget FromFrozen(int index, int viewer) { SimTarget t = { FROZEN, index, WPos::Make(0, 0, 0), viewer, 0 }; return t; }
 };
 
 enum ActivityState { ACT_QUEUED, ACT_ACTIVE, ACT_CANCELING, ACT_DONE };
@@ -123,6 +125,7 @@ public:
     const char* Name() const { return "Move"; }
 
     void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
+    void CancelForceClearPath(SimWorld& w, SimActor& self); // Move.Cancel(self, false, forceClearPath: true)
 
     // Shared with the move parts (Move.cs keeps them as fields of the parent).
     std::vector<CPos> path;

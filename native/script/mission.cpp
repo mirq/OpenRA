@@ -24,7 +24,7 @@ namespace {
 enum
 {
     T_IDLE, T_ADDED, T_REMOVED, T_PLAYER_WON, T_PLAYER_LOST, T_OBJ_ADDED, T_OBJ_COMPLETED, T_OBJ_FAILED,
-    T_DAMAGED, T_KILLED, T_PRODUCTION, T_OTHER_PRODUCTION, T_BUILDING_PLACED
+    T_DAMAGED, T_KILLED, T_PRODUCTION, T_OTHER_PRODUCTION, T_BUILDING_PLACED, T_CAPTURE
 };
 
 const char* const kActorMeta = "ora.Actor";
@@ -198,7 +198,7 @@ int ActorHasProperty(lua_State* L)
         if (strcmp(name, kGeneral[i]) == 0)
             has = true;
     const int f = Destroyed(a) ? 0 : m->Flags(idx);
-    if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0) && (f & MissionScript::F_COMBAT))
+    if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0 || strcmp(name, "Patrol") == 0) && (f & MissionScript::F_COMBAT))
         has = true;
     if (strcmp(name, "Move") == 0 && (f & MissionScript::F_MOBILE))
         has = true;
@@ -280,6 +280,55 @@ int ActorAttackMove(lua_State* L)
     return 0;
 }
 
+// CombatProperties.Patrol(waypoints, loop = true, wait = 0): per waypoint QueueActivity(AttackMoveActivity(() =>
+// move.MoveTo(wpt, 2))) and QueueActivity(Wait(wait)); loop: QueueActivity(CallFunc(() => Patrol(...))).
+class PatrolLoopActivity : public Activity
+{
+public:
+    PatrolLoopActivity(const std::vector<CPos>& cells, int wait) : cells_(cells), wait_(wait) {}
+    const char* Name() const { return "CallFunc"; }
+    static void QueuePatrol(SimWorld& w, SimActor& a, const std::vector<CPos>& cells, bool loop, int wait)
+    {
+        for (size_t i = 0; i < cells.size(); ++i)
+        {
+            w.QueueActivity(a, true, w.Own(a, new AttackMoveActivity(w, a, cells[i], 2, false)));
+            w.QueueActivity(a, true, w.Own(a, new WaitActivity(wait, true)));
+        }
+        if (loop)
+            w.QueueActivity(a, true, w.Own(a, new PatrolLoopActivity(cells, wait)));
+    }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self)
+    {
+        QueuePatrol(w, self, cells_, true, wait_); // CallFunc.Tick: the action, then done
+        return true;
+    }
+
+private:
+    std::vector<CPos> cells_;
+    int wait_;
+};
+
+int ActorPatrol(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    luaL_checktype(L, 1, LUA_TTABLE);
+    std::vector<CPos> cells;
+    const int n = int(lua_objlen(L, 1));
+    for (int i = 1; i <= n; ++i)
+    {
+        lua_rawgeti(L, 1, i);
+        cells.push_back(CPosArg(L, lua_gettop(L)));
+        lua_pop(L, 1);
+    }
+    const bool loop = lua_gettop(L) >= 2 && !lua_isnil(L, 2) ? lua_toboolean(L, 2) != 0 : true;
+    const int wait = lua_gettop(L) >= 3 && !lua_isnil(L, 3) ? IntArg(L, 3) : 0;
+    PatrolLoopActivity::QueuePatrol(m->world_, a, cells, loop, wait);
+    return 0;
+}
+
 // HealthProperties.Kill(damageTypes = nil): Health.InflictDamage(self, self, MaxHP, ignoreModifiers)
 int ActorKill(lua_State* L)
 {
@@ -327,7 +376,7 @@ int ActorGuard(lua_State* L)
     SimActor& a = m->world_.ActorAt(Up2(L));
     const int target = ActorArg(L, 1);
     const int range = m->world_.GuardableRange(m->world_.Actors()[size_t(target)]);
-    const SimTarget t = SimTarget::FromActor(target);
+    const SimTarget t = m->world_.ActorTarget(target);
     if (range < 0 || !m->world_.TargetValid(t)) // no Guardable; GuardTarget: target.Type != Actor
         return 0;
     m->world_.QueueActivity(a, false, m->world_.Own(a, new AttackMoveActivity(m->world_, a, t, range)));
@@ -374,6 +423,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorWait, idx);
     else if (strcmp(k, "Hunt") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorHunt, idx);
+    else if (strcmp(k, "Patrol") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
+        Closure(L, m, ActorPatrol, idx);
     else if (strcmp(k, "AttackMove") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttackMove, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
@@ -1109,14 +1160,8 @@ int TriggerRemoveFootprintTrigger(lua_State* L)
     return 0;
 }
 
-// TriggerGlobal.OnCapture(actor, func): ScriptTriggers' OnCapture list. Captures are not ported (the native
-// world has no Captures / CaptureActor: an engineer can never capture), so the callback can never run.
-int TriggerOnCapture(lua_State* L)
-{
-    ActorArg(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    return 0;
-}
+// TriggerGlobal.OnCapture(actor, func): ScriptTriggers' OnCapture list (f(self, captor, oldOwner, newOwner): OnCaptured).
+int TriggerOnCapture(lua_State* L) { return RegisterActorTrigger(L, T_CAPTURE); }
 
 // TriggerGlobal.RemoveProximityTrigger(id)
 int TriggerRemoveProximityTrigger(lua_State* L)
@@ -1159,12 +1204,16 @@ int ColorFromHex(lua_State* L)
     return 1;
 }
 
-// SellableProperties.Sell (05's SmugglersAttack, after the starport is killed or captured): not ported.
+// SellableProperties.Sell (05's SmugglersAttack, after the starport is killed or captured): Sellable.Sell.
 int ActorSell(lua_State* L)
 {
-    (void)L;
-    LogLine("simworld: actor.Sell (Sellable) not ported");
-    SimAbort();
+    MissionScript* m = Self(L);
+    const int idx = Up2(L);
+    const SimActor& a = m->world_.Actors()[size_t(idx)];
+    if (a.eco < 0 || !m->world_.EcoOf(a).sellable)
+        return luaL_error(L, "Actor '%s' has no property Sell", a.type.c_str());
+    m->world_.Sell(idx);
+    return 0;
 }
 
 // ActorGlobal.Create(type, addToWorld, initTable): World.CreateActor(addToWorld, type, inits) -- World.Add
@@ -2482,6 +2531,52 @@ void MissionScript::OnKilled(int actor, int attacker)
     }
 }
 
+// ScriptTriggers.OnCapture (INotifyCapture): f(self, captor, oldOwner, newOwner) per OnCapture trigger (a failing one
+// returns), then OnCapturedInternal (Trigger.OnAllKilledOrCaptured groups, in subscription order).
+void MissionScript::OnCaptured(int actor, int captor, int oldOwner, int newOwner)
+{
+    if (actorTriggers_.size() > size_t(actor))
+    {
+        const size_t n = actorTriggers_[size_t(actor)].size();
+        for (size_t i = 0; i < n && i < actorTriggers_[size_t(actor)].size() && !fatal_; ++i)
+        {
+            const Trig t = actorTriggers_[size_t(actor)][i];
+            if (t.kind != T_CAPTURE)
+                continue;
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.func);
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, t.self);
+            PushActor(L_, captor);
+            PushPlayer(L_, oldOwner);
+            PushPlayer(L_, newOwner);
+            Call(4);
+        }
+    }
+    if (fatal_ || killedGroups_.size() <= size_t(actor))
+        return;
+    const std::vector<int> subs = killedGroups_[size_t(actor)];
+    for (size_t k = 0; k < subs.size(); ++k)
+    {
+        KillGroup& g = killGroups_[size_t(subs[k])];
+        if (!g.orCaptured)
+            continue; // Trigger.OnAllKilled subscribes OnKilledInternal only
+        bool removed = false;
+        for (size_t i = 0; i < g.group.size() && !removed; ++i)
+            if (g.group[i] == actor)
+            {
+                g.group.erase(g.group.begin() + long(i));
+                removed = true;
+            }
+        if (!removed)
+            continue;
+        if (g.group.empty() && !g.done && !fatal_)
+        {
+            g.done = true;
+            lua_rawgeti(L_, LUA_REGISTRYINDEX, g.func);
+            Call(0);
+        }
+    }
+}
+
 void MissionScript::OnDisposing(int actor) { ClearActorTriggers(actor); }
 
 // Production.DoProduction's notifications (see mission.h).
@@ -2795,7 +2890,7 @@ int SimWorld::HuntTarget(Actor& self)
             continue;
         if (Relationship(a.ownerIndex, self.ownerIndex) != 1 || CombatOf(a).targetTypes == 0)
             continue;
-        if (!HasAnyValidWeapons(self, SimTarget::FromActor(int(i)), false))
+        if (!HasAnyValidWeapons(self, ActorTarget(int(i)), false))
             continue;
         if (!hpf || !hpf->PathExists(source, CellContaining(a.pos)))
             continue;

@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "wmath.h"
@@ -127,6 +128,17 @@ struct EcoInfo
     int transformTmpl, transformFacing; // template 255: not exported
     CVec transformOffset;
     bool makePause;
+    bool makeBuilding;          // ECO7: a building's WithMakeAnimation (build-incomplete while it plays)
+    bool sellable, skipMakeOnSell, sellUnsupported; // ECO7: Sellable (sellUnsupported: an INotifySold not modelled)
+    int refundPercent, sellRefundValue;
+    bool sellSpawns;            // ECO7: SpawnActorsOnSell (template 255: not exported)
+    int sellSpawnValuePercent, sellSpawnMinHpPercent, sellSpawnCost;
+    std::vector<std::pair<int, int> > sellGuaranteed, sellTypes; // (template, cost)
+    bool repairsUnits;          // ECO7: RepairsUnits (the repair pad)
+    int ruValuePercentage, ruHpPerStep, ruInterval;
+    bool unitRepairable;           // ECO7: Repairable (Resupply at one of repairActors)
+    std::vector<std::string> repairActors;
+    int repairableHpPerStep, unitCost;
     int makeLength, makeTick;
     // ECO5: LineBuild (Range 0: none) and its NodeTypes; LineBuildNode Types; WithWallSpriteBody "wall"
     int lineBuildRange;

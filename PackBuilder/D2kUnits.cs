@@ -11,7 +11,7 @@
 // asked for its value (the ones the native world models itself are left out). Anything not modelled
 // is a hard error.
 //
-// "units" UNT2 (UNT2: + SpawnActorOnDeath.Offset), big-endian; str = u8 length + ASCII:
+// "units" UNT3 (UNT2: + SpawnActorOnDeath.Offset; UNT3: + capturing), big-endian; str = u8 length + ASCII:
 //   i32 BuildableTerrainLayer.MaxStrength (0: no layer)
 //   u16 n; per cell with concrete at tick 0 (row-major): i16 x, y; i32 strength
 //   u8 n crush class names; str name (bit i of a crush mask = name i)
@@ -35,6 +35,9 @@
 //     u8 Target.RequiresForceFire; u8 Immobile with OccupiesSpace (in the ActorMap at its location)
 //     i32 DockClientManager.OccupancyCostModifier (0: none); i32 Aircraft.IdleSpeed (-1: Speed);
 //     i16 Aircraft.IdleTurnSpeed (-1: TurnSpeed)
+//     (UNT3) u8 CaptureManager; if 1: u8 PreventsAutoTarget; u8 n Captures; per: u32 CaptureTypes mask, u8 ValidRelationships,
+//       i32 CaptureDelay, u8 ConsumedByCapture; u8 n Capturable; per: u32 Types mask, u8 RequiresCondition !build-incomplete,
+//       u8 CancelActivity; u8 capture not modelled (TransformOnCapture, StoresPlayerResources, DockHost, Cargo, Carryall)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -45,6 +48,7 @@ using System.Text;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.D2k.Traits;
+using OpenRA.Primitives;
 using OpenRA.Support;
 using OpenRA.Traits;
 
@@ -52,7 +56,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kUnits
 	{
-		public const uint TypeUNT2 = 0x554E5432;
+		public const uint TypeUNT3 = 0x554E5433;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -179,6 +183,21 @@ namespace OpenRA.PackBuilder
 			foreach (var (c, v) in concrete)
 			{
 				Be16(s, c.X); Be16(s, c.Y); Be32(s, v);
+			}
+
+			var captureNames = new List<string>();
+			int CaptureMask<T>(BitSet<T> types)
+				where T : class
+			{
+				var m = 0;
+				foreach (var c in types)
+				{
+					if (!captureNames.Contains(c))
+						captureNames.Add(c);
+					m |= 1 << captureNames.IndexOf(c);
+				}
+
+				return m;
 			}
 
 			var crushNames = new List<string>();
@@ -374,6 +393,55 @@ namespace OpenRA.PackBuilder
 					throw new InvalidDataException($"{a.Info.Name}: Aircraft idle settings not modelled");
 				Be32(b, air?.Info.IdleSpeed ?? -1);
 				Be16(b, air?.Info.IdleTurnSpeed?.Angle ?? -1);
+				WriteCapture(b, a, template);
+			}
+
+			// UNT3: CaptureManager / Captures / Capturable (engine/capture.cpp).
+			void WriteCapture(Stream b, Actor a, bool template)
+			{
+				var cm = a.Info.TraitInfoOrDefault<CaptureManagerInfo>();
+				b.WriteByte((byte)(cm != null ? 1 : 0));
+				if (cm == null)
+					return;
+				if (cm.CapturingCondition != null || cm.BeingCapturedCondition != null)
+					throw new InvalidDataException($"{a.Info.Name}: CaptureManager conditions not modelled");
+				if (Implementing(a, "ICaptureProgressWatcher").Any(w => w.GetType().Name is not "CaptureProgressBar" and not "CapturableProgressBar" and not "CapturableProgressBlink"))
+					throw new InvalidDataException($"{a.Info.Name}: capture progress watchers with a simulation effect not modelled");
+				b.WriteByte((byte)(cm.PreventsAutoTarget ? 1 : 0));
+				var captures = a.TraitsImplementing<Captures>().ToList();
+				b.WriteByte((byte)captures.Count);
+				foreach (var c in captures)
+				{
+					if (c.Info.SabotageThreshold != 0)
+						throw new InvalidDataException($"{a.Info.Name}: Captures.SabotageThreshold not modelled");
+					if (c.Info.RequiresCondition != null || c.IsTraitDisabled)
+						throw new InvalidDataException($"{a.Info.Name}: conditional Captures not modelled");
+					Be32(b, CaptureMask(c.Info.CaptureTypes));
+					b.WriteByte((byte)(int)c.Info.ValidRelationships);
+					Be32(b, c.Info.CaptureDelay);
+					b.WriteByte((byte)(c.Info.ConsumedByCapture ? 1 : 0));
+				}
+
+				var capturables = a.TraitsImplementing<Capturable>().ToList();
+				b.WriteByte((byte)capturables.Count);
+				foreach (var c in capturables)
+				{
+					// RequiresCondition !build-incomplete (^Building): WithMakeAnimation's condition. Map actors skip
+					// their make animation; a runtime building's is not modelled (capturing one aborts natively).
+					var cond = c.Info.RequiresCondition?.Expression;
+					if (cond != null && cond != "!build-incomplete")
+						throw new InvalidDataException($"{a.Info.Name}: Capturable condition {cond} not modelled");
+					if (!template && c.IsTraitDisabled)
+						throw new InvalidDataException($"{a.Info.Name}: disabled Capturable not modelled");
+					Be32(b, CaptureMask(c.Info.Types));
+					b.WriteByte((byte)(cond != null ? 1 : 0));
+					b.WriteByte((byte)(c.Info.CancelActivity ? 1 : 0));
+				}
+
+				// INotifyCapture / owner-change effects the native world does not model: capturing such an actor aborts.
+				var unsupported = a.Info.HasTraitInfo<TransformOnCaptureInfo>() || a.Info.HasTraitInfo<StoresPlayerResourcesInfo>() ||
+					a.Info.HasTraitInfo<DockHostInfo>() || a.Info.HasTraitInfo<CargoInfo>() || a.Info.HasTraitInfo<CarryallInfo>();
+				b.WriteByte((byte)(unsupported ? 1 : 0));
 			}
 
 			s.WriteByte((byte)crushNames.Count);

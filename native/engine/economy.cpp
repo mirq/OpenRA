@@ -354,12 +354,63 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         const int ox = r.S16();
         e.transformOffset = CVec::Make(ox, r.S16());
     }
-    e.makePause = r.U8() != 0; // ECO4: WithMakeAnimation pausing Mobile
+    const int makeKind = r.U8(); // ECO4: WithMakeAnimation pausing Mobile; ECO7: 2 a building's (build-incomplete)
+    e.makePause = makeKind == 1;
+    e.makeBuilding = makeKind == 2;
     e.makeLength = e.makeTick = 0;
-    if (e.makePause)
+    if (makeKind != 0)
     {
         e.makeLength = r.S32();
         e.makeTick = r.S32();
+    }
+    e.sellable = r.U8() != 0; // ECO7: Sellable
+    e.refundPercent = e.sellRefundValue = 0;
+    e.skipMakeOnSell = e.sellUnsupported = e.sellSpawns = false;
+    e.sellSpawnValuePercent = e.sellSpawnMinHpPercent = e.sellSpawnCost = 0;
+    e.sellGuaranteed.clear();
+    e.sellTypes.clear();
+    if (e.sellable)
+    {
+        e.refundPercent = r.S32();
+        e.skipMakeOnSell = r.U8() != 0;
+        e.sellRefundValue = r.S32();
+        e.sellUnsupported = r.U8() != 0;
+        e.sellSpawns = r.U8() != 0; // SpawnActorsOnSell
+        if (e.sellSpawns)
+        {
+            e.sellSpawnValuePercent = r.S32();
+            e.sellSpawnMinHpPercent = r.S32();
+            e.sellSpawnCost = r.S32();
+            for (int list = 0; list < 2 && r.ok; ++list)
+            {
+                const int n = r.U8();
+                for (int i = 0; i < n && r.ok; ++i)
+                {
+                    const int t = r.U8();
+                    const int c = r.S32();
+                    (list == 0 ? e.sellGuaranteed : e.sellTypes).push_back(std::make_pair(t, c));
+                }
+            }
+        }
+    }
+    e.repairsUnits = r.U8() != 0; // ECO7: RepairsUnits
+    e.ruValuePercentage = e.ruHpPerStep = e.ruInterval = 0;
+    if (e.repairsUnits)
+    {
+        e.ruValuePercentage = r.S32();
+        e.ruHpPerStep = r.S32();
+        e.ruInterval = r.S32();
+    }
+    e.unitRepairable = r.U8() != 0; // ECO7: Repairable
+    e.repairActors.clear();
+    e.repairableHpPerStep = e.unitCost = 0;
+    if (e.unitRepairable)
+    {
+        const int n = r.U8();
+        for (int i = 0; i < n && r.ok; ++i)
+            e.repairActors.push_back(r.Str());
+        e.repairableHpPerStep = r.S32();
+        e.unitCost = r.S32();
     }
     e.lineBuildRange = 0; // ECO5: LineBuild, LineBuildNode, WithWallSpriteBody
     e.lineBuildNodeTypes.clear();
@@ -382,6 +433,7 @@ void SimWorld::InitEcoFields(Actor& a)
 {
     a.eco = -1;
     a.mobilePaused = false;
+    a.buildIncomplete = false;
     a.tmpl = -1;
     a.buildingTiles.clear();
     a.powerTracked = false;
@@ -423,7 +475,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO6)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO7)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -1526,6 +1578,11 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
         added.ctx->hpfNone = l.hpfNone;
         added.ctx->hpfImmovable = l.hpfImmovable;
     }
+    if (EcoOf(added).makeBuilding)
+    {
+        added.buildIncomplete = true; // WithMakeAnimation.Created -> Forward (runtime actors: no SkipMakeAnimsInit)
+        StartBodyMake(added, BODY_MAKE);
+    }
     if (CombatOf(added).pausedByMake)
     {
         // AttackTurreted.PauseOnCondition build-incomplete: a runtime turret's make animation (not ported)
@@ -1579,7 +1636,7 @@ void SimWorld::AddToWorld(int index)
             a.airborne = true;
         if (altitude == e.cruiseAltitude)
             a.cruising = true;
-        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(templateCombatBase_ + a.tmpl)].targetTypes;
+        combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(a.info)].landedTargetTypes; // (map aircraft: their own record)
     }
     if (e.storage != 0)
         players_[size_t(a.ownerIndex)].capacity += e.storage; // StoresPlayerResources.AddedToWorld
@@ -1589,8 +1646,9 @@ void SimWorld::AddToWorld(int index)
         QueueFrameTask(FT_KILL_SELF, index, 0); // KillsSelf.TraitEnabled
 }
 
-// World.Remove -> INotifyRemovedFromWorld (and Actor.Dispose's INotifyActorDisposing).
-void SimWorld::RemoveFromWorld(int index)
+// World.Remove -> INotifyRemovedFromWorld (and Actor.Dispose's INotifyActorDisposing). ownerChange: the World.Remove
+// of Actor.ChangeOwnerSync (capture.cpp): no disposing (the frozen actor stays valid, activities and cells are kept).
+void SimWorld::RemoveFromWorld(int index, bool ownerChange)
 {
     Actor& a = actors_[size_t(index)];
     const EcoInfo& e = EcoOf(a);
@@ -1609,7 +1667,10 @@ void SimWorld::RemoveFromWorld(int index)
             PathCellUpdated(a.occupied[c]);
     if (!e.noSpace)
         MapsRemovePosition(index); // World.RemoveFromMaps
-    ShroudRemovedFromWorld(a);
+    if (ownerChange)
+        RemoveShroudSources(a); // RevealsShroud.RemovedFromWorld
+    else
+        ShroudRemovedFromWorld(a);
     for (size_t k = 0; k < a.buildingTiles.size(); ++k)
         if (InMap(a.buildingTiles[k]))
         {
@@ -1644,11 +1705,17 @@ void SimWorld::RemoveFromWorld(int index)
     }
     if (e.harvester)
         UnreserveHost(a);
-    a.occupied.clear();
-    a.occupiedSubCell.clear();
+    if (!ownerChange)
+    {
+        a.occupied.clear();
+        a.occupiedSubCell.clear();
+    }
     a.inWorld = false;
-    a.current = NULL;
-    SweepActivities(a);
+    if (!ownerChange)
+    {
+        a.current = NULL;
+        SweepActivities(a);
+    }
 }
 
 void SimWorld::DisposeActor(Actor& a)
@@ -1666,7 +1733,7 @@ void SimWorld::BuildingAddedToWorld(Actor& a)
     if (!e.d2k)
         return;
     // D2kBuilding.AddedToWorld: ConcretePrerequisites asked of the owner's tech tree (campaign bots: global-auto-concrete)
-    if (e.concretePrerequisites.empty() ? e.concrete : PlayerHasPrerequisites(a.ownerIndex, e.concretePrerequisites))
+    if (e.concretePrerequisites.empty() ? e.concrete : PlayerHasPrerequisites(a.techOwner >= 0 ? a.techOwner : a.ownerIndex, e.concretePrerequisites))
     {
         if (!e.concretePickAny)
         {

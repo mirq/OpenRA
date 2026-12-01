@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO6 (ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
+// "economy" ECO7 (ECO7: + make animation of buildings, Sellable; ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -72,7 +72,11 @@
 //     u8 EjectOnDeath
 //   (ECO3) u8 no IOccupySpace (the upgrades: World.Add without the ActorMap)
 //   (ECO4) u8 Transforms; if 1: u8 IntoActor template (255: none); i16 Facing; i16 Offset x, y
-//   (ECO4) u8 WithMakeAnimation pausing Mobile; if 1: i32 sequence Length, Tick
+//   (ECO4) u8 WithMakeAnimation: 0 none, 1 pausing Mobile, (ECO7) 2 a building's (build-incomplete); if not 0: i32 sequence Length, Tick
+//   (ECO7) u8 Sellable; if 1: i32 RefundPercent; u8 SkipMakeAnimation; i32 sell value; u8 INotifySold not modelled;
+//     u8 SpawnActorsOnSell; if 1: i32 ValuePercent, MinHpPercent, cost; u8 n + (u8 template, i32 cost) guaranteed, then types
+//   (ECO7) u8 RepairsUnits; if 1: i32 ValuePercentage, HpPerStep, Interval
+//   (ECO7) u8 Repairable; if 1: u8 n + str RepairActors; i32 HpPerStep; i32 Valued.Cost
 //   (ECO5) u8 LineBuild; if 1: i32 Range, u8 n + str NodeTypes; u8 LineBuildNode; if 1: u8 n + str Types;
 //     u8 WithWallSpriteBody ("wall")
 using System;
@@ -95,7 +99,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO6 = 0x45434F36;
+		public const uint TypeECO7 = 0x45434F37;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -547,10 +551,12 @@ namespace OpenRA.PackBuilder
 			{
 				var ti = tr[0].Info;
 				var into = world.Map.Rules.Actors[ti.IntoActor];
-				if (into.HasTraitInfo<BuildingInfo>() || a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
-					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "INotifyTransform")))
-					throw new InvalidDataException($"{a.Info.Name}: Transforms into a building / with a make animation / notifications not modelled");
-				var index = templateNames.IndexOf(ti.IntoActor);
+				// Transforms into a building (the mcv deploying): exported with template 255, the native world aborts on Deploy.
+				var intoBuilding = into.HasTraitInfo<BuildingInfo>();
+				if (!intoBuilding && (a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
+					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "INotifyTransform"))))
+					throw new InvalidDataException($"{a.Info.Name}: Transforms with a make animation / notifications not modelled");
+				var index = intoBuilding ? -1 : templateNames.IndexOf(ti.IntoActor);
 				s.WriteByte((byte)(index < 0 ? 255 : index));
 				Be16(s, ti.Facing.Angle);
 				Be16(s, ti.Offset.X); Be16(s, ti.Offset.Y);
@@ -563,12 +569,89 @@ namespace OpenRA.PackBuilder
 			var pauses = make != null && mob?.PauseOnCondition != null && mob.PauseOnCondition.Variables.Contains(make.Condition);
 			if (pauses && mob.PauseOnCondition.Expression != make.Condition)
 				throw new InvalidDataException($"{a.Info.Name}: Mobile.PauseOnCondition {mob.PauseOnCondition.Expression} not modelled");
-			s.WriteByte((byte)(pauses ? 1 : 0));
-			if (pauses)
+			// ECO7: kind 2 = a building's make animation ("build-incomplete": Capturable / Sellable off while it plays;
+			// map actors skip it, runtime ones play it forward on creation and backwards when sold)
+			var makeBuilding = make != null && !pauses && a.Info.HasTraitInfo<BuildingInfo>();
+			if (make != null && !pauses && !makeBuilding)
+				throw new InvalidDataException($"{a.Info.Name}: WithMakeAnimation outside a building not modelled");
+			if (makeBuilding && make.Condition != "build-incomplete")
+				throw new InvalidDataException($"{a.Info.Name}: WithMakeAnimation condition {make.Condition} not modelled");
+			s.WriteByte((byte)(pauses ? 1 : makeBuilding ? 2 : 0));
+			if (pauses || makeBuilding)
 			{
 				var image = Traits(a, "RenderSprites").Cast<dynamic>().First().GetImage(a);
 				var seq = map.Sequences.GetSequence((string)image, make.Sequence);
 				Be32(s, seq.Length); Be32(s, seq.Tick);
+			}
+
+			// ECO7: Sellable (enabled unless build-incomplete / being-demolished); the refund's sell value
+			var sellable = a.Info.TraitInfoOrDefault<SellableInfo>();
+			s.WriteByte((byte)(sellable != null ? 1 : 0));
+			if (sellable != null)
+			{
+				var cond = sellable.RequiresCondition?.Expression;
+				if (cond != null && cond != "!build-incomplete && !being-demolished" && cond != "!build-incomplete")
+					throw new InvalidDataException($"{a.Info.Name}: Sellable condition {cond} not modelled");
+				Be32(s, sellable.RefundPercent);
+				s.WriteByte((byte)(sellable.SkipMakeAnimation ? 1 : 0));
+				Be32(s, a.GetSellValue());
+				// INotifySold with a simulation effect the native world does not model: selling one aborts
+				var sold = a.TraitsImplementing<INotifySold>().Select(t => t.GetType().Name)
+					.Where(n => n is not "Building" and not "D2kBuilding" and not "ScriptTriggers" and not "ProductionQueue" and not "SpawnActorsOnSell");
+				if (sold.Any() && Environment.GetEnvironmentVariable("PACKBUILDER_TRAITS") != null)
+					Console.WriteLine($"  {a.Info.Name}: INotifySold {string.Join(",", sold)}");
+				s.WriteByte((byte)(sold.Any() ? 1 : 0));
+
+				// SpawnActorsOnSell (Emit on Sold): u8 enabled (trait enabled, the owner's faction listed); i32 ValuePercent,
+				// MinHpPercent, the building's cost; u8 n + (u8 template, i32 cost) GuaranteedActorTypes, then ActorTypes
+				var sas = a.TraitsImplementing<SpawnActorsOnSell>().ToList();
+				if (sas.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: several SpawnActorsOnSell not modelled");
+				var sai = sas.Count == 1 ? sas[0].Info : null;
+				var spawns = sai != null && !sas[0].IsTraitDisabled && sai.RequiresCondition == null &&
+					(sai.Factions.Count == 0 || sai.Factions.Contains(a.Owner.Faction.InternalName)) && a.Info.HasTraitInfo<BuildingInfo>();
+				if (sai != null && sai.RequiresCondition != null)
+					throw new InvalidDataException($"{a.Info.Name}: conditional SpawnActorsOnSell not modelled");
+				s.WriteByte((byte)(spawns ? 1 : 0));
+				if (spawns)
+				{
+					Be32(s, sai.ValuePercent); Be32(s, sai.MinHpPercent);
+					Be32(s, a.Info.TraitInfoOrDefault<CustomSellValueInfo>()?.Value ?? a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+					foreach (var list in new[] { sai.GuaranteedActorTypes, sai.ActorTypes })
+					{
+						s.WriteByte((byte)list.Length);
+						foreach (var t in list)
+						{
+							var index = templateNames.IndexOf(t);
+							s.WriteByte((byte)(index < 0 ? 255 : index));
+							Be32(s, world.Map.Rules.Actors[t].TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+						}
+					}
+				}
+			}
+
+			// ECO7: RepairsUnits (the repair pad) and Repairable (the units it repairs; Resupply, engine/resupply.cpp)
+			var rus = a.TraitsImplementing<RepairsUnits>().ToList();
+			if (rus.Count > 1 || rus.Any(r => r.Info.RequiresCondition != null || r.Info.PauseOnCondition != null))
+				throw new InvalidDataException($"{a.Info.Name}: conditional / several RepairsUnits not modelled");
+			s.WriteByte((byte)(rus.Count == 1 ? 1 : 0));
+			if (rus.Count == 1)
+			{
+				Be32(s, rus[0].Info.ValuePercentage); Be32(s, rus[0].Info.HpPerStep); Be32(s, rus[0].Info.Interval);
+				if (a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name is "INotifyResupply" or "INotifyDockHost") &&
+					t.GetType().Name is not "WithRepairOverlay" and not "WithResupplyAnimation"))
+					throw new InvalidDataException($"{a.Info.Name}: resupply notifications not modelled");
+			}
+
+			var rep = a.Info.TraitInfoOrDefault<RepairableInfo>();
+			s.WriteByte((byte)(rep != null ? 1 : 0));
+			if (rep != null)
+			{
+				if (rep.RequireForceMoveCondition != null || a.Info.HasTraitInfo<RepairableNearInfo>() || a.Info.HasTraitInfo<RearmableInfo>())
+					throw new InvalidDataException($"{a.Info.Name}: Repairable force-move condition / RepairableNear / Rearmable not modelled");
+				Strs(s, rep.RepairActors);
+				Be32(s, rep.HpPerStep);
+				Be32(s, a.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
 			}
 
 			// ECO5: LineBuild (walls): u8 has; i32 Range; strs NodeTypes. LineBuildNode: u8 has; strs Types (the four
@@ -601,10 +684,10 @@ namespace OpenRA.PackBuilder
 		// (fixed point); items never reachable are left out. Building items first (the ECO1 order).
 		// Producible types the native world does not model (their records would be refused): left out of the
 		// templates and the queues' items, listed in the ECO5 entry so that ordering one aborts the native run.
-		// repair_pad: transit-only footprint cells + RepairsUnits; mcv: Transforms into a construction yard (both reachable in Atreides 04);
+		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "mcv", "missile_tank", "high_tech_factory", "research_centre"];
+		static readonly string[] Unexported = ["repair_pad", "missile_tank", "high_tech_factory", "research_centre"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 

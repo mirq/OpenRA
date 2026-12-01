@@ -349,12 +349,16 @@ fi
 # the cargo, the "notmobile" pause), the map aircraft's creation, the repair pad's transit-only cells, footprint (cell)
 # triggers (Trigger.OnEnteredFootprint), CVec, Utils.FormatTime (the contraband timer), the Smugglers' frigate (a
 # non-sliding, hovering Cargo transport) landing at the starport at 15000, the campaign bot above easy.
-# Runs: production (easy, 20000; lost 14236), lose (easy, 8500: lost 8177), normal (20000), hard (20000).
+# Runs: production (easy, 20000; lost 14236), lose (easy, 8500: lost 8177), normal (20000), hard (20000); win (easy, 10500:
+# engineers capture the Harkonnen barracks 10371, won 10446: Captures / CaptureActor / ChangeOwnerSync / Trigger.OnCapture),
+# starport (9500: the starport captured, contraband frigate with the mcv, the Smugglers' wind traps sold by Lua), sell (1200:
+# Sellable, make animation backwards, SpawnActorsOnSell), repair (1500: Repairable / Resupply at the repair pad).
 # Needs $D2K_OUT/05/mission.pack (PackBuilder d2kmap ... atreides-05).
-step "35 05 with Lua (4 runs) identical to OpenRA"
+step "35 05 with Lua (8 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/05/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run05 in orders-05-prod:20000 orders-05-lose:8500 orders-05-normal:20000 orders-05-hard:20000; do
+	for run05 in orders-05-prod:20000 orders-05-lose:8500 orders-05-normal:20000 orders-05-hard:20000 orders-05-win:10500 \
+		orders-05-starport:9500 orders-05-sell:1200 orders-05-repair:1500; do
 		o05=${run05%%:*}; n05=${run05##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-05 \
 			native/tests/world/$o05.txt $n05 /tmp/opencode/m35-cs.trace >/tmp/opencode/m35-cs.log 2>&1 )

@@ -305,6 +305,22 @@ void SimWorld::ShroudRefreshFrozen(const Actor& a)
     }
 }
 
+// FrozenUnderFog.OnOwnerChanged: UpdateFrozenActor (RefreshState) of the old owner's frozen actor, whatever its
+// visibility (the actor is out of the world here: ChangeOwnerSync, capture.cpp).
+void SimWorld::ShroudOwnerChanged(const Actor& a, int oldOwner)
+{
+    if (reveal_[size_t(a.index)].visibility != FROZEN_UNDER_FOG)
+        return;
+    Frozen& f = frozen_[size_t(a.index) * shroud_.size() + size_t(oldOwner)];
+    const CombatInfo& c = CombatOf(a);
+    f.owner = a.ownerIndex;
+    f.targetTypes = c.targetTypes;
+    f.positions = c.targetablePositions;
+    if (f.positions.empty())
+        f.positions.push_back(a.pos);
+    f.hp = a.hp;
+}
+
 // AffectsShroud.AddedToWorld (RevealsShroud)
 void SimWorld::ShroudAddedToWorld(Actor& a)
 {
@@ -642,9 +658,9 @@ SimTarget SimWorld::RecalculateTarget(const SimTarget& t, int viewer, bool* targ
         const bool alive = !a.isDead; // FrozenActor.Actor: null once the actor is dead
         // Bot-controlled units aren't yet capable of understanding visibility changes (C#)
         if (shroud_[size_t(viewer)].isBot)
-            return alive ? SimTarget::FromActor(t.actor) : SimTarget::Invalid();
+            return alive ? ActorTarget(t.actor) : SimTarget::Invalid();
         if (!f.visible || f.owner < 0)
-            return alive && CanBeViewedByPlayer(a, viewer) ? SimTarget::FromActor(t.actor) : SimTarget::Invalid();
+            return alive && CanBeViewedByPlayer(a, viewer) ? ActorTarget(t.actor) : SimTarget::Invalid();
         return t;
     }
     if (shroud_[size_t(viewer)].isBot)

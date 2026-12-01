@@ -561,7 +561,7 @@ bool SimWorld::AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int re
     {
         const size_t i = size_t(found[n]);
         const Actor& v = actors_[i];
-        if (!TargetValidFor(SimTarget::FromActor(int(i))))
+        if (!TargetValidFor(ActorTarget(int(i))))
             continue;
         if ((relationships & Relationship(owner, v.ownerIndex)) == 0)
             continue;
@@ -905,7 +905,7 @@ bool SimWorld::AttackHasAnyValidWeapons(Actor& a, int target, bool reloadingIsIn
 {
     if (CombatOf(a).swallow && !CanEnterCell(a, actors_[size_t(target)].cell, BLOCK_NONE))
         return false;
-    return HasAnyValidWeapons(a, SimTarget::FromActor(target), reloadingIsInvalid);
+    return HasAnyValidWeapons(a, ActorTarget(target), reloadingIsInvalid);
 }
 
 bool SimWorld::SwallowCanEnter(const Actor& self, int target)
@@ -931,7 +931,7 @@ void SimWorld::RescanForTargets(Actor& a)
         if (!AttackHasAnyValidWeapons(a, int(i), false))
             continue;
         // AttackBase.AttackTarget(target, AutoTarget, queued: false, allowMove: true)
-        const SimTarget target = SimTarget::FromActor(int(i));
+        const SimTarget target = ActorTarget(int(i));
         if (!TargetValidFor(target))
             return;
         QueueActivity(a, false, Own(a, new AttackActivity(*this, a, target, true, false)));
@@ -1064,7 +1064,7 @@ bool SimWorld::SwallowTick(Actor& self, Activity* act, int target, int* stance, 
             bool dup = false;
             for (size_t k = 0; k < victims.size(); ++k)
                 dup = dup || victims[k] == v;
-            if (!dup && w && WeaponValidAgainstTarget(self, *w, SimTarget::FromActor(v)))
+            if (!dup && w && WeaponValidAgainstTarget(self, *w, ActorTarget(v)))
                 victims.push_back(v);
         }
         if (victims.empty())
@@ -1078,7 +1078,7 @@ bool SimWorld::SwallowTick(Actor& self, Activity* act, int target, int* stance, 
         for (size_t i = 0; i < victims.size(); ++i)
             QueueFrameTask(FT_SWALLOW, victims[i], 0);
         SetPosition(self, targetLocation, SUBCELL_ANY);
-        CheckFire(self, SimTarget::FromActor(target), false, false);
+        CheckFire(self, ActorTarget(target), false, false);
         return false;
     }
     if (--*countdown > 0)

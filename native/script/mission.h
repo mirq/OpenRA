@@ -104,6 +104,7 @@ public:
     void ReleaseRef(int ref);          // a canceled CallLuaFunc disposes its function
     void OnDamaged(int actor, int attacker, int damage); // ScriptTriggers.Damaged (INotifyDamage)
     void OnKilled(int actor, int attacker);              // ScriptTriggers.Killed (INotifyKilled)
+    void OnCaptured(int actor, int captor, int oldOwner, int newOwner); // ScriptTriggers.OnCapture (INotifyCapture)
     void OnDisposing(int actor);       // ScriptTriggers.Disposing: ClearAll
     // Production.DoProduction's frame end: the factory's INotifyProduction (ScriptTriggers.UnitProduced)
     // and every INotifyOtherProduction (the world's and players' ScriptTriggers, ClassicProductionQueue-

@@ -69,11 +69,19 @@
 // the frigate (a non-sliding, hovering Cargo transport). For the UI:
 //   * CargoOf(carrier): the actor a carryall carries (out of the world; draw it under the carryall), -1 none;
 //     CarrierOf(a): the carryall carrying `a`, -1 none. Carryalls are ordinary aircraft actors (type "carryall").
-//   * not ported (no order exists for them; the game must not offer them): capturing (engineers: Captures /
-//     CaptureActor; the script's Trigger.OnCapture never fires), the repair pad (RepairsUnits / Resupply; it is a
-//     map actor without a Repair order), starport purchases (BulkProductionQueue / ProductionStarport: the
-//     Smugglers' starport is exported without production), selling (actor.Sell aborts), player-built carryalls
+//   * not ported (no order exists for them; the game must not offer them): starport purchases (BulkProductionQueue /
+//     ProductionStarport: the Smugglers' starport is exported without production), player-built carryalls
 //     (high_tech_factory is not exported).
+//
+// Atreides 05 win and the rest of 05 ("units" UNT3, "economy" ECO7; engine/capture.cpp): capturing, selling, the repair
+// pad, actor.Patrol, a runtime building's make animation. For the UI (orders resolved before Tick(), like the others):
+//   * "CaptureActor": IssueCaptureAt(engineer, target); CanCapture(engineer, target) is the order targeter's test (enemy /
+//     neutral buildings; the target must have been seen: an engineer ordered onto a never-seen building gives up at once).
+//     A capture changes Actor::owner / ownerIndex in place (same index); Actor::generation counts the owner changes.
+//   * "Sell": Sell(index) / CanSell(a) (Sellable, not build-incomplete). The building plays its make animation backwards
+//     (Actor::buildIncomplete is true meanwhile -- also while a newly placed building plays its make animation: draw the
+//     body's "make" frame then), refunds and leaves infantry (SpawnActorsOnSell).
+//   * "Repair": IssueRepairAt(unit, repairPad) / CanRepairAt(unit, pad) (Repairable: a damaged vehicle; Resupply).
 //
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
@@ -255,6 +263,14 @@ struct SimActor
     bool cargoInitialised;
     bool crateCollected; // Crate.collected
     bool mobilePaused;   // Mobile.IsTraitPaused (PauseOnCondition granted by WithMakeAnimation: sandworm.script)
+    // ---- capturing (engine/capture.cpp)
+    int generation;      // Actor.Generation: ChangeOwnerSync increments it (targets taken before become invalid)
+    int techOwner;       // D2kBuilding's techTree: the owner when created (-1: still the owner)
+    int captureTarget;   // CaptureManager.currentTarget (actor index, -1)
+    int captureDelay;    // CaptureManager.currentTargetDelay
+    std::vector<int> captors; // CaptureManager.currentCaptors (HashSet: insertion order)
+    bool beingCaptured;  // CaptureManager.BeingCaptured (until the frame end of a capture)
+    bool buildIncomplete; // WithMakeAnimation's build-incomplete (a runtime building's make animation, a sale's reverse)
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -349,6 +365,24 @@ public:
     // An "AttackMove" order (AttackMove.ResolveOrder: NearestMoveableCell, then AttackMoveActivity with
     // MoveTo(cell, 8)). False without the AttackMove trait (the mission script's flags: Lua runs only).
     bool IssueAttackMoveAt(int index, CPos cell);
+    // Atreides 05 (engine/capture.cpp): the "CaptureActor" order (Captures.ResolveOrder: the engineer enters the target
+    // and, consumed, gives it to its owner at that frame's end; Trigger.OnCapture runs then). CanCapture(captor, t) is
+    // the order targeter's test (CaptureManager.CanTarget: an engineer can capture enemy / neutral buildings, not
+    // husks -- capturing a husk, a refinery, a silo or a runtime-built building aborts: not ported). After a capture
+    // the actor keeps its index with Actor::owner / ownerIndex changed; Actor::generation counts the owner changes.
+    bool IssueCaptureAt(int index, int target);
+    // Sellable.Sell (the "Sell" order, the script's actor.Sell): a building plays its make animation backwards (owner's
+    // cash refunded and the building gone a tick after it ends). CanSell: Sellable and not build-incomplete (a building
+    // still playing its make animation or already being sold). Selling a refinery / repair pad / starport aborts.
+    bool CanSell(const Actor& a) const { return a.inWorld && !a.isDead && !a.disposing && a.eco >= 0 && EcoOf(a).sellable && !a.buildIncomplete; }
+    void Sell(int index);
+    // Repairable.ResolveOrder "Repair" (Resupply at a repair pad: the unit drives onto the pad, is repaired step by step
+    // for its owner's cash, then leaves by the pad's rally point). CanRepairAt: a damaged unit that lists the host type.
+    bool CanRepairAt(const Actor& a, const Actor& host) const;
+    bool IssueRepairAt(int index, int host);
+    void HealActor(Actor& a, int healer, int hp);
+    bool TakeCashPublic(int player, int amount) { return TakeCash(player, amount); }
+    bool CanCapture(const Actor& captor, const Actor& t) const;
     // Health.MaxHP of an actor (0: no health).
     int MaxHp(const Actor& a) const;
     // Index of the map actor `name` (map.yaml key), -1 if none.
@@ -473,6 +507,13 @@ public:
         bool immobileOccupies;          // Immobile.OccupiesSpace
         int occupancyCostModifier;      // DockClientManager.OccupancyCostModifier
         int idleSpeed, idleTurnSpeed;   // Aircraft.IdleSpeed (-1: Speed), IdleTurnSpeed (-1: TurnSpeed)
+        // UNT3: capturing (engine/capture.cpp)
+        bool captureManager, preventsAutoTarget;
+        struct Captures { uint32_t types; int relationships, delay; bool consumed; };
+        std::vector<Captures> captures;
+        struct Capturable { uint32_t types; bool buildIncomplete, cancelActivity; };
+        std::vector<Capturable> capturables;
+        bool captureUnsupported;        // TransformOnCapture, StoresPlayerResources, DockHost, Cargo, Carryall
     };
 
     const UnitInfo& UnitOf(const Actor& a) const { return unitInfo_[size_t(a.eco)]; }
@@ -515,6 +556,7 @@ public:
 
     // Targets
     bool TargetValid(const SimTarget& t) const;              // [Target.Type != Invalid]
+    SimTarget ActorTarget(int i) const { SimTarget t = SimTarget::FromActor(i); t.gen = actors_[size_t(i)].generation; return t; } // [Target.FromActor]
     bool TargetValidFor(const SimTarget& t) const;           // [Target.IsValidFor]
     WPos TargetCenter(const SimTarget& t) const;             // [Target.CenterPosition]
     // [TargetExtensions.Recalculate(viewer, out targetIsHiddenActor)] (engine/shroud.cpp)
@@ -663,8 +705,32 @@ public:
         FT_CRATE_UNITS = 26,   // GiveUnitCrateAction (actor = collector, arg = pendingCrates_ index)
         FT_TRANSFORM = 27,     // Transform.DoTransform's task (actor = the transforming actor)
         FT_MAKE_DONE = 28,     // WithMakeAnimation.Forward's completion: RevokeCondition (actor)
-        FT_ATTACH_UNIT = 29    // PickupUnit.AttachUnit's task (actor = carryall, arg = cargo)
+        FT_ATTACH_UNIT = 29,   // PickupUnit.AttachUnit's task (actor = carryall, arg = cargo)
+        FT_CAPTURE = 30,       // CaptureActor.DoCapture's task (actor = captor, arg = target, owner = old owner, facing = Captures)
+        FT_CAPTURED_RESET = 31, // CaptureManager.OnCapture's task: BeingCaptured = false (actor)
+        FT_SELL_REVERSED = 32, // WithMakeAnimation.Reverse's task: QueueActivity(false, Sell) (actor)
+        FT_SPAWN_SOLD = 33     // SpawnActorsOnSell's CreateActor (arg = template, cell, owner)
     };
+    void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
+    void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
+    void SpawnSoldTask(int tmpl, int owner, CPos loc);
+    enum { BODY_SELL = 4 }; // the body's backwards make animation of a sale (harvest.cpp: 1 dock, 2 undock, 3 make)
+    void StartBodyMake(Actor& a, int kind);                                           // [WithSpriteBody.PlayCustomAnimation(make)]
+    void SellReversed(Actor& a);
+
+    // ---- capturing (engine/capture.cpp; "units" UNT3)
+    uint32_t CapturableTypes(const Actor& t) const;                                   // [CaptureManager.capturableTypes]
+    bool CaptureCanTargetOwner(const Actor& captor, int targetOwner, uint32_t types) const;
+    bool CaptureCanTarget(const Actor& captor, const Actor& t) const;                 // [CaptureManager.CanTarget]
+    int ValidCaptures(const Actor& captor, const Actor& t) const;                     // [ValidCapturesWithLowestSabotageThreshold]
+    bool StartCapture(Actor& self, int target, int* captures);                       // [CaptureManager.StartCapture]
+    void CancelCapture(Actor& self, int target);                                      // [CaptureManager.CancelCapture]
+    void CaptureDisposing(Actor& self);
+    bool PreventsAutoTarget(const Actor& attacker, const Actor& t) const;             // [IDisableEnemyAutoTarget]
+    void DoCapture(Actor& self, int target, int captures);                            // [CaptureActor.DoCapture]
+    void CaptureTask(int captor, int target, int oldOwner, int captures);
+    void ChangeOwnerSync(int index, int newOwner);                                    // [Actor.ChangeOwnerSync]
+    bool FrozenValid(const SimTarget& t) const { return FrozenAt(t).owner >= 0; }     // [FrozenActor.IsValid]
 
 private:
     friend class MissionScript;
@@ -765,6 +831,7 @@ private:
         std::vector<WPos> targetablePositions; // empty: CenterPosition
         int armor;
         uint32_t targetTypes;
+        uint32_t landedTargetTypes; // the record's targetTypes (Targetable without !airborne-type conditions)
         bool alwaysTurnInPlace;
         int quantizedFacings, cameraPitch;
         bool classicFudge;
@@ -914,7 +981,7 @@ private:
     int CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing,
                     bool mobileLocation = false);
     void AddToWorld(int index);
-    void RemoveFromWorld(int index);
+    void RemoveFromWorld(int index, bool ownerChange = false);
     void RunFrameTasks();
     void RunFrameTask(FrameTask t);
     void PlayerTicks();
@@ -1179,6 +1246,7 @@ private:
     void ShroudAddedToWorld(Actor& a);
     void ShroudRemovedFromWorld(Actor& a);
     void ShroudRefreshFrozen(const Actor& a);
+    void ShroudOwnerChanged(const Actor& a, int oldOwner); // [FrozenUnderFog.OnOwnerChanged]
     void ShroudCenterPositionChanged(Actor& a);
     void ShroudMovementStopped(Actor& a);
     void ShroudRevealTick(Actor& a);
