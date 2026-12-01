@@ -514,6 +514,174 @@ bool UnloadCargoActivity::Tick(SimWorld& w, SimActor& self)
     return false;
 }
 
+// ---------------------------------------------------------------- Crates/Crate.cs + crate actions
+
+// GiveUnitCrateAction.GetSuitableCells: the 3x3 cells around `near` the unit's info can enter (with the
+// crate as `self`) and that a path (Immovable) might reach from `near`.
+void SimWorld::CrateSuitableCells(const Actor& crate, CPos near, int locomotor, std::vector<CPos>* out)
+{
+    out->clear();
+    if (locomotor < 0)
+    {
+        LogLine("simworld: a crate gives a unit without Mobile (not ported)");
+        SimAbort();
+    }
+    const Locomotor& l = locomotors_[size_t(locomotor)];
+    for (int i = -1; i <= 1; ++i)
+        for (int j = -1; j <= 1; ++j)
+        {
+            const CPos cell = CPos::Make(near.X() + i, near.Y() + j, 0);
+            if (!InMap(cell) || l.cost[CellIndex(cell)] == kUnreachableCellCost) // MobileInfo.CanEnterCell
+                continue;
+            const CellCache cache = UpdateCellBlocking(l.world, map_, cell, l.sharesCell, subCellCount_);
+            if (IsBlockedForEntrySub(l.world, map_, cache, cell, map_.Get(crate.mapSlot), BLOCK_ALL, 0, 0, false))
+                continue;
+            if (!l.hpfImmovable || !l.hpfImmovable->PathExists(cell, near)) // PathMightExistForLocomotorBlockedByImmovable
+                continue;
+            out->push_back(cell);
+        }
+}
+
+// GiveUnitCrateAction.CanGiveTo
+bool SimWorld::CrateCanGiveTo(const Actor& crate, const CrateAction& c, const Actor& collector)
+{
+    if (script_ && script_->players_[size_t(collector.ownerIndex)].nonCombatant)
+        return false;
+    if (!(c.factionPlayers & (uint32_t(1) << collector.ownerIndex)))
+        return false;
+    std::vector<CPos> cells;
+    for (size_t u = 0; u < c.units.size(); ++u)
+    {
+        CrateSuitableCells(crate, collector.cell, c.unitLocomotors[u], &cells);
+        if (cells.empty())
+            return false;
+    }
+    return true;
+}
+
+// CrateAction.GetSelectionSharesOuter -> GetSelectionShares
+int SimWorld::CrateShares(const Actor& crate, const CrateAction& c, const Actor& collector)
+{
+    if (!c.enabled || worldTick_ < c.timeDelay)
+        return 0;
+    for (size_t i = 0; i < c.excluded.size(); ++i)
+        if (c.excluded[i] == collector.type)
+            return 0;
+    if (!c.prerequisites.empty() && !PlayerHasPrerequisites(collector.ownerIndex, c.prerequisites))
+        return 0;
+    switch (c.kind)
+    {
+    case 1: // GiveCash
+    {
+        const EcoPlayer& p = players_[size_t(collector.ownerIndex)];
+        return c.amount < 0 && p.cash + p.resources == 0 ? 0 : c.shares;
+    }
+    case 3: // LevelUp: GainsExperience.CanGainLevel
+        return collector.eco >= 0 && collector.level < int(UnitOf(collector).required.size()) ? c.shares : 0;
+    case 4:
+        return CrateCanGiveTo(crate, c, collector) ? c.shares : 0;
+    case 5: // GiveBaseBuilder
+    {
+        if (!CrateCanGiveTo(crate, c, collector))
+            return 0;
+        bool hasBase = false; // ActorsHavingTrait<BaseBuilding>: not disposed
+        for (size_t i = 0; i < actors_.size() && !hasBase; ++i)
+            hasBase = actors_[i].ownerIndex == collector.ownerIndex && !Disposed(actors_[i]) && CombatOf(actors_[i]).baseBuilding;
+        return hasBase ? c.shares : c.noBaseShares;
+    }
+    default:
+        return c.shares;
+    }
+}
+
+// Crate.OnCrushInner: disposed (frame end), then a weighted SharedRandom choice of the actions.
+void SimWorld::CrateCrush(Actor& crate, Actor& collector)
+{
+    if (crate.crateCollected)
+        return;
+    QueueFrameTask(FT_REMOVE, crate.index, 0); // self.Dispose()
+    crate.crateCollected = true;
+    const std::vector<CrateAction>& actions = CombatOf(crate).crateActions;
+    if (actions.empty())
+        return;
+    std::vector<int> shares;
+    int total = 0;
+    for (size_t i = 0; i < actions.size(); ++i)
+    {
+        shares.push_back(CrateShares(crate, actions[i], collector));
+        total += shares.back();
+    }
+    int n = sharedRandom_.Next(total);
+    for (size_t i = 0; i < actions.size(); ++i)
+    {
+        if (n >= shares[i])
+        {
+            n -= shares[i];
+            continue;
+        }
+        const CrateAction& c = actions[i];
+        if (c.kind == 1)
+            QueueFrameTask(FT_CRATE_CASH, collector.ownerIndex, c.amount);
+        else if (c.kind == 2)
+            WeaponImpact(c.weapon, collector.pos, collector.index); // ExplodeCrateAction
+        else if (c.kind == 3)
+        {
+            // FindActorsInCircle(crate, Range): the collector's own units that can gain a level, at most
+            // MaxExtraCollectors, then the collector.
+            std::vector<int> found;
+            FindActorsInCircle(crate.pos, c.range, &found);
+            int taken = 0;
+            for (size_t k = 0; k < found.size(); ++k)
+            {
+                const Actor& r = actors_[size_t(found[k])];
+                if (found[k] == collector.index || r.ownerIndex != collector.ownerIndex || r.eco < 0 ||
+                    r.level >= int(UnitOf(r).required.size()))
+                    continue;
+                if (c.maxExtra > -1 && taken >= c.maxExtra)
+                    break;
+                ++taken;
+                QueueFrameTask(FT_CRATE_LEVEL, found[k], c.levels);
+            }
+            QueueFrameTask(FT_CRATE_LEVEL, collector.index, c.levels);
+        }
+        else
+        {
+            PendingCrate pc;
+            pc.crate = crate.index;
+            pc.action = int(i);
+            pendingCrates_.push_back(pc);
+            QueueFrameTask(FT_CRATE_UNITS, collector.index, int(pendingCrates_.size()) - 1);
+        }
+        return; // base.Activate: sounds, notifications, the sprite effect (no simulation effect)
+    }
+}
+
+// GiveUnitCrateAction.Activate's frame end task: per unit a random suitable cell near the collector,
+// the unit created there (LocationInit, the collector's owner) and IPositionable.SetPosition with a free
+// sub-cell (crushing what lies beneath).
+void SimWorld::CrateGiveUnits(int collector, int pending)
+{
+    const PendingCrate pc = pendingCrates_[size_t(pending)];
+    const CrateAction c = CombatOf(actors_[size_t(pc.crate)]).crateActions[size_t(pc.action)];
+    std::vector<CPos> cells;
+    for (size_t u = 0; u < c.units.size(); ++u)
+    {
+        CrateSuitableCells(actors_[size_t(pc.crate)], actors_[size_t(collector)].cell, c.unitLocomotors[u], &cells);
+        if (cells.empty())
+            continue;
+        if (c.units[u] == 255) // shortcut: e.g. GiveBaseBuilder's mcv (only chosen without a base): add a template then
+        {
+            LogLine("simworld: a crate gives a unit type that is not exported (not modelled)");
+            SimAbort();
+        }
+        const CPos location = cells[size_t(sharedRandom_.Next(int(cells.size())))]; // RandomOrDefault
+        const int idx = CreateActor(c.units[u], actors_[size_t(collector)].ownerIndex, location, false, WPos::Make(0, 0, 0), -1, true);
+        AddToWorld(idx);
+        Actor& a = actors_[size_t(idx)];
+        SetPosition(a, location, GetAvailableSubCell(a, location, SUBCELL_ANY, BLOCK_ALL));
+    }
+}
+
 // ---------------------------------------------------------------- activities (Mobile.cs)
 
 void LeaveProductionActivity::OnFirstRun(SimWorld& w, SimActor& self)

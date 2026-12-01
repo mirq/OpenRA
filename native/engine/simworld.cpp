@@ -182,7 +182,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB4, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB5, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -511,6 +511,60 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             d.maxDamage = r.S32();
             c.deathProjectiles.push_back(d);
         }
+        c.crate = r.U8() != 0; // CMB5
+        const int nca = r.U8();
+        for (int k = 0; k < nca && r.ok; ++k)
+        {
+            CrateAction ca;
+            ca.kind = r.U8();
+            ca.enabled = r.U8() != 0;
+            ca.shares = r.S32();
+            ca.timeDelay = r.S32();
+            for (int list = 0; list < 2; ++list)
+            {
+                const int n = r.U8();
+                for (int j = 0; j < n; ++j)
+                {
+                    const int len = r.U8();
+                    std::string str;
+                    for (int q = 0; q < len; ++q)
+                        str += char(r.U8());
+                    (list == 0 ? ca.prerequisites : ca.excluded).push_back(str);
+                }
+            }
+            ca.amount = ca.weapon = ca.levels = ca.range = ca.maxExtra = ca.noBaseShares = 0;
+            ca.factionPlayers = 0;
+            if (ca.kind == 1)
+                ca.amount = r.S32();
+            else if (ca.kind == 2)
+            {
+                ca.weapon = r.U8();
+                if (ca.weapon >= int(weapons_.size()))
+                    r.ok = false;
+            }
+            else if (ca.kind == 3)
+            {
+                ca.levels = r.S32();
+                ca.range = r.S32();
+                ca.maxExtra = r.S32();
+            }
+            else if (ca.kind == 4 || ca.kind == 5)
+            {
+                const int n = r.U8();
+                for (int j = 0; j < n; ++j)
+                {
+                    ca.units.push_back(r.U8());
+                    ca.unitLocomotors.push_back(r.S16());
+                }
+                ca.factionPlayers = uint32_t(r.S32());
+                if (ca.kind == 5)
+                    ca.noBaseShares = r.S32();
+            }
+            else
+                r.ok = false;
+            c.crateActions.push_back(ca);
+        }
+        c.baseBuilding = r.U8() != 0;
     }
     if (!r.ok || r.p != r.end)
     {
@@ -2258,6 +2312,26 @@ void SimWorld::RunFrameTask(FrameTask t)
         break;
     case FT_PRODUCE:
         ProduceTask(t.arg);
+        break;
+    case FT_CRATE_CASH:
+        players_[size_t(t.actor)].cash += t.arg; // PlayerResources.ChangeCash (GiveCash)
+        break;
+    case FT_CRATE_LEVEL:
+    {
+        Actor& r = actors_[size_t(t.actor)];
+        if (!r.isDead && r.eco >= 0)
+        {
+            // GainsExperience.GiveLevels: up to MaxLevel, as the experience the level needs
+            const UnitInfo& u = UnitOf(r);
+            const int maxLevel = int(u.required.size());
+            const int newLevel = r.level + t.arg < maxLevel ? r.level + t.arg : maxLevel;
+            if (maxLevel > 0 && newLevel > 0)
+                GiveExperience(r, u.required[size_t(newLevel - 1)] - r.experience);
+        }
+        break;
+    }
+    case FT_CRATE_UNITS:
+        CrateGiveUnits(t.actor, t.arg);
         break;
     case FT_CARGO_INIT:
     {

@@ -12,6 +12,23 @@
 //   CreateResource, ActorSpawnManager, Sandworm (Wanders, AttractsWorms, AttackSwallow, SwallowActor),
 //   HarvesterInsurance, RevealOnFire, WithDamageOverlay, FireProjectilesOnDeath, FireWarheadsOnDeath.
 //
+// Atreides 02a / 02b (engine/production.cpp, engine/spatial.cpp, "economy" ECO2, "script" SCR3, "shroud"
+// v4): every ClassicProductionQueue of every player, Production / Exit / RallyPoint / PrimaryBuilding,
+// LeaveProductionActivity, RepairableBuilding, Cargo + UnloadCargo (the script's carryall waves), the
+// ActorMap / FrozenActorLayer bin order of every spatial query, the outpost's low-power reveal.
+// For the UI (all read-only between Tick() calls; orders are resolved before Tick() like OpenRA's):
+//   * queues: QueueCount / QueueType / QueueEnabled / QueueItemCountAt / QueueItemAt / BuildableItemsAt
+//     per player (Building, Infantry, Vehicle, ...); StartProduction(player, type, n) starts an item in
+//     the queue that builds it; the Building-queue calls below are kept for the sidebar.
+//   * production buildings: IsPrimaryBuilding / SetPrimaryBuilding ("PrimaryProducer"), RallyPath /
+//     SetRallyPoint ("SetRallyPoint"), RepairBuilding / RepairActive (the repair order); units ordered
+//     with IssueMoveAt / IssueAttackAt / IssueAttackMoveAt ("AttackMove").
+//   * crates are ordinary actors (type "crate", owner Neutral, HiddenUnderFog); transports: an actor's
+//     `passengers` (Cargo, loading order) and a passenger's `transport` (-1 when none; out of the world
+//     while carried).
+//   * the mission script's camera requests: Script()->CameraRequests() (a counter, 0: none yet) and
+//     Script()->CameraPosition() (Camera.Position = ..., a WPos): centre the view when the counter changes.
+//
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
 #ifndef OPENRA_NATIVE_ENGINE_SIMWORLD_H
@@ -171,6 +188,7 @@ struct SimActor
     std::vector<int> passengers;
     int transport;
     bool cargoInitialised;
+    bool crateCollected; // Crate.collected
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -500,7 +518,10 @@ public:
         FT_BUILD_UNIT = 20,    // ProductionItem.OnComplete of a unit (actor = player, owner = queue, arg = template)
         FT_PRODUCE = 21,       // Production.DoProduction's CreateActor (actor = factory, arg = pendingUnits_ index)
         FT_CARGO_INIT = 22,    // Cargo.Created's frame end task (actor = transport)
-        FT_UNLOADED = 23       // UnloadCargo's frame end task (actor = passenger, cell, arg = sub-cell, pos = spawn)
+        FT_UNLOADED = 23,      // UnloadCargo's frame end task (actor = passenger, cell, arg = sub-cell, pos = spawn)
+        FT_CRATE_CASH = 24,    // GiveCashCrateAction (actor = player, arg = amount)
+        FT_CRATE_LEVEL = 25,   // LevelUpCrateAction (actor = recipient, arg = levels)
+        FT_CRATE_UNITS = 26    // GiveUnitCrateAction (actor = collector, arg = pendingCrates_ index)
     };
 
 private:
@@ -580,6 +601,17 @@ private:
         int range[2];
         int minDamage, maxDamage;
     };
+    struct CrateAction // Crates/*CrateAction.cs
+    {
+        int kind; // 1 GiveCash, 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder
+        bool enabled;
+        int shares, timeDelay;
+        std::vector<std::string> prerequisites, excluded;
+        int amount, weapon, levels, range, maxExtra, noBaseShares;
+        std::vector<int> units; // templates (255: not exported)
+        std::vector<int> unitLocomotors; // -1: none
+        uint32_t factionPlayers;
+    };
     struct CombatInfo
     {
         int initHp, initStance; // the record's Health.HP / AutoTarget.Stance (copied into the actor)
@@ -625,6 +657,9 @@ private:
         std::vector<Shape> shapes;
         std::vector<Overlay> overlays;
         std::vector<DeathProjectiles> deathProjectiles;
+        bool crate;              // Crate (CMB5)
+        std::vector<CrateAction> crateActions;
+        bool baseBuilding;       // BaseBuilding
     };
     struct InstantHit
     {
@@ -730,6 +765,15 @@ private:
     void DoProduction(int factory, int tmpl, const EcoExit& exit, const char* type, int player);
     void ProduceTask(int pending);
     void RepairTick(Actor& a);
+    // crates (production.cpp)
+    struct PendingCrate { int crate, action; };
+    std::vector<PendingCrate> pendingCrates_;
+    void CrateCrush(Actor& crate, Actor& collector);
+    int CrateShares(const Actor& crate, const CrateAction& c, const Actor& collector);
+    bool CrateCanGiveTo(const Actor& crate, const CrateAction& c, const Actor& collector);
+    void CrateSuitableCells(const Actor& crate, CPos near, int locomotor, std::vector<CPos>* out);
+    void CrateGiveUnits(int collector, int pending);
+    bool PlayerHasPrerequisites(int player, const std::vector<std::string>& prereqs) const;
   public:
     // Cargo (production.cpp): Cargo.Load (scripted cargo), the transport's ReinforceWithTransport frame end
     // (Cargo.Created), UnloadCargo's helpers.

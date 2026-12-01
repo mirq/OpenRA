@@ -367,6 +367,7 @@ void SimWorld::InitEcoFields(Actor& a)
     a.passengers.clear();
     a.transport = -1;
     a.cargoInitialised = false;
+    a.crateCollected = false;
     InitCreepFields(a, false);
 }
 
@@ -728,6 +729,26 @@ bool SimWorld::HasPrerequisite(int player, const std::string& token) const
             return true;
     }
     return false;
+}
+
+// TechTree.HasPrerequisites ('!' inverts, '~' only hides)
+bool SimWorld::PlayerHasPrerequisites(int player, const std::vector<std::string>& prereqs) const
+{
+    for (size_t i = 0; i < prereqs.size(); ++i)
+    {
+        std::string name;
+        bool negated = false;
+        for (size_t k = 0; k < prereqs[i].size(); ++k)
+        {
+            if (prereqs[i][k] == '!')
+                negated = true;
+            else if (prereqs[i][k] != '~')
+                name += prereqs[i][k];
+        }
+        if (negated == HasPrerequisite(player, name))
+            return false;
+    }
+    return true;
 }
 
 // TechTree.Watcher: HasPrerequisites ('!' inverts, '~' only hides) and the build limit.

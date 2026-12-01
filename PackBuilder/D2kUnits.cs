@@ -344,7 +344,17 @@ namespace OpenRA.PackBuilder
 				var crushables = Traits(a, "Crushable").Where(t => !(bool)t.GetType().GetProperty("IsTraitDisabled").GetValue(t)).ToList();
 				if (crushables.Count > 1)
 					throw new InvalidDataException($"{a.Info.Name}: more than one Crushable");
-				b.WriteByte((byte)crushables.Count);
+				var crate = a.Info.TraitInfoOrDefault<CrateInfo>();
+				if (crate != null && crushables.Count == 0)
+				{
+					// Crate is an ICrushable too: its CrushClass, by every player, no warning (Crate.cs)
+					b.WriteByte(1);
+					Be32(b, CrushMask([crate.CrushClass]));
+					b.WriteByte(1);
+					Be32(b, 0);
+				}
+				else
+					b.WriteByte((byte)crushables.Count);
 				if (crushables.Count == 1)
 				{
 					var ci = crushables[0].GetType().GetField("Info").GetValue(crushables[0]);

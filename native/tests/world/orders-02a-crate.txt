@@ -1,0 +1,11 @@
+# Atreides 02a crate (gate 31, run WITH Lua): trike Actor1 drives onto the crate at 42,39
+# (Crate.OnCrush from Mobile.FinishedMoving: the crate is disposed, a crate action is chosen with
+# SharedRandom by its selection shares for this collector, then activated), light infantry Actor6 walks
+# over the spot later (nothing left), the production of orders-02a-prod meanwhile.
+10 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 24 7
+301 @Atreides StartProduction barracks 1
+400 Actor1 Move 42 39
+700 @Atreides PlaceBuilding barracks 28 6
+720 @Atreides StartProduction light_inf 3
+900 Actor6 Move 42 38

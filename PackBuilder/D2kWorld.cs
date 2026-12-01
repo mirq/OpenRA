@@ -212,7 +212,7 @@ namespace OpenRA.PackBuilder
 			var randomDraws = world.SharedRandom.TotalCount;
 			var templates = D2kEconomy.CreateTemplates(world, templateNames);
 			entries.Add(("shroud", D2kShroud.TypeSHR1, D2kShroud.Export(world, actors, templates)));
-			entries.Add(("combat", D2kCombat.TypeCMB4, D2kCombat.Export(world, actors, templates, randomDraws)));
+			entries.Add(("combat", D2kCombat.TypeCMB5, D2kCombat.Export(world, actors, templates, randomDraws)));
 			entries.Add(("economy", D2kEconomy.TypeECO2, D2kEconomy.Export(world, actors, templateNames, templates, nextActorId)));
 			entries.Add(("creeps", D2kCreeps.TypeCRP1, D2kCreeps.Export(world, actors, templateNames, templates)));
 			entries.Add(("script", D2kScript.TypeSCR3, D2kScript.Export(Game.ModData, mapDir, world, actors, templates)));

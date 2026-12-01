@@ -241,12 +241,13 @@ fi
 # Land, UnloadCargo, ReturnToCell), the Atreides' own production (every ClassicProductionQueue: exits,
 # LeaveProductionActivity, rally points, the primary building), ActorMap bin order (SpreadDamage,
 # AutoTarget, Map.ActorsInCircle). Per map: production (20000 ticks: a long game, three waves survived),
-# win (the Harkonnen destroyed by attack-moves and attacks) and lose (no orders: the Atreides fall).
+# win (the Harkonnen destroyed by attack-moves and attacks) and lose (no orders: the Atreides fall); 02a also
+# a crate pickup (Crate.OnCrush: the selection shares of every crate action, GiveCash).
 # Needs $D2K_OUT/02a/mission.pack and $D2K_OUT/02b/mission.pack (PackBuilder d2kmap ... atreides-02a / 02b).
-step "31 02a / 02b with Lua (6 runs) identical to OpenRA"
+step "31 02a / 02b with Lua (7 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/02b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run in "orders-02a-prod 20000 02a" "orders-02a-win 12500 02a" "orders-02a-lose 13000 02a" \
+	for run in "orders-02a-prod 20000 02a" "orders-02a-win 12500 02a" "orders-02a-lose 13000 02a" "orders-02a-crate 3000 02a" \
 		"orders-02b-prod 20000 02b" "orders-02b-win 11500 02b" "orders-02b-lose 13000 02b"; do
 		set -- $run
 		o=$1; n=$2; m=$3

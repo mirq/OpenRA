@@ -257,6 +257,11 @@ void SimWorld::SetCrushableFlags(const Actor& a)
 // Crushable.OnCrush: self.Kill(crusher) (the bloom's Kill runs its burst: BloomKill)
 void SimWorld::CrushActor(Actor& victim, Actor& crusher)
 {
+    if (CombatOf(victim).crate)
+    {
+        CrateCrush(victim, crusher); // Crate.OnCrush (MobileCrush checked the crush class)
+        return;
+    }
     if (victim.isDead || victim.hp <= 0 || !CrushableBy(victim, crusher.ownerIndex, ~0u))
         return;
     if (victim.eco >= 0 && EcoOf(victim).bloom)

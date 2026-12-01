@@ -140,6 +140,11 @@ namespace OpenRA.WorldHarness
 				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "RefineryInfo"))
 					t.GetType().GetField("ShowTicks").SetValue(t, false);
 
+			// GiveCashCrateAction.UseCashTick: the same FloatingText, after the cash is given.
+			foreach (var info in map.Rules.Actors.Values)
+				foreach (var t in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "GiveCashCrateActionInfo"))
+					t.GetType().GetField("UseCashTick").SetValue(t, false);
+
 			for (var attempt = 0; attempt < 50; attempt++)
 			{
 				try
