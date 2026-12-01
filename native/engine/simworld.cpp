@@ -782,8 +782,10 @@ void SimWorld::InitCtx(Actor& a)
 
 void SimWorld::QueueActivity(Actor& a, bool queued, Activity* act)
 {
+    a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
     if (!queued && a.current != NULL)
         a.current->Cancel(*this, a); // Actor.CancelActivity
+    a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
     if (a.current == NULL)
         a.current = act;
     else
@@ -2282,6 +2284,7 @@ void SimWorld::RunFrameTask(FrameTask t)
         SetCenterPosition(p, t.pos);
         if (p.current) // Passenger.OnBeforeAddedToWorld: CancelActivity
             p.current->Cancel(*this, p);
+        p.current = Activity::SkipDoneActivities(p.current); // Actor.CurrentActivity
         AddToWorld(t.actor);
         break;
     }

@@ -974,6 +974,7 @@ void SimWorld::RescanForTargets(Actor& a)
         {
             if (a.current)
                 a.current->Cancel(*this, a);
+            a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
             return;
         }
         noise = DivV(noise, 2);
@@ -983,6 +984,7 @@ void SimWorld::RescanForTargets(Actor& a)
     {
         if (a.current)
             a.current->Cancel(*this, a);
+        a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
         return;
     }
     QueueActivity(a, false, Own(a, new MoveActivity2(moveTo, 3, false))); // mobile.MoveTo(moveTo, 3)
@@ -1000,6 +1002,7 @@ void SimWorld::SwallowDoAttack(Actor& self, const SimTarget& t)
     {
         if (self.current)
             self.current->Cancel(*this, self); // self.CancelActivity()
+        self.current = Activity::SkipDoneActivities(self.current); // Actor.CurrentActivity
         return;
     }
     if (!ArmamentValidFor(self, t, true)) // ChooseArmamentsForTarget(target, true).FirstOrDefault()
@@ -1076,6 +1079,7 @@ bool SimWorld::SwallowTick(Actor& self, Activity* act, int target, int* stance, 
     {
         if (self.current)
             self.current->Cancel(*this, self);
+        self.current = Activity::SkipDoneActivities(self.current); // Actor.CurrentActivity
         QueueFrameTask(FT_DISPOSE_ACTOR, self.index, 0); // AddFrameEndTask(w => self.Dispose())
     }
     return true;

@@ -224,6 +224,7 @@ int ActorStop(lua_State* L)
     SimActor& a = m->world_.ActorAt(Up2(L));
     if (a.current)
         a.current->Cancel(m->world_, a);
+    a.current = Activity::SkipDoneActivities(a.current); // Actor.CurrentActivity
     return 0;
 }
 

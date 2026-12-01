@@ -60,6 +60,8 @@ public:
     void Queue(Activity* activity);
     void QueueChild(Activity* activity);
 
+    // Activity.SkipDoneActivities (Actor.CurrentActivity skips done activities when it is read)
+    static Activity* SkipDoneActivities(Activity* first) { return SkipDone(first); }
     Activity* ChildActivity() const { return SkipDone(child_); }
     Activity* NextActivity() const { return SkipDone(next_); }
 
