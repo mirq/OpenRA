@@ -1,1 +1,3 @@
-# nothing
+# Atreides 02a lost (gate 31, run WITH Lua): no orders. The Harkonnen campaign AI produces light infantry
+# at its barracks (player.Build), sends its attack (SendAttack: IdleHunt), the first carryall wave lands
+# (ReinforceWithTransport); the Atreides fall at tick 12529 (KillAtreides completes, EarlyGameOver).

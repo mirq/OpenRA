@@ -1,1 +1,2 @@
-# nothing
+# Atreides 02b lost (gate 31, run WITH Lua): no orders. The Harkonnen campaign AI's production, attacks
+# and the first carryall wave; the Atreides fall at tick 12522 (KillAtreides completes, EarlyGameOver).

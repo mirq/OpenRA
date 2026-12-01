@@ -914,3 +914,51 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Merged the rest agent (session 34, gate 30). Board parity (ora35 = 212dd85608): veteran 3000,
   husk 3500, crush 3800, tworef 7000, carryall 3600, 01b-rest 4500 ticks identical to C#.
   Gates 27-30: C# baseline PASS / Linux parity PASS / WarpOS parity PASS.
+
+## Session 35 — 2026-12-01 (worktree agent; Atreides 02a / 02b, strict parity; ActorMap bin order)
+- Worktree branch reset to `amiga` (632c55ee62) before any work.
+- Part A1 (ported): ActorMap position bins (`engine/spatial.cpp`: AddPosition / RemovePosition /
+  UpdatePosition collected per tick and applied in the world actor's first ITick, removals then
+  additions in first-insertion order, stale entries kept; ActorsInBox / FindActorsInCircle) and the
+  per-player FrozenActorLayer partitions (SpatiallyPartitioned with .NET Dictionary slot reuse, InBox
+  dedupe). SpreadDamage, AutoTarget.ChooseTarget (actors, then frozen actors), Sandworm.RescanForTargets,
+  Bullet.AnyValidTargetsInRadius, LevelUpCrateAction and Lua Map.ActorsInCircle use them. The 02a fixtures
+  hit hundreds of multi-victim impacts out of actor order, all identical; forcing actor order back still
+  matched (no fixture where the order is observable was found: it shows only through SharedRandom
+  draws in kill handlers).
+- Part A2 (NOT ported, analysed): the delivering carryall (`carryall.reinforce`, MinAirborneAltitude 1)
+  lands at z 128 = airborne: only `Air` targetable, no ground weapon or warhead can hit it. The script's
+  `carryall.reinforce` lands at z 0 (Ground, Vehicle) for ~35 ticks with 20000 HP: 24 units did 8000,
+  39 trikes 9000 in C#-identical runs. The death path (carryall.huskVTOL, FallsToEarth, ExplosionAircraft,
+  Cargo.Killed killing the passengers) stays a SimAbort.
+- Part B: 02a / 02b run identically with Lua. Ported (C# file per function in the code): ECO2 (every
+  ClassicProductionQueue per player, Exit, RallyPoint, PrimaryBuilding, RepairableBuilding, Cargo),
+  `engine/production.cpp` (ClassicProductionQueue.BuildUnit, Production.Produce / SelectExit with the
+  lazy Shuffle / CanUseExit / DoProduction, LeaveProductionActivity, ReturnToCellActivity, Drag with a
+  facing, ActorMap.FreeSubCell, PrimaryBuilding, RallyPoint, RepairableBuilding.Tick / RepairBuilding,
+  Cargo.Load / Unload / CanUnload / CurrentAdjacentCells, UnloadCargo, crates: Crate.OnCrush with every
+  CrateAction's shares and GiveCash / Explode / LevelUp / GiveUnit), Actor.CurrentActivity skipping done
+  activities after a cancel (found by 02b: an OnIdle Hunt canceled by AutoTarget), the owner's AutoTarget
+  for every runtime actor (found by 02a: bot-produced units), Lua (mission.cpp): Trigger.OnDamaged /
+  OnKilled / OnProduction / OnAnyProduction / OnAllKilled / OnAllKilledOrCaptured / ClearAll, player.Build
+  (ClassicProductionQueueProperties) / IsBot / IsAlliedWith / GetGroundAttackers / Cash =, actor
+  CenterPosition / IsIdle / Stop / CallFunc (CallLuaFunc) / Wait / Move / AttackMove / Kill / Health /
+  MaxHealth / StartBuildingRepairs, Map.ActorsInCircle / TerrainType, CPos.New / WPos.New / WDist,
+  Camera.Position (recorded for the UI), Utils.Shuffle, Reinforcements.ReinforceWithTransport (aircraft
+  transports). Shroud v4: the outpost's RevealsShroud pair switched by "disabled" (low power).
+- Harness (additive): Camera.Position gets a bare Viewport (HeadlessWorld); GiveCashCrateAction
+  UseCashTick off (its FloatingText needs fonts; after the cash change); orders `PrimaryProducer` and (via
+  the cell branch) `SetRallyPoint` / `AttackMove`. Native `orderfile.cpp`: SetRallyPoint, PrimaryProducer,
+  AttackMove.
+- Pack format: `economy` ECO2, `combat` CMB5, `script` SCR3, `shroud` v4; terrain maps up to 4096 tiles
+  (02a has 348; `render.cpp` cells are u16; 02a terrain render identical to C#); RGBA map-actor art
+  (crates, harvester.debris) gets nearest-colour images. Old packs are refused. Regenerate:
+  `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-<01a|01b|02a|02b> ~/d2k-content/base
+  OUT[/01b|/02a|/02b]/mission.pack OUT[...]/mission.render mission ~/d2k-support` (needs mission.palette{,.map}).
+  `~/d2k-out` was NOT regenerated: the game needs all four packs rebuilt.
+- Fixtures (WITH Lua): orders-02a-prod (20000: production, rally points, primary, refinery, light
+  factory, three waves survived), -win (12500: Atreides win 11361), -lose (13000: no orders, lost 12529),
+  -crate (3000: crate pickup, GiveCash); orders-02b-prod (20000), -win (11500: win 10789), -lose (13000:
+  lost 12522). Gate 31 (7 runs).
+- Outside the repo: only `scratchpad/m02-agent/` (packs, traces, generators gen.py / terrain.py, edit
+  scripts). `bin/` build outputs (gitignored). No processes left running.
