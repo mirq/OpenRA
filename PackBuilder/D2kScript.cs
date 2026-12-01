@@ -106,8 +106,11 @@ namespace OpenRA.PackBuilder
 				}
 
 				foreach (Match m in ActorCreate.Matches(text))
-					if (world.Map.Rules.Actors.ContainsKey(m.Groups[1].Value) && !types.Contains(m.Groups[1].Value))
-						types.Add(m.Groups[1].Value);
+				{
+					var t = m.Groups[1].Value.ToLowerInvariant(); // Actor's constructor lowercases the type
+					if (world.Map.Rules.Actors.ContainsKey(t) && !types.Contains(t))
+						types.Add(t);
+				}
 			}
 
 			return types;

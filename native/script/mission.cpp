@@ -1077,8 +1077,12 @@ int ActorCreate(lua_State* L)
     }
     if (owner < 0)
         return luaL_error(L, "Tried to create actor '%s' with an invalid or no owner init!", type);
+    std::string lower(type); // Actor's constructor: name.ToLowerInvariant()
+    for (size_t i = 0; i < lower.size(); ++i)
+        if (lower[i] >= 'A' && lower[i] <= 'Z')
+            lower[i] = char(lower[i] - 'A' + 'a');
     const char* error = NULL;
-    const int idx = m->CreateScriptActor(type, owner, location, -1, &error);
+    const int idx = m->CreateScriptActor(lower, owner, location, -1, &error);
     if (idx < 0)
         return luaL_error(L, "%s '%s'", error, type);
     if (addToWorld)
