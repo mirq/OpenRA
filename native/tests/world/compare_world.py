@@ -16,7 +16,8 @@ Lines: "T <tick> <sync hash> <SharedRandom.TotalCount>",
 "S <player> <visible> <explored> <hash>", "F <viewer> <actor id> <Visible> <IsValid> <HP>",
 "P <player> <cash> <resources> <capacity> <power provided> <power drained>",
 "Q <player> <queue> <item> <total time> <remaining time> <total cost> <remaining cost> <done>",
-"R <x> <y> <type or -> <density>".
+"R <x> <y> <type or -> <density>", "C <x> <y> <concrete strength>" (cells that changed),
+"E <actor id> <experience> <level>" (GainsExperience, experience > 0).
 The mission script (plan P7): per tick the new chat lines "M <prefix>: <text>", speech notifications
 "N <player> <notification>", "X <text>" when the mission text changed, then per player with
 objectives "W <player> <WinState>" and "O <player> <id> <type> <required> <state>" (compared as one
@@ -50,7 +51,7 @@ def load(path):
                 curo[('F', p[1], int(p[2]))] = tuple(p[3:])
             elif p[0] == 'P':
                 curo[('P', p[1])] = tuple(p[2:])
-            elif p[0] in ('Q', 'R', 'M', 'N', 'X', 'W', 'O'):
+            elif p[0] in ('Q', 'R', 'C', 'E', 'M', 'N', 'X', 'W', 'O'):
                 curo[(p[0],)] = curo.get((p[0],), ()) + (' '.join(p[1:]),)
     return ticks, draws, other
 
@@ -92,7 +93,7 @@ def main():
     for k, (t, e, a) in sorted(first_o.items(), key=lambda kv: kv[1][0]):
         what = {'S': lambda: f'shroud of {k[1]}', 'F': lambda: f'frozen actor {k[2]} of {k[1]}',
                 'P': lambda: f'player {k[1]} (cash resources capacity power)', 'Q': lambda: 'production queues',
-                'R': lambda: 'resource cells', 'M': lambda: 'messages', 'N': lambda: 'speech notifications',
+                'R': lambda: 'resource cells', 'C': lambda: 'concrete cells', 'E': lambda: 'experience', 'M': lambda: 'messages', 'N': lambda: 'speech notifications',
                 'X': lambda: 'mission text', 'W': lambda: 'win states', 'O': lambda: 'objectives'}[k[0]]()
         print(f'{what} first differs at tick {t}: C# {" | ".join(e[:6]) if e else "missing"} native {" | ".join(a[:6]) if a else "missing"}')
     return 1

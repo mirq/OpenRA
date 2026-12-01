@@ -1,0 +1,25 @@
+# draft
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 14 13
+81 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 8 7
+301 @Atreides StartProduction refinery 1
+940 @Atreides PlaceBuilding refinery 5 8
+960 @Atreides StartProduction silo 1
+1140 @Atreides PlaceBuilding silo 14 13
+1150 @Atreides StartProduction refinery 1
+3000 @Atreides PlaceBuilding refinery 15 8
+3001 @Atreides PlaceBuilding refinery 16 9
+3002 @Atreides PlaceBuilding refinery 8 3
+3003 @Atreides PlaceBuilding refinery 11 4
+3004 @Atreides PlaceBuilding refinery 4 4
+3005 @Atreides PlaceBuilding refinery 16 5
+3006 @Atreides PlaceBuilding refinery 12 7
+3100 Actor0 ForceAttack #40
+3100 Actor4 ForceAttack #40
+3100 Actor7 ForceAttack #40
+3100 Actor1 ForceAttack #40
+3100 Actor3 ForceAttack #40
+3100 Actor6 ForceAttack #40
+3100 Actor8 ForceAttack #40
+3100 Actor9 ForceAttack #40

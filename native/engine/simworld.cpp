@@ -78,25 +78,6 @@ inline int32_t WMul(int32_t a, int32_t b) { return int32_t(uint32_t(a) * uint32_
 inline int32_t WAdd(int32_t a, int32_t b) { return int32_t(uint32_t(a) + uint32_t(b)); }
 WVec AddV(const WVec& a, const WVec& b) { return WVec::Make(WAdd(a.x, b.x), WAdd(a.y, b.y), WAdd(a.z, b.z)); }
 
-// Util.ApplyPercentageModifiers: decimal arithmetic is exact here, so (int)(n * prod(p) / 100^k)
-// with truncation toward zero. shortcut: 64-bit intermediate, enough for the handful of
-// modifiers the supported rules apply (asserted).
-int ApplyPercentageModifiers(int number, const int* percentages, int count)
-{
-    int64_t num = number, den = 1;
-    for (int i = 0; i < count; ++i)
-    {
-        num *= percentages[i];
-        den *= 100;
-        if (num > (int64_t(1) << 50) || num < -(int64_t(1) << 50) || den > (int64_t(1) << 50))
-        {
-            LogLine("simworld: ApplyPercentageModifiers overflow (%d modifiers)", count);
-            SimAbort();
-        }
-    }
-    return int(num / den);
-}
-
 // int2.Lerp(int a, int b, int mul, int div)
 int LerpInt(int a, int b, int mul, int div) { return a + (b - a) * mul / div; }
 
@@ -120,6 +101,25 @@ int ISqrtCeiling(int n)
 }
 
 } // namespace
+
+// Util.ApplyPercentageModifiers: decimal arithmetic is exact here, so (int)(n * prod(p) / 100^k)
+// with truncation toward zero. shortcut: 64-bit intermediate, enough for the handful of
+// modifiers the supported rules apply (asserted).
+int ApplyPercentageModifiers(int number, const int* percentages, int count)
+{
+    int64_t num = number, den = 1;
+    for (int i = 0; i < count; ++i)
+    {
+        num *= percentages[i];
+        den *= 100;
+        if (num > (int64_t(1) << 50) || num < -(int64_t(1) << 50) || den > (int64_t(1) << 50))
+        {
+            LogLine("simworld: ApplyPercentageModifiers overflow (%d modifiers)", count);
+            SimAbort();
+        }
+    }
+    return int(num / den);
+}
 
 SimWorld::SimWorld()
     : mapW_(0), mapH_(0), heuristicWeight_(100), subCellCount_(0), defaultSubCell_(0), largestActorRadius_(0),
@@ -177,12 +177,12 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
     return true;
 }
 
-// "combat" CMB3: the layout is documented in PackBuilder/D2kCombat.cs. The map actors' records,
+// "combat" CMB4: the layout is documented in PackBuilder/D2kCombat.cs. The map actors' records,
 // then the templates' (actor types the world may create, see economy.cpp).
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB3, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB4, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -246,6 +246,11 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             wh.kind = r.U8();
             if (wh.kind == 2)
                 continue;
+            if (wh.kind == 4)
+            {
+                wh.damage = r.S32(); // DamagesConcrete
+                continue;
+            }
             if (wh.kind == 3)
             {
                 // CreateResource (plan P9): Size outer, inner; the resource type
@@ -430,6 +435,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         for (int k = 0; k < nf && r.ok; ++k)
         {
             DeathWeapon d;
+            d.table = r.U8();
             d.weapon = r.U8();
             d.emptyWeapon = r.U8();
             d.chance = r.S32();
@@ -487,6 +493,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         for (int k = 0; k < np2 && r.ok; ++k)
         {
             DeathProjectiles d;
+            d.table = r.U8();
             const int nw = r.U8();
             for (int j = 0; j < nw; ++j)
             {
@@ -503,7 +510,6 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             d.maxDamage = r.S32();
             c.deathProjectiles.push_back(d);
         }
-        c.deathSpawns = r.U8();
     }
     if (!r.ok || r.p != r.end)
     {
@@ -684,7 +690,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
 
     playerNames_ = playerNames;
     if (!LoadPathing(pack, err, errLen) || !LoadCombat(pack, err, errLen) || !LoadShroud(pack, err, errLen) ||
-        !LoadEconomy(pack, err, errLen) || !LoadCreeps(pack, err, errLen))
+        !LoadEconomy(pack, err, errLen) || !LoadCreeps(pack, err, errLen) || !LoadUnits(pack, err, errLen))
         return false;
 
     for (size_t i = 0; i < actors_.size(); ++i)
@@ -704,8 +710,8 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
 // PathFinder.WorldLoaded: per locomotor a HierarchicalPathFinder for BlockedByActor.None and one
 // for Immovable, whose cellsWithBlockingActor are the cells of actors that are not Mobile
 // (ActorIsBlocking) unless the locomotor can share the cell (ActorCellIsBlocking).
-// shortcut: no crushable / temporary-blocker / transit-only immovable actors are exported;
-// ActorIsBlocking's exceptions for them matter once walls, gates or blooms occupy cells.
+// No temporary-blocker / transit-only immovable actors are exported (PackBuilder); crushable ones
+// (the spice bloom) do not block a locomotor that crushes them.
 // shortcut: rebuilt from scratch whenever a cell cost or an immovable actor changes (OpenRA
 // rebuilds only the dirty grids); equal unless the order of an abstract node's edges decides a tie.
 void SimWorld::RebuildPathFinders()
@@ -715,7 +721,8 @@ void SimWorld::RebuildPathFinders()
         Locomotor& loco = locomotors_[l];
         std::vector<CPos> blocking;
         for (size_t i = 0; i < actors_.size(); ++i)
-            if (actors_[i].mobileType < 0 && actors_[i].inWorld)
+            if (actors_[i].mobileType < 0 && actors_[i].inWorld &&
+                (unitInfo_.empty() || actors_[i].eco < 0 || CrushablePlayers(actors_[i], loco.crushes) == 0)) // ActorIsBlocking: crushables
                 for (size_t c = 0; c < actors_[i].occupied.size(); ++c)
                     if (!(loco.sharesCell && map_.HasFreeSubCell(actors_[i].occupied[c], subCellCount_)))
                         blocking.push_back(actors_[i].occupied[c]);
@@ -742,7 +749,7 @@ void SimWorld::InitCtx(Actor& a)
     delete a.ctx;
     a.ctx = new MoveWorldCtx();
     a.ctx->actors = &map_;
-    a.ctx->world = &world_;
+    a.ctx->world = &l.world;
     a.ctx->moverId = a.mapSlot;
     a.ctx->costs = &l.cost[0];
     a.ctx->cols = mapW_;
@@ -822,6 +829,14 @@ int SimWorld::FindMapActor(const char* name) const
 {
     for (size_t i = 0; i < actors_.size(); ++i)
         if (actors_[i].name == name)
+            return int(i);
+    return -1;
+}
+
+int SimWorld::FindActorById(uint32_t id) const
+{
+    for (size_t i = 0; i < actors_.size(); ++i)
+        if (actors_[i].id == id)
             return int(i);
     return -1;
 }
@@ -931,7 +946,7 @@ void SimWorld::SetPosition(Actor& a, CPos cell, int sub)
         sub = SUBCELL_FULL;
     SetLocation(a, cell, sub, cell, sub);
     SetCenterPosition(a, WPos::Add(CenterOfCell(cell), OffsetOfSubCell(sub)));
-    // FinishedMoving: no INotifyFinishedMoving / crushing in the supported rules.
+    MobileCrush(a, true); // FinishedMoving (no INotifyFinishedMoving in the supported rules)
 }
 
 // Locomotor.GetAvailableSubCell(self, cell, check, preferred, ignoreActor null)
@@ -943,7 +958,7 @@ int SimWorld::GetAvailableSubCell(const Actor& a, CPos cell, int preferred, Bloc
         return SUBCELL_INVALID;
 
     const ::openra_port::Actor& self = map_.Get(a.mapSlot);
-    const CellCache cache = UpdateCellBlocking(world_, map_, cell, l.sharesCell, subCellCount_);
+    const CellCache cache = UpdateCellBlocking(l.world, map_, cell, l.sharesCell, subCellCount_);
     std::vector<uint32_t> ids;
     std::vector<int> subs;
     map_.GetInfluenceAt(cell, &ids, &subs);
@@ -951,28 +966,28 @@ int SimWorld::GetAvailableSubCell(const Actor& a, CPos cell, int preferred, Bloc
     // AnyActorsAt(node, sub, checkIfBlocker)
     struct Any
     {
-        static bool At(const SimWorld& w, const ::openra_port::Actor& self, const std::vector<uint32_t>& ids,
+        static bool At(const SimWorld& w, const World& lw, const ::openra_port::Actor& self, const std::vector<uint32_t>& ids,
                        const std::vector<int>& subs, int sub, BlockedByActor check, uint8_t flag)
         {
             const bool always = sub == SUBCELL_FULL || sub == SUBCELL_ANY;
             for (size_t i = 0; i < ids.size(); ++i)
                 if ((always || subs[i] == sub || subs[i] == SUBCELL_FULL) &&
-                    (check == BLOCK_NONE || IsBlockedByActor(w.world_, self, w.map_.Get(ids[i]), 0, check, flag)))
+                    (check == BLOCK_NONE || IsBlockedByActor(lw, self, w.map_.Get(ids[i]), 0, check, flag)))
                     return true;
             return false;
         }
     };
 
     if (!l.sharesCell)
-        return Any::At(*this, self, ids, subs, SUBCELL_FULL, check, cache.cellFlag) ? SUBCELL_INVALID : SUBCELL_FULL;
+        return Any::At(*this, l.world, self, ids, subs, SUBCELL_FULL, check, cache.cellFlag) ? SUBCELL_INVALID : SUBCELL_FULL;
 
     // ActorMap.FreeSubCell(cell, preferred, checkIfBlocker)
-    if (preferred != SUBCELL_ANY && !Any::At(*this, self, ids, subs, preferred, check, cache.cellFlag))
+    if (preferred != SUBCELL_ANY && !Any::At(*this, l.world, self, ids, subs, preferred, check, cache.cellFlag))
         return preferred;
     if (ids.empty())
         return defaultSubCell_;
     for (int i = 1; i < subCellCount_; ++i)
-        if (i != preferred && !Any::At(*this, self, ids, subs, i, check, cache.cellFlag))
+        if (i != preferred && !Any::At(*this, l.world, self, ids, subs, i, check, cache.cellFlag))
             return i;
     return SUBCELL_INVALID;
 }
@@ -986,8 +1001,8 @@ bool SimWorld::CanEnterCell(const Actor& a, CPos cell, BlockedByActor check)
         return false;
     if (check == BLOCK_NONE)
         return true;
-    const CellCache cache = UpdateCellBlocking(world_, map_, cell, l.sharesCell, subCellCount_);
-    return !IsBlockedForEntrySub(world_, map_, cache, cell, map_.Get(a.mapSlot), check, 0, a.toSub, false);
+    const CellCache cache = UpdateCellBlocking(l.world, map_, cell, l.sharesCell, subCellCount_);
+    return !IsBlockedForEntrySub(l.world, map_, cache, cell, map_.Get(a.mapSlot), check, 0, a.toSub, false);
 }
 
 // Locomotor.CanStayInCell: Map.Contains (no transit-only actors here).
@@ -1012,8 +1027,16 @@ int SimWorld::MovementSpeedForCell(const Actor& a, CPos cell) const
         const EcoInfo& e = EcoOf(a);
         mods[n++] = 100 - (100 - e.fullyLoadedSpeed) * (a.harvContents * 100 / e.harvCapacity) / 100;
     }
-    mods[n++] = l.speed[size_t(cell.Y()) * mapW_ + cell.X()];
-    return ApplyPercentageModifiers(t.speed, mods, n);
+    // SpeedMultipliers of the rank and damage state (units.cpp), then the terrain speed
+    const std::vector<int>& sm = UnitModifiers(a, MOD_SPEED);
+    int all[16];
+    int m = 0;
+    for (int k = 0; k < n; ++k)
+        all[m++] = mods[k];
+    for (size_t k = 0; k < sm.size() && m < 15; ++k)
+        all[m++] = sm[k];
+    all[m++] = l.speed[size_t(cell.Y()) * mapW_ + cell.X()];
+    return ApplyPercentageModifiers(t.speed, all, m);
 }
 
 // Mobile.NearestMoveableCell(target, 1, 10)
@@ -1048,13 +1071,87 @@ bool SimWorld::GetAdjacentEnterableCell(Actor& a, CPos* out)
     return true;
 }
 
+// Mobile.GetAdjacentCell(nextCell): an enterable neighbour, else a random neighbour cell (not
+// nextCell) holding an idle movable unit (ActorMap.GetActorsAt order: newest influence first).
+bool SimWorld::GetAdjacentCell(Actor& a, CPos nextCell, CPos* out)
+{
+    if (GetAdjacentEnterableCell(a, out))
+        return true;
+    std::vector<CPos> cells;
+    for (int i = 0; i < 8; ++i)
+    {
+        const CPos p = a.toCell + kCVecDirections[i];
+        if (p.bits != nextCell.bits && p.bits != a.toCell.bits)
+        {
+            if (!InMap(p))
+                continue;
+            std::vector<uint32_t> ids;
+            std::vector<int> subs;
+            map_.GetInfluenceAt(p, &ids, &subs);
+            for (size_t k = 0; k < ids.size(); ++k)
+            {
+                const Actor& o = actors_[size_t(ids[k] - 1)];
+                if (o.current == NULL && o.mobileType >= 0) // IsMovable: idle, Mobile enabled
+                    cells.push_back(p);
+            }
+        }
+    }
+    if (cells.empty())
+        return false;
+    *out = cells[size_t(sharedRandom_.Next(int(cells.size())))]; // RandomOrDefault(SharedRandom)
+    return true;
+}
+
+// ActorExts.NotifyBlocker(self, cell) -> Mobile.OnNotifyBlockingMove of every actor at the cell
+// (ActorMap order): a friendly idle blocker is nudged, a busy one marks itself IsBlocking.
+void SimWorld::NotifyBlocker(Actor& self, CPos cell)
+{
+    if (!InMap(cell))
+        return;
+    std::vector<uint32_t> ids;
+    std::vector<int> subs;
+    map_.GetInfluenceAt(cell, &ids, &subs);
+    for (size_t k = 0; k < ids.size(); ++k)
+    {
+        Actor& b = actors_[size_t(ids[k] - 1)];
+        if (b.mobileType < 0 || Relationship(self.ownerIndex, b.ownerIndex) != 4) // !self.AppearsFriendlyTo(blocking)
+            continue;
+        if (b.current == NULL)
+            QueueActivity(b, false, Own(b, new NudgeActivity(self.index)));
+        else
+            b.isBlocking = true;
+    }
+}
+
+// Move.CellIsEvacuating: every actor at the cell is a Mobile that is leaving it.
+bool SimWorld::CellIsEvacuating(CPos cell) const
+{
+    std::vector<uint32_t> ids;
+    std::vector<int> subs;
+    map_.GetInfluenceAt(cell, &ids, &subs);
+    for (size_t k = 0; k < ids.size(); ++k)
+    {
+        const Actor& o = actors_[size_t(ids[k] - 1)];
+        if (o.mobileType < 0)
+            return false;
+        // Mobile.IsLeaving
+        if (o.movementTypes & MT_HORIZONTAL)
+            continue;
+        if ((o.movementTypes & MT_TURN) && o.turnToMove)
+            continue;
+        return false;
+    }
+    return true;
+}
+
 std::vector<CPos> SimWorld::FindPathToTargetCell(Actor& a, CPos source, CPos target, BlockedByActor check, bool laneBias)
 {
     return openra_port::FindPathToTargetCell(*a.ctx, source, target, check, laneBias);
 }
 
 // PathFinder.FindPathToTargetCells(self, source, targets, check) (customCost / ignoreActor null).
-std::vector<CPos> SimWorld::FindPathToTargetCells(Actor& a, CPos source, const std::vector<CPos>& targets, BlockedByActor check)
+std::vector<CPos> SimWorld::FindPathToTargetCells(Actor& a, CPos source, const std::vector<CPos>& targets, BlockedByActor check,
+                                                   PathCellCallback* custom)
 {
     std::vector<CPos> noPath;
     if (targets.empty())
@@ -1072,8 +1169,8 @@ std::vector<CPos> SimWorld::FindPathToTargetCells(Actor& a, CPos source, const s
                 return false;
             if (check == BLOCK_NONE)
                 return true;
-            const CellCache cache = UpdateCellBlocking(w.world_, w.map_, c, l.sharesCell, w.subCellCount_);
-            return !IsBlockedForEntrySub(w.world_, w.map_, cache, c, self, check, 0, 0, true);
+            const CellCache cache = UpdateCellBlocking(l.world, w.map_, c, l.sharesCell, w.subCellCount_);
+            return !IsBlockedForEntrySub(l.world, w.map_, cache, c, self, check, 0, 0, true);
         }
     };
 
@@ -1109,7 +1206,7 @@ std::vector<CPos> SimWorld::FindPathToTargetCells(Actor& a, CPos source, const s
             path = hpf->FindPath(*a.ctx, s, source, check, heuristicWeight_, true, true);
     }
     else
-        path = hpf->FindPath(*a.ctx, targets, source, check, heuristicWeight_, true, true);
+        path = hpf->FindPath(*a.ctx, targets, source, check, heuristicWeight_, true, true, custom);
 
     // Since we swapped the positions, we need to reverse the path to swap it back.
     std::vector<CPos> reversed(path.rbegin(), path.rend());
@@ -1262,6 +1359,9 @@ bool SimWorld::ArmamentValidFor(const Actor& a, const SimTarget& t, bool forceAt
         return false;
     if (!forceAttack && (t.type == SimTarget::TERRAIN || !TargetValid(t)))
         return false; // TargetTerrainWithoutForceFire false (checked by PackBuilder? default)
+    // Target.RequiresForceFire (husks, the spice bloom): only a force attack
+    if (!forceAttack && t.type == SimTarget::ACTOR && actors_[size_t(t.actor)].eco >= 0 && UnitOf(actors_[size_t(t.actor)]).requiresForceFire)
+        return false;
     if (t.type != SimTarget::ACTOR && t.type != SimTarget::FROZEN)
         return false; // shortcut: force-fire on terrain is not supported
     // owner: the frozen actor's (null while it was never seen: no relationship check)
@@ -1394,7 +1494,8 @@ void SimWorld::CheckFire(Actor& a, const SimTarget& t)
             a.fireDelay = w->burstDelays.size() == 1 ? w->burstDelays[0] : w->burstDelays[size_t(w->burst - (a.burst + 1))];
         else
         {
-            a.fireDelay = w->reloadDelay; // reload modifiers are 100% (PackBuilder)
+            const std::vector<int>& rm = UnitModifiers(a, MOD_RELOAD); // ReloadDelayMultiplier (rank)
+            a.fireDelay = rm.empty() ? w->reloadDelay : ApplyPercentageModifiers(w->reloadDelay, &rm[0], int(rm.size()));
             if (a.fireDelay <= 0)
                 a.fireDelay = 1;
             a.burst = w->burst;
@@ -1440,15 +1541,18 @@ void SimWorld::FireBarrel(Actor& a, const SimTarget& t, const WVec& barrel)
     p.source = source;
     p.facing = a.facing;
     p.removed = false;
+    p.damageModifiers = UnitModifiers(a, MOD_FIREPOWER); // Armament: IFirepowerModifier (rank)
     if (w.inaccuracy > 0)
     {
-        // Util.GetProjectileInaccuracy (inaccuracy / range modifiers are 100%)
+        // Util.GetProjectileInaccuracy (InaccuracyMultiplier of the rank; range modifiers are 100%)
+        const std::vector<int>& im = UnitModifiers(a, MOD_INACCURACY);
+        const int inaccuracy = im.empty() ? w.inaccuracy : ApplyPercentageModifiers(w.inaccuracy, &im[0], int(im.size()));
         const int length = WPos::Diff(passiveTarget, source).Length();
-        int maxOffset = w.inaccuracy;
+        int maxOffset = inaccuracy;
         if (w.inaccuracyType == 0)
-            maxOffset = w.inaccuracy * length / w.range;
+            maxOffset = inaccuracy * length / w.range;
         else if (w.inaccuracyType == 1)
-            maxOffset = w.inaccuracy * length / 1024;
+            maxOffset = inaccuracy * length / 1024;
         // WVec.FromPDF(SharedRandom, 2): WDist.FromPDF for X, then for Y
         const int x0 = sharedRandom_.Next(-1024, 1024);
         const int x1 = sharedRandom_.Next(-1024, 1024);
@@ -1469,10 +1573,12 @@ void SimWorld::TickInstantHit(InstantHit& p)
 {
     const Weapon& w = weapons_[size_t(p.weapon)];
     const WPos pos = p.target.pos; // terrain target (InstantHit always targets a position here)
-    std::vector<int> modifiers;   // Armament damage (firepower) modifiers: 100% (PackBuilder)
+    const std::vector<int> modifiers = p.damageModifiers; // copy: the impact may add effects
     for (size_t i = 0; i < w.warheads.size(); ++i)
         if (w.warheads[i].kind == 1)
             SpreadDamage(w, w.warheads[i], pos, p.firedBy, modifiers);
+        else if (w.warheads[i].kind == 4)
+            HitTile(pos, w.warheads[i].damage); // DamagesConcreteWarhead
     p.removed = true; // world.AddFrameEndTask(w => w.Remove(this))
 }
 
@@ -1576,15 +1682,15 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
 }
 
 // Health.InflictDamage (+ INotifyDamage: TakeCover, AutoTarget; INotifyKilled; Dispose)
-void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t damageTypes)
+void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t damageTypes, bool ignoreModifiers)
 {
     if (victim.hp <= 0)
         return; // IsDead: overkill
 
     const CombatInfo& vc = CombatOf(victim);
-    if (damage > 0)
+    if (damage > 0 && !ignoreModifiers)
     {
-        int mods[2];
+        int mods[16];
         int n = 0;
         // TerrainModifiesDamage (the attacker is never an ally healing here: damage > 0)
         const CPos c = CellContaining(victim.pos);
@@ -1601,6 +1707,13 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
                 if (vc.tcModTypes[k] & damageTypes)
                     pcts[m++] = vc.tcModPercent[k];
             mods[n++] = ApplyPercentageModifiers(100, pcts, m);
+        }
+        // DamageMultiplier of the rank (units.cpp)
+        if (victim.eco >= 0)
+        {
+            const std::vector<int>& dm = UnitModifiers(victim, MOD_DAMAGE);
+            for (size_t k = 0; k < dm.size() && n < 16; ++k)
+                mods[n++] = dm[k];
         }
         damage = ApplyPercentageModifiers(damage, mods, n);
     }
@@ -1619,8 +1732,12 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         victim.remainingDuration = vc.tcDuration;
     }
 
-    // WithDamageOverlay.Damaged (buildings; units have no AutoTarget overlap)
+    // ScalePowerWithHealth.Damaged (PowerManager.UpdateActor), WithDamageOverlay.Damaged (buildings;
+    // units have no AutoTarget overlap); ChangesHealth.Damaged
+    if (victim.eco >= 0 && EcoOf(victim).scalePower)
+        PowerUpdateActor(victim);
     OverlaysDamaged(victim, damage);
+    ChangesHealthDamaged(victim, damage);
 
     // AutoTarget.Damaged
     if (vc.hasAutoTarget && victim.current == NULL && victim.stance >= 1 && damage >= 0)
@@ -1940,6 +2057,10 @@ void SimWorld::TraitTicks(Actor& a)
         a.oldFacing = a.facing;
     }
 
+    // ChangesHealth.Tick (after Mobile, before WithInfantryBody / AttackFrontal in every trait list)
+    if (!a.healTicks.empty())
+        ChangesHealthTick(a);
+
     if (c.hasInfantryBody)
     {
         // WithInfantryBody.Tick (rsm = TakeCover)
@@ -2073,6 +2194,8 @@ void SimWorld::QueueFrameTask(int kind, int actor, int arg)
     t.arg = arg;
     t.cell = CPos::Make(0, 0, 0);
     t.pos = WPos::Make(0, 0, 0);
+    t.owner = t.facing = -1;
+    t.speed = 0;
     frameTasks_.push_back(t);
 }
 
@@ -2097,6 +2220,7 @@ void SimWorld::RunFrameTask(FrameTask t)
         {
             ShroudActorKilled(actors_[size_t(t.actor)]); // RevealOnDeath: its frame-end task was queued before Dispose's
             RemoveFromWorld(t.actor);
+            QueueDeathSpawns(t.actor); // SpawnActorOnDeath.RemovedFromWorld (units.cpp)
         }
         WormDisposing(actors_[size_t(t.actor)]);
         break;
@@ -2241,6 +2365,23 @@ void SimWorld::RunFrameTask(FrameTask t)
         }
         break;
     }
+    case FT_HUSK:
+    {
+        // SpawnActorOnDeath's World.CreateActor (LocationInit, CenterPositionInit, FacingInit, owner)
+        const int idx = CreateActor(t.arg, t.owner, t.cell, true, t.pos, t.facing);
+        // DragAndCrush's constructor queues a Drag to the cell's centre first (HuskSpeedInit > 0)
+        Actor& h = actors_[size_t(idx)];
+        const WPos final = CenterOfCell(t.cell);
+        const int distance = WPos::Diff(final, h.pos).Length();
+        if (UnitOf(h).husk && t.speed > 0 && distance > 0 && h.current != NULL)
+        {
+            Activity* crush = h.current;
+            h.current = Own(h, new DragActivity(h.pos, final, distance / t.speed));
+            h.current->Queue(crush);
+        }
+        AddToWorld(idx);
+        break;
+    }
     case FT_SPAWN:
     {
         const int owner = actors_[size_t(t.actor)].ownerIndex;
@@ -2271,6 +2412,7 @@ void SimWorld::WriteTrace(FILE* f, int tick) const
     }
     WriteShroudTrace(f);
     WriteEconomyTrace(f);
+    WriteUnitsTrace(f);
     if (script_)
         script_->WriteTrace(f);
 }

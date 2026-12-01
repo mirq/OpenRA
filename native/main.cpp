@@ -1038,8 +1038,9 @@ int RunSimWorldMode(int argc, char** argv)
     }
     // Orders, applied before that tick (OpenRA.WorldHarness's format): "<tick> <map actor name> Move
     // <cell x> <cell y>", "<tick> <map actor name> Attack <target map actor name>",
-    // "<tick> @<player> StartProduction <type> <count>", "<tick> @<player> PlaceBuilding <type> <x> <y>".
-    struct Order { long tick; char name[48]; char verb[24]; char type[48]; int x, y; int target; };
+    // "<tick> @<player> StartProduction <type> <count>", "<tick> @<player> PlaceBuilding <type> <x> <y>";
+    // an actor name "#<ActorID>" names an actor created during the run.
+    struct Order { long tick; char name[48]; char verb[24]; char type[48]; int x, y; int target; long targetId; };
     std::vector<Order> orders;
     FILE* of = fopen(ordersPath, "r");
     char line[160];
@@ -1058,7 +1059,9 @@ int RunSimWorldMode(int argc, char** argv)
         else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0) &&
                  sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
         {
-            o.target = world.FindMapActor(targetName);
+            // "#<ActorID>": an actor created during the run, resolved when the order is issued
+            o.target = targetName[0] == '#' ? 0 : world.FindMapActor(targetName);
+            o.targetId = targetName[0] == '#' ? atol(targetName + 1) : -1;
             if (o.target < 0)
                 fprintf(stderr, "simworld: no map actor %s\n", targetName);
             else
@@ -1099,8 +1102,10 @@ int RunSimWorldMode(int argc, char** argv)
                     fprintf(stderr, "simworld: order %s %s %s refused\n", o.name, o.verb, o.type);
                 continue;
             }
-            const bool ok = o.target >= 0 ? world.IssueAttack(o.name, o.target, strcmp(o.verb, "ForceAttack") == 0)
-                                          : world.IssueMove(o.name, CPos::Make(o.x, o.y, 0));
+            const int subject = o.name[0] == '#' ? world.FindActorById(uint32_t(atol(o.name + 1))) : world.FindMapActor(o.name);
+            const int target = o.targetId >= 0 ? world.FindActorById(uint32_t(o.targetId)) : o.target;
+            const bool ok = subject >= 0 && (o.target >= 0 ? target >= 0 && world.IssueAttackAt(subject, target, strcmp(o.verb, "ForceAttack") == 0)
+                                                           : world.IssueMoveAt(subject, CPos::Make(o.x, o.y, 0)));
             if (!ok)
                 fprintf(stderr, "simworld: no map actor %s for its order\n", o.name);
         }

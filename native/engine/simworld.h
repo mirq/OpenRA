@@ -36,6 +36,9 @@ namespace openra_port {
 
 class MissionScript;
 
+// Util.ApplyPercentageModifiers (exact: 64-bit intermediate, truncation toward zero; simworld.cpp).
+int ApplyPercentageModifiers(int number, const int* percentages, int count);
+
 // OpenRA.Game/Graphics/Animation.cs, reduced to what decides when PlayThen callbacks run.
 struct SimAnimation
 {
@@ -151,6 +154,10 @@ struct SimActor
         int seq, frame, timeUntilNextFrame;
     };
     std::vector<OverlayState> overlays;
+
+    // ---- the rest of a mission (units.cpp): GainsExperience, ChangesHealth (one per trait)
+    int experience, level;
+    std::vector<int> healTicks, healDamageTicks;
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -222,6 +229,8 @@ public:
     int MaxHp(const Actor& a) const;
     // Index of the map actor `name` (map.yaml key), -1 if none.
     int FindMapActor(const char* name) const;
+    // Index of the actor with ActorID `id` (also actors created during the run), -1 if none.
+    int FindActorById(uint32_t id) const;
     // PathFinder.FindPathToTargetCell(actor, [Mobile.ToCell], target, check) as Move calls it
     // (lane bias on). False if `actorId` is not a mobile actor.
     bool FindPath(uint32_t actorId, CPos target, BlockedByActor check, CPos* source, std::vector<CPos>* path);
@@ -288,7 +297,38 @@ public:
     // what a renderer redraws (Shroud.OnShroudChanged). Before the first Tick: empty (all shroud).
     const std::vector<CPos>& ShroudChanges(int player) const { return shroud_[size_t(player)].changes; }
 
+    // ---- the rest of a mission (engine/units.cpp, "units" entry). For the UI: a unit's rank
+    // (GainsExperience.Level, 0..4: the rank pips) and the concrete left on a cell (concrete damaged
+    // to 0 is removed: HasConcrete turns false, the map tile shows again). Husks are ordinary actors
+    // (e.g. type "harvester.husk", owner Neutral, HiddenUnderFog), created where the unit died.
+    int Rank(const Actor& a) const { return a.level; }
+    int ConcreteStrength(CPos cell) const { return InMap(cell) ? concreteStrength_[CellIndex(cell)] : 0; }
+
+    enum { MOD_DAMAGE = 0, MOD_FIREPOWER = 1, MOD_SPEED = 2, MOD_RELOAD = 3, MOD_INACCURACY = 4, MOD_KINDS = 5 };
+    struct UnitInfo // the "units" UNT1 record (map actors, then templates: indexed like ecoInfo_)
+    {
+        int givesExp, givesRelationships, actorExpModifier;
+        std::vector<int> required;      // GainsExperience: experience per level
+        int initialExperience;
+        int heavyStates;                // GrantConditionOnDamageState.ValidDamageStates
+        std::vector<std::vector<int> > mods; // [(level * states + heavy) * MOD_KINDS + kind]
+        struct Heal { int step, percentageStep, delay, startIfBelow, damageCooldown; uint32_t levels; int ticks, damageTicks; };
+        std::vector<Heal> heals;        // ChangesHealth
+        struct Spawn { int tmpl, probability, ownerType, internalOwner; bool afterDefeat; int table, fpodBefore; };
+        std::vector<Spawn> spawns;      // SpawnActorOnDeath (killed)
+        bool husk;
+        int huskLocomotor, randomConditions;
+        bool crushable;
+        uint32_t crushClasses;
+        bool crushedByFriendlies;
+        int warnProbability;
+        bool requiresForceFire;
+        bool immobileOccupies;          // Immobile.OccupiesSpace
+        int occupancyCostModifier;      // DockClientManager.OccupancyCostModifier
+    };
+
     // ---- the simulation API the activities use (C# member they port in brackets) ----
+    const World& LocoWorld(const Actor& a) const { return locomotors_[size_t(mobileTypes_[size_t(a.mobileType)].locomotor)].world; }
     enum { SUBCELL_INVALID = 255, SUBCELL_ANY = 254, SUBCELL_FULL = 0 };
     enum { MOVE_INPROGRESS = 0, MOVE_REACHED = 1, MOVE_BLOCKED = 2, MOVE_CANCELED = 3 };
     enum { MT_HORIZONTAL = 1, MT_VERTICAL = 2, MT_TURN = 4 };
@@ -312,8 +352,14 @@ public:
     int MovementSpeedForCell(const Actor& a, CPos cell) const;              // [Mobile.MovementSpeedForCell]
     CPos NearestMoveableCell(Actor& a, CPos target);                        // [Mobile.NearestMoveableCell]
     bool GetAdjacentEnterableCell(Actor& a, CPos* out);                     // [Mobile.GetAdjacentEnterableCell]
+    bool GetAdjacentCell(Actor& a, CPos nextCell, CPos* out);               // [Mobile.GetAdjacentCell]
+    void NotifyBlocker(Actor& self, CPos cell);                             // [ActorExts.NotifyBlocker(self, cell)]
+    bool CellIsEvacuating(CPos cell) const;                                 // [Move.CellIsEvacuating]
+    void RemoveMobileInfluence(Actor& a) { RemoveInfluence(a); }            // [Mobile.RemoveInfluence]
+    void AddMobileInfluence(Actor& a) { AddInfluence(a); }                  // [Mobile.AddInfluence]
     std::vector<CPos> FindPathToTargetCell(Actor& a, CPos source, CPos target, BlockedByActor check, bool laneBias);
-    std::vector<CPos> FindPathToTargetCells(Actor& a, CPos source, const std::vector<CPos>& targets, BlockedByActor check);
+    std::vector<CPos> FindPathToTargetCells(Actor& a, CPos source, const std::vector<CPos>& targets, BlockedByActor check,
+                                            class PathCellCallback* custom = NULL);
     void FindTilesInAnnulus(CPos center, int minRange, int maxRange, std::vector<CPos>* out) const;
 
     // Targets
@@ -397,7 +443,8 @@ public:
         FT_INSURANCE = 15,     // HarvesterInsurance.TryActivate (arg = player)
         FT_REVEAL = 16,        // RevealOnFire's RevealShroudEffect (actor = the attacker, arg = target player)
         FT_DISPOSE_ACTOR = 17, // a frame end task calling Actor.Dispose (the worm going away)
-        FT_PROJECTILE = 18     // FireProjectilesOnDeath: Projectile.Create + World.Add (arg = pendingProjectiles_ index)
+        FT_PROJECTILE = 18,    // FireProjectilesOnDeath: Projectile.Create + World.Add (arg = pendingProjectiles_ index)
+        FT_HUSK = 19           // SpawnActorOnDeath's CreateActor of a killed unit (arg = template, owner, facing)
     };
 
 private:
@@ -411,6 +458,8 @@ private:
         std::vector<int16_t> cost;    // per cell, MovementCostForCell
         std::vector<uint16_t> speed;  // per cell, terrain speed percent
         int16_t cheapestCost;         // min TerrainSpeeds cost ("pathing" entry)
+        uint32_t crushes;             // Crushes ("units" entry crush class mask)
+        World world;                  // the blocking rules' world with this locomotor's Crushes
         bool sharesCell;
         PathMapInfo pathMap;
         HierarchicalPathFinder* hpfNone;
@@ -425,7 +474,7 @@ private:
     };
     struct Warhead
     {
-        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource
+        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource, 4 DamagesConcrete (damage)
         int sizeOuter, sizeInner;   // CreateResource
         std::string resource;
         int damage;
@@ -452,6 +501,7 @@ private:
     };
     struct DeathWeapon // FireWarheadsOnDeath
     {
+        int table;               // the condition's truth table (DeathTraitEnabled)
         int weapon, emptyWeapon; // 255: none
         int chance, loadedChance;
         bool footprint, killer;
@@ -469,6 +519,7 @@ private:
     };
     struct DeathProjectiles // FireProjectilesOnDeath
     {
+        int table;               // the condition's truth table (DeathTraitEnabled)
         std::vector<int> weapons, pieces;
         int range[2];
         int minDamage, maxDamage;
@@ -517,7 +568,6 @@ private:
         std::vector<Shape> shapes;
         std::vector<Overlay> overlays;
         std::vector<DeathProjectiles> deathProjectiles;
-        int deathSpawns;         // SpawnActorOnDeath traits on a unit killed by damage (not modelled)
     };
     struct InstantHit
     {
@@ -527,6 +577,7 @@ private:
         SimTarget target;
         int facing;
         bool removed;
+        std::vector<int> damageModifiers; // ProjectileArgs.DamageModifiers (the shooter's firepower)
     };
 
     bool LoadPathing(const PackFile& pack, char* err, size_t errLen);
@@ -558,7 +609,7 @@ private:
     WVec MuzzleOffset(const Actor& a, const WVec& barrel) const;
     void TickInstantHit(InstantHit& p);
     void SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int firedBy, const std::vector<int>& modifiers);
-    void InflictDamage(Actor& victim, int attacker, int damage, uint32_t damageTypes);
+    void InflictDamage(Actor& victim, int attacker, int damage, uint32_t damageTypes, bool ignoreModifiers = false);
     bool TargetTypesValid(uint32_t types, uint32_t valid, uint32_t invalid) const
     {
         return (valid & types) != 0 && (invalid & types) == 0;
@@ -576,6 +627,7 @@ private:
         int kind, actor, arg;
         CPos cell;
         WPos pos;
+        int owner, facing, speed; // FT_HUSK (speed: HuskSpeedInit, 0: none)
     };
     struct LocoTerrain
     {
@@ -693,6 +745,36 @@ private:
     std::vector<CreepEffect> creepEffects_, pendingEffects_;
     void BodyAnimTick(Actor& a);
     void WriteEconomyTrace(FILE* f) const;
+
+    // ---- the rest of a mission (units.cpp)
+    bool LoadUnits(const PackFile& pack, char* err, size_t errLen);
+    const UnitInfo& UnitOf(const Actor& a) const { return unitInfo_[size_t(a.eco)]; }
+    void InitUnitFields(Actor& a, bool created);
+    const std::vector<int>& UnitModifiers(const Actor& a, int kind) const;
+    void GiveExperience(Actor& a, int amount);
+    void GivesExperienceKilled(Actor& victim, int attacker);
+    void ChangesHealthTick(Actor& a);
+    void ChangesHealthDamaged(Actor& a, int damage);
+    bool DeathTraitEnabled(const Actor& a, int table) const;
+    void SpawnOnKilled(Actor& victim, int attacker, size_t fpod);
+    void QueueDeathSpawns(int victim);
+    void ConcreteAdded(CPos cell);
+    void HitTile(WPos pos, int damage);
+    void WriteUnitsTrace(FILE* f) const;
+    void SetCrushableFlags(const Actor& a);
+    uint64_t CrushablePlayers(const Actor& a, uint32_t crushes) const;     // [ICrushable.CrushableBy(self, crushClasses)]
+    bool CrushableBy(const Actor& a, int crusherOwner, uint32_t crushes) const; // [ICrushable.CrushableBy(self, crusher, ..)]
+  public:
+    void MobileCrush(Actor& self, bool onCrush);                            // [Mobile.FinishedMoving / EnteringCell]
+    void HuskCrush(Actor& self);                                            // [DragAndCrush.OnFirstRun]
+  private:
+    void CrushActor(Actor& victim, Actor& crusher);                         // [Crushable.OnCrush]
+    struct PendingSpawn { int victim, spawn, attacker; };
+    std::vector<PendingSpawn> pendingSpawns_;
+    std::vector<UnitInfo> unitInfo_;
+    int concreteMax_;
+    std::vector<int> concreteStrength_;
+    mutable std::vector<int> tracedConcrete_;
     bool InMap(CPos c) const { return c.X() >= 0 && c.Y() >= 0 && c.X() < mapW_ && c.Y() < mapH_; }
     size_t CellIndex(CPos c) const { return size_t(c.Y()) * mapW_ + c.X(); }
 

@@ -459,6 +459,44 @@ namespace OpenRA.PackBuilder
 			return all.Distinct().ToList();
 		}
 
+		// The husks a killed unit leaves (SpawnActorOnDeath fired by Killed, D2kUnits), of the world's
+		// actors and of every template, transitively. Aircraft husks (FallsToEarth) are left out: the
+		// native world aborts when a carryall dies (it only can while landed for a few ticks).
+		// A KillsSelf that can fire (unconditional or enabled by a GrantConditionOnTerrain: the bloom's
+		// spawn point); its SpawnActorOnDeath is exported here, not as a husk. A KillsSelf on a condition
+		// nothing grants (rock_avalanche: cliff avalanches are not modelled) never fires.
+		public static bool KillsSelfFires(ActorInfo info)
+		{
+			foreach (var ks in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "KillsSelfInfo"))
+			{
+				var requires = (BooleanExpression)ks.GetType().GetField("RequiresCondition").GetValue(ks);
+				if (requires == null || info.TraitInfos<GrantConditionOnTerrainInfo>().Any(g => g.Condition == requires.Expression))
+					return true;
+			}
+
+			return false;
+		}
+
+		public static void AddHusks(World world, List<string> names)
+		{
+			var types = world.Actors.Select(a => a.Info.Name).Concat(names).Distinct().ToList();
+			for (var i = 0; i < types.Count; i++)
+			{
+				var info = world.Map.Rules.Actors[types[i]];
+				if (info.HasTraitInfo<SpiceBloomInfo>() || KillsSelfFires(info))
+					continue;
+				foreach (var sp in info.TraitInfos<SpawnActorOnDeathInfo>())
+				{
+					var name = sp.Actor.ToLowerInvariant();
+					var husk = world.Map.Rules.Actors[name];
+					if (husk.HasTraitInfo<FallsToEarthInfo>() || sp.RequiresCondition?.Expression == "being-demolished" || names.Contains(name))
+						continue;
+					names.Add(name);
+					types.Add(name);
+				}
+			}
+		}
+
 		// Template actors, created outside the world (cell 0,0, the playable player) after every other export.
 		public static List<Actor> CreateTemplates(World world, List<string> names)
 		{

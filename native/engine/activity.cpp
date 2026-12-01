@@ -350,8 +350,8 @@ bool MoveActivity2::PopPath(SimWorld& w, SimActor& self, CPos* cell, int* subCel
             return false;
         }
 
-        // shortcut: self.NotifyBlocker(nextCell) is not modelled (blockers are never nudged or
-        // marked IsBlocking); the 01a run never blocks a move.
+        // See if they will move
+        w.NotifyBlocker(self, nextCell);
 
         if (!hasWaited_)
         {
@@ -369,9 +369,18 @@ bool MoveActivity2::PopPath(SimWorld& w, SimActor& self, CPos* cell, int* subCel
 
         hasWaited_ = false;
 
-        // shortcut: CellIsEvacuating and the influence removal around the repath are not modelled.
+        // If the blocking actors are already leaving, wait a little longer instead of repathing
+        if (w.CellIsEvacuating(nextCell))
+        {
+            *shouldTryAgain = true;
+            return false;
+        }
+
+        // Calculate a new path (without our own influence)
+        w.RemoveMobileInfluence(self);
         std::vector<CPos> newPath;
         EvalPath(w, self, BLOCK_ALL, &newPath);
+        w.AddMobileInfluence(self);
         if (!newPath.empty())
         {
             path = newPath;
@@ -506,7 +515,8 @@ Activity* MovePartActivity::OnComplete(SimWorld& w, SimActor& self)
                 WPos::Add(BetweenCells(self.fromCell, self.toCell), Half(AddV(fromSubcellOffset, toSubcellOffset))),
                 WPos::Add(BetweenCells(self.toCell, nextCell), Half(AddV(toSubcellOffset, nextSubcellOffset))),
                 facing, FacingBetween(self.toCell, nextCell, facing), WSub(progress_, distance_), true));
-            w.SetLocation(self, self.toCell, self.toSub, nextCell, nextSub); // after FinishedMoving (no crush here)
+            w.MobileCrush(self, true); // Mobile.FinishedMoving: crush what lies in ToCell
+            w.SetLocation(self, self.toCell, self.toSub, nextCell, nextSub);
             return ret;
         }
 
@@ -518,6 +528,7 @@ Activity* MovePartActivity::OnComplete(SimWorld& w, SimActor& self)
         WPos::Add(BetweenCells(self.fromCell, self.toCell), Half(AddV(fromSubcellOffset, toSubcellOffset))),
         WPos::Add(CenterOfCell(self.toCell), toSubcellOffset),
         facing, facing, WSub(progress_, distance_), false));
+    w.MobileCrush(self, false); // Mobile.EnteringCell: warn what lies in ToCell
     w.SetLocation(self, self.toCell, self.toSub, self.toCell, self.toSub);
     return ret2;
 }
@@ -819,6 +830,28 @@ int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
 }
 
 // ---------------------------------------------------------------- plan P7
+
+bool DragActivity::Tick(SimWorld& w, SimActor& self)
+{
+    (void)w;
+    self.pos = length_ > 1 ? WPos::Lerp(start_, end_, ticks_, length_ - 1) : end_; // Husk.SetCenterPosition
+    return ++ticks_ >= length_;
+}
+
+void DragAndCrushActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (self.pos.z == 0) // self.IsAtGroundLevel()
+        w.HuskCrush(self);
+}
+
+void NudgeActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (self.mobileType < 0)
+        return;
+    CPos cell;
+    if (w.GetAdjacentCell(self, w.ActorAt(nudger_).cell, &cell))
+        QueueChild(w.Own(self, new MoveActivity2(cell, 0, false)));
+}
 
 bool CallFuncActivity::Tick(SimWorld& w, SimActor& self)
 {

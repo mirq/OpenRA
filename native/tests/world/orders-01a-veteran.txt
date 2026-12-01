@@ -1,0 +1,21 @@
+# The rest of a game of 01a (gate 30, run WITH Lua, 3000 ticks): veterancy, concrete damage, the
+# damage-state speed and units nudging each other. Concrete is laid at 14,13; infantry hunt the
+# Harkonnen infantry (GivesExperience / GainsExperience: Actor8 reaches rank 1 and fights the wave with
+# its DamageMultiplier, FirepowerMultiplier, ReloadDelayMultiplier, InaccuracyMultiplier); trike Actor0
+# parks on the concrete and two trikes force-fire on it (HMG's DamagesConcrete warhead removes the
+# concrete cell at 791); stopped below 50% health, it drives off at 75% speed (GrantConditionOnDamageState
+# -> SpeedMultiplier@HEAVYDAMAGE). The Atreides reinforcements walk into the trikes (Move.PopPath
+# NotifyBlocker: a busy trike marks itself IsBlocking, an idle one gets a Nudge).
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 14 13
+5 Actor1 Attack Actor10
+5 Actor3 Attack Actor10
+5 Actor6 Attack Actor10
+5 Actor8 Attack Actor12
+5 Actor9 Attack Actor12
+600 Actor0 Move 14 13
+700 Actor4 ForceAttack Actor0
+700 Actor7 ForceAttack Actor0
+812 Actor4 Move 10 15
+812 Actor7 Move 11 15
+830 Actor0 Move 20 5

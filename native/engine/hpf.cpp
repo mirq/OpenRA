@@ -189,12 +189,17 @@ struct LocalSearch
     // PathSearch.AddInitialCells. A reversed search's source is really a target and must be
     // enterable; C# asks with ignoreSelf = true, which only differs in the mover's own cell, and the
     // reversed sources here are targets that never are that cell (the adjacent shortcut handles it).
-    void AddInitialCells(const PathMapInfo& map, const std::vector<CPos>& froms, bool inReverse)
+    void AddInitialCells(const PathMapInfo& map, const std::vector<CPos>& froms, bool inReverse,
+                         PathCellCallback* custom = NULL)
     {
         for (size_t i = 0; i < froms.size(); ++i)
-            if (map.Contains(froms[i]) &&
+        {
+            // CellAllowsMovement (Map.Contains, the custom cost not invalid)
+            const int32_t cost = custom && map.Contains(froms[i]) ? custom->CustomCost(froms[i]) : 0;
+            if (map.Contains(froms[i]) && cost != kPathCostForInvalidPath &&
                 (!inReverse || graph.MovementCostToEnterCell(froms[i]) != kUnreachableCellCost))
-                search.AddInitialCell(froms[i]);
+                search.AddInitialCell(froms[i], cost);
+        }
     }
 };
 
@@ -719,7 +724,7 @@ bool HierarchicalPathFinder::PathExists(CPos source, CPos target) const
 
 std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, const std::vector<CPos>& sources,
                                                    CPos target, BlockedByActor check, int heuristicWeightPercentage,
-                                                   bool laneBias, bool inReverse) const
+                                                   bool laneBias, bool inReverse, PathCellCallback* custom) const
 {
     std::vector<CPos> noPath;
     if (!map_.Contains(target))
@@ -798,7 +803,8 @@ std::vector<CPos> HierarchicalPathFinder::FindPath(const MoveWorldCtx& world, co
     AbstractHeuristic heuristic(*this, reverseAbstractSearch, &sourcesWithPathableNodes,
                                 haveUnpathable ? &unpathableNodes : NULL);
     LocalSearch fromSrc(world, map_, check, laneBias, inReverse, target, heuristicWeightPercentage, &heuristic);
-    fromSrc.AddInitialCells(map_, sourcesWithPathableNodes, inReverse);
+    fromSrc.graph.SetCustomCost(custom);
+    fromSrc.AddInitialCells(map_, sourcesWithPathableNodes, inReverse, custom);
     return fromSrc.search.FindPath();
 }
 

@@ -51,10 +51,11 @@ public:
     // HierarchicalPathFinder.FindPath(self, source, target, ...), no customCost.
     std::vector<CPos> FindPath(const MoveWorldCtx& world, CPos source, CPos target, BlockedByActor check,
                                int heuristicWeightPercentage, bool laneBias, bool inReverse = false) const;
-    // The multi-source overload (unidirectional, guided by a reverse abstract search).
+    // The multi-source overload (unidirectional, guided by a reverse abstract search); `custom`: the
+    // search's customCost (NULL: none; DockExts.ClosestDock's occupancy cost).
     std::vector<CPos> FindPath(const MoveWorldCtx& world, const std::vector<CPos>& sources, CPos target,
                                BlockedByActor check, int heuristicWeightPercentage, bool laneBias,
-                               bool inReverse = false) const;
+                               bool inReverse = false, class PathCellCallback* custom = NULL) const;
 
     // HierarchicalPathFinder.PathExists(source, target): target reachable from source (or from a
     // reachable neighbour of an unreachable source), by the abstract domains.

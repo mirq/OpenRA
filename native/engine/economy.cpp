@@ -1121,13 +1121,25 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
             a.occupiedSubCell.push_back(a.subCell);
         }
     }
+    else if (unitInfo_[size_t(a.eco)].husk)
+    {
+        // Husk: TopLeft = LocationInit, CenterPosition = CenterPositionInit, Facing = FacingInit (else
+        // 512); OccupiedCells = TopLeft (FullCell) once in the world.
+        a.pos = hasCenter ? center : CenterOfCell(location);
+        a.facing = facing >= 0 ? facing : 512;
+        a.occupied.push_back(location);
+        a.occupiedSubCell.push_back(0);
+    }
     else
     {
         // Immobile: OccupiedCells = its location
         a.pos = hasCenter ? center : CenterOfCell(location);
         a.facing = -1;
-        // shortcut: the spice bloom's cell is not in the native ActorMap (every 01a locomotor crushes
-        // it); model crushing before blooms stand in a unit's way.
+        if (unitInfo_[size_t(a.eco)].immobileOccupies)
+        {
+            a.occupied.push_back(location); // Immobile.OccupiedCells (the spice bloom)
+            a.occupiedSubCell.push_back(0);
+        }
     }
 
     a.fromCell = a.toCell = a.cell;
@@ -1161,6 +1173,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     if (e.harvester)
         PlayBodyRepeating(a);
     InitCreepFields(a, true); // KillsSelf's lifetime, Wanders' countdown (plan P9)
+    InitUnitFields(a, true);  // GrantRandomCondition's draw (husks), ChangesHealth state
 
     ::openra_port::Actor blocker;
     memset(&blocker, 0, sizeof(blocker));
@@ -1170,6 +1183,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
 
     actors_.push_back(a);
     Actor& added = actors_.back();
+    SetCrushableFlags(added);
     ShroudActorCreated(added, tmpl, location);
     if (added.mobileType >= 0)
     {
@@ -1208,6 +1222,12 @@ void SimWorld::AddToWorld(int index)
     }
     else if (a.mobileType >= 0)
         AddInfluence(a);
+    else if (UnitOf(a).husk || UnitOf(a).immobileOccupies)
+    {
+        // Husk.AddedToWorld: World.AddToMaps (ActorMap influence); an immovable blocker for the path finders
+        map_.AddInfluence(a.mapSlot, a.occupied[0], 0);
+        RebuildPathFinders();
+    }
     else if (e.aircraft)
     {
         const int altitude = a.pos.z;
@@ -1312,6 +1332,7 @@ void SimWorld::BuildingAddedToWorld(Actor& a)
             if (AnyBuildingAt(c, a.index))
                 continue;
             SetCustomTerrain(c, e.concreteTiles[0]); // BuildableTerrainLayer.AddTile
+            ConcreteAdded(c);
         }
     }
 

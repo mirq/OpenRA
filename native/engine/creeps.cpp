@@ -7,7 +7,7 @@
 //   Traits/World/ActorSpawnManager.cs + Traits/ActorSpawner.cs, Traits/Wanders.cs,
 //   OpenRA.Mods.D2k/Traits/Sandworm.cs, AttractsWorms.cs, AttackSwallow.cs, Activities/SwallowActor.cs,
 //   Traits/Player/HarvesterInsurance.cs, OpenRA.Mods.Common/Traits/RevealOnFire.cs.
-// The data comes from PackBuilder's "creeps" entry (D2kCreeps.cs) and the CMB3 / shroud v3 records.
+// The data comes from PackBuilder's "creeps" entry (D2kCreeps.cs) and the CMB4 / shroud v3 records.
 #include <stdlib.h>
 #include <string.h>
 
@@ -295,6 +295,8 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy)
         const Warhead& wh = w.warheads[i];
         if (wh.kind == 1)
             SpreadDamage(w, wh, pos, firedBy, modifiers);
+        else if (wh.kind == 4)
+            HitTile(pos, wh.damage); // DamagesConcreteWarhead
         else if (wh.kind == 3)
         {
             // CreateResourceWarhead.DoImpact (DistanceAboveTerrain is pos.Z on the flat map)
@@ -382,6 +384,8 @@ void SimWorld::FireDeathWeapons(Actor& a, int killer)
         const DeathWeapon& d = cb.deathWeapons[i];
         if (!a.inWorld)
             return;
+        if (!DeathTraitEnabled(a, d.table))
+            continue;
         if (sharedRandom_.Next(100) > d.chance)
             continue;
         // ChooseWeaponForExplosion
@@ -732,14 +736,19 @@ void SimWorld::OverlaysAnimTick(Actor& a)
 void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
 {
     const CombatInfo& c = CombatOf(victim);
-    if (c.deathSpawns > 0)
+    // GivesExperience comes first in every unit's INotifyKilled order (units.cpp)
+    if (victim.eco >= 0)
+        GivesExperienceKilled(victim, attacker);
+    for (size_t k = 0; k <= c.deathProjectiles.size(); ++k)
     {
-        LogLine("simworld: %s killed: SpawnActorOnDeath (husk) not ported", victim.type.c_str());
-        SimAbort();
-    }
-    for (size_t k = 0; k < c.deathProjectiles.size(); ++k)
-    {
+        // SpawnActorOnDeath's draw sits between the FireProjectilesOnDeath traits (PackBuilder: fpodBefore)
+        if (victim.eco >= 0)
+            SpawnOnKilled(victim, attacker, k);
+        if (k == c.deathProjectiles.size())
+            break;
         const DeathProjectiles& d = c.deathProjectiles[k];
+        if (!victim.inWorld || !DeathTraitEnabled(victim, d.table)) // IsTraitDisabled || !self.IsInWorld
+            continue;
         if (damage <= d.minDamage || damage >= d.maxDamage)
             continue;
         for (size_t j = 0; j < d.weapons.size(); ++j)

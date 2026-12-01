@@ -34,6 +34,10 @@ struct Actor
     bool hasCrushable;       // one ICrushable trait
     uint64_t crushableMask;  // ICrushable.CrushableBy(self, crushClasses)
     bool crushableResult;    // ICrushable.CrushableBy(self, crusher, crushClasses)
+    // Crushable (the live world): when set, the two answers above come from the mover's locomotor
+    // (World::crushes) instead: Crushable.CrushableBy / CrushableInner.
+    uint32_t crushClasses;
+    bool crushedByFriendlies;
 };
 
 class ActorMap
@@ -49,6 +53,13 @@ public:
     // consumer ORs/AND-reduces).
     void GetActorsAt(CPos cell, std::vector<uint32_t>* out) const;
     const Actor& Get(uint32_t id) const { return actors_[id - 1]; }
+    // Crushable (ICrushable.CrushableBy for every crushing locomotor: the same answer for all of them)
+    void SetCrushable(uint32_t id, uint32_t classes, bool friendlies)
+    {
+        actors_[id - 1].hasCrushable = classes != 0;
+        actors_[id - 1].crushClasses = classes;
+        actors_[id - 1].crushedByFriendlies = friendlies;
+    }
     // ActorMap.HasFreeSubCell(cell) (checkTransient = true); subCellCount = Grid.SubCellOffsets.Length.
     bool HasFreeSubCell(CPos cell, int subCellCount) const;
 
@@ -63,6 +74,7 @@ struct World
     Player players[32]; // World.Players order; masks are bit i = player i
     uint64_t allPlayersMask;
     bool locomotorCrushesEmpty; // Info.Crushes.IsEmpty
+    uint32_t crushes;           // the mover's LocomotorInfo.Crushes (crush class mask; Actor::crushClasses)
 };
 
 // Locomotor.UpdateCellBlocking for one cell; sharesCell = LocomotorInfo.SharesCell.

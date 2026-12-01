@@ -184,6 +184,9 @@ void SimWorld::ReleaseCargo(Actor& carrier)
     cargo.fromSub = cargo.toSub = cargo.subCell = sub;
     cargo.pos = WPos::Add(CenterOfCell(cell), OffsetOfSubCell(sub));
     cargo.facing = carrier.facing;
+    cargo.occupied.assign(1, cell); // Mobile.OccupiedCells (RevealsShroud's footprint once added)
+    cargo.occupiedSubCell.assign(1, sub);
+    MobileCrush(cargo, true); // Mobile.SetPosition -> FinishedMoving: a bloom on the delivery cell is crushed
     QueueFrameTask(FT_RELEASE_CARGO, carrier.index, 0);
 }
 
