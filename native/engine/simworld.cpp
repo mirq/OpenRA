@@ -338,6 +338,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 c.prioValid.push_back(uint32_t(r.S32()));
                 c.prioInvalid.push_back(uint32_t(r.S32()));
                 c.prioRelationships.push_back(r.U8());
+                c.prioAttackMoveOff.push_back(uint8_t(r.U8()));
             }
         }
 
@@ -1855,6 +1856,8 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         for (size_t k = 0; k < c.prioPriority.size(); ++k)
         {
             if (c.prioPriority[k] < chosenPriority)
+                continue;
+            if (a.attackMoveTokens > 0 && c.prioAttackMoveOff[k]) // AttackMoveCondition -> ignore-creeps
                 continue;
             if ((c.prioRelationships[k] & Relationship(a.ownerIndex, owner)) == 0)
                 continue;

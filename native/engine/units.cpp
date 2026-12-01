@@ -132,6 +132,8 @@ void ReadUnitRecord(UntReader& r, SimWorld::UnitInfo& u)
     u.requiresForceFire = r.U8() != 0;
     u.immobileOccupies = r.U8() != 0;
     u.occupancyCostModifier = r.S32();
+    u.idleSpeed = r.S32();
+    u.idleTurnSpeed = r.S16();
 }
 
 } // namespace
@@ -210,6 +212,12 @@ bool SimWorld::LoadUnits(const PackFile& pack, char* err, size_t errLen)
         SetCrushableFlags(actors_[i]);
     }
     return true;
+}
+
+// ScriptTriggers.TickIdle (an aircraft's FlyIdle ticks its INotifyIdle traits)
+void SimWorld::ScriptTickIdle(Actor& a)
+{
+    script_->OnIdle(a.index);
 }
 
 // ------------------------------------------------------------------ crushing
@@ -313,6 +321,7 @@ void SimWorld::InitUnitFields(Actor& a, bool created)
     const UnitInfo& u = UnitOf(a);
     a.experience = u.initialExperience;
     a.level = 0;
+    a.attackMoveTokens = 0;
     a.healTicks.clear();
     a.healDamageTicks.clear();
     for (size_t k = 0; k < u.heals.size(); ++k)

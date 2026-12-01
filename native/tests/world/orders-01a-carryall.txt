@@ -1,0 +1,21 @@
+# The carryall's landing (gate 30, run WITH Lua, 3600 ticks): trike Actor0 parks on the first refinery's
+# delivery cell and force-fires the wind trap (#28): the busy trike blocks the cell and no other cell is
+# within LandRange (Aircraft.FindLandingLocation fails), so the carryall flies there and drops the harvester
+# without landing. For the second refinery (8,3) trike Actor4 waits idle on its delivery cell: the carryall
+# keeps a holding pattern (FlyIdle 25 ticks at IdleSpeed / IdleTurnSpeed) and NotifyBlocker nudges the
+# trike away (Nudge: Mobile.GetAdjacentCell), then lands.
+10 @Atreides StartProduction concretea 1
+80 @Atreides PlaceBuilding concretea 14 13
+81 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 8 7
+301 @Atreides StartProduction refinery 1
+900 Actor0 Move 7 10
+940 @Atreides PlaceBuilding refinery 5 8
+960 @Atreides StartProduction silo 1
+980 Actor0 ForceAttack #28
+1140 @Atreides PlaceBuilding silo 14 13
+1150 @Atreides StartProduction refinery 1
+1200 Actor0 Move 12 9
+2900 Actor4 Move 11 7
+3003 Actor4 Move 10 5
+3002 @Atreides PlaceBuilding refinery 8 3

@@ -115,7 +115,8 @@ bool SimWorld::CanLand(const Actor& a, CPos cell, bool blockedByMobile) const
     return (EcoOf(a).landableTerrain & (uint64_t(1) << terrain_[CellIndex(cell)])) != 0;
 }
 
-// Aircraft.FindLandingLocation
+// Aircraft.FindLandingLocation: the cell, else the first landable cell of Map.FindTilesInCircle
+// closer than the search distance (allied idle Mobiles do not block: they can be nudged).
 bool SimWorld::FindLandingLocation(const Actor& a, CPos cell, int range, CPos* out) const
 {
     if (CanLand(a, cell, false))
@@ -123,10 +124,41 @@ bool SimWorld::FindLandingLocation(const Actor& a, CPos cell, int range, CPos* o
         *out = cell;
         return true;
     }
-    // shortcut: the Map.FindTilesInCircle search for another cell is not ported (the delivery
-    // cell is free in the supported runs).
-    LogLine("simworld: Aircraft.FindLandingLocation search (not ported), range %d", range);
-    SimAbort();
+    std::vector<CPos> tiles;
+    FindTilesInAnnulus(cell, 0, (range + 1023) / 1024, &tiles);
+    const WPos center = CenterOfCell(cell);
+    for (size_t i = 0; i < tiles.size(); ++i)
+    {
+        if (!CanLand(a, tiles[i], false))
+            continue;
+        if (WPos::Diff(CenterOfCell(tiles[i]), center).LengthSquared() < int64_t(range) * range)
+        {
+            *out = tiles[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+// FlyIdle.Tick
+bool FlyIdleActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (remainingTicks_ == 0 || (NextActivity() != NULL && remainingTicks_ < 0))
+        return true;
+    if (IsCanceling()) // ForceLanding: never set here
+        return true;
+    if (remainingTicks_ > 0)
+        remainingTicks_--;
+    w.AircraftTickIdle(self); // tickIdles: INotifyIdle (ScriptTriggers)
+    // isIdleTurner (IdleSpeed > 0, or < 0 without CanHover): FlyStep(IdleMovementSpeed, Facing)
+    const SimWorld::UnitInfo& u = w.UnitOf(self);
+    const int speed = u.idleSpeed < 0 ? w.EcoOf(self).airSpeed : u.idleSpeed;
+    if (u.idleSpeed != 0)
+    {
+        const WVec dir = RotateYaw(WVec::Make(0, -1024, 0), WAngle::Make(self.facing));
+        const WVec move = WVec::Make(speed * dir.x / 1024, speed * dir.y / 1024, speed * dir.z / 1024);
+        FlyActivity::FlyTick(w, self, WAngle::Make(self.facing + 256), w.EcoOf(self).cruiseAltitude, move, true);
+    }
     return false;
 }
 
@@ -237,14 +269,17 @@ void SimWorld::DoDelivery(int refinery)
 // ------------------------------------------------------------------ Fly
 
 // Fly.FlyTick (no roll, no pitch: PackBuilder)
-void FlyActivity::FlyTick(SimWorld& w, SimActor& self, WAngle desiredFacing, int desiredAltitude, const WVec& moveOverride)
+void FlyActivity::FlyTick(SimWorld& w, SimActor& self, WAngle desiredFacing, int desiredAltitude, const WVec& moveOverride,
+                          bool idleTurn)
 {
     const EcoInfo& e = w.EcoOf(self);
     const int dat = self.pos.z;
     WVec move = moveOverride;
     if (move.x == 0 && move.y == 0 && move.z == 0)
         move = e.canSlide ? w.FlyStep(self, desiredFacing) : w.FlyStep(self, WAngle::Make(self.facing));
-    self.facing = TickFacing(WAngle::Make(self.facing), desiredFacing, w.AircraftTurnSpeed(self)).angle;
+    // Aircraft.GetTurnSpeed(idleTurn): IdleTurnSpeed ?? TurnSpeed (speed modifiers 100%)
+    const WAngle turn = idleTurn && w.UnitOf(self).idleTurnSpeed >= 0 ? WAngle::Make(w.UnitOf(self).idleTurnSpeed) : w.AircraftTurnSpeed(self);
+    self.facing = TickFacing(WAngle::Make(self.facing), desiredFacing, turn).angle;
     if (dat != desiredAltitude || move.z != 0)
     {
         const int maxDelta = move.HorizontalLength() * WAngle::Make(e.maximumPitch).Tan() / 1024;
@@ -396,7 +431,11 @@ bool LandActivity::Tick(SimWorld& w, SimActor& self)
     {
         CPos newLocation;
         if (!w.FindLandingLocation(self, landingCell, landRange_, &newLocation))
+        {
+            // Cannot land so fly towards the last target location instead (Aircraft.MoveTo)
+            QueueChild(w.Own(self, new FlyActivity(CenterOfCell(landingCell), 0, 0, 0)));
             return true;
+        }
         if (newLocation.bits != landingCell.bits)
         {
             target_ = CenterOfCell(newLocation);
@@ -419,8 +458,10 @@ bool LandActivity::Tick(SimWorld& w, SimActor& self)
     {
         if (!w.CanLand(self, landingCell, true))
         {
-            LogLine("simworld: Land holding pattern (FlyIdle, NotifyBlocker) not ported");
-            SimAbort();
+            // Maintain holding pattern (VTOL: finishedApproach is not used).
+            QueueChild(w.Own(self, new FlyIdleActivity(25)));
+            w.NotifyBlocker(self, landingCell);
+            return false;
         }
         w.AddLandingInfluence(self, landingCell); // INotifyLanding, EnteringCell: no listener
         landingInitiated_ = true;

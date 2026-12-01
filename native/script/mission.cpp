@@ -14,7 +14,7 @@ extern "C" {
 #include "../third_party/lua51/lualib.h"
 }
 
-#define PACK_TYPE_SCR1 0x53435231u // 'SCR1' (mission script, PackBuilder D2kScript)
+#define PACK_TYPE_SCR2 0x53435232u // 'SCR2' (mission script, PackBuilder D2kScript)
 
 namespace openra_port {
 
@@ -949,9 +949,8 @@ int MissionScript::CreateScriptActor(const std::string& type, int owner, CPos lo
     }
     const int idx = w.CreateActor(tmpl, owner, location, false, WPos::Make(0, 0, 0), facing, true);
     // AutoTarget: the record is the local player's template; another owner's Stance (InitialStanceAI
-    // for bots and non-playable owners) and the priorities its conditions enable (stance, bot-owned).
-    // shortcut: the priorities stay as created; conditions granted later (AttackMove's attack-move ->
-    // ignore-creeps for bot owners) are not applied -- they only disable priorities for Creep targets.
+    // for bots and non-playable owners) and the priorities its conditions enable (stance, bot-owned),
+    // each marked when AttackMove's attack-move condition (-> ignore-creeps for bot owners) turns it off.
     const OwnerAutoTarget& at = templates_[size_t(tmpl)].owners[size_t(owner)];
     if (at.present)
     {
@@ -962,6 +961,7 @@ int MissionScript::CreateScriptActor(const std::string& type, int owner, CPos lo
         c.prioValid = at.prioValid;
         c.prioInvalid = at.prioInvalid;
         c.prioRelationships = at.prioRelationships;
+        c.prioAttackMoveOff = at.prioAttackMoveOff;
     }
     return idx;
 }
@@ -990,7 +990,7 @@ void MissionScript::QueueTask(const Task& t)
 bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 {
     const int entry = pack.FindEntry("script");
-    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR1)
+    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR2)
     {
         snprintf(err, errLen, "script entry missing (regenerate the mission pack)");
         return false;
@@ -1076,6 +1076,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
                 at.prioValid.push_back(masks[0]);
                 at.prioInvalid.push_back(masks[1]);
                 at.prioRelationships.push_back(r.U8());
+                at.prioAttackMoveOff.push_back(uint8_t(r.U8()));
             }
         }
     }

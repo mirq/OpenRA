@@ -1368,16 +1368,10 @@ void SimWorld::BuildingTick(Actor& a)
     const EcoInfo& e = EcoOf(a);
     if (a.d2kTotal == a.d2kSafe || a.hp <= a.d2kThreshold || --a.d2kTicks > 0)
         return;
-    a.hp -= e.damage;
-    if (a.hp < 0)
-        a.hp = 0;
-    PowerUpdateActor(a);
-    OverlaysDamaged(a, e.damage); // Health.InflictDamage's INotifyDamage
-    if (a.hp == 0)
-    {
-        LogLine("simworld: a building destroyed by terrain damage (not ported)");
-        SimAbort();
-    }
+    // health.InflictDamage(self, self, Damage, ignoreModifiers: true): INotifyDamage (ScalePowerWithHealth,
+    // WithDamageOverlay) and the kill when the damage takes the last hit points (only a building whose
+    // MaxHP is below twice the Damage gets there: the threshold is at least half of MaxHP)
+    InflictDamage(a, a.index, e.damage, 0, true);
     a.d2kTicks = e.damageInterval;
 }
 

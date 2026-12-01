@@ -38,7 +38,7 @@
 //     u8 AutoTarget; if 1: u8 Stance, u8 allowMovement, u8 AllowTurning, u8 ScanOnIdle,
 //       i32 ScanRadius, i32 MinimumScanTimeInterval, MaximumScanTimeInterval;
 //       u8 n; per active AutoTargetPriority (priority order): i32 Priority, mask ValidTargets,
-//       mask InvalidTargets, u8 ValidRelationships
+//       mask InvalidTargets, u8 ValidRelationships, u8 off while attack-moving (AttackMoveCondition)
 //     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow); if not 0: i16 FacingTolerance;
 //       (2: i32 AttackDelay, ReturnDelay); u8 armamentCount; per armament: u8 weapon index,
 //       u8 n, per barrel i32 x, y, z; u8 TargetRelationships; i32 FireDelay; u8 turret is TakeCover
@@ -403,13 +403,14 @@ namespace OpenRA.PackBuilder
 					body.WriteByte((byte)((bool)info.ScanOnIdle ? 1 : 0));
 					Be32(body, (int)info.ScanRadius);
 					Be32(body, (int)info.MinimumScanTimeInterval); Be32(body, (int)info.MaximumScanTimeInterval);
-					var prios = Field<IEnumerable>((object)at, "activeTargetPriorities").Cast<dynamic>().ToList();
+					var prios = D2kUnits.Priorities(a);
 					body.WriteByte((byte)prios.Count);
-					foreach (var p in prios)
+					foreach (var (p, off) in prios)
 					{
-						Be32(body, (int)p.Priority);
-						Be32(body, names.Mask((IEnumerable)p.ValidTargets)); Be32(body, names.Mask((IEnumerable)p.InvalidTargets));
+						Be32(body, p.Priority);
+						Be32(body, names.Mask(p.ValidTargets)); Be32(body, names.Mask(p.InvalidTargets));
 						body.WriteByte((byte)(int)p.ValidRelationships);
+						body.WriteByte((byte)(off ? 1 : 0));
 					}
 
 					if (Implementing(a, "IOverrideAutoTarget").Any())

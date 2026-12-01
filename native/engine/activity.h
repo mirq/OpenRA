@@ -324,6 +324,7 @@ public:
 
 protected:
     void OnFirstRun(SimWorld& w, SimActor& self);
+    void OnLastRun(SimWorld& w, SimActor& self);
     bool Tick(SimWorld& w, SimActor& self);
 
 private:
@@ -332,6 +333,7 @@ private:
     int huntTarget_;
     bool hasAttackMove_; // AttackMove && AutoTarget traits
     bool runningMoveActivity_;
+    bool token_;         // the AttackMoveCondition granted (OnFirstRun .. OnLastRun)
 };
 
 // OpenRA.Mods.Common/Activities/Hunt.cs

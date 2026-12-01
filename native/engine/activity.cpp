@@ -860,7 +860,7 @@ bool CallFuncActivity::Tick(SimWorld& w, SimActor& self)
 }
 
 AttackMoveActivity::AttackMoveActivity(SimWorld& w, SimActor& self, int huntTarget)
-    : huntTarget_(huntTarget), hasAttackMove_(w.HasAttackMove(self)), runningMoveActivity_(false)
+    : huntTarget_(huntTarget), hasAttackMove_(w.HasAttackMove(self)), runningMoveActivity_(false), token_(false)
 {
     childHasPriority_ = false;
 }
@@ -875,7 +875,20 @@ Activity* AttackMoveActivity::GetMove(SimWorld& w, SimActor& self)
 void AttackMoveActivity::OnFirstRun(SimWorld& w, SimActor& self)
 {
     if (!hasAttackMove_)
+    {
         QueueChild(GetMove(w, self));
+        return;
+    }
+    self.attackMoveTokens++; // GrantCondition(AttackMoveCondition)
+    token_ = true;
+}
+
+void AttackMoveActivity::OnLastRun(SimWorld& w, SimActor& self)
+{
+    (void)w;
+    if (token_)
+        self.attackMoveTokens--; // RevokeCondition
+    token_ = false;
 }
 
 bool AttackMoveActivity::Tick(SimWorld& w, SimActor& self)

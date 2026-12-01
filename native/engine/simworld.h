@@ -157,6 +157,7 @@ struct SimActor
 
     // ---- the rest of a mission (units.cpp): GainsExperience, ChangesHealth (one per trait)
     int experience, level;
+    int attackMoveTokens;   // AttackMoveActivity's AttackMoveCondition (ignore-creeps for bot owners)
     std::vector<int> healTicks, healDamageTicks;
 };
 
@@ -325,7 +326,10 @@ public:
         bool requiresForceFire;
         bool immobileOccupies;          // Immobile.OccupiesSpace
         int occupancyCostModifier;      // DockClientManager.OccupancyCostModifier
+        int idleSpeed, idleTurnSpeed;   // Aircraft.IdleSpeed (-1: Speed), IdleTurnSpeed (-1: TurnSpeed)
     };
+
+    const UnitInfo& UnitOf(const Actor& a) const { return unitInfo_[size_t(a.eco)]; }
 
     // ---- the simulation API the activities use (C# member they port in brackets) ----
     const World& LocoWorld(const Actor& a) const { return locomotors_[size_t(mobileTypes_[size_t(a.mobileType)].locomotor)].world; }
@@ -541,6 +545,7 @@ private:
         int atScanRadius, atMinScan, atMaxScan;
         std::vector<int> prioPriority, prioRelationships;
         std::vector<uint32_t> prioValid, prioInvalid;
+        std::vector<uint8_t> prioAttackMoveOff; // off while the AttackMoveCondition is granted (bot owners)
         bool hasAttack;
         bool swallow;            // AttackSwallow (AttackRequiresEnteringCell)
         int attackDelay, returnDelay;
@@ -748,7 +753,6 @@ private:
 
     // ---- the rest of a mission (units.cpp)
     bool LoadUnits(const PackFile& pack, char* err, size_t errLen);
-    const UnitInfo& UnitOf(const Actor& a) const { return unitInfo_[size_t(a.eco)]; }
     void InitUnitFields(Actor& a, bool created);
     const std::vector<int>& UnitModifiers(const Actor& a, int kind) const;
     void GiveExperience(Actor& a, int amount);
@@ -762,11 +766,13 @@ private:
     void HitTile(WPos pos, int damage);
     void WriteUnitsTrace(FILE* f) const;
     void SetCrushableFlags(const Actor& a);
+    void ScriptTickIdle(Actor& a);
     uint64_t CrushablePlayers(const Actor& a, uint32_t crushes) const;     // [ICrushable.CrushableBy(self, crushClasses)]
     bool CrushableBy(const Actor& a, int crusherOwner, uint32_t crushes) const; // [ICrushable.CrushableBy(self, crusher, ..)]
   public:
     void MobileCrush(Actor& self, bool onCrush);                            // [Mobile.FinishedMoving / EnteringCell]
     void HuskCrush(Actor& self);                                            // [DragAndCrush.OnFirstRun]
+    void AircraftTickIdle(Actor& a) { if (script_) ScriptTickIdle(a); }     // [FlyIdle's INotifyIdle.TickIdle]
   private:
     void CrushActor(Actor& victim, Actor& crusher);                         // [Crushable.OnCrush]
     struct PendingSpawn { int victim, spawn, attacker; };

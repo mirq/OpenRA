@@ -33,7 +33,8 @@
 //       (0: none; the husk draws SharedRandom.Next(count) when created)
 //     u8 Crushable (enabled); if 1: u32 CrushClasses mask; u8 CrushedByFriendlies; i32 WarnProbability
 //     u8 Target.RequiresForceFire; u8 Immobile with OccupiesSpace (in the ActorMap at its location)
-//     i32 DockClientManager.OccupancyCostModifier (0: none)
+//     i32 DockClientManager.OccupancyCostModifier (0: none); i32 Aircraft.IdleSpeed (-1: Speed);
+//     i16 Aircraft.IdleTurnSpeed (-1: TurnSpeed)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -136,6 +137,26 @@ namespace OpenRA.PackBuilder
 			}
 
 			return table;
+		}
+
+		// AutoTarget's active priorities, each with whether AttackMoveActivity's AttackMoveCondition turns
+		// it off (GrantCondition@IGNORECREEPS for bot owners: AutoTargetPriority@CREEPS), found by granting
+		// the condition on the actor and revoking it again. Shared with D2kCombat and D2kScript.
+		public static List<(AutoTargetPriorityInfo Priority, bool AttackMoveOff)> Priorities(Actor a)
+		{
+			static List<AutoTargetPriorityInfo> Active(Actor x) =>
+				((IEnumerable<AutoTargetPriorityInfo>)typeof(AutoTarget).GetField("activeTargetPriorities",
+					BindingFlags.Instance | BindingFlags.NonPublic).GetValue(x.Trait<AutoTarget>())).ToList();
+			var now = Active(a);
+			var cond = a.Info.TraitInfoOrDefault<AttackMoveInfo>()?.AttackMoveCondition;
+			if (cond == null)
+				return now.Select(p => (p, false)).ToList();
+			var token = a.GrantCondition(cond);
+			var moving = Active(a);
+			a.RevokeCondition(token);
+			if (moving.Any(p => !now.Contains(p)))
+				throw new InvalidDataException($"{a.Info.Name}: AutoTargetPriority enabled by attack-move not modelled");
+			return now.Select(p => (p, !moving.Contains(p))).ToList();
 		}
 
 		public static byte[] Export(World world, List<Actor> actors, List<string> templateNames, List<Actor> templates)
@@ -320,6 +341,11 @@ namespace OpenRA.PackBuilder
 				var immobile = a.Info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "ImmobileInfo");
 				b.WriteByte((byte)(immobile != null && Field<bool>(immobile, "OccupiesSpace") ? 1 : 0));
 				Be32(b, a.TraitOrDefault<DockClientManager>()?.OccupancyCostModifier ?? 0);
+				var air = a.TraitOrDefault<Aircraft>();
+				if (air != null && (air.Info.IdleRoll != null || air.Info.CanHover))
+					throw new InvalidDataException($"{a.Info.Name}: Aircraft idle settings not modelled");
+				Be32(b, air?.Info.IdleSpeed ?? -1);
+				Be16(b, air?.Info.IdleTurnSpeed?.Angle ?? -1);
 			}
 
 			s.WriteByte((byte)crushNames.Count);

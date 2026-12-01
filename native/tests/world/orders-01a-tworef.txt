@@ -1,4 +1,10 @@
-# draft
+# Two refineries (gate 30, run WITH Lua, 7000 ticks): the base of orders-01a-win.txt plus a second
+# refinery (the first placement cells are refused: CanPlaceBuilding), placed at 8,3 at 3002 with its own
+# harvester; both harvesters choose docks with DockExts.ClosestDock (a path search from every dock cell,
+# each costing its ReservationCount * OccupancyCostModifier). The second harvester (#40) is force-fired
+# while full and dies at its dock (~4230): FireProjectilesOnDeath shrapnel and SpiceExplosion (the
+# !harvester-empty conditions), debris damaging the wind trap (ScalePowerWithHealth on damage); later a
+# sandworm swallows the first harvester and HarvesterInsurance's carryall delivers a new one.
 10 @Atreides StartProduction concretea 1
 80 @Atreides PlaceBuilding concretea 14 13
 81 @Atreides StartProduction wind_trap 1
