@@ -962,3 +962,13 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   lost 12522). Gate 31 (7 runs).
 - Outside the repo: only `scratchpad/m02-agent/` (packs, traces, generators gen.py / terrain.py, edit
   scripts). `bin/` build outputs (gitignored). No processes left running.
+- Merged the 02a/02b agent (session 35, gate 31: ActorMap bin order for every spatial query, all
+  production queues, transports, crates, rally/primary). Not ported (analysed): a carryall killed
+  while landed (the death path aircraft husk / FallsToEarth; no fixture could kill one in its ~35
+  landed ticks with 20000 HP). Game: every production tab, building selection + rally points,
+  UnitReady/Training speech, Camera.Position, radar minimap (outpost with power).
+- Board parity (ora36 = 43bd70b74d): gate 31's 7 runs (02a prod 20000, win 12500, lose 13000,
+  crate 3000; 02b prod 20000, win 11500, lose 13000) identical to C#. Board game 02a with the
+  production replay: work ~10.7 ms, present 3-5 ms, late frames <1 per 250, late sim 0.
+- Disk: / was at 99%; removed finished agents' scratch dirs and old traces (~1 GB). Traces are now
+  gzipped / deleted right after comparison.
