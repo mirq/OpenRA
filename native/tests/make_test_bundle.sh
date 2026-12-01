@@ -1,0 +1,28 @@
+#!/bin/sh
+# native/tests/make_test_bundle.sh [OUT.tar.gz] -- pack the local test data another PC needs.
+#
+# The real Dune 2000 content is never in the repository. This bundles, from $HOME:
+#   d2k-content/   the original game files (PackBuilder input)
+#   d2k-support/   OpenRA's support directory with the installed d2k content (WorldHarness input)
+#   d2k-out/       only what cannot be rebuilt from the two above: the per-map palettes
+#                  (mission.palette, mission.palette.map), ui.pack and the fixed old-gate packs with their
+#                  C# renders (a01a, spr, scene). Mission packs are rebuilt by run_all_tests.sh.
+# The result contains copyrighted game data: copy it privately (scp / USB), never commit or publish it.
+set -eu
+OUT="${1:-$HOME/openra-amiga-testdata.tar.gz}"
+cd "$HOME"
+for d in d2k-content d2k-support d2k-out; do
+	[ -d "$d" ] || { echo "missing $HOME/$d" >&2; exit 1; }
+done
+LIST=$(mktemp)
+trap 'rm -f "$LIST"' EXIT
+echo d2k-content >> "$LIST"
+echo d2k-support >> "$LIST"
+find d2k-out -name 'mission.palette' -o -name 'mission.palette.map' >> "$LIST"
+for f in ui.pack a01a.pack a01a.render spr.pack spr.render scene.pack scene.render \
+	scene.palette scene.palette.map; do
+	[ -f "d2k-out/$f" ] && echo "d2k-out/$f" >> "$LIST"
+done
+tar czf "$OUT" -T "$LIST"
+echo "wrote $OUT ($(du -h "$OUT" | cut -f1)); copy it to the other PC and run:"
+echo "  native/tests/run_all_tests.sh $(basename "$OUT")"

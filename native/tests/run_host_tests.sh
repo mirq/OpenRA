@@ -33,7 +33,8 @@ w=$(make -f Makefile.linux 2>&1 | grep -cE 'warning|error')
 [ -x build/linux/openra_native ] && [ "$w" = 0 ] && ok || bad "$w warnings/errors"
 
 step "3 WarpOS build + ET_REL check"
-make -f Makefile.wos >/tmp/openra-wos-build.log 2>&1 && ok || bad "see /tmp/openra-wos-build.log"
+if ! make -s -f Makefile.wos check-tools >/dev/null 2>&1; then echo "NOT RUN (no WarpOS cross toolchain; see ~/amiga/env.sh)"
+else make -f Makefile.wos >/tmp/openra-wos-build.log 2>&1 && ok || bad "see /tmp/openra-wos-build.log"; fi
 
 step "4 M1 RNG parity, Linux"
 rm -f build/linux/t1.bin build/linux/t2.bin
