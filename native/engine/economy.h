@@ -96,6 +96,13 @@ struct EcoInfo
     int beforeUnloadDelay;
     WVec carryallOffset;
     uint32_t airTargetTypes;            // combat name mask
+    // ECO6: Aircraft.CanHover / IdleBehavior (0 None .. 4 LeaveMapAtClosestEdge) / TakeOffOnCreation; the carrier
+    // (0 none: a Cargo transport, 1 Carryall, 2 AutoCarryall), Carryall.BeforeLoadDelay, DropRange
+    bool canHover, takeOffOnCreation;
+    int idleBehavior, carrierKind, beforeLoadDelay, dropRange;
+    // ECO6: AutoCarryable (its CarriedCondition / LockedCondition "notmobile" pause Mobile), MinDistance
+    bool autoCarryable;
+    int autoCarryMinDistance;
 
     // SpiceBloom
     bool bloom;

@@ -369,7 +369,8 @@ namespace OpenRA.PackBuilder
 				b.WriteByte((byte)(immobile != null && Field<bool>(immobile, "OccupiesSpace") ? 1 : 0));
 				Be32(b, a.TraitOrDefault<DockClientManager>()?.OccupancyCostModifier ?? 0);
 				var air = a.TraitOrDefault<Aircraft>();
-				if (air != null && (air.Info.IdleRoll != null || air.Info.CanHover))
+				// CanHover (the frigate): the economy record carries it (FlyIdle's isIdleTurner, Fly's cancel climb).
+				if (air != null && air.Info.IdleRoll != null)
 					throw new InvalidDataException($"{a.Info.Name}: Aircraft idle settings not modelled");
 				Be32(b, air?.Info.IdleSpeed ?? -1);
 				Be16(b, air?.Info.IdleTurnSpeed?.Angle ?? -1);

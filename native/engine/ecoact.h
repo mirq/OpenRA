@@ -70,7 +70,12 @@ class FlyActivity : public Activity
 {
 public:
     FlyActivity(WPos target, int nearEnough, int minRange, int maxRange)
-        : target_(target), nearEnough_(nearEnough), minRange_(minRange), maxRange_(maxRange), count_(0), head_(0)
+        : target_(target), nearEnough_(nearEnough), minRange_(minRange), maxRange_(maxRange), count_(0), head_(0), targetActor_(-1)
+    {
+    }
+    // Fly(self, Target.FromActor(actor)): the target's CenterPosition each tick (its last one once it is gone).
+    explicit FlyActivity(int targetActor)
+        : target_(WPos::Make(0, 0, 0)), nearEnough_(0), minRange_(0), maxRange_(0), count_(0), head_(0), targetActor_(targetActor)
     {
     }
     const char* Name() const { return "Fly"; }
@@ -87,6 +92,7 @@ private:
     int nearEnough_, minRange_, maxRange_;
     WPos previous_[5]; // RingBuffer<WPos>(5)
     int count_, head_;
+    int targetActor_;
 };
 
 // OpenRA.Mods.Common/Activities/Air/FlyIdle.cs (idleTurn): circle at IdleSpeed for `ticks` ticks (the
@@ -94,7 +100,7 @@ private:
 class FlyIdleActivity : public Activity
 {
 public:
-    explicit FlyIdleActivity(int ticks) : remainingTicks_(ticks) {}
+    explicit FlyIdleActivity(int ticks, bool idleTurn = true) : remainingTicks_(ticks), idleTurn_(idleTurn) {}
     const char* Name() const { return "FlyIdle"; }
 
 protected:
@@ -102,6 +108,7 @@ protected:
 
 private:
     int remainingTicks_;
+    bool idleTurn_;
 };
 
 class TakeOffActivity : public Activity
@@ -206,6 +213,7 @@ class HarvestResourceActivity : public Activity
 public:
     explicit HarvestResourceActivity(CPos cell) : cell_(cell), cooldown_(false) {}
     const char* Name() const { return "HarvestResource"; }
+    void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
 
 protected:
     bool Tick(SimWorld& w, SimActor& self);
@@ -267,6 +275,86 @@ private:
     CPos location_; // lastVisibleTargetLocation
 };
 
+// ------------------------------------------------------------------ Atreides 05 (engine/carryall.cpp)
+
+// Aircraft.AssociateWithAirfieldActivity of a map aircraft (creationByMap, TakeOffOnCreation, no airfield below):
+// OnFirstRun puts it at cruise altitude; Tick ends it.
+class AircraftCreationActivity : public Activity
+{
+public:
+    const char* Name() const { return "AssociateWithAirfieldActivity"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+};
+
+// AutoCarryall.FerryUnit
+class FerryUnitActivity : public Activity
+{
+public:
+    explicit FerryUnitActivity(int cargo) : cargo_(cargo) {}
+    const char* Name() const { return "FerryUnit"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int cargo_;
+};
+
+// Activities/PickupUnit.cs (ChildHasPriority = false)
+class PickupUnitActivity : public Activity
+{
+public:
+    PickupUnitActivity(int cargo, int delay);
+    const char* Name() const { return "PickupUnit"; }
+    void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int cargo_, delay_;
+    int state_; // 0 Intercept, 1 LockCarryable, 2 Pickup
+    bool reserveFailed_;
+};
+
+// PickupUnit.AttachUnit
+class AttachUnitActivity : public Activity
+{
+public:
+    explicit AttachUnitActivity(int cargo) : cargo_(cargo) {}
+    const char* Name() const { return "AttachUnit"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+
+private:
+    int cargo_;
+};
+
+// Activities/Air/Land.cs with an actor target, an offset and a facing (PickupUnit): VTOL, landRange 0.
+class LandOnActorActivity : public Activity
+{
+public:
+    LandOnActorActivity(int target, WVec offset, int facing)
+        : target_(target), offset_(offset), facing_(facing), landingInitiated_(false), lastPos_(WPos::Make(0, 0, 0)) {}
+    const char* Name() const { return "Land"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int target_;
+    WVec offset_;
+    int facing_;
+    bool landingInitiated_;
+    WPos lastPos_;
+};
+
 } // namespace openra_port
+
 
 #endif

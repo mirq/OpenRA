@@ -867,7 +867,8 @@ void SimWorld::RebuildPathFinders()
             if (actors_[i].mobileType < 0 && actors_[i].inWorld &&
                 (unitInfo_.empty() || actors_[i].eco < 0 || CrushablePlayers(actors_[i], loco.crushes) == 0)) // ActorIsBlocking: crushables
                 for (size_t c = 0; c < actors_[i].occupied.size(); ++c)
-                    if (!(loco.sharesCell && map_.HasFreeSubCell(actors_[i].occupied[c], subCellCount_)))
+                    if (!(loco.sharesCell && map_.HasFreeSubCell(actors_[i].occupied[c], subCellCount_)) &&
+                        !map_.IsTransit(actors_[i].mapSlot, actors_[i].occupied[c])) // ActorCellIsBlocking: transit-only
                         blocking.push_back(actors_[i].occupied[c]);
         PathMapInfo m = { mapW_, mapH_, bounds_[0], bounds_[1], bounds_[2], bounds_[3], &loco.cost[0], loco.cheapestCost };
         loco.pathMap = m;
@@ -1011,6 +1012,8 @@ WVec SimWorld::OffsetOfSubCell(int sub) const
 
 WAngle SimWorld::TurnSpeed(const Actor& a) const
 {
+    if (a.eco >= 0 && EcoOf(a).aircraft)
+        return AircraftTurnSpeed(a); // IFacing.TurnSpeed of an Aircraft
     return WAngle::Make(a.mobileType >= 0 ? mobileTypes_[size_t(a.mobileType)].turnSpeed : 512);
 }
 
@@ -1113,27 +1116,27 @@ int SimWorld::GetAvailableSubCell(const Actor& a, CPos cell, int preferred, Bloc
     struct Any
     {
         static bool At(const SimWorld& w, const World& lw, const ::openra_port::Actor& self, const std::vector<uint32_t>& ids,
-                       const std::vector<int>& subs, int sub, BlockedByActor check, uint8_t flag)
+                       const std::vector<int>& subs, int sub, BlockedByActor check, uint8_t flag, CPos cell)
         {
             const bool always = sub == SUBCELL_FULL || sub == SUBCELL_ANY;
             for (size_t i = 0; i < ids.size(); ++i)
                 if ((always || subs[i] == sub || subs[i] == SUBCELL_FULL) &&
-                    (check == BLOCK_NONE || IsBlockedByActor(lw, self, w.map_.Get(ids[i]), 0, check, flag)))
+                    (check == BLOCK_NONE || IsBlockedByActor(lw, self, w.map_.Get(ids[i]), 0, check, flag, &w.map_, cell)))
                     return true;
             return false;
         }
     };
 
     if (!l.sharesCell)
-        return Any::At(*this, l.world, self, ids, subs, SUBCELL_FULL, check, cache.cellFlag) ? SUBCELL_INVALID : SUBCELL_FULL;
+        return Any::At(*this, l.world, self, ids, subs, SUBCELL_FULL, check, cache.cellFlag, cell) ? SUBCELL_INVALID : SUBCELL_FULL;
 
     // ActorMap.FreeSubCell(cell, preferred, checkIfBlocker)
-    if (preferred != SUBCELL_ANY && !Any::At(*this, l.world, self, ids, subs, preferred, check, cache.cellFlag))
+    if (preferred != SUBCELL_ANY && !Any::At(*this, l.world, self, ids, subs, preferred, check, cache.cellFlag, cell))
         return preferred;
     if (ids.empty())
         return defaultSubCell_;
     for (int i = 1; i < subCellCount_; ++i)
-        if (i != preferred && !Any::At(*this, l.world, self, ids, subs, i, check, cache.cellFlag))
+        if (i != preferred && !Any::At(*this, l.world, self, ids, subs, i, check, cache.cellFlag, cell))
             return i;
     return SUBCELL_INVALID;
 }
@@ -1156,6 +1159,21 @@ bool SimWorld::CanStayInCell(CPos cell) const
 {
     return cell.X() >= bounds_[0] && cell.X() < bounds_[0] + bounds_[2] && cell.Y() >= bounds_[1] &&
         cell.Y() < bounds_[1] + bounds_[3];
+}
+
+// Mobile.CanStayInCell -> Locomotor.CanStayInCell: in the map and no transit-only building cell (the repair pad).
+bool SimWorld::MobileCanStayInCell(CPos cell) const
+{
+    if (!CanStayInCell(cell))
+        return false;
+    if (!map_.HasTransit())
+        return true;
+    std::vector<uint32_t> ids;
+    map_.GetActorsAt(cell, &ids);
+    for (size_t i = 0; i < ids.size(); ++i)
+        if (map_.IsTransit(ids[i], cell))
+            return false;
+    return true;
 }
 
 // Mobile.MovementSpeedForCell: ApplyPercentageModifiers(Speed, speed modifiers + terrain speed).
@@ -1188,14 +1206,14 @@ int SimWorld::MovementSpeedForCell(const Actor& a, CPos cell) const
 // Mobile.NearestMoveableCell(target, 1, 10)
 CPos SimWorld::NearestMoveableCell(Actor& a, CPos target)
 {
-    if (target.bits == a.cell.bits && CanStayInCell(target))
+    if (target.bits == a.cell.bits && MobileCanStayInCell(target))
         return target;
-    if (CanEnterCell(a, target, BLOCK_IMMOVABLE) && CanStayInCell(target))
+    if (CanEnterCell(a, target, BLOCK_IMMOVABLE) && MobileCanStayInCell(target))
         return target;
     std::vector<CPos> tiles;
     FindTilesInAnnulus(target, 1, 10, &tiles);
     for (size_t i = 0; i < tiles.size(); ++i)
-        if (CanEnterCell(a, tiles[i], BLOCK_IMMOVABLE) && CanStayInCell(tiles[i]))
+        if (CanEnterCell(a, tiles[i], BLOCK_IMMOVABLE) && MobileCanStayInCell(tiles[i]))
             return tiles[i];
     return target;
 }
@@ -1208,7 +1226,7 @@ bool SimWorld::GetAdjacentEnterableCell(Actor& a, CPos* out)
     {
         const CPos p = a.toCell + kCVecDirections[i];
         // Mobile.CanEnterCell(p) with ToSubCell
-        if (CanEnterCell(a, p, BLOCK_ALL) && CanStayInCell(p))
+        if (CanEnterCell(a, p, BLOCK_ALL) && MobileCanStayInCell(p))
             avail.push_back(p);
     }
     if (avail.empty())
@@ -2221,10 +2239,17 @@ void SimWorld::ActorTick(Actor& a)
 
     if (!wasIdle && a.current == NULL)
     {
-        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues nothing (every cell can be stayed in);
-        // Wanders.OnBecomingIdle (the sandworm) draws its countdown.
+        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues nothing unless the unit idles in a transit-only cell;
+        // Wanders.OnBecomingIdle (the sandworm) draws its countdown; Aircraft + AutoCarryall (engine/carryall.cpp).
+        if (a.mobileType >= 0 && a.inWorld && !MobileCanStayInCell(a.cell))
+        {
+            LogLine("simworld: %s %lu idle in a transit-only cell (Mobile.OnBecomingIdle's MoveTo not ported)", a.type.c_str(), (unsigned long)a.id);
+            SimAbort();
+        }
         if (a.eco >= 0 && CreepOf(a).worm)
             WormBecomingIdle(a);
+        if (a.eco >= 0 && EcoOf(a).aircraft && a.inWorld)
+            AircraftBecomingIdle(a);
         a.current = RunActivity(*this, a, a.current);
     }
     else if (wasIdle)
@@ -2321,7 +2346,8 @@ void SimWorld::TraitTicks(Actor& a)
         a.movementTypes = types;
         if (stopped)
             ShroudMovementStopped(a);
-        map_.SetKind(a.mapSlot, (types & MT_HORIZONTAL) ? MOBILE_MOVING : MOBILE_STATIONARY);
+        // Locomotor.UpdateCellBlocking: a paused Mobile ("notmobile": locked or carried) is not movable.
+        map_.SetKind(a.mapSlot, MobilePaused(a) ? NOT_MOBILE : (types & MT_HORIZONTAL) ? MOBILE_MOVING : MOBILE_STATIONARY);
         a.oldPos = a.pos;
         a.oldFacing = a.facing;
     }
@@ -2749,10 +2775,22 @@ void SimWorld::RunFrameTask(FrameTask t)
         const int cargo = carrier.cargo;
         AddToWorld(cargo);
         Actor& c = actors_[size_t(t.actor)];
-        // Carryall.DetachCarryable (+ Carryable.UnReserve / Detached: conditions only)
-        c.carrying = false;
-        c.cargo = -1;
+        // Carryall.DetachCarryable (UnreserveCarryable), then Carryable.UnReserve and Detached
+        UnreserveCarryable(c);
+        CarryableReleased(actors_[size_t(cargo)]);
         actors_[size_t(cargo)].carrier = -1;
+        break;
+    }
+    case FT_ATTACH_UNIT:
+    {
+        // PickupUnit.AttachUnit: the cargo died or was already taken during this tick
+        const Actor& cargo = actors_[size_t(t.arg)];
+        if (cargo.isDead || !cargo.inWorld || actors_[size_t(t.actor)].cargo != t.arg)
+        {
+            LogLine("simworld: AttachUnit's cargo gone at the frame end (not ported)");
+            SimAbort();
+        }
+        AttachUnitTask(t.actor, t.arg);
         break;
     }
     case FT_KILL_SELF:
@@ -2783,8 +2821,11 @@ void SimWorld::RunFrameTask(FrameTask t)
     }
     case FT_HUSK:
     {
-        // SpawnActorOnDeath's World.CreateActor (LocationInit, CenterPositionInit, FacingInit, owner)
-        const int idx = CreateActor(t.arg, t.owner, t.cell, true, t.pos, t.facing);
+        // SpawnActorOnDeath's World.CreateActor (LocationInit, CenterPositionInit, FacingInit, owner). Crate and
+        // Immobile (frigate.debris' crates and debris) ignore CenterPositionInit: they sit at their cell's centre.
+        const EcoInfo& te = ecoInfo_[size_t(templateEcoBase_ + t.arg)];
+        const bool centerInit = te.locomotor >= 0 || unitInfo_[size_t(templateEcoBase_ + t.arg)].husk;
+        const int idx = CreateActor(t.arg, t.owner, t.cell, true, centerInit ? t.pos : CenterOfCell(t.cell), t.facing);
         // DragAndCrush's constructor queues a Drag to the cell's centre first (HuskSpeedInit > 0)
         Actor& h = actors_[size_t(idx)];
         const WPos final = CenterOfCell(t.cell);

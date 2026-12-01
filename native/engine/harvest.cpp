@@ -477,6 +477,7 @@ bool HarvestResourceActivity::Tick(SimWorld& w, SimActor& self)
 
     if (self.cell.bits != cell_.bits)
     {
+        w.RequestTransport(self, cell_); // INotifyHarvestAction.MovingToResources (CarryableHarvester)
         cooldown_.NotifyMoveQueued();
         QueueChild(w.Own(self, new MoveActivity2(cell_, 0, false)));
         return false;
@@ -499,15 +500,23 @@ bool HarvestResourceActivity::Tick(SimWorld& w, SimActor& self)
     if (w.RemoveResource(self.cell) != 1)
         return true;
     w.HarvesterAddResource(self);
+    w.TransportMovementCancelled(self); // INotifyHarvestAction.Harvested (CarryableHarvester)
     QueueChild(w.Own(self, new WaitActivity(w.EcoOf(self).baleLoadDelay, true)));
     return false;
 }
 
 // ------------------------------------------------------------------ MoveToDock
 
+void HarvestResourceActivity::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
+{
+    w.TransportMovementCancelled(self); // INotifyHarvestAction.MovementCancelled
+    Activity::Cancel(w, self, keepQueue);
+}
+
 void MoveToDockActivity::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
 {
     w.UnreserveHost(self);
+    w.TransportMovementCancelled(self); // INotifyDockClientMoving.MovementCancelled
     Activity::Cancel(w, self, keepQueue);
 }
 
@@ -541,12 +550,14 @@ bool MoveToDockActivity::Tick(SimWorld& w, SimActor& self)
         {
             cooldown_.NotifyMoveQueued();
             QueueChild(w.Own(self, new MoveOntoAndTurnActivity(w, host_, WPos::Diff(dockPos, host.pos), WAngle::Make(angle))));
-            return false; // INotifyDockClientMoving: no listener
+            w.RequestTransport(self, CellContaining(dockPos)); // INotifyDockClientMoving.MovingToDock (CarryableHarvester)
+            return false;
         }
         // DockHost.QueueDockActivity
         QueueChild(w.Own(self, new GenericDockSequenceActivity(w, self, host_, w.EcoOf(host).dockWait)));
         return true;
     }
+    w.TransportMovementCancelled(self); // INotifyDockClientMoving.MovementCancelled: the dock is occupied
     QueueChild(w.Own(self, new WaitActivity(w.EcoOf(self).searchForDockDelay, true)));
     return false;
 }

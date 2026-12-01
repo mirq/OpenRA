@@ -187,6 +187,13 @@ struct SimActor
     bool carrying;            // CarryallState.Carrying
     std::vector<CPos> landingCells;
     int carrier;              // Carryable.Carrier (actor index, -1)
+    // Atreides 05 (engine/carryall.cpp): AutoCarryable / Carryable state and the "notmobile" condition
+    int carryState;           // Carryable.state: 0 Free, 1 Reserved, 2 Locked
+    bool carryAttached;       // Carryable.attached
+    bool autoReserved;        // AutoCarryable.autoReserved
+    bool hasCarryDest;        // AutoCarryable.Destination != null
+    CPos carryDest;
+    int notMobile;            // "notmobile" tokens (CarriedCondition + LockedCondition): Mobile is paused
     // Harvester / DockClientManager / the body animation (WithSpriteBody.DefaultAnimation)
     int harvContents;
     int unloadTicks;
@@ -474,7 +481,8 @@ public:
     void SetPosition(Actor& a, CPos cell, int sub);                         // [Mobile.SetPosition(cell, sub)]
     int GetAvailableSubCell(const Actor& a, CPos cell, int preferred, BlockedByActor check); // [Mobile]
     bool CanEnterCell(const Actor& a, CPos cell, BlockedByActor check);     // [Mobile.CanEnterCell], ignoreActor null
-    bool CanStayInCell(CPos cell) const;                                    // [Mobile.CanStayInCell]
+    bool CanStayInCell(CPos cell) const;                                    // Map.Contains (the map bounds)
+    bool MobileCanStayInCell(CPos cell) const;                              // [Mobile.CanStayInCell]: + transit-only cells
     int MovementSpeedForCell(const Actor& a, CPos cell) const;              // [Mobile.MovementSpeedForCell]
     CPos NearestMoveableCell(Actor& a, CPos target);                        // [Mobile.NearestMoveableCell]
     bool GetAdjacentEnterableCell(Actor& a, CPos* out);                     // [Mobile.GetAdjacentEnterableCell]
@@ -496,7 +504,6 @@ public:
     SimTarget RecalculateTarget(const SimTarget& t, int viewer, bool* targetIsHiddenActor) const;
     // The largest RevealsShroud range, 2 cells without one (Attack.TickAttack on frozen targets).
     int SightRange(const Actor& a) const;
-    static int RevealRangeNow(const Reveal& v);
     bool TargetInRange(const SimTarget& t, WPos origin, int range) const; // [Target.IsInRange]
 
     // ---- plan P6 helpers the activities use (economy.cpp, aircraft.cpp, harvest.cpp) ----
@@ -508,7 +515,29 @@ public:
     WAngle AircraftTurnSpeed(const Actor& a) const { return WAngle::Make(EcoOf(a).airTurnSpeed); } // [GetTurnSpeed(false)]
     int LandAltitude(const Actor& a) const;                     // [Aircraft.LandAltitude]
     void SetAirPosition(Actor& a, WPos pos);                    // [Aircraft.SetPosition]
-    bool CanLand(const Actor& a, CPos cell, bool blockedByMobile) const; // [Aircraft.CanLand]
+    bool CanLand(const Actor& a, CPos cell, bool blockedByMobile, int dockingActor = -1) const; // [Aircraft.CanLand]
+    // Atreides 05 (engine/carryall.cpp): AutoCarryall / Carryall / AutoCarryable / Carryable
+    bool ValidAutoCarryDistance(const Actor& self, CPos destination) const;
+    void SetNotMobile(Actor& a, int delta);
+    bool CarryableReserve(Actor& cargo, int carrier);
+    void CarryableUnReserve(Actor& cargo);
+    void TransportMovementCancelled(Actor& self);   // [AutoCarryable.MovementCancelled]
+    bool CarryableAutoReserve(Actor& cargo, int carrier);
+    int LockForPickup(Actor& cargo, int carrier);   // 0 Success, 1 Pending, 2 Failed
+    void RequestTransport(Actor& self, CPos destination); // [AutoCarryable.RequestTransport]
+    bool CarrierBusy(Actor& c);
+    void UnreserveCarryable(Actor& c);
+    bool ReserveCarryable(Actor& c, Actor& cargo);
+    WVec CarryOffset(const Actor& c, const Actor& cargo) const;
+    bool AutoReserveCarryable(Actor& c, Actor& cargo);
+    bool RequestTransportNotify(Actor& c, Actor& cargo);
+    void AircraftBecomingIdle(Actor& a);
+    void FindCarryableForTransport(Actor& c);
+    void DetachCarryable(Actor& c);
+    void AttachUnitTask(int carrier, int cargo);
+    void CarryableReleased(Actor& cargo);
+    bool HasBuildingAt(CPos cell) const { return InMap(cell) && !buildingInfluence_[CellIndex(cell)].empty(); }
+    static bool MobilePaused(const Actor& a) { return a.mobilePaused || a.notMobile > 0; } // Mobile.IsTraitPaused
     bool FindLandingLocation(const Actor& a, CPos cell, int range, CPos* out) const;
     void AddLandingInfluence(Actor& a, CPos cell);              // [Aircraft.AddInfluence]
     void RemoveLandingInfluence(Actor& a);                      // [Aircraft.RemoveInfluence]
@@ -616,7 +645,8 @@ public:
         FT_CRATE_LEVEL = 25,   // LevelUpCrateAction (actor = recipient, arg = levels)
         FT_CRATE_UNITS = 26,   // GiveUnitCrateAction (actor = collector, arg = pendingCrates_ index)
         FT_TRANSFORM = 27,     // Transform.DoTransform's task (actor = the transforming actor)
-        FT_MAKE_DONE = 28      // WithMakeAnimation.Forward's completion: RevokeCondition (actor)
+        FT_MAKE_DONE = 28,     // WithMakeAnimation.Forward's completion: RevokeCondition (actor)
+        FT_ATTACH_UNIT = 29    // PickupUnit.AttachUnit's task (actor = carryall, arg = cargo)
     };
 
 private:
@@ -1114,6 +1144,7 @@ private:
         WPos cachedPos;
         CPos cachedLocation;
     };
+    static int RevealRangeNow(const Reveal& v);
     struct Frozen // FrozenActor, one per (FrozenUnderFog actor, player)
     {
         bool visible, removed;

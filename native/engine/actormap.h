@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <utility>
 #include <vector>
 
 #include "blocking.h"
@@ -52,6 +53,17 @@ public:
     // Appends the occupants of `cell` in insertion order (C# result order is irrelevant: every
     // consumer ORs/AND-reduces).
     void GetActorsAt(CPos cell, std::vector<uint32_t>* out) const;
+    // Building.TransitOnlyCells (footprint '+', the repair pad): `id`'s influence in `cell` is transit-only
+    // (Locomotor: passable, but no actor can stay; HPF: not blocking).
+    void AddTransit(uint32_t id, CPos cell) { transit_.push_back(std::make_pair(id, uint32_t(cell.bits))); }
+    bool IsTransit(uint32_t id, CPos cell) const
+    {
+        for (size_t i = 0; i < transit_.size(); ++i)
+            if (transit_[i].first == id && transit_[i].second == uint32_t(cell.bits))
+                return true;
+        return false;
+    }
+    bool HasTransit() const { return !transit_.empty(); }
     const Actor& Get(uint32_t id) const { return actors_[id - 1]; }
     // Crushable (ICrushable.CrushableBy for every crushing locomotor: the same answer for all of them)
     void SetCrushable(uint32_t id, uint32_t classes, bool friendlies)
@@ -67,6 +79,7 @@ private:
     struct Entry { int32_t cellBits; uint32_t id; int subCell; };
     std::vector<Actor> actors_;
     std::vector<Entry> influence_;
+    std::vector<std::pair<uint32_t, uint32_t> > transit_; // (id, cell bits)
 };
 
 struct World
@@ -91,7 +104,7 @@ bool IsBlockedForEntrySub(const World& w, const ActorMap& map, const CellCache& 
                           const Actor& mover, BlockedByActor check, uint32_t ignoreActor, int subCell, bool ignoreSelf);
 // Locomotor.IsBlockedBy (cellFlag from the cell's blocking cache).
 bool IsBlockedByActor(const World& w, const Actor& mover, const Actor& other, uint32_t ignoreActor,
-                      BlockedByActor check, uint8_t cellFlag);
+                      BlockedByActor check, uint8_t cellFlag, const ActorMap* map = 0, CPos cell = CPos::Make(0, 0, 0));
 
 } // namespace openra_port
 

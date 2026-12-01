@@ -322,11 +322,11 @@ fi
 # PlaceBuilding of a wall = the LineBuild order), map spice blooms (also killed by a shell), the sietch's production
 # (Fremen.Build nsfremen) and guards (actor.Guard: AttackMove + Follow), proximity triggers (HarkonnenRally1's
 # reinforcements, the fremen leaving the sietch), Actor.Create (upgrade.barracks, invisibleBlocker), frigate debris.
-# Runs: production (easy, 20000), lose (easy), normal, hard. Needs $D2K_OUT/04/mission.pack (PackBuilder d2kmap ... atreides-04).
-step "34 04 with Lua (4 runs) identical to OpenRA"
+# Runs: production (easy, 20000), win (easy, 15500: won 15244), lose (easy), normal, hard. Needs $D2K_OUT/04/mission.pack (PackBuilder d2kmap ... atreides-04).
+step "34 04 with Lua (5 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/04/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run04 in orders-04-prod:20000 orders-04-lose:16000 orders-04-normal:16000 orders-04-hard:9500; do
+	for run04 in orders-04-prod:20000 orders-04-win:15500 orders-04-lose:16000 orders-04-normal:16000 orders-04-hard:9500; do
 		o04=${run04%%:*}; n04=${run04##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-04 \
 			native/tests/world/$o04.txt $n04 /tmp/opencode/m34-cs.trace >/tmp/opencode/m34-cs.log 2>&1 )

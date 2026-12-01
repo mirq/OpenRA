@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO5 (ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
+// "economy" ECO6 (ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -57,7 +57,10 @@
 //   u8 Aircraft; if 1: i32 CruiseAltitude, Speed; i16 TurnSpeed, TurnDeadzone, MaximumPitch;
 //     i32 AltitudeVelocity, LandAltitude, LandRange, MinAirborneAltitude; u8 VTOL, CanSlide;
 //     u8 n landable terrain indices; i32 Carryall.BeforeUnloadDelay; i32 Carryall.LocalOffset x, y, z;
-//     u8 n, str target types airborne (the CMB2 record has the landed ones)
+//     u8 n, str target types airborne (the CMB2 record has the landed ones);
+//     (ECO6) u8 CanHover, u8 IdleBehavior (AircraftInfo.IdleBehaviorType), u8 TakeOffOnCreation; u8 carrier kind
+//     (0 none: a Cargo transport such as the frigate, 1 Carryall, 2 AutoCarryall); i32 BeforeLoadDelay, DropRange
+//   (ECO6) u8 AutoCarryable; if 1: i32 MinDistance (CarriedCondition / LockedCondition pause Mobile: asserted)
 //   u8 SpiceBloom; if 1: i32 Lifetime min, max; (ECO5) i32 growTicks, ticks (a map bloom's state; templates 0)
 //   (ECO2) u8 exitCount (enabled Exit traits, trait order); per exit: i16 ExitCell x, y; i32 SpawnOffset
 //     x, y, z; i16 Facing (-1: none); i32 ExitDelay, Priority; u8 n, str ProductionTypes[n]
@@ -92,7 +95,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO5 = 0x45434F35;
+		public const uint TypeECO6 = 0x45434F36;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -136,7 +139,7 @@ namespace OpenRA.PackBuilder
 			"RepairableBuilding", "WithIdleOverlay", "WithDockedOverlay", "WithResourceStoragePipsDecoration",
 			"WithResourceLevelSpriteBody", "WithMakeAnimation", "WithCrumbleOverlay", "ExternalCondition",
 			"TemporaryOwnerManager", "WithStoresResourcesPipsDecoration", "WithHarvestOverlay", "WithShadow",
-			"Contrail", "RenderSpritesEditorOnly", "Health", "ChangesHealth", "Refinery", "Carryall", "DockHost",
+			"Contrail", "RenderSpritesEditorOnly", "Health", "ChangesHealth", "Refinery", "Carryall", "AutoCarryall", "DockHost",
 			"DockClientManager", "AttractsWorms", "AppearsOnRadar", "HiddenUnderShroud",
 			"WithIdleAnimation", "LeavesTrails", "WithAttackOverlay",
 			"WithMoveAnimation", "WithMuzzleOverlay", "ThrowsParticle", // ThrowsParticle: CosmeticRandom only
@@ -144,6 +147,9 @@ namespace OpenRA.PackBuilder
 			// Reservable (the repair pad): its Tick only drops a reservation; only aircraft / Resupply reserve,
 			// and no order or activity of the native world does (no Repair order exists there).
 			"Reservable",
+			// ParaDrop (the frigate): its Tick only acts after SetLZ (a paradrop support power); the script's
+			// ReinforceWithTransport lands and unloads instead (Target.Invalid is never in range).
+			"ParaDrop",
 
 			// Crate: its Tick only disposes the crate after Duration ticks; campaign crates have Duration 0
 			// (asserted in WriteActor).
@@ -187,7 +193,12 @@ namespace OpenRA.PackBuilder
 				throw new InvalidDataException($"{a.Info.Name}: Crate.Duration (timed removal) not modelled");
 			var prereqs = a.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).Where(p => p != null).ToList();
 			Strs(s, prereqs);
-			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled).ToList();
+			// ProductionBulkAirdrop (the starport) serves only a BulkProductionQueue ("Starport"), which no exported
+			// ClassicProductionQueue builds: the native world models no starport production (left out here).
+			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name != "ProductionBulkAirdrop").ToList();
+			if (a.TraitsImplementing<Production>().Any(p => p.GetType().Name == "ProductionBulkAirdrop" &&
+				world.Players.Any(pl => pl.PlayerActor.TraitsImplementing<ClassicProductionQueue>().Any(q => p.Info.Produces.Contains(q.Info.Type)))))
+				throw new InvalidDataException($"{a.Info.Name}: ProductionBulkAirdrop for a ClassicProductionQueue not modelled");
 			if (production.Any(p => p.IsTraitPaused))
 				throw new InvalidDataException($"{a.Info.Name}: paused Production not modelled");
 			Strs(s, production.SelectMany(p => p.Info.Produces).Distinct());
@@ -232,8 +243,7 @@ namespace OpenRA.PackBuilder
 					Be16(s, c.X - tl.X); Be16(s, c.Y - tl.Y);
 				}
 
-				if (bi.TransitOnlyTiles(tl).Any())
-					throw new InvalidDataException($"{a.Info.Name}: transit-only footprint cells not modelled");
+				// Transit-only cells ('+', the repair pad) are the Tiles of type '+' (ECO6: the native locomotor / HPF know them).
 				s.WriteByte((byte)(bi.AllowInvalidPlacement ? 1 : 0));
 				TerrainSet(s, map, bi.TerrainTypes);
 				var rba = a.Info.TraitInfoOrDefault<RequiresBuildableAreaInfo>();
@@ -407,7 +417,9 @@ namespace OpenRA.PackBuilder
 			{
 				var ai = aircraft.Info;
 				var carryall = a.TraitOrDefault<Carryall>();
-				if (ai.Repulsable || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || !ai.VTOL || ai.CanHover || ai.TurnToLand || carryall == null)
+				var cargoTransport = carryall == null && a.Info.HasTraitInfo<CargoInfo>();
+				if (ai.Repulsable || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || !ai.VTOL || ai.TurnToLand || (carryall == null && !cargoTransport) ||
+					(ai.CanHover && !cargoTransport))
 					throw new InvalidDataException($"{a.Info.Name}: Aircraft settings not modelled");
 				s.WriteByte(1);
 				Be32(s, ai.CruiseAltitude.Length); Be32(s, ai.Speed);
@@ -416,13 +428,38 @@ namespace OpenRA.PackBuilder
 				Be32(s, ai.MinAirborneAltitude);
 				s.WriteByte((byte)(ai.VTOL ? 1 : 0)); s.WriteByte((byte)(ai.CanSlide ? 1 : 0));
 				TerrainSet(s, map, ai.LandableTerrainTypes);
-				Be32(s, carryall.Info.BeforeUnloadDelay);
-				Vec(s, carryall.Info.LocalOffset);
+				Be32(s, carryall?.Info.BeforeUnloadDelay ?? 0);
+				Vec(s, carryall?.Info.LocalOffset ?? WVec.Zero);
 				// The Targetable enabled by exactly the airborne condition (the record's are the landed ones).
 				var air = a.Info.TraitInfos<TargetableInfo>()
 					.Where(t => t.RequiresCondition != null && t.RequiresCondition.Expression == ai.AirborneCondition)
 					.SelectMany(t => t.TargetTypes).Distinct().OrderBy(x => x, StringComparer.Ordinal);
 				Strs(s, air);
+				s.WriteByte((byte)(ai.CanHover ? 1 : 0));
+				s.WriteByte((byte)(int)ai.IdleBehavior);
+				s.WriteByte((byte)(ai.TakeOffOnCreation ? 1 : 0));
+				var auto = carryall as AutoCarryall;
+				if (auto != null && (((AutoCarryallInfo)auto.Info).AutoCarryCondition != null || auto.Info.CarryCondition != null ||
+					auto.Info.CarryableConditions.Count > 0 || auto.Info.InitialActor != null || auto.Info.RequiresCondition != null))
+					throw new InvalidDataException($"{a.Info.Name}: AutoCarryall conditions / InitialActor not modelled");
+				if (carryall != null && auto == null && (carryall.Info.CarryCondition != null || carryall.Info.CarryableConditions.Count > 0 || carryall.Info.InitialActor != null))
+					throw new InvalidDataException($"{a.Info.Name}: Carryall conditions / InitialActor not modelled");
+				s.WriteByte((byte)(carryall == null ? 0 : auto != null ? 2 : 1));
+				Be32(s, carryall?.Info.BeforeLoadDelay ?? 0);
+				Be32(s, (carryall?.Info.DropRange ?? WDist.Zero).Length);
+			}
+
+			// ECO6: AutoCarryable (every d2k vehicle): its carried / locked condition "notmobile" pauses Mobile.
+			var autoCarryable = a.TraitOrDefault<AutoCarryable>();
+			s.WriteByte((byte)(autoCarryable != null && !autoCarryable.IsTraitDisabled ? 1 : 0));
+			if (autoCarryable != null && !autoCarryable.IsTraitDisabled)
+			{
+				var ci = (AutoCarryableInfo)autoCarryable.Info;
+				var pauseExpr = ((BooleanExpression)a.Info.TraitInfo<MobileInfo>().PauseOnCondition)?.Expression;
+				if (ci.CarriedCondition != "notmobile" || ci.LockedCondition != "notmobile" || ci.RequiresCondition != null ||
+					(pauseExpr != "notmobile" && pauseExpr != "notmobile || being-demolished") || a.TraitsImplementing<IDelayCarryallPickup>().Any())
+					throw new InvalidDataException($"{a.Info.Name}: AutoCarryable conditions not modelled");
+				Be32(s, ci.MinDistance.Length);
 			}
 
 			var bloom = a.Info.TraitInfoOrDefault<SpiceBloomInfo>();
@@ -569,6 +606,7 @@ namespace OpenRA.PackBuilder
 		// the campaign bot builds them).
 		static readonly string[] Unexported = ["repair_pad", "mcv", "missile_tank", "high_tech_factory", "research_centre"];
 		static List<string> unexported = [];
+		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
 		public static List<string> Templates(World world)
 		{

@@ -373,11 +373,12 @@ namespace OpenRA.PackBuilder
 					Be32(body, isCircle ? ((WDist)shape.Radius).Length : 0);
 				}
 
-				// Mobile actors target their CenterPosition; others list their (static) positions.
+				// Mobile actors, aircraft and husks target their CenterPosition; others list their (static) positions.
 				var mobile = a.TraitsImplementing<IOccupySpace>().FirstOrDefault(t => t.GetType().Name == "Mobile");
 				// No IOccupySpace (upgrade.*: produced into the world without a position): nothing targetable.
 				var positions = a.OccupiesSpace == null ? [] : a.GetTargetablePositions().ToList();
-				if (mobile != null || Traits(a, "Aircraft").Any())
+				// Husks too: Drag moves them (their HitShape follows CenterPosition).
+				if (mobile != null || Traits(a, "Aircraft").Any() || Traits(a, "Husk").Any())
 				{
 					if (positions.Count != 1 || positions[0] != a.CenterPosition)
 						throw new InvalidDataException($"{a.Info.Name}: mobile actor with targetable offsets");

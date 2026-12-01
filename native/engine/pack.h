@@ -51,7 +51,7 @@ namespace openra_port {
 #define PACK_TYPE_CMB6 0x434D4236u // 'CMB6' (combat rules + state + templates + crates; CMB6: AttackTurreted, Turreted, several armaments, recoil, BlocksProjectiles; PackBuilder D2kCombat)
 #define PACK_TYPE_UNT2 0x554E5432u // 'UNT2' (concrete, veterancy, husks, crushing; UNT2: SpawnActorOnDeath offsets; PackBuilder D2kUnits)
 #define PACK_TYPE_CRP1 0x43525031u // 'CRP1' (worms, spawners, bloom spawns, PackBuilder D2kCreeps)
-#define PACK_TYPE_ECO5 0x45434F35u // 'ECO5' (economy, base building, all production queues, load deliveries, concrete prerequisites; ECO5: unexported producible types; PackBuilder D2kEconomy)
+#define PACK_TYPE_ECO6 0x45434F36u // 'ECO6' (economy, base building, all production queues, load deliveries, concrete prerequisites; ECO5: unexported producible types; ECO6: aircraft carrier fields, AutoCarryable; PackBuilder D2kEconomy)
 #define PACK_TYPE_SHR1 0x53485231u // 'SHR1' (shroud / fog rules, PackBuilder D2kShroud)
 #define PACK_TYPE_BOT1 0x424F5431u // 'BOT1' (the campaign bot's conditional base builder, PackBuilder D2kBot)
 

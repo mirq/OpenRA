@@ -9,6 +9,7 @@
 // The data comes from PackBuilder's "economy" entry (D2kEconomy.cs, layout documented there).
 #include "../script/mission.h"
 #include "simworld.h"
+#include "ecoact.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -249,6 +250,8 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
     e.initialFacing = r.S16();
 
     e.aircraft = r.U8() != 0;
+    e.canHover = e.takeOffOnCreation = false;
+    e.idleBehavior = e.carrierKind = e.beforeLoadDelay = e.dropRange = 0;
     if (e.aircraft)
     {
         e.cruiseAltitude = r.S32();
@@ -271,7 +274,15 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         // the names are resolved against the combat name table by LoadEconomy
         for (size_t i = 0; i < air.size() && i < 32; ++i)
             e.provides.push_back("\x01" + air[i]);
+        e.canHover = r.U8() != 0; // ECO6
+        e.idleBehavior = r.U8();
+        e.takeOffOnCreation = r.U8() != 0;
+        e.carrierKind = r.U8();
+        e.beforeLoadDelay = r.S32();
+        e.dropRange = r.S32();
     }
+    e.autoCarryable = r.U8() != 0; // ECO6
+    e.autoCarryMinDistance = e.autoCarryable ? r.S32() : 0;
 
     e.bloom = r.U8() != 0;
     e.bloomLifetimeMin = e.bloomLifetimeMax = e.bloomGrowTicks0 = e.bloomTicks0 = 0;
@@ -383,6 +394,10 @@ void SimWorld::InitEcoFields(Actor& a)
     a.carrying = false;
     a.landingCells.clear();
     a.carrier = -1;
+    a.carryState = 0;
+    a.carryAttached = a.autoReserved = a.hasCarryDest = false;
+    a.carryDest = CPos::Make(0, 0, 0);
+    a.notMobile = 0;
     a.harvContents = 0;
     a.unloadTicks = 0;
     a.reservedHost = a.lastReservedHost = -1;
@@ -408,7 +423,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO5)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO6)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -621,9 +636,13 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
             {
                 const CPos c = e.topLeft + e.tiles[k];
                 a.buildingTiles.push_back(c);
+                if (e.tileTypes[k] == '+') // Building.TransitOnlyCells (the repair pad)
+                    map_.AddTransit(a.mapSlot, c);
                 if (InMap(c))
                     buildingInfluence_[CellIndex(c)].push_back(int(i));
             }
+        if (e.aircraft && a.inWorld) // Aircraft.GetCreationActivity of a map aircraft (Atreides 05's carryall)
+            QueueActivity(a, true, Own(a, new AircraftCreationActivity()));
         if (e.power != 0)
         {
             a.powerTracked = true;
@@ -1401,7 +1420,9 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
             a.occupiedSubCell.push_back(0);
         }
         for (size_t k = 0; k < e.tiles.size(); ++k)
+        {
             a.buildingTiles.push_back(location + e.tiles[k]);
+        }
     }
     else if (e.aircraft)
     {
@@ -1490,6 +1511,9 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     blocker.owner = owner;
     blocker.kind = a.mobileType >= 0 ? MOBILE_STATIONARY : NOT_MOBILE;
     a.mapSlot = map_.Add(blocker);
+    for (size_t k = 0; k < a.buildingTiles.size() && k < e.tileTypes.size(); ++k)
+        if (e.tileTypes[k] == '+') // Building.TransitOnlyCells (the repair pad)
+            map_.AddTransit(a.mapSlot, a.buildingTiles[k]);
 
     actors_.push_back(a);
     Actor& added = actors_.back();

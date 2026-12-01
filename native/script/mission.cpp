@@ -310,7 +310,10 @@ int ActorProduce(lua_State* L)
         return luaL_error(L, "Produce with a faction variant or production type is not supported");
     const int tmpl = m->world_.TemplateIndex(type);
     if (tmpl < 0) // shortcut: only the exported types (PackBuilder templates)
-        return luaL_error(L, "Unknown actor type '%s' (not exported)", type);
+    {
+        LogLine("simworld: Lua Produce of %s (a type the pack does not export)", type);
+        SimAbort();
+    }
     m->world_.QueueActivity(a, true, m->world_.Own(a, new ScriptProduceActivity(tmpl)));
     return 0;
 }
@@ -565,8 +568,13 @@ int PlayerBuild(lua_State* L)
         for (int q = 0; q < w.QueueCount(p) && queue < 0 && tmpl >= 0; ++q)
             if (w.QueueItemInfo(p, q, tmpl))
                 queue = q;
-        if (queue < 0) // shortcut: only the exported queue items (PackBuilder templates)
-            return luaL_error(L, "Actor of type %s cannot be produced (not exported)", types[i].c_str());
+        if (queue < 0 && tmpl < 0) // shortcut: only the exported queue items (PackBuilder templates)
+        {
+            LogLine("simworld: Lua Build of %s (a type the pack does not export)", types[i].c_str());
+            SimAbort();
+        }
+        if (queue < 0)
+            return luaL_error(L, "Actor of type %s cannot be produced", types[i].c_str());
         tmpls.push_back(tmpl);
         queueOf.push_back(queue);
         bool seen = false;
@@ -1377,7 +1385,10 @@ int ReinforcementsReinforceWithTransport(lua_State* L)
 
     const int tmpl = w.TemplateIndex(type);
     if (tmpl < 0 || !w.TemplateEco(tmpl).aircraft || !w.TemplateEco(tmpl).cargo)
-        return luaL_error(L, "ReinforceWithTransport: %s is not an exported aircraft transport", type);
+    {
+        LogLine("simworld: ReinforceWithTransport: %s is not an exported aircraft transport", type);
+        SimAbort();
+    }
     // CreateActor(owner, actorType, true, entryPath[0], entryPath[1]): CenterPositionInit at cruise altitude,
     // FacingInit towards the next cell; added at the frame end (Cargo.Created's task comes first).
     const EcoInfo& e = w.TemplateEco(tmpl);
@@ -1713,6 +1724,8 @@ int MissionScript::CreateScriptActor(const std::string& type, int owner, CPos lo
     const int tmpl = w.TemplateIndex(type.c_str());
     if (tmpl < 0) // shortcut: only the types PackBuilder exported as templates can be created
     {
+        LogLine("simworld: script actor %s (a type the pack does not export)", type.c_str());
+        SimAbort();
         *err = "Unknown actor type";
         return -1;
     }
