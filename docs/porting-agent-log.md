@@ -771,3 +771,7 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   on Linux under AddressSanitizer. Watch for it. After the following reboot the Amiga's TCP/IP
   did not work (wget rc 20); files went `scp` -> TF Pi share (`mirek@a314.local:a314shared/openra`)
   -> `Copy PI0:... RAM:d/` instead. Left on the board: ora27 running from RAM:ora with data in RAM:d/.
+- WarpOS parity (ora28 = amiga 3f620b93b1, run from RAM: via the TF Pi share because the Amiga's
+  TCP/IP was down): orders-01a 400, -combat 1000, -attack 800, -fog 800, -base 4000 ticks all
+  identical to fresh C# traces (actors, shroud, frozen actors, economy). Gates 27 and 28:
+  C# baseline PASS / Linux parity PASS / WarpOS parity PASS.

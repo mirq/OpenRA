@@ -481,7 +481,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   (`engine/economy.*`, `aircraft.cpp`, `harvest.cpp`, `ecoact.h`). New pack entry `economy` (`ECO1`,
   PackBuilder `D2kEconomy.cs`); `combat` is now `CMB2` and `shroud` v2 (both + template records).
   Traces gained `P`/`Q`/`R` lines; harness orders `@Player StartProduction` / `PlaceBuilding`.
-  Gate 28 (`orders-01a-base.txt`, 4000 ticks: 3 full unloads): Linux PASS; WarpOS NOT RUN.
+  Gate 28 (`orders-01a-base.txt`, 4000 ticks: 3 full unloads): Linux PASS; WarpOS PASS (2026-12-01, with all four gate-27 fixtures).
   Not modelled (shortcuts in code): the bloom bursting (aborts; ~5000+ ticks), ActorSpawnManager
   (worms after 5000 ticks), several refineries (dock occupancy cost), Aircraft landing search /
   holding pattern, InfiniteBuildLimit, cliff avalanches.
