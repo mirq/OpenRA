@@ -457,7 +457,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 - 2026-12-01 session 38 (worktree agent): **Atreides 04, strict parity (partial: no win fixture)** -- gate 34
   (prod 20000 easy, lose 16000, normal 16000, hard 9500, all compare_world identical incl. turret facings as "U"
-  lines): Linux PASS; WarpOS parity NOT RUN; C# baseline PASS (509/0/2); gates 1-34 PASS. Ported (engine/turret.cpp
+  lines): Linux PASS; WarpOS parity PASS on the A4000 (4 runs, aeb83945aa); C# baseline PASS (509/0/2); gates 1-34 PASS. Ported (engine/turret.cpp
   and the files named in the log): AttackFollow + AttackTurreted + Turreted (IOverrideAutoTarget, opportunity fire,
   AttackFollow's AttackActivity), several armaments per actor (the fremen), Armament recoil, Bullet.Blockable +
   BlocksProjectiles (walls), LineBuild placement, map spice blooms and blooms killed by damage, SpawnActorOnDeath

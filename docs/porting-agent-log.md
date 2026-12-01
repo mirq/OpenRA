@@ -1118,3 +1118,21 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   triggers, actor.Sell, DateTime.FormatTime, HSLColor.
 - Outside the repo: `~/d2k-agent04/` (rebuilt packs in `out/` for gates 27-34, scripts run.sh / probe.sh / packs.sh /
   genprod.py, gate.log; traces deleted). Remove with `rm -rf ~/d2k-agent04`. `bin/` build outputs. No processes left running.
+
+## Session 38 (main session, continued) — merge of the 04 agent, turrets / walls in the game, 04 on the board
+
+- Merged the Atreides 04 agent (b590cad77c); `run_host_tests.sh --csharp` alone: gates 1-34 PASS, C# baseline
+  509/0/2.
+- Game: a replay's `lobby` lines override the browser's difficulty. Replayed orders-03a-hard through the game
+  on Linux (SDL dummy drivers): bot orders, the Lose speech at ~tick 10400 (Ordos win, as in OpenRA), 0 late
+  sim ticks, work ~1 ms per frame.
+- PackBuilder D2kImages: `WithWallSpriteBody` images store the 16 frames (index = connection mask) instead of
+  facings; `WithSpriteTurret` actors get "img.<image>^turret" and a typeimg entry "<type>^turret". The game
+  draws walls by `SimWorld::WallConnections` and turrets by `TurretFacing` over the body. Turreted.Offset is
+  ignored (shortcut; 0 for the 04 tanks). Walls not yet seen in a screenshot.
+- Game data folder for Linux runs: `~/d2k-game/` (symlinks atreides-XX.pack/.render -> ~/d2k-out/XX/mission.*,
+  ui.pack). Run: `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./openra_native --data ~/d2k-game/ --mission
+  atreides-04 [--replay ORDERS] [--shot N FILE]`.
+- WarpOS parity gate 34 (04 prod / lose / normal / hard): identical on the A4000. The 04-prod board trace is
+  340 MB (turret lines): it fits the board's 395 MB fast RAM with 15 MB to spare; longer fixtures would need
+  the trace split or written to PI0: directly.
