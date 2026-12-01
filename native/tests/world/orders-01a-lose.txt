@@ -1,6 +1,8 @@
 # Mission script (plan P7, gate 29, run WITH Lua): the Atreides units force-fire on their own
 # construction yard. Trigger.OnRemovedFromWorld(AtreidesConyard) finds no refinery, so the Harkonnen
 # complete their objective: they win, the Atreides objectives fail (EarlyGameOver), "Lose" is spoken.
+# Plan P9: the burning conyard (WithDamageOverlay), its debris (FireProjectilesOnDeath: bouncing
+# Bullets) and explosion (FireWarheadsOnDeath); identical to OpenRA (gate 29, 1000 ticks).
 5 Actor0 ForceAttack AtreidesConyard
 5 Actor4 ForceAttack AtreidesConyard
 5 Actor7 ForceAttack AtreidesConyard

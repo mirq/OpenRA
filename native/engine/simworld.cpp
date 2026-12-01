@@ -1651,8 +1651,8 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         victim.isDead = true;
         victim.deathTypes = damageTypes;
         OnKilled(victim, attacker, damage); // FireProjectilesOnDeath, FireWarheadsOnDeath (plan P9)
-        // INotifyKilled: no simulation effect in the supported rules (WithDeathAnimation picks
-        // from a one-element list: no SharedRandom draw). Actor.Dispose: removed at the frame end.
+        // INotifyKilled: FireProjectilesOnDeath / FireWarheadsOnDeath above (OnKilled); the rest has no
+        // simulation effect (WithDeathAnimation: one-element list). Actor.Dispose: removed at the frame end.
         QueueFrameTask(FT_DISPOSE, victim.index, 0);
     }
 }

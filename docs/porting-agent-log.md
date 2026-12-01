@@ -828,3 +828,35 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   flush, platform shutdown, exit): verified on the board (exit at 239 s, screen closed). An agent
   is porting the bloom burst and sandworms for a 20000-tick parity run.
 - Amiga TCP/IP is down after reboots in this session; files go through the TF Pi share.
+
+## Session 33 — 2026-12-01 (worktree agent; plan P9: a long game of 01a, strict parity)
+- Worktree branch reset to `amiga` (96e0d3c121); `amiga` (16c12aed6f SimAbort, 73a3e6919c pack
+  limit 2048) merged in during the session.
+- Ported (`native/engine/creeps.cpp`, hooks in `simworld.cpp`, `economy.cpp`, `activity.*`, `shroud.cpp`;
+  C# file per function in the code): SpiceBloom.cs (burst: Kill -> SpawnActorOnDeath, SeedResources,
+  FireWarheadsOnDeath in that trait order; FireProjectilesEffect), Bullet.cs (constructor draws,
+  inaccuracy, flight length, bounces, WPos.LerpQuadratic, AnyValidTargetsInRadius + HitShape
+  Circle/Rectangle.DistanceFromEdge), CreateResourceWarhead.cs + ResourceLayer.CanAddResource /
+  AddResource, FireWarheadsOnDeath.cs, FireProjectilesOnDeath.cs, KillsSelf.cs (lifetime draw at
+  creation), ActorSpawnManager.cs + ActorSpawner.cs, Wanders.cs, Sandworm.cs, AttractsWorms.cs,
+  AttackSwallow.cs (SwallowTarget = Attack without visibility + AttackRequiresEnteringCell),
+  SwallowActor.cs, HarvesterInsurance.cs, RevealOnFire.cs, RevealOnDeath's WinState check (found by
+  the long run: the Harkonnen had lost, OpenRA adds no death reveal), WithDamageOverlay.cs (+ the
+  Animation.Tick/PlayThen timing of its sequences; DamageState is a flag enum 1..32).
+- Pack format: `combat` CMB2 -> CMB3 (projectile kinds incl. Bullet, CreateResource warhead,
+  AttackSwallow, SpiceBloom weapon, FireWarheadsOnDeath, HitShapes, WithDamageOverlay,
+  FireProjectilesOnDeath, husk count), `shroud` v2 -> v3 (RevealOnFire), new `creeps` (CRP1,
+  PackBuilder `D2kCreeps.cs`: ActorSpawnManager state, HarvesterInsurance, ActorSpawner,
+  AttractsWorms, Sandworm, the bloom's spawn, KillsSelf.Delay). Templates gained the bloom's spawn
+  point and the ActorSpawnManager actors (sandworm, owner from RequiresSpecificOwners). Regenerate:
+  `dotnet bin/OpenRA.PackBuilder.dll d2kmap mods/d2k/maps/atreides-01a ~/d2k-content/base
+  OUT/mission.pack OUT/mission.render mission ~/d2k-support` (needs `OUT/mission.palette{,.map}`).
+  `~/d2k-out/mission.pack` was NOT regenerated: the game needs it rebuilt before it loads 01a again.
+- SimWorld API for the UI (simworld.h): `BloomStage(actor)` (growth sequence 0..2), `WormAttacking`
+  (Sandworm.IsAttacking: mouth/sand overlay). Sandworms are ordinary actors (type `sandworm`, owner
+  Creeps, HiddenUnderFog). PackBuilder's images skip the sandworm ("not indexed art"): no worm sprite yet.
+- Fixtures: new `orders-01a-long.txt` (20000 ticks with Lua); `orders-01a-lose.txt` now identical
+  (2000 ticks checked). Gate 29 runs lua 3000, win 4990, lose 1000, long 20000 (C# ~40 s, native ~2 s).
+- PackBuilder `PACKBUILDER_TRAITS=1` also prints killed / disposing / attack trait orders and overlays.
+- Outside the repo: only `scratchpad/worm-agent/` (packs, traces, a throwaway `placemap` tool that
+  printed where silos fit). `bin/` build outputs (gitignored).

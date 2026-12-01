@@ -7,20 +7,25 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB2 (CMB1 + the template records), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
+// "combat" CMB3 (CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
 //   i32 ActorMap.LargestActorRadius; i32 lobby RandomSeed; i32 SharedRandom.TotalCount at export
 //   u8 nameCount; str name (target, damage and armor type names; bit i of a mask = name i)
 //   u8 weaponCount; per weapon:
 //     str name; i32 Range, MinRange, ReloadDelay, Burst; u8 n, i32 BurstDelays[n]
 //     mask ValidTargets, InvalidTargets; u8 CanTargetSelf
-//     InstantHit: i32 Inaccuracy; u8 InaccuracyType (0 Maximum, 1 PerCellIncrement, 2 Absolute)
+//     u8 projectile: 0 none (Impact only through FireWarheadsOnDeath; an armament only notifies);
+//       1 InstantHit: i32 Inaccuracy; u8 InaccuracyType (0 Maximum, 1 PerCellIncrement, 2 Absolute);
+//       2 Bullet: i32 Speed min, max; i32 LaunchAngle min, max; i32 Inaccuracy; u8 InaccuracyType;
+//         i32 BounceCount, BounceRangeModifier, Width; u8 ValidBounceBlockerRelationships
 //     u8 warheadCount; per warhead: u8 kind
 //       kind 1 SpreadDamage: i32 Damage; u8 n; i32 effective range[n]; i32 Falloff[n];
 //         mask DamageTypes; u8 DamageCalculationType (0 HitShape, 1 ClosestTargetablePosition,
 //         2 CenterPosition); mask ValidTargets, InvalidTargets; u8 ValidRelationships;
 //         u8 AffectsParent; u8 n; per versus: u8 armor name index, i32 percent
-//       kind 2: no simulation effect here (CreateEffect without Inaccuracy, DamagesConcrete)
+//       kind 2: no simulation effect here (CreateEffect without Inaccuracy, LeaveSmudge, DamagesConcrete,
+//         TargetDamage of a weapon without projectile)
+//       kind 3 CreateResource: i32 Size outer, inner; str AddsResourceType
 //   u16 actorCount (the "world" entry's actors, same order), then u8 templateCount (the "economy"
 //   entry's templates, created at cell 0,0: positions are relative to that); per actor, then per template:
 //     i32 HP, MaxHP (-1: no Health); u8 hit shape (0 none, 1 circle); i32 circle radius
@@ -32,13 +37,24 @@
 //       i32 ScanRadius, i32 MinimumScanTimeInterval, MaximumScanTimeInterval;
 //       u8 n; per active AutoTargetPriority (priority order): i32 Priority, mask ValidTargets,
 //       mask InvalidTargets, u8 ValidRelationships
-//     u8 AttackFrontal; if 1: i16 FacingTolerance; u8 armamentCount; per armament: u8 weapon index,
+//     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow); if not 0: i16 FacingTolerance;
+//       (2: i32 AttackDelay, ReturnDelay); u8 armamentCount; per armament: u8 weapon index,
 //       u8 n, per barrel i32 x, y, z; u8 TargetRelationships; i32 FireDelay; u8 turret is TakeCover
 //     u8 TakeCover; if 1: i32 Duration, SpeedModifier; mask DamageTriggers; u8 n; per modifier:
 //       mask damage type, i32 percent; i32 ProneOffset x, y, z; i32 turret Offset x, y, z
 //     u8 n; per TerrainModifiesDamage entry: u8 terrain index, i16 percent
 //     u8 WithInfantryBody; if 1: i32 MinIdleDelay, MaxIdleDelay; u8 n; per idle sequence i32 length,
 //       tick; then the attack sequence standing and prone: u8 exists, i32 length, tick (twice)
+//     u8 SpiceBloom; if 1: u8 weapon index, i32 Bursts[2], Range[2], BurstInterval
+//     u8 n FireWarheadsOnDeath (enabled); per: u8 weapon, empty weapon (255: none); i32 Chance,
+//       LoadedChance; u8 footprint (Footprint on a building); u8 damage source (0 self, 1 killer)
+//     u8 n HitShapes; per: u8 type (1 circle: i32 Radius; 2 rectangle: i32 center x, y, quadrant
+//       x, y); i32 VerticalTopOffset, VerticalBottomOffset
+//     u8 n WithDamageOverlay (enabled); per: u8 Minimum/MaximumDamageState; u8 n, i32 InitialDelay[n];
+//       u8 n, i32 LoopCount[n]; Start, Loop, End sequence: u8 exists, i32 length, tick
+//     u8 n FireProjectilesOnDeath (enabled); per: u8 n, u8 weapon index[n]; u8 n, i32 Pieces[n];
+//       i32 Range min, max; i32 MinimumDamage, MaximumDamage
+//     u8 SpawnActorOnDeath count of a unit killed by damage (husks; the native world refuses them)
 using System;
 using System.Collections;
 using System.Collections.Generic;

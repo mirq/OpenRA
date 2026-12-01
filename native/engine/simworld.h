@@ -8,7 +8,9 @@
 //   AttackBase, Armament, InstantHit, SpreadDamage, TakeCover, TerrainModifiesDamage,
 //   WithInfantryBody + its Animation (both draw from World.SharedRandom); Shroud (fog),
 //   RevealsShroud, HiddenUnderFog, FrozenUnderFog + FrozenActorLayer (engine/shroud.cpp, "shroud"
-//   entry).
+//   entry). Plan P9 (engine/creeps.cpp, "creeps" entry): the spice bloom's burst, Bullet,
+//   CreateResource, ActorSpawnManager, Sandworm (Wanders, AttractsWorms, AttackSwallow, SwallowActor),
+//   HarvesterInsurance, RevealOnFire, WithDamageOverlay, FireProjectilesOnDeath, FireWarheadsOnDeath.
 //
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
