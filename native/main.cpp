@@ -58,6 +58,15 @@ Platform* g_platformForLog = NULL;
 uint64_t LogClock() { return g_platformForLog ? g_platformForLog->NowUs() : 0; }
 
 // Backend selection: the makefile links exactly one platform file set.
+// SimAbort's exit handler: the screen, the input window and AHI go back to the system.
+static Platform* g_abortPlatform = NULL;
+static void ShutdownPlatformForAbort()
+{
+    if (g_abortPlatform)
+        g_abortPlatform->Shutdown();
+    g_abortPlatform = NULL;
+}
+
 Platform* CreatePlatform()
 {
 #if defined(OPENRA_SDL_BUILD)
@@ -1353,6 +1362,8 @@ int main(int argc, char** argv)
     if (platform == NULL)
         return 1;
     g_platformForLog = platform;
+    g_abortPlatform = platform;
+    SetSimAbortHandler(ShutdownPlatformForAbort);
 
     // Log first, stamp first (manual §Testing: build stamp in log line 1). The platform
     // names the log file: beside the program on WarpOS (PROGDIR:), whatever the shell's cwd is.

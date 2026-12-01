@@ -1298,7 +1298,7 @@ void SimWorld::BuildingAddedToWorld(Actor& a)
         if (!e.concretePickAny)
         {
             LogLine("simworld: D2kBuilding with a non-PickAny concrete template (not ported)");
-            abort();
+            SimAbort();
         }
         // PickAny: every footprint tile gets a (cosmetic) variant of the same terrain type.
         for (size_t k = 0; k < a.buildingTiles.size(); ++k)
@@ -1351,7 +1351,7 @@ void SimWorld::BuildingTick(Actor& a)
     if (a.hp == 0)
     {
         LogLine("simworld: a building destroyed by terrain damage (not ported)");
-        abort();
+        SimAbort();
     }
     a.d2kTicks = e.damageInterval;
 }
@@ -1385,7 +1385,7 @@ void SimWorld::BloomTick(Actor& a)
     {
         // shortcut: the bloom's death (SeedResources, BloomExplosion) is not ported.
         LogLine("simworld: a spice bloom bursts (not ported)");
-        abort();
+        SimAbort();
     }
 }
 

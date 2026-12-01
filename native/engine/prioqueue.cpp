@@ -1,4 +1,5 @@
 // engine/prioqueue.cpp -- see prioqueue.h (OpenRA.Game/Primitives/PriorityQueue.cs).
+#include "log.h"
 #include "prioqueue.h"
 
 #include <stdlib.h>
@@ -41,7 +42,7 @@ void PriorityQueue::Add(const PQItem& item)
         {
             PQItem* grown = static_cast<PQItem*>(realloc(items, sizeof(PQItem) * size_t(count)));
             if (grown == NULL)
-                abort(); // allocation failure is fatal (no exceptions)
+                SimAbort(); // allocation failure is fatal (no exceptions)
             items = grown;
             capacity = count;
         }

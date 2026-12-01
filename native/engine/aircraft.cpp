@@ -126,7 +126,7 @@ bool SimWorld::FindLandingLocation(const Actor& a, CPos cell, int range, CPos* o
     // shortcut: the Map.FindTilesInCircle search for another cell is not ported (the delivery
     // cell is free in the supported runs).
     LogLine("simworld: Aircraft.FindLandingLocation search (not ported), range %d", range);
-    abort();
+    SimAbort();
     return false;
 }
 
@@ -173,7 +173,7 @@ void SimWorld::ReleaseCargo(Actor& carrier)
     if (offset.x != 0 || offset.y != 0)
     {
         LogLine("simworld: horizontal carryable offsets (not ported)");
-        abort();
+        SimAbort();
     }
     const WPos target = WPos::Make(carrier.pos.x, carrier.pos.y, carrier.pos.z + offset.z);
     const CPos cell = CellContaining(target);
@@ -329,7 +329,7 @@ bool FlyActivity::Tick(SimWorld& w, SimActor& self)
     if (!e.canSlide)
     {
         LogLine("simworld: a non-sliding aircraft turn circle (not ported)");
-        abort();
+        SimAbort();
     }
 
     // previousPositions.Add
@@ -417,7 +417,7 @@ bool LandActivity::Tick(SimWorld& w, SimActor& self)
         if (!w.CanLand(self, landingCell, true))
         {
             LogLine("simworld: Land holding pattern (FlyIdle, NotifyBlocker) not ported");
-            abort();
+            SimAbort();
         }
         w.AddLandingInfluence(self, landingCell); // INotifyLanding, EnteringCell: no listener
         landingInitiated_ = true;

@@ -3,6 +3,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace openra_port {
@@ -129,6 +130,24 @@ void LogFlushAtExit()
         g_file = NULL;
     }
     g_path = NULL;
+}
+
+namespace {
+void (*g_abortHandler)() = 0;
+}
+
+void SetSimAbortHandler(void (*handler)())
+{
+    g_abortHandler = handler;
+}
+
+void SimAbort()
+{
+    LogLine("simworld: stopped at an unported path (see the line above); exiting");
+    LogFlushAtExit();
+    if (g_abortHandler)
+        g_abortHandler();
+    exit(3);
 }
 
 } // namespace openra_port
