@@ -579,6 +579,15 @@ bool SimWorld::IsVisible(int player, CPos cell) const
     return shroud_[size_t(player)].resolved[size_t(cell.Y()) * mapW_ + cell.X()] == CELL_VISIBLE;
 }
 
+// Shroud.ExploreAll: every cell of Map.ProjectedCells (the bounds) explored; resolved at the next Shroud.Tick.
+void SimWorld::ExploreAll(int player)
+{
+    PlayerShroud& s = shroud_[size_t(player)];
+    for (int y = bounds_[1]; y < bounds_[1] + bounds_[3]; ++y)
+        for (int x = bounds_[0]; x < bounds_[0] + bounds_[2]; ++x)
+            s.explored[size_t(y) * mapW_ + x] = 1;
+}
+
 bool SimWorld::IsExplored(int player, CPos cell) const
 {
     if (cell.X() < 0 || cell.Y() < 0 || cell.X() >= mapW_ || cell.Y() >= mapH_)

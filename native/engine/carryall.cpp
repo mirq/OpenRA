@@ -264,6 +264,30 @@ void SimWorld::AircraftBecomingIdle(Actor& a)
         FindCarryableForTransport(a);
 }
 
+// AutoCarryall.IsBestAutoCarryallForCargo: ActorsHavingTrait<AutoCarryall>(c => !Busy(self) && c.EnableAutoCarry) --
+// C# tests Busy(self), not c -- of the owner, in the world, ClosestToWithPathTo(cargo): aircraft always have a path,
+// so the first (actor order) of the smallest squared CenterPosition distance.
+bool SimWorld::IsBestAutoCarryallForCargo(Actor& c, const Actor& cargo)
+{
+    if (CarrierBusy(c))
+        return false;
+    int best = -1;
+    int64_t bestD = 0;
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& o = actors_[i];
+        if (o.eco < 0 || EcoOf(o).carrierKind != 2 || o.ownerIndex != c.ownerIndex || !o.inWorld)
+            continue;
+        const int64_t d = WPos::Diff(o.pos, cargo.pos).LengthSquared();
+        if (best < 0 || d < bestD)
+        {
+            best = int(i);
+            bestD = d;
+        }
+    }
+    return best == c.index;
+}
+
 // AutoCarryall.FindCarryableForTransport
 void SimWorld::FindCarryableForTransport(Actor& c)
 {
@@ -290,19 +314,9 @@ void SimWorld::FindCarryableForTransport(Actor& c)
                 break;
             std::swap(wants[j - 1], wants[j]);
         }
-    // IsBestAutoCarryallForCargo: ClosestToWithPathTo over the owner's carryalls; with one carryall it is this one.
-    int carriers = 0;
-    for (size_t i = 0; i < actors_.size(); ++i)
-        if (actors_[i].eco >= 0 && EcoOf(actors_[i]).carrierKind == 2 && actors_[i].ownerIndex == c.ownerIndex && actors_[i].inWorld)
-            ++carriers;
     for (size_t i = 0; i < wants.size(); ++i)
     {
-        if (carriers > 1)
-        {
-            LogLine("simworld: several AutoCarryalls of one player (ClosestToWithPathTo not ported)");
-            SimAbort();
-        }
-        if (AutoReserveCarryable(c, actors_[size_t(wants[i])]))
+        if (IsBestAutoCarryallForCargo(c, actors_[size_t(wants[i])]) && AutoReserveCarryable(c, actors_[size_t(wants[i])]))
         {
             QueueActivity(c, false, Own(c, new FerryUnitActivity(wants[i])));
             break;

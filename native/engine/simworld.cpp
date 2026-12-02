@@ -184,7 +184,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB6, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB7, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -241,6 +241,32 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             w.width = r.S32();
             w.bounceRelationships = r.U8();
             w.blockable = r.U8() != 0; // CMB6
+        }
+        else if (w.projectile == 3)
+        {
+            // Missile (CMB7)
+            w.mSpeed = r.S32();
+            w.mMinLaunchSpeed = r.S32();
+            w.mMaxLaunchSpeed = r.S32();
+            w.mMinLaunchAngle = r.S32();
+            w.mMaxLaunchAngle = r.S32();
+            w.mAcceleration = r.S32();
+            w.mArm = r.S32();
+            w.blockable = r.U8() != 0;
+            w.width = r.S32();
+            w.inaccuracy = r.S32();
+            w.inaccuracyType = r.U8();
+            w.mLockOnInaccuracy = r.S32();
+            w.mLockOnProbability = r.S32();
+            w.mHRot = r.S32();
+            w.mVRot = r.S32();
+            w.mGravity = r.S32();
+            w.mRangeLimit = r.S32();
+            w.mExplodeWhenEmpty = r.U8() != 0;
+            w.mCruiseAltitude = r.S32();
+            w.mHomingDelay = r.S32();
+            w.mAllowSnapping = r.U8() != 0;
+            w.mCloseEnough = r.S32();
         }
         else if (w.projectile != 0)
             r.ok = false;
@@ -356,7 +382,8 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         c.weapon = -1;
         c.targetRelationships = 0;
         c.turretIsTakeCover = false;
-        c.opportunityFire = c.persistentTargeting = c.pausedByMake = false;
+        c.opportunityFire = c.persistentTargeting = c.pausedByMake = c.pausedByLowPower = false;
+        c.targetFrozenActors = c.forceFireIgnoresActors = false;
         c.rangeMargin = 0;
         c.hasTurret = false;
         c.turretTurnSpeed = c.turretInitialFacing = c.realignDelay = c.turretFacings = c.turretInitLocal = 0;
@@ -364,6 +391,9 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         if (c.hasAttack)
         {
             c.facingTolerance = r.S16();
+            const int flags = r.U8(); // CMB7
+            c.targetFrozenActors = (flags & 1) != 0;
+            c.forceFireIgnoresActors = (flags & 2) != 0;
             if (c.swallow)
             {
                 c.attackDelay = r.S32(); // AttackSwallow
@@ -374,7 +404,9 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 c.opportunityFire = r.U8() != 0;
                 c.persistentTargeting = r.U8() != 0;
                 c.rangeMargin = r.S32();
-                c.pausedByMake = r.U8() != 0;
+                const int pause = r.U8(); // bit 0 build-incomplete, bit 1 low power (CMB7)
+                c.pausedByMake = (pause & 1) != 0;
+                c.pausedByLowPower = (pause & 2) != 0;
             }
             const int arms = r.U8();
             for (int k = 0; k < arms && r.ok; ++k)
@@ -413,8 +445,8 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 }
                 c.arms.push_back(arm);
             }
-            if (c.attackFollow != c.hasTurret)
-                r.ok = false;
+            if (c.attackFollow && !c.hasTurret)
+                r.ok = false; // a Turreted without an AttackTurreted (siege_tank, CMB7) never turns
         }
 
         c.hasTakeCover = r.U8() != 0;
@@ -574,8 +606,11 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             }
             ca.amount = ca.weapon = ca.levels = ca.range = ca.maxExtra = ca.noBaseShares = 0;
             ca.factionPlayers = 0;
+            ca.includeAllies = false;
             if (ca.kind == 1)
                 ca.amount = r.S32();
+            else if (ca.kind == 6)
+                ca.includeAllies = r.U8() != 0; // RevealMapCrateAction (CMB7)
             else if (ca.kind == 2)
             {
                 ca.weapon = r.U8();
@@ -991,6 +1026,12 @@ bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
     if (index < 0 || index >= int(actors_.size()))
         return false;
     Actor& a = actors_[size_t(index)];
+    if (forceAttack && ForceFireIgnoresActors(a))
+    {
+        // AttackOrderTargeter.CanTargetActor refuses it: the order would target the ground (not ported)
+        LogLine("simworld: ForceAttack on an actor by %s (ForceFireIgnoresActors: a ground attack, not ported)", a.type.c_str());
+        SimAbort();
+    }
     const SimTarget t = ActorTarget(target);
     if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t))
         AttackTarget(a, t, false, true, forceAttack); // AttackBase.ResolveOrder
@@ -1820,6 +1861,24 @@ void SimWorld::FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barre
         RevealOnFire(a, t);
         return;
     }
+    if (w.projectile == 3)
+    {
+        // Missile (missile.cpp): ProjectileArgs.Facing = MuzzleOrientation's yaw (LocalYaw 0: the turret's
+        // WorldOrientation, else the body's), GuidedTarget = the target.
+        if (CombatOf(a).arms[size_t(k)].turret == 1)
+        {
+            LogLine("simworld: a Missile from a TakeCover turret (not ported)");
+            SimAbort();
+        }
+        const int yaw = CombatOf(a).arms[size_t(k)].turret == 2 ? TurretWorldYaw(a) : (a.facing < 0 ? 0 : a.facing);
+        CreepEffect m = MakeMissile(weaponIndex, a.index, source, passiveTarget, t, WAngle::Make(yaw).Facing(),
+                                    &UnitModifiers(a, MOD_INACCURACY));
+        m.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
+        m.seq = ++effectSeq_;
+        creepEffects_.push_back(m);
+        RevealOnFire(a, t);
+        return;
+    }
     if (w.projectile != 1)
     {
         LogLine("simworld: an armament firing a %s (not ported)", w.name.c_str());
@@ -2111,7 +2170,7 @@ SimTarget SimWorld::ScanForTarget(Actor& a, bool allowMove, bool allowTurn, bool
 }
 
 // AutoTarget.ChooseTarget: the actors in range the owner can see (FindActorsInCircle), then (when the
-// unit may move) the owner's visible frozen actors in range (FrozenActorsInCircle), in OpenRA's bin
+// unit may move or its attack TargetFrozenActors) the owner's visible frozen actors in range (FrozenActorsInCircle), in OpenRA's bin
 // order (spatial.cpp).
 SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
 {
@@ -2123,10 +2182,9 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         return chosen;
 
     const int range = c.atScanRadius > 0 ? c.atScanRadius * 1024 : ArmamentMaxRange(a);
-    // TargetFrozenActors is false for every supported attack (PackBuilder).
     std::vector<int> inRange, frozenInRange;
     FindActorsInCircle(a.pos, range, &inRange);
-    if (allowMove)
+    if (allowMove || c.targetFrozenActors)
         FrozenActorsInCircle(a.ownerIndex, a.pos, range, &frozenInRange);
     for (size_t n = 0; n < inRange.size() + frozenInRange.size(); ++n)
     {
@@ -2269,12 +2327,12 @@ void SimWorld::ActorTick(Actor& a)
 
     if (!wasIdle && a.current == NULL)
     {
-        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues nothing unless the unit idles in a transit-only cell;
+        // INotifyBecomingIdle: Mobile.OnBecomingIdle queues a move out of a transit-only cell (the repair pad);
         // Wanders.OnBecomingIdle (the sandworm) draws its countdown; Aircraft + AutoCarryall (engine/carryall.cpp).
         if (a.mobileType >= 0 && a.inWorld && !MobileCanStayInCell(a.cell))
         {
-            LogLine("simworld: %s %lu idle in a transit-only cell (Mobile.OnBecomingIdle's MoveTo not ported)", a.type.c_str(), (unsigned long)a.id);
-            SimAbort();
+            // Mobile.OnBecomingIdle: QueueActivity(MoveTo(self.Location, evaluateNearestMovableCell: true))
+            QueueActivity(a, true, Own(a, new MoveActivity2(a.cell, 0, true)));
         }
         if (a.eco >= 0 && CreepOf(a).worm)
             WormBecomingIdle(a);
@@ -2714,7 +2772,16 @@ void SimWorld::RunFrameTask(FrameTask t)
     case FT_PROJECTILE:
     {
         const PendingProjectile p = pendingProjectiles_[size_t(t.arg)];
-        if (weapons_[size_t(p.weapon)].projectile != 0)
+        if (weapons_[size_t(p.weapon)].projectile == 3)
+        {
+            // A Missile (DebrisMissile): no GuidedTarget; the dead actor's inaccuracy / firepower modifiers
+            const Actor& v = actors_[size_t(p.firedBy)];
+            creepEffects_.push_back(MakeMissile(p.weapon, p.firedBy, p.source, p.target, SimTarget::Invalid(), p.facing,
+                                                &UnitModifiers(v, MOD_INACCURACY)));
+            creepEffects_.back().damageModifiers = UnitModifiers(v, MOD_FIREPOWER);
+            creepEffects_.back().seq = ++effectSeq_;
+        }
+        else if (weapons_[size_t(p.weapon)].projectile != 0)
         {
             creepEffects_.push_back(MakeBullet(p.weapon, p.firedBy, p.source, p.target)); // Create + World.Add
             creepEffects_.back().seq = ++effectSeq_;

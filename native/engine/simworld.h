@@ -83,6 +83,20 @@
 //     body's "make" frame then), refunds and leaves infantry (SpawnActorsOnSell).
 //   * "Repair": IssueRepairAt(unit, repairPad) / CanRepairAt(unit, pad) (Repairable: a damaged vehicle; Resupply).
 //
+// Atreides 06a / 06b ("combat" CMB7; engine/missile.cpp): the siege tank (AttackFrontal with TargetFrozenActors -- it
+// auto-targets frozen actors without moving -- and a Turreted that never turns), the Missile projectile (missile tank,
+// the rocket turret's TowerMissile, DebrisMissile), the RevealMap crate, the rocket turret paused at low power, runtime
+// gun turrets (paused while their make animation plays), the mcv's deploy, several carryalls of one player. For the UI:
+//   * "DeployTransform": DeployTransform(mcv, false) / CanDeployTransform(mcv) (the deploy / deploy-blocked cursor). A
+//     blocked non-queued deploy would issue ClearBlockersOrders in OpenRA: not ported (SimAbort) -- only send the order
+//     when CanDeployTransform is true. The construction yard replaces the mcv at the frame end (a new actor).
+//   * ForceFireIgnoresActors(a) (siege tank): OpenRA's AttackOrderTargeter refuses a force-fire on an actor (the
+//     order becomes a ground attack). There is no ground-attack order here yet: do not send IssueAttackAt(.., true)
+//     for such an actor (a plain attack is fine).
+//   * AttackPaused(a): the turret's attack is paused (low power or its make animation): draw it idle.
+//   * not ported: the PowerDown order (^DisableOnLowPowerOrPowerDown's "powerdown" is never granted), aircraft
+//     production (ProductionFromMapEdge: carryalls are unexported, StartProduction of one aborts).
+//
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
 // format; native/tests/world/compare_world.py reports the first divergence.
 #ifndef OPENRA_NATIVE_ENGINE_SIMWORLD_H
@@ -423,6 +437,11 @@ public:
     int CarrierOf(const Actor& a) const { return a.carryAttached ? a.carrier : -1; }          // Carryable.Carrier (attached)
     bool WormAttacking(const Actor& a) const { return a.wormAttacking; }
     bool IsSwallowAttack(const Actor& a) const { return CombatOf(a).swallow; }
+    bool TargetsFrozenActors(const Actor& a) const { return CombatOf(a).targetFrozenActors; } // [AttackBase.Info.TargetFrozenActors]
+    // AttackBase.Info.ForceFireIgnoresActors (siege_tank): a force-fire (Ctrl) order on an actor targets its cell
+    // instead (AttackOrderTargeter.CanTargetActor refuses it) -- the UI decides the order, the world never asks.
+    bool ForceFireIgnoresActors(const Actor& a) const { return CombatOf(a).hasAttack && CombatOf(a).forceFireIgnoresActors; }
+    bool AttackPaused(const Actor& a) const;            // [AttackBase.IsTraitPaused]: PauseOnCondition (turret.cpp)
     // Hooks for the sandworm's activities (SwallowActor, AttackSwallow's SwallowTarget).
     bool SwallowCanEnter(const Actor& self, int target);          // [positionable.CanEnterCell(target.Location, None)]
     void SwallowDoAttack(Actor& self, const SimTarget& t);        // [AttackSwallow.DoAttack]
@@ -454,6 +473,8 @@ public:
     // The map's Bounds origin in cells: world px (x,y) - origin * TileSize is the pack's view space.
     int BoundsX() const { return bounds_[0]; }
     int BoundsY() const { return bounds_[1]; }
+    int BoundsW() const { return bounds_[2]; }
+    int BoundsH() const { return bounds_[3]; }
     int MapHeight() const { return mapH_; }
 
     const std::vector<Actor>& Actors() const { return actors_; }
@@ -467,6 +488,7 @@ public:
     int PlayerIndex(const char* name) const;           // -1 if none
     bool IsVisible(int player, CPos cell) const;       // [Shroud.IsVisible]: inside the map bounds and seen now
     bool IsExplored(int player, CPos cell) const;      // [Shroud.IsExplored]: seen at some time
+    void ExploreAll(int player);                       // [Shroud.ExploreAll] (RevealMapCrateAction)
     // [Actor.CanBeViewedByPlayer]: the actor itself is shown to `player` (own / allied units always;
     // enemies under fog are hidden; a building under fog is shown as its frozen image instead).
     bool CanBeViewedByPlayer(const Actor& a, int player) const;
@@ -592,6 +614,7 @@ public:
     bool RequestTransportNotify(Actor& c, Actor& cargo);
     void AircraftBecomingIdle(Actor& a);
     void FindCarryableForTransport(Actor& c);
+    bool IsBestAutoCarryallForCargo(Actor& c, const Actor& cargo); // [AutoCarryall.IsBestAutoCarryallForCargo]
     void DetachCarryable(Actor& c);
     void AttachUnitTask(int carrier, int cargo);
     void CarryableReleased(Actor& cargo);
@@ -778,11 +801,16 @@ private:
         std::vector<int> burstDelays;
         uint32_t validTargets, invalidTargets;
         bool canTargetSelf;
-        int projectile; // 0 none, 1 InstantHit, 2 Bullet
+        int projectile; // 0 none, 1 InstantHit, 2 Bullet, 3 Missile (CMB7)
         int inaccuracy, inaccuracyType;
         int speedMin, speedMax, angleMin, angleMax; // Bullet (+ inaccuracy above)
         int bounceCount, bounceRangeModifier, width, bounceRelationships;
-        bool blockable; // Bullet.Blockable (CMB6)
+        bool blockable; // Bullet.Blockable (CMB6), Missile.Blockable
+        // Missile (CMB7; width / inaccuracy / blockable above)
+        int mSpeed, mMinLaunchSpeed, mMaxLaunchSpeed, mMinLaunchAngle, mMaxLaunchAngle, mAcceleration, mArm;
+        int mLockOnInaccuracy, mLockOnProbability, mHRot, mVRot, mGravity, mRangeLimit, mCruiseAltitude;
+        int mHomingDelay, mCloseEnough;
+        bool mExplodeWhenEmpty, mAllowSnapping;
         std::vector<Warhead> warheads;
     };
     const Weapon& ArmWeapon(const Actor& a, int k) const; // armament k's weapon
@@ -813,7 +841,8 @@ private:
     };
     struct CrateAction // Crates/*CrateAction.cs
     {
-        int kind; // 1 GiveCash, 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder
+        int kind; // 1 GiveCash, 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder, 6 RevealMap (CMB7)
+        bool includeAllies; // RevealMap
         bool enabled;
         int shares, timeDelay;
         std::vector<std::string> prerequisites, excluded;
@@ -845,6 +874,8 @@ private:
         bool swallow;            // AttackSwallow (AttackRequiresEnteringCell)
         int attackDelay, returnDelay;
         int facingTolerance;
+        bool targetFrozenActors;     // AttackBase.TargetFrozenActors (CMB7)
+        bool forceFireIgnoresActors; // AttackBase.ForceFireIgnoresActors (CMB7: order targeting, the UI)
         struct Arm // one Armament (CMB6: several per actor)
         {
             int weapon;
@@ -860,6 +891,7 @@ private:
         // AttackFollow / AttackTurreted (CMB6)
         bool attackFollow;
         bool opportunityFire, persistentTargeting, pausedByMake;
+        bool pausedByLowPower; // PauseOnCondition "disabled || build-incomplete" (CMB7): disabled = lowpower
         int rangeMargin;
         // Turreted (CMB6)
         bool hasTurret;
@@ -1046,8 +1078,8 @@ private:
     void PowerRemoveActor(Actor& a);
     int ProducerCount(int player, const char* type) const;
     void DoPlaceBuilding(int player, int tmpl, CPos topLeft);
-    bool CanPlaceBuildingAt(int tmpl, CPos topLeft) const;
-    bool IsCellBuildable(int tmpl, CPos cell) const;            // [BuildingUtils.IsCellBuildable]
+    bool CanPlaceBuildingAt(int tmpl, CPos topLeft, int toIgnore = -1) const; // [World.CanPlaceBuilding]
+    bool IsCellBuildable(int tmpl, CPos cell, int toIgnore = -1) const;      // [BuildingUtils.IsCellBuildable]
     void LineBuildPlace(int player, int tmpl, CPos topLeft);    // [PlaceBuilding.ResolveOrder "LineBuild"]
     bool IsCloseEnoughToBase(int player, int tmpl, CPos topLeft) const;
     bool AnyBuildingAt(CPos cell, int except) const;
@@ -1088,7 +1120,7 @@ private:
         int owner;
         std::vector<std::string> types;
     };
-    struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1)
+    struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1) / Missile (kind 2, engine/missile.cpp)
     {
         uint32_t seq;
         int kind;
@@ -1102,10 +1134,24 @@ private:
         WPos pos, lastPos;       // Bullet (lastPos: the blocking check, CMB6)
         int angle, speed, remainingBounces;
         std::vector<int> damageModifiers; // ProjectileArgs.DamageModifiers (an armament's firepower; empty: 100%)
+        // Missile (Projectiles/Missile.cs; pos / lastPos / source / speed above): its state
+        SimTarget guided;          // ProjectileArgs.GuidedTarget
+        WPos targetPosition;
+        WVec offset, tarVel, predVel, velocity;
+        int state;                 // 0 Freefall, 1 Homing, 2 Hitting
+        int hFacing, vFacing, loopRadius, distanceCovered, rangeLimit;
+        bool lockOn, targetPassedBy, allowPassBy;
     };
     // Bullet's constructor; inaccuracyModifiers: ProjectileArgs.InaccuracyModifiers (NULL: none)
     CreepEffect MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers = NULL);
     bool TickBullet(CreepEffect& b, WPos* impact);                                   // Bullet.Tick: explodes
+    // Missile's constructor (facing: ProjectileArgs.Facing in facings 0..255) and Tick (missile.cpp)
+    CreepEffect MakeMissile(int weapon, int firedBy, WPos source, WPos passiveTarget, const SimTarget& guided, int facing,
+                            const std::vector<int>* inaccuracyModifiers);
+    bool TickMissile(CreepEffect& m, WPos* impact);                                  // true: Explode
+    int MissileHomingInner(CreepEffect& m, int relTarHorDist, int relTarHgt, int diffClfMslHgt);
+    void MissileChangeSpeed(CreepEffect& m, int sign);
+    WPos ClosestTargetPosition(const SimTarget& t, WPos from) const; // Target.Positions.ClosestToIgnoringPath
     bool LoadCreeps(const PackFile& pack, char* err, size_t errLen);
     const CreepInfo& CreepOf(const Actor& a) const { return creepInfo_[size_t(a.eco)]; }
     void InitCreepFields(Actor& a, bool created);
@@ -1134,7 +1180,7 @@ private:
     void OnKilled(Actor& victim, int attacker, int damage);
     void LaunchBullet(int weapon, int firedBy, WPos source, WPos passiveTarget);
     bool AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int relationships) const;
-    struct PendingProjectile { int weapon, firedBy; WPos source, target; };
+    struct PendingProjectile { int weapon, firedBy, facing; WPos source, target; };
     std::vector<PendingProjectile> pendingProjectiles_;
     std::vector<CreepInfo> creepInfo_;
     SpawnManager spawnManager_;
@@ -1338,9 +1384,13 @@ private:
 
     // ---- the campaign bot (engine/bot.cpp, "bot" BOT1): ModularBot + BaseBuilderBotModule
   public:
-    // TransformProperties.Deploy (the script's actor.Deploy(), 03b's HarvesterDebris): queues the Transform
-    // activity; at its frame end the actor is replaced by its IntoActor (production.cpp). False: no Transforms.
-    bool DeployTransform(int index);
+    // Transforms.DeployTransform: TransformProperties.Deploy (the script's actor.Deploy(), 03b's HarvesterDebris;
+    // queued) or the "DeployTransform" order (the mcv, not queued): queues the Transform activity; at its frame end
+    // the actor is replaced by its IntoActor (production.cpp). False: no Transforms. A non-queued order where the
+    // building does not fit (CanDeployTransform false) would issue ClearBlockersOrders: not ported (SimAbort) --
+    // the UI shows the deploy-blocked cursor and does not send it.
+    bool DeployTransform(int index, bool queued = true);
+    bool CanDeployTransform(int index) const;   // [Transforms.CanDeploy]: World.CanPlaceBuilding ignoring the actor
     void TransformTask(int index);
     enum { BODY_MAKE = 3 }; // a body PlayThen of WithMakeAnimation (harvest.cpp: 1 dock, 2 undock)
     // World.Add order of every effect (script DelayedAction / SpawnActorEffect, Bullets, InstantHits,

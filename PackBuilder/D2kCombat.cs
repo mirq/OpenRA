@@ -7,7 +7,7 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB6 (CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
+// "combat" CMB7 (CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
 // Guard / Guardable, ActorMap.LargestBlockingActorRadius -- Atreides 04; CMB5: + the crate actions at the end of each record; CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
 // conditional death effects, SpawnActorOnDeath moved to "units"), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
@@ -40,8 +40,9 @@
 //       i32 ScanRadius, i32 MinimumScanTimeInterval, MaximumScanTimeInterval;
 //       u8 n; per active AutoTargetPriority (priority order): i32 Priority, mask ValidTargets,
 //       mask InvalidTargets, u8 ValidRelationships, u8 off while attack-moving (AttackMoveCondition)
-//     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow, 3 AttackTurreted); if not 0: i16 FacingTolerance;
-//       (3: u8 OpportunityFire, PersistentTargeting; i32 RangeMargin; u8 paused by build-incomplete)
+//     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow, 3 AttackTurreted); if not 0: i16 FacingTolerance; (CMB7) u8 flags
+//       (bit 0 TargetFrozenActors, bit 1 ForceFireIgnoresActors);
+//       (3: u8 OpportunityFire, PersistentTargeting; i32 RangeMargin; u8 pause: bit 0 build-incomplete, bit 1 low power (CMB7))
 //       (2: i32 AttackDelay, ReturnDelay); u8 armamentCount; per armament: u8 weapon index,
 //       u8 n, per barrel i32 x, y, z; u8 TargetRelationships; i32 FireDelay; u8 turret (0 none, 1 TakeCover, 2 Turreted);
 //       (CMB6) i32 Recoil, RecoilRecovery; turret 2: i32 TurnSpeed, InitialFacing, RealignDelay; i32 Offset x, y, z;
@@ -79,7 +80,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kCombat
 	{
-		public const uint TypeCMB6 = 0x434D4236;
+		public const uint TypeCMB7 = 0x434D4237;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -114,6 +115,18 @@ namespace OpenRA.PackBuilder
 
 		static IEnumerable<object> Implementing(Actor a, string iface) =>
 			a.TraitsImplementing<object>().Where(t => t.GetType().GetInterfaces().Any(i => i.Name == iface));
+
+		// ^DisableOnLowPowerOrPowerDown: GrantCondition@IDISABLE "disabled" <- "lowpower || powerdown", lowpower from
+		// GrantConditionOnPowerState (Low, Critical); powerdown is never granted (no PowerDown orders, simworld.h).
+		static bool DisabledIsLowPower(Actor a)
+		{
+			static object F(object o, string name) => o?.GetType().GetField(name).GetValue(o);
+			var grants = Traits(a, "GrantCondition").Select(t => F(t, "Info")).Where(i => (string)F(i, "Condition") == "disabled").ToList();
+			var lowPower = Traits(a, "GrantConditionOnPowerState").Select(t => F(t, "Info")).ToList();
+			return grants.Count == 1 && (string)F(F(grants[0], "RequiresCondition"), "Expression") == "lowpower || powerdown" &&
+				lowPower.Count == 1 && (string)F(lowPower[0], "Condition") == "lowpower" && F(lowPower[0], "RequiresCondition") == null &&
+				F(lowPower[0], "ValidPowerStates").ToString() == "Low, Critical";
+		}
 
 		sealed class Names
 		{
@@ -236,6 +249,25 @@ namespace OpenRA.PackBuilder
 				Be32(s, (int)p.BounceCount); Be32(s, (int)p.BounceRangeModifier); Be32(s, ((WDist)p.Width).Length);
 				s.WriteByte((byte)(int)p.ValidBounceBlockerRelationships);
 				s.WriteByte((byte)((bool)p.Blockable ? 1 : 0)); // CMB6
+			}
+			else if (w.Projectile.GetType().Name == "MissileInfo")
+			{
+				// CMB7: Missile (Projectiles/Missile.cs) on a flat map without JamsMissiles: no terrain height lookahead,
+				// no airburst, no terrain binding. Image / TrailImage with one sequence draw nothing (Exts.Random of one).
+				if ((bool)p.TerrainHeightAware || ((WDist)p.AirburstAltitude).Length != 0 || !string.IsNullOrEmpty((string)p.BoundToTerrainType) ||
+					((IEnumerable)p.Sequences).Cast<object>().Count() > 1 || ((IEnumerable)p.TrailSequences).Cast<object>().Count() > 1)
+					throw new InvalidDataException($"weapon {name}: Missile settings not modelled");
+				s.WriteByte(3);
+				Be32(s, ((WDist)p.Speed).Length); Be32(s, ((WDist)p.MinimumLaunchSpeed).Length); Be32(s, ((WDist)p.MaximumLaunchSpeed).Length);
+				Be32(s, ((WAngle)p.MinimumLaunchAngle).Angle); Be32(s, ((WAngle)p.MaximumLaunchAngle).Angle);
+				Be32(s, ((WDist)p.Acceleration).Length); Be32(s, (int)p.Arm);
+				s.WriteByte((byte)((bool)p.Blockable ? 1 : 0)); Be32(s, ((WDist)p.Width).Length);
+				Be32(s, ((WDist)p.Inaccuracy).Length); s.WriteByte((byte)(int)p.InaccuracyType);
+				Be32(s, ((WDist)p.LockOnInaccuracy).Length); Be32(s, (int)p.LockOnProbability);
+				Be32(s, ((WAngle)p.HorizontalRateOfTurn).Angle); Be32(s, ((WAngle)p.VerticalRateOfTurn).Angle);
+				Be32(s, (int)p.Gravity); Be32(s, ((WDist)p.RangeLimit).Length); s.WriteByte((byte)((bool)p.ExplodeWhenEmpty ? 1 : 0));
+				Be32(s, ((WDist)p.CruiseAltitude).Length); Be32(s, (int)p.HomingActivationDelay);
+				s.WriteByte((byte)((bool)p.AllowSnapping ? 1 : 0)); Be32(s, ((WDist)p.CloseEnough).Length);
 			}
 			else
 				throw new InvalidDataException($"weapon {name}: projectile {w.Projectile.GetType().Name} not supported");
@@ -455,10 +487,12 @@ namespace OpenRA.PackBuilder
 					var ab = attacks[0];
 					var swallow = ((object)ab).GetType().Name == "AttackSwallow";
 					var turreted = ((object)ab).GetType().Name == "AttackTurreted";
-					if ((bool)ab.IsTraitDisabled || (bool)ab.Info.AttackRequiresEnteringCell != swallow || (bool)ab.Info.TargetFrozenActors)
+					if ((bool)ab.IsTraitDisabled || (bool)ab.Info.AttackRequiresEnteringCell != swallow || (!turreted && (ab.Info.PauseOnCondition != null || ab.Info.RequiresCondition != null)))
 						throw new InvalidDataException($"{a.Info.Name}: unsupported AttackFrontal settings");
 					body.WriteByte((byte)(swallow ? 2 : turreted ? 3 : 1));
 					Be16(body, ((WAngle)ab.Info.FacingTolerance).Angle);
+					// CMB7: AttackBase.TargetFrozenActors (bit 0), ForceFireIgnoresActors (bit 1: order targeting only, the UI)
+					body.WriteByte((byte)(((bool)ab.Info.TargetFrozenActors ? 1 : 0) | ((bool)ab.Info.ForceFireIgnoresActors ? 2 : 0)));
 					if (turreted)
 					{
 						// CMB6: AttackFollow / AttackTurreted (Attack/AttackFollow.cs). PauseOnCondition only as the
@@ -467,13 +501,15 @@ namespace OpenRA.PackBuilder
 						var pause = ((BooleanExpression)fi.PauseOnCondition)?.Expression;
 						// A template turret (the bot's DefenseTypes) is created with its make animation: paused by
 						// build-incomplete; the native world aborts when one is built at runtime.
-						if (((bool)ab.IsTraitPaused && pause != "build-incomplete") || (pause != null && pause != "build-incomplete") || fi.RequiresCondition != null ||
-							Traits(a, "Rearmable").Any() || ((IEnumerable)fi.Turrets).Cast<string>().Count() != 1)
+						// CMB7: "disabled || build-incomplete" (large_gun_turret, ^DisableOnLowPowerOrPowerDown): disabled = lowpower.
+						if ((pause != null && pause != "build-incomplete" && !(pause == "disabled || build-incomplete" && DisabledIsLowPower(a))) ||
+							fi.RequiresCondition != null || Traits(a, "Rearmable").Any() || ((IEnumerable)fi.Turrets).Cast<string>().Count() != 1)
 							throw new InvalidDataException($"{a.Info.Name}: unsupported AttackTurreted settings");
 						body.WriteByte((byte)((bool)fi.OpportunityFire ? 1 : 0));
 						body.WriteByte((byte)((bool)fi.PersistentTargeting ? 1 : 0));
 						Be32(body, ((WDist)fi.RangeMargin).Length);
-						body.WriteByte((byte)(pause != null ? 1 : 0));
+						// u8 pause: bit 0 build-incomplete, bit 1 disabled (low power)
+						body.WriteByte((byte)(pause == null ? 0 : pause == "build-incomplete" ? 1 : 3));
 					}
 					if (swallow)
 					{
@@ -501,7 +537,9 @@ namespace OpenRA.PackBuilder
 						var turrets = Traits(a, "Turreted").Concat(Traits(a, "TakeCover")).Cast<dynamic>()
 							.Where(t => (string)t.Name == (string)arm.Info.Turret).ToList();
 						var isTurreted = turrets.Count > 0 && ((object)turrets[0]).GetType().Name == "Turreted";
-						if (turrets.Count > 1 || (turrets.Count > 0 && !isTurreted && (takeCover == null || turrets[0] != takeCover)) || isTurreted != turreted)
+						// CMB7: a Turreted under an AttackFrontal (siege_tank): Turreted.Tick without an AttackTurreted never turns it.
+						if (turrets.Count > 1 || (turrets.Count > 0 && !isTurreted && (takeCover == null || turrets[0] != takeCover)) || (turreted && !isTurreted) ||
+							(isTurreted && !turreted && ((object)ab).GetType().Name != "AttackFrontal"))
 							throw new InvalidDataException($"{a.Info.Name}: turrets other than TakeCover / the AttackTurreted's Turreted not supported");
 						// CMB6: u8 turret (0 none, 1 TakeCover, 2 Turreted); i32 Recoil, RecoilRecovery
 						body.WriteByte((byte)(turrets.Count == 0 ? 0 : isTurreted ? 2 : 1));
@@ -513,7 +551,7 @@ namespace OpenRA.PackBuilder
 							var t = turrets[0];
 							dynamic tinfo = t.Info;
 							if (tinfo.RequiresCondition != null || tinfo.PauseOnCondition != null || (bool)t.IsTraitDisabled ||
-								!((IEnumerable)((dynamic)ab.Info).Turrets).Cast<string>().Contains((string)t.Name))
+								(turreted && !((IEnumerable)((dynamic)ab.Info).Turrets).Cast<string>().Contains((string)t.Name)))
 								throw new InvalidDataException($"{a.Info.Name}: unsupported Turreted settings");
 							Be32(body, ((WAngle)tinfo.TurnSpeed).Angle); Be32(body, ((WAngle)tinfo.InitialFacing).Angle);
 							Be32(body, (int)tinfo.RealignDelay);
@@ -701,9 +739,9 @@ namespace OpenRA.PackBuilder
 				}
 
 				// CMB5: u8 Crate; Crate (Crates/Crate.cs) actions in trait order: u8 n; per action u8 kind (1 GiveCash,
-				// 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder), u8 enabled, i32 SelectionShares,
+				// 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder, 6 RevealMap (CMB7)), u8 enabled, i32 SelectionShares,
 				// TimeDelay, u8 n + str Prerequisites, u8 n + str ExcludedActorTypes; then GiveCash: i32 Amount;
-				// Explode: u8 weapon; LevelUp: i32 Levels, Range, MaxExtraCollectors; GiveUnit / GiveBaseBuilder:
+				// Explode: u8 weapon; RevealMap: u8 IncludeAllies; LevelUp: i32 Levels, Range, MaxExtraCollectors; GiveUnit / GiveBaseBuilder:
 				// u8 n, per unit u8 template (255: not exported) + i16 locomotor (-1: none), u32 players whose faction is valid (bit per
 				// player), and GiveBaseBuilder i32 NoBaseSelectionShares. Then u8 BaseBuilding (the actor has it).
 				var crateActions = a.TraitsImplementing<CrateAction>().ToList();
@@ -718,7 +756,7 @@ namespace OpenRA.PackBuilder
 					var kind = ca.GetType().Name switch
 					{
 						"GiveCashCrateAction" => 1, "ExplodeCrateAction" => 2, "LevelUpCrateAction" => 3,
-						"GiveUnitCrateAction" => 4, "GiveBaseBuilderCrateAction" => 5, _ => 0
+						"GiveUnitCrateAction" => 4, "GiveBaseBuilderCrateAction" => 5, "RevealMapCrateAction" => 6, _ => 0
 					};
 					if (kind == 0)
 					{
@@ -738,6 +776,8 @@ namespace OpenRA.PackBuilder
 						var wname = ((string)F(ci, "Weapon")).ToLowerInvariant();
 						body.WriteByte((byte)Weapon(map.Rules.Weapons[wname], wname));
 					}
+					else if (kind == 6)
+						body.WriteByte((byte)((bool)F(ci, "IncludeAllies") ? 1 : 0)); // CMB7
 					else if (kind == 3)
 					{
 						Be32(body, (int)F(ci, "Levels")); Be32(body, ((WDist)F(ci, "Range")).Length); Be32(body, (int)F(ci, "MaxExtraCollectors"));
@@ -822,6 +862,10 @@ namespace OpenRA.PackBuilder
 			Be32(ms, ((WDist)((dynamic)world.ActorMap).LargestBlockingActorRadius).Length); // CMB6
 			Be32(ms, world.LobbyInfo.GlobalSettings.RandomSeed);
 			Be32(ms, randomDraws);
+
+			// Missile homing ignores JamsMissiles (none in d2k; CMB7).
+			if (map.Rules.Actors.Values.Any(ai => ai.HasTraitInfo<JamsMissilesInfo>()))
+				throw new InvalidDataException("JamsMissiles not modelled");
 
 			// Weapons first add their names to the table; the table is written before them.
 			using var weaponStream = new MemoryStream();

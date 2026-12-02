@@ -675,6 +675,13 @@ void SimWorld::CrateCrush(Actor& crate, Actor& collector)
             QueueFrameTask(FT_CRATE_CASH, collector.ownerIndex, c.amount);
         else if (c.kind == 2)
             WeaponImpact(c.weapon, collector.pos, collector.index); // ExplodeCrateAction
+        else if (c.kind == 6)
+        {
+            // RevealMapCrateAction.Activate: Shroud.ExploreAll of the collector's owner (or its allies) at once
+            for (size_t p = 0; p < shroud_.size(); ++p)
+                if (c.includeAllies ? (Relationship(collector.ownerIndex, int(p)) & 4) != 0 : int(p) == collector.ownerIndex)
+                    ExploreAll(int(p));
+        }
         else if (c.kind == 3)
         {
             // FindActorsInCircle(crate, Range): the collector's own units that can gain a level, at most
@@ -770,13 +777,29 @@ bool ReturnToCellActivity::Tick(SimWorld& w, SimActor& self)
 
 // ---------------------------------------------------------------- Traits/Transforms.cs, Activities/Transform.cs
 
-// TransformProperties.Deploy -> Transforms.DeployTransform(queued: true): QueueActivity(true, Transform).
-bool SimWorld::DeployTransform(int index)
+// Transforms.CanDeploy: no building to become: true; else World.CanPlaceBuilding(Location + Offset, ignoring self)
+bool SimWorld::CanDeployTransform(int index) const
+{
+    const Actor& a = actors_[size_t(index)];
+    const EcoInfo& e = EcoOf(a);
+    if (e.transformTmpl == 255 || !TemplateEco(e.transformTmpl).isBuilding)
+        return true;
+    return CanPlaceBuildingAt(e.transformTmpl, a.cell + e.transformOffset, index);
+}
+
+// Transforms.DeployTransform(queued): TransformProperties.Deploy (queued) / the "DeployTransform" order.
+bool SimWorld::DeployTransform(int index, bool queued)
 {
     Actor& a = actors_[size_t(index)];
     if (a.eco < 0 || !EcoOf(a).hasTransform)
         return false;
-    QueueActivity(a, true, Own(a, new TransformActivity(EcoOf(a).transformFacing)));
+    if (!queued && !CanDeployTransform(index))
+    {
+        LogLine("simworld: DeployTransform of %s %lu where it cannot deploy (ClearBlockersOrders, not ported)", a.type.c_str(),
+                (unsigned long)a.id);
+        SimAbort();
+    }
+    QueueActivity(a, queued, Own(a, new TransformActivity(EcoOf(a).transformFacing)));
     return true;
 }
 
@@ -792,11 +815,13 @@ void TransformActivity::OnFirstRun(SimWorld& w, SimActor& self)
     QueueChild(w.Own(self, new TurnActivity(WAngle::Make(facing_))));
 }
 
-// Transform.Tick: CanDeploy (no building: true), no INotifyTransform, no make animation (PackBuilder):
-// DoTransform's frame end task.
+// Transform.Tick: CanDeploy (prevent deployment in bogus locations), no INotifyTransform, no make animation
+// (PackBuilder): DoTransform's frame end task.
 bool TransformActivity::Tick(SimWorld& w, SimActor& self)
 {
     if (IsCanceling())
+        return true;
+    if (!w.CanDeployTransform(self.index))
         return true;
     w.QueueFrameTask(SimWorld::FT_TRANSFORM, self.index, 0);
     return true;
@@ -808,6 +833,9 @@ void SimWorld::TransformTask(int index)
 {
     Actor& a = actors_[size_t(index)];
     if (a.isDead || a.disposing)
+        return;
+    // Prevent deployment in bogus locations: the (finished) Transform is cancelled, nothing else happens
+    if (!CanDeployTransform(index))
         return;
     const EcoInfo e = EcoOf(a);
     if (e.transformTmpl == 255)

@@ -199,7 +199,9 @@ namespace OpenRA.PackBuilder
 			Strs(s, prereqs);
 			// ProductionBulkAirdrop (the starport) serves only a BulkProductionQueue ("Starport"), which no exported
 			// ClassicProductionQueue builds: the native world models no starport production (left out here).
-			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name != "ProductionBulkAirdrop").ToList();
+			// ProductionFromMapEdge (high_tech_factory, Aircraft): left out as well; its items are unexported (Templates).
+			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name != "ProductionBulkAirdrop" &&
+				p.GetType().Name != "ProductionFromMapEdge").ToList();
 			if (a.TraitsImplementing<Production>().Any(p => p.GetType().Name == "ProductionBulkAirdrop" &&
 				world.Players.Any(pl => pl.PlayerActor.TraitsImplementing<ClassicProductionQueue>().Any(q => p.Info.Produces.Contains(q.Info.Type)))))
 				throw new InvalidDataException($"{a.Info.Name}: ProductionBulkAirdrop for a ClassicProductionQueue not modelled");
@@ -551,12 +553,13 @@ namespace OpenRA.PackBuilder
 			{
 				var ti = tr[0].Info;
 				var into = world.Map.Rules.Actors[ti.IntoActor];
-				// Transforms into a building (the mcv deploying): exported with template 255, the native world aborts on Deploy.
-				var intoBuilding = into.HasTraitInfo<BuildingInfo>();
-				if (!intoBuilding && (a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
-					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "INotifyTransform"))))
-					throw new InvalidDataException($"{a.Info.Name}: Transforms with a make animation / notifications not modelled");
-				var index = intoBuilding ? -1 : templateNames.IndexOf(ti.IntoActor);
+				// Transforms into a building (the mcv deploying, Atreides 06): Transforms.CanDeploy = World.CanPlaceBuilding
+				// (the native world: CanPlaceBuildingAt ignoring the actor itself).
+				if (a.Info.HasTraitInfo<WithMakeAnimationInfo>() || a.Info.HasTraitInfo<AircraftInfo>() ||
+					a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name is "INotifyTransform" or "ITransformActorInitModifier")) ||
+					ti.RequiresCondition != null || ti.PauseOnCondition != null || tr[0].IsTraitPaused)
+					throw new InvalidDataException($"{a.Info.Name}: Transforms with a make animation / notifications / conditions not modelled");
+				var index = templateNames.IndexOf(ti.IntoActor);
 				s.WriteByte((byte)(index < 0 ? 255 : index));
 				Be16(s, ti.Facing.Angle);
 				Be16(s, ti.Offset.X); Be16(s, ti.Offset.Y);
@@ -687,7 +690,7 @@ namespace OpenRA.PackBuilder
 		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "missile_tank", "high_tech_factory", "research_centre"];
+		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
@@ -704,8 +707,13 @@ namespace OpenRA.PackBuilder
 						if (!reached.Contains(r))
 							reached.Add(r);
 
-			unexported = reached.Where(Unexported.Contains).ToList();
-			reached.RemoveAll(Unexported.Contains);
+			// ProductionFromMapEdge (the high tech factory's carryalls) is not modelled: what only it produces is unexported.
+			var prod = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^').SelectMany(x => x.TraitInfos<ProductionInfo>()).ToList();
+			var edgeOnly = prod.Where(pi => pi.GetType().Name == "ProductionFromMapEdgeInfo").SelectMany(pi => pi.Produces)
+				.Except(prod.Where(pi => pi.GetType().Name != "ProductionFromMapEdgeInfo").SelectMany(pi => pi.Produces)).ToHashSet();
+			bool Skip(string n) => Unexported.Contains(n) || world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.All(edgeOnly.Contains);
+			unexported = reached.Where(Skip).ToList();
+			reached.RemoveAll(Skip);
 			var all = reached.Where(n => world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))
 				.Concat(reached.Where(n => !world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))).ToList();
 			return MoreTemplates(world, all);
@@ -717,11 +725,18 @@ namespace OpenRA.PackBuilder
 			foreach (var a in world.Actors.Where(a => a.Owner == player))
 				foreach (var t in a.TraitsImplementing<ITechTreePrerequisite>())
 					provided.UnionWith(t.ProvidesPrerequisites.Where(p => p != null));
+			// What an owned actor deploys into (Atreides 06a's mcv -> construction_yard) counts as owned.
+			var deployed = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<TransformsInfo>())
+				.Select(t => world.Map.Rules.Actors[t.IntoActor]).ToList();
+			foreach (var ai in deployed)
+				foreach (var ppi in ai.TraitInfos<ProvidesPrerequisiteInfo>())
+					if (ppi.Factions.Count == 0 || ppi.Factions.Contains(player.Faction.InternalName))
+						provided.Add(ppi.Prerequisite ?? ai.Name);
 			var reachable = new List<string>();
 			// A queue needs a producer: an owned actor or a reachable item with Production of its type (fixed point:
 			// a player without producers -- Neutral, Creeps, the Smugglers' starport -- reaches nothing).
 			var producers = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<ProductionInfo>())
-				.SelectMany(pi => pi.Produces).ToHashSet();
+				.Concat(deployed.SelectMany(ai => ai.TraitInfos<ProductionInfo>())).SelectMany(pi => pi.Produces).ToHashSet();
 			for (var changed = true; changed;)
 			{
 				changed = false;
@@ -747,6 +762,7 @@ namespace OpenRA.PackBuilder
 
 			// A queue needs a producer: an owned actor or a reachable item with Production of its type.
 			var produced = world.Actors.Where(a => a.Owner == player).SelectMany(a => a.Info.TraitInfos<ProductionInfo>())
+				.Concat(deployed.SelectMany(ai => ai.TraitInfos<ProductionInfo>()))
 				.Concat(reachable.SelectMany(n => world.Map.Rules.Actors[n].TraitInfos<ProductionInfo>()))
 				.SelectMany(pi => pi.Produces).ToHashSet();
 			return items.Where(i => reachable.Contains(i.Name) && i.TraitInfo<BuildableInfo>().Queue.Any(produced.Contains))
