@@ -3,9 +3,9 @@
 #
 #   1. checks the tools (dotnet SDK 10, g++, make, pkg-config + SDL2, python3)
 #   2. unpacks the test data bundle into $HOME (made by make_test_bundle.sh on the dev PC);
-#      directories that already exist are left alone
+#      files that already exist are left alone
 #   3. builds OpenRA (make all), the WorldHarness and the PackBuilder
-#   4. rebuilds the mission packs of atreides-01a .. 06b and ui.pack into $D2K_OUT (default ~/d2k-out)
+#   4. rebuilds the mission packs of atreides-01a .. 06a and ui.pack into $D2K_OUT (default ~/d2k-out)
 #   5. runs native/tests/run_host_tests.sh --csharp and writes the log to ~/openra-gates.log
 #
 # Gate 3 (WarpOS build) needs the Amiga cross toolchain; without it the gate reports NOT RUN.
@@ -14,7 +14,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 D2K_OUT="${D2K_OUT:-$HOME/d2k-out}"
 export D2K_OUT
-MAPS="01a 01b 02a 02b 03a 03b 04 05 06a 06b"
+MAPS="01a 01b 02a 02b 03a 03b 04 05 06a"
 die() { echo "run_all_tests: $*" >&2; exit 1; }
 
 # 1. tools
@@ -29,11 +29,8 @@ pkg-config --exists sdl2 || die "SDL2 development files missing (Debian/Ubuntu: 
 if [ $# -ge 1 ]; then
 	[ -f "$1" ] || die "no bundle $1"
 	BUNDLE=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-	for d in d2k-content d2k-support d2k-out; do
-		if [ -e "$HOME/$d" ]; then echo "keeping existing $HOME/$d"; else
-			( cd "$HOME" && tar xzf "$BUNDLE" "$d" ) || die "cannot unpack $d"
-		fi
-	done
+	# files already there are kept; new ones (a newer mission's palette) are added
+	( cd "$HOME" && tar xzf "$BUNDLE" --skip-old-files ) || die "cannot unpack $BUNDLE"
 fi
 for d in "$HOME/d2k-content/base" "$HOME/d2k-support/Content" "$D2K_OUT/mission.palette"; do
 	[ -e "$d" ] || die "missing $d (unpack the bundle from make_test_bundle.sh)"

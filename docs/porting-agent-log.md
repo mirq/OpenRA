@@ -1269,3 +1269,15 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   orders-01a-win 4990. C# NUnit baseline: NOT RUN here. WarpOS parity: NOT RUN.
 - Outside the repo: `~/d2k-agent06/` (packs, scripts, logs; traces deleted). Remove with `rm -rf ~/d2k-agent06`. `bin/` in
   the worktree (PackBuilder / WorldHarness builds). No processes left running.
+
+## Session 41 (main session, 2026-12-02): 06a work committed for the fast PC
+
+- Merged the stopped 06a agent branch (`worktree-agent-a8b6a1f16c6312b77`) into `amiga` after removing its temporary
+  debug prints (creeps.cpp `// TEMP`, WorldHarness `BUL` dump). Kept the ForceAttack guard (IssueAttackAt aborts on a
+  force-fire by a ForceFireIgnoresActors actor -- OpenRA turns it into a ground attack, not ported).
+- Gate 36: 06a lose (12000 ticks), normal (9000), hard (6000) -- identical to OpenRA in the agent's runs before its last
+  two commits; to be confirmed by the fast PC. 06a prod diverges at tick 12086 (hp of a siege-tank target; open),
+  06a win and 06b not started.
+- `run_all_tests.sh`: packs 06a too; the bundle unpacks with `tar --skip-old-files` (new palettes are added to an
+  existing ~/d2k-out). The bundle was rebuilt with 06a's palette.
+- Nothing left running; no changes outside the repo besides ~/openra-amiga-testdata.tar.gz (rebuilt).

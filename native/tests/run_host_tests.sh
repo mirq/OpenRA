@@ -378,11 +378,11 @@ fi
 # Map.ClosestEdgeCell, the RevealMap crate, a map harvester, Mobile.OnBecomingIdle out of the repair pad's transit-only
 # cells, the mcv's DeployTransform into a construction yard (06a prod), runtime gun turrets with their make animation
 # (AttackTurreted paused by build-incomplete), the rocket turret paused at low power (06b), the campaign bot above easy.
-# Needs $D2K_OUT/06a/mission.pack and $D2K_OUT/06b/mission.pack (PackBuilder d2kmap ... atreides-06a / atreides-06b).
-step "36 06a / 06b with Lua (RUNS36_COUNT runs) identical to OpenRA"
-if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -f "$D2K_OUT/06b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+# Needs $D2K_OUT/06a/mission.pack (PackBuilder d2kmap ... atreides-06a). 06a prod / win and 06b: not at parity yet.
+step "36 06a with Lua (3 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run06 in RUNS36; do
+	for run06 in orders-06a-lose:12000:06a orders-06a-normal:9000:06a orders-06a-hard:6000:06a; do
 		o06=${run06%%:*}; rest06=${run06#*:}; n06=${rest06%%:*}; m06=${rest06##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m06 \
 			native/tests/world/$o06.txt $n06 /tmp/opencode/m36-cs.trace >/tmp/opencode/m36-cs.log 2>&1 )
@@ -394,7 +394,7 @@ if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -f "$D2K_OUT/06b/mission.pack" ] && [
 	rm -f /tmp/opencode/m36-cs.trace /tmp/opencode/m36-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
-	echo "NOT RUN (no 06a/mission.pack / 06b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+	echo "NOT RUN (no 06a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's

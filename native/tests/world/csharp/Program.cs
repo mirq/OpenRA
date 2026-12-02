@@ -166,14 +166,6 @@ namespace OpenRA.WorldHarness
 					InstrumentedTick(world, rngLog, tick);
 				else
 					world.Tick();
-				if (tick >= 12040 && tick <= 12090)
-					foreach (var e in world.Effects.Where(e => e.GetType().Name == "Bullet"))
-					{
-						object F(string n) => e.GetType().GetField(n, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)?.GetValue(e);
-						var args = (OpenRA.GameRules.ProjectileArgs)e.GetType().GetProperty("Args").GetValue(e);
-						if (args.SourceActor.ActorID == 157)
-							Console.Error.WriteLine($"BUL {tick} {args.Weapon.Range} t{F("ticks")}/{F("length")} pos {F("pos")} tgt {F("target")} src {F("source")} bounces {F("remainingBounces")}");
-					}
 				Write(trace, world, tick++, resources);
 			}
 
