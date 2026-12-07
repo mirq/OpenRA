@@ -1483,6 +1483,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.info = int(combat_.size()) - 1;
     a.hp = c.initHp;
     a.stance = c.initStance;
+    a.cloakRemaining = c.cloakInitialDelay; // Cloak's constructor
 
     a.mobileType = templateMobileType_[size_t(tmpl)];
     a.facing = -1;
@@ -1558,6 +1559,9 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.turnToMove = false;
     a.moveResult = MOVE_INPROGRESS;
     a.isBlocking = false;
+    a.tempOriginal = a.tempChanging = a.tempRemaining = -1;
+    a.capturedExpiries.clear();
+    a.capturedPermanent = 0;
     a.isDead = false;
     a.deathTypes = 0;
     a.disposing = false;

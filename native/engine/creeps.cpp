@@ -291,11 +291,10 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
             SpreadDamage(w, wh, pos, firedBy, modifiers);
         else if (wh.kind == 7)
             FireCluster(wh, pos, firedBy, modifiers);
-        else if (wh.kind == 5 || wh.kind == 6)
-        {
-            LogLine("simworld: %s impact (ChangeOwner / GrantExternalCondition, not ported)", w.name.c_str());
-            SimAbort();
-        }
+        else if (wh.kind == 5)
+            ChangeOwnerImpact(wh, pos, firedBy);
+        else if (wh.kind == 6)
+            GrantConditionImpact(wh, pos, firedBy);
         else if (wh.kind == 4)
             HitTile(pos, wh.damage); // DamagesConcreteWarhead
         else if (wh.kind == 3)
@@ -553,6 +552,154 @@ SimWorld::CreepEffect SimWorld::MakeSonicBlast(int weapon, int firedBy, WPos sou
     b.angle = 0;
     b.delay = b.delayInfo = 0;
     return b;
+}
+
+// Warhead.IsValidAgainst(victim, firedBy): not the shooter itself (AffectsParent false), ValidRelationships of the
+// shooter's owner towards the victim's, the victim's enabled target types.
+bool SimWorld::WarheadValidAgainst(const Warhead& wh, const Actor& victim, int firedBy) const
+{
+    if (victim.index == firedBy)
+        return false;
+    if ((wh.validRelationships & Relationship(SourceOwner(firedBy), victim.ownerIndex)) == 0)
+        return false;
+    const uint32_t types = CombatOf(victim).targetTypes;
+    return (wh.validTargets & types) != 0 && (wh.invalidTargets & types) == 0;
+}
+
+// ChangeOwnerWarhead.DoImpact (the deviator; Target.FromPos: FindActorsInCircle(pos, Range)): each valid victim not
+// owned by the shooter's owner changes owner -- for Duration ticks through TemporaryOwnerManager -- and cancels its
+// activities ("you have new enemies").
+void SimWorld::ChangeOwnerImpact(const Warhead& wh, WPos pos, int firedBy)
+{
+    std::vector<int> found;
+    FindActorsInCircle(pos, wh.ownerRange, &found);
+    const int newOwner = SourceOwner(firedBy);
+    for (size_t n = 0; n < found.size(); ++n)
+    {
+        Actor& a = actors_[size_t(found[n])];
+        if (a.info < 0 || !WarheadValidAgainst(wh, a, firedBy) || a.ownerIndex == newOwner)
+            continue;
+        if (wh.duration == 0)
+            ChangeOwner(a.index, newOwner); // permanent
+        else
+        {
+            if (!CombatOf(a).tempOwner)
+                continue;
+            // TemporaryOwnerManager.ChangeOwner
+            if (a.tempOriginal < 0)
+                a.tempOriginal = a.ownerIndex;
+            a.tempRemaining = wh.duration;
+            a.tempChanging = newOwner;
+            ChangeOwner(a.index, newOwner);
+        }
+        a.current = Activity::SkipDoneActivities(a.current);
+        if (a.current != NULL)
+            a.current->Cancel(*this, a); // CancelActivity
+    }
+}
+
+// GrantExternalConditionWarhead.DoImpact: the first ExternalCondition of the condition on each valid victim gets a
+// token (Duration ticks; 0 permanent). Only the Targetable-switching one is modelled ("unit-captured").
+void SimWorld::GrantConditionImpact(const Warhead& wh, WPos pos, int firedBy)
+{
+    std::vector<int> found;
+    FindActorsInCircle(pos, wh.ownerRange, &found);
+    for (size_t n = 0; n < found.size(); ++n)
+    {
+        Actor& a = actors_[size_t(found[n])];
+        if (a.info < 0 || !WarheadValidAgainst(wh, a, firedBy))
+            continue;
+        CombatInfo& c = combat_[size_t(a.info)];
+        if (c.captureCondition != wh.resource)
+        {
+            for (size_t k = 0; k < c.externals.size(); ++k)
+                if (c.externals[k] == wh.resource)
+                {
+                    LogLine("simworld: GrantExternalCondition %s on %s (not ported)", wh.resource.c_str(), a.type.c_str());
+                    SimAbort();
+                }
+            continue;
+        }
+        if (wh.duration > 0)
+        {
+            const int expires = worldTick_ + wh.duration;
+            std::vector<int>::iterator it = a.capturedExpiries.begin();
+            while (it != a.capturedExpiries.end() && *it < expires)
+                ++it;
+            a.capturedExpiries.insert(it, expires);
+        }
+        else
+            a.capturedPermanent++;
+        c.targetTypes = c.capturedTargetTypes; // Targetable@CAPTURED on, the normal one off
+    }
+}
+
+// ExternalCondition.Tick: timed tokens with Expires < WorldTick are revoked (the target types switch back with the
+// last one); TemporaryOwnerManager.Tick: the original owner back when the duration runs out (in the world only).
+void SimWorld::DeviatorTraitsTick(Actor& a)
+{
+    CombatInfo& c = combat_[size_t(a.info)];
+    if (!a.capturedExpiries.empty())
+    {
+        size_t expired = 0;
+        while (expired < a.capturedExpiries.size() && a.capturedExpiries[expired] < worldTick_)
+            ++expired;
+        a.capturedExpiries.erase(a.capturedExpiries.begin(), a.capturedExpiries.begin() + long(expired));
+        if (a.capturedExpiries.empty() && a.capturedPermanent == 0)
+            c.targetTypes = c.freeTargetTypes;
+    }
+    if (c.tempOwner && a.inWorld && --a.tempRemaining == 0)
+    {
+        const int original = a.tempOriginal >= 0 ? a.tempOriginal : a.ownerIndex;
+        a.tempChanging = original;
+        ChangeOwner(a.index, original);
+        a.current = Activity::SkipDoneActivities(a.current);
+        if (a.current != NULL)
+            a.current->Cancel(*this, a); // CancelActivity
+    }
+}
+
+// Cloak.Cloaked: enabled (always here), not paused (GrantConditionOnDamageState -> PauseOnCondition), remainingTime <= 0.
+bool SimWorld::Cloaked(const Actor& a) const
+{
+    const CombatInfo& c = CombatOf(a);
+    return c.cloak && (c.cloakPauseStates & DamageStateOf(a)) == 0 && a.cloakRemaining <= 0;
+}
+
+// Cloak.IsVisible(self, viewer): not cloaked, allied with the viewer, or within range of an in-world DetectCloaked of a
+// player allied with the viewer (the outpost's only while not "disabled": low power).
+bool SimWorld::CloakVisible(const Actor& a, int viewer) const
+{
+    if (!Cloaked(a) || Relationship(a.ownerIndex, viewer) == 4)
+        return true;
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& d = actors_[i];
+        if (!d.inWorld || d.info < 0 || d.ownerIndex < 0)
+            continue;
+        const CombatInfo& dc = CombatOf(d);
+        if (!dc.detects || Relationship(d.ownerIndex, viewer) != 4 || (dc.detectGated && PowerState(d.ownerIndex) != 0))
+            continue;
+        if (WPos::Diff(a.pos, d.pos).LengthSquared() <= int64_t(dc.detectRange) * dc.detectRange)
+            return true;
+    }
+    return false;
+}
+
+// Cloak.Uncloak(CloakDelay) when UncloakOn has the type (1 Attack, 64 Damage, 128 Heal, 256 SelfHeal)
+void SimWorld::CloakUncloak(Actor& a, int type)
+{
+    const CombatInfo& c = CombatOf(a);
+    if (c.cloak && (c.cloakUncloakOn & type) != 0 && a.cloakRemaining < c.cloakDelay)
+        a.cloakRemaining = c.cloakDelay;
+}
+
+// Cloak.Tick: remainingTime counts down while not paused (no docking actor cloaks here; no Move uncloak: PackBuilder)
+void SimWorld::CloakTick(Actor& a)
+{
+    const CombatInfo& c = CombatOf(a);
+    if ((c.cloakPauseStates & DamageStateOf(a)) == 0 && a.cloakRemaining > 0)
+        a.cloakRemaining--;
 }
 
 static WPos LerpQuadratic(const WPos& a, const WPos& b, WAngle pitch, int mul, int div);
@@ -1312,6 +1459,8 @@ bool SimWorld::SwallowTick(Actor& self, Activity* act, int target, int* stance, 
 // RevealOnFire.Attacking: the attacker is revealed to the target's owner (and its allies).
 void SimWorld::RevealOnFire(Actor& a, const SimTarget& t)
 {
+    if (CombatOf(a).cloak)
+        CloakUncloak(a, 1); // Cloak.Attacking (INotifyAttack, as RevealOnFire)
     const Reveal& v = reveal_[size_t(a.index)];
     if (!v.onFire)
         return;

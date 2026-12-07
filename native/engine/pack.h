@@ -48,7 +48,7 @@ namespace openra_port {
 #define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)
 #define PACK_TYPE_WLD2 0x574C4432u // 'WLD2' (initial world state + in-world flags, PackBuilder D2kWorld)
 #define PACK_TYPE_PTH1 0x50544831u // 'PTH1' (path finder rules, PackBuilder D2kWorld)
-#define PACK_TYPE_CMB8 0x434D4238u // 'CMB8' (CMB8: NukePower, FireCluster; combat rules + state + templates + crates; CMB7: TargetFrozenActors, Missile, RevealMap crates, a turret paused by low power; CMB6: AttackTurreted, Turreted, several armaments, recoil, BlocksProjectiles; PackBuilder D2kCombat)
+#define PACK_TYPE_CMBA 0x434D4241u // 'CMBA' (CMB10: Cloak, DetectCloaked; CMB9: TemporaryOwnerManager, captured target types; CMB8: NukePower, FireCluster; combat rules + state + templates + crates; CMB7: TargetFrozenActors, Missile, RevealMap crates, a turret paused by low power; CMB6: AttackTurreted, Turreted, several armaments, recoil, BlocksProjectiles; PackBuilder D2kCombat)
 #define PACK_TYPE_UNT3 0x554E5433u // 'UNT3' (concrete, veterancy, husks, crushing; UNT2: SpawnActorOnDeath offsets; UNT3: capturing; PackBuilder D2kUnits)
 #define PACK_TYPE_CRP1 0x43525031u // 'CRP1' (worms, spawners, bloom spawns, PackBuilder D2kCreeps)
 #define PACK_TYPE_ECO8 0x45434F38u // 'ECO8' (ECO8: bulk queue locomotors; economy, base building, all production queues, load deliveries, concrete prerequisites; ECO5: unexported producible types; ECO6: aircraft carrier fields, AutoCarryable; ECO7: building make animation, Sellable; PackBuilder D2kEconomy)

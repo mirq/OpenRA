@@ -31,7 +31,7 @@ uint32_t Gcd(uint32_t a, uint32_t b)
 bool LiveScene::Load(const char* packPath, FrameBuffer& fb, char* err, size_t errLen)
 {
     err[0] = '\0';
-    if (!pack_.Load(packPath, err, errLen, 2048))
+    if (!pack_.Load(packPath, err, errLen, 8192))
         return false;
     if (!LoadPaletteFromPack(pack_, fb, err, errLen))
         return false;

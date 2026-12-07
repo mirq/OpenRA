@@ -625,6 +625,11 @@ void SimWorld::ChangeOwnerSync(int index, int newOwner)
     a.ownerIndex = newOwner;
     a.owner = PlayerName(newOwner);
     a.generation++;
+    // TemporaryOwnerManager.OnOwnerChanged: its own change ends; any other one is the new original owner
+    if (a.tempChanging >= 0 && a.tempChanging == newOwner)
+        a.tempChanging = -1;
+    else
+        a.tempOriginal = newOwner;
     // INotifyOwnerChanged: Power (PowerManager.RemoveActor / UpdateActor: the World.Add below does it, the actor being
     // out of the world now), RallyPoint.ResetPath, AutoTarget.SetStance (the new owner's initial stance),
     // FrozenUnderFog (RefreshState of the old owner's frozen actor), ProvidesPrerequisite / ProductionQueue /

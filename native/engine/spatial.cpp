@@ -123,13 +123,14 @@ void SimWorld::ActorMapTick()
 
 // ActorMap.AddCellTrigger: the footprint's cells in the map get the trigger in cellTriggerInfluence; dirty
 // (it notifies the actors already inside). Ids come from the counter the proximity triggers share.
-int SimWorld::AddCellTrigger(const std::vector<CPos>& cells, int entryRef)
+int SimWorld::AddCellTrigger(const std::vector<CPos>& cells, int entryRef, int exitRef)
 {
     CellTrigger t;
     t.footprint = cells;
     t.dirty = true;
     t.influencing = true;
     t.entryRef = entryRef;
+    t.exitRef = exitRef;
     t.id = nextTriggerId_++;
     cellTriggers_.push_back(t);
     map_.TrackTouched();
@@ -196,7 +197,7 @@ void SimWorld::CellTriggerTick()
             }
         }
         cellTriggers_[i].current = now;
-        const int entryRef = cellTriggers_[i].entryRef, id = cellTriggers_[i].id;
+        const int entryRef = cellTriggers_[i].entryRef, exitRef = cellTriggers_[i].exitRef, id = cellTriggers_[i].id;
         if (entryRef != -2 && script_)
             for (size_t k = 0; k < now.size(); ++k)
             {
@@ -205,6 +206,15 @@ void SimWorld::CellTriggerTick()
                     was = old[j] == now[k];
                 if (!was)
                     script_->ProximityCallback(entryRef, now[k], id);
+            }
+        if (exitRef != -2 && script_)
+            for (size_t k = 0; k < old.size(); ++k) // onActorExited: the old actors (insertion order) no longer inside
+            {
+                bool still = false;
+                for (size_t j = 0; j < now.size() && !still; ++j)
+                    still = now[j] == old[k];
+                if (!still)
+                    script_->ProximityCallback(exitRef, old[k], id);
             }
         CellTriggersDirty(); // callbacks that changed influence dirty the triggers at once ...
         cellTriggers_[i].dirty = false; // ... but this one ends clean (Dirty = false after its callbacks)

@@ -184,7 +184,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB8, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMBA, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -713,6 +713,34 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             c.nukeCameraRemoveDelay = r.S32();
             c.nukeCameraRelationships = r.U8();
         }
+        c.tempOwner = r.U8() != 0; // CMB9
+        c.externals.resize(size_t(r.U8()));
+        for (size_t k = 0; k < c.externals.size(); ++k)
+            c.externals[k] = r.Str();
+        c.captureCondition.clear();
+        c.freeTargetTypes = c.capturedTargetTypes = c.targetTypes;
+        if (r.U8() != 0)
+        {
+            c.captureCondition = r.Str();
+            c.capturedTargetTypes = uint32_t(r.S32());
+        }
+        c.cloak = r.U8() != 0; // CMB10
+        c.cloakInitialDelay = c.cloakDelay = c.cloakUncloakOn = c.cloakPauseStates = 0;
+        if (c.cloak)
+        {
+            c.cloakInitialDelay = r.S32();
+            c.cloakDelay = r.S32();
+            c.cloakUncloakOn = r.S32();
+            c.cloakPauseStates = r.U8();
+        }
+        c.detects = r.U8() != 0;
+        c.detectRange = 0;
+        c.detectGated = false;
+        if (c.detects)
+        {
+            c.detectRange = r.S32();
+            c.detectGated = r.U8() != 0;
+        }
     }
     if (!r.ok || r.p != r.end)
     {
@@ -723,6 +751,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
     {
         actors_[i].hp = combat_[i].initHp;
         actors_[i].stance = combat_[i].initStance;
+        actors_[i].cloakRemaining = combat_[i].cloakInitialDelay; // Cloak's constructor
         InitArms(actors_[i]);
     }
 
@@ -2169,6 +2198,10 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     if (victim.hp > vc.maxHp)
         victim.hp = vc.maxHp;
 
+    // Cloak.Damaged (its place among the INotifyDamage traits changes nothing: only remainingTime)
+    if (vc.cloak && damage != 0)
+        CloakUncloak(victim, damage < 0 ? (attacker == victim.index ? 256 : 128) : 64); // SelfHeal / Heal / Damage
+
     // INotifyDamage, in the actor's trait order: ScriptTriggers first (every exported actor type), then
     // TakeCover before AutoTarget (PackBuilder).
     if (script_)
@@ -2498,6 +2531,10 @@ void SimWorld::TraitTicks(Actor& a)
         OverlaysAnimTick(a); // RenderSprites (the overlays' animations)
     if (e.d2k)
         BuildingTick(a);
+    if (c.tempOwner || !a.capturedExpiries.empty())
+        DeviatorTraitsTick(a);
+    if (c.cloak)
+        CloakTick(a);
     ShroudRevealTick(a); // AffectsShroud.Tick (a RevealsShroud pair switched by "disabled")
     if (e.killsSelf)
         KillsSelfTick(a);

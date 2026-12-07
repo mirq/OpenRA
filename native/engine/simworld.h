@@ -229,6 +229,11 @@ struct SimActor
     bool hasCarryDest;        // AutoCarryable.Destination != null
     CPos carryDest;
     int notMobile;            // "notmobile" tokens (CarriedCondition + LockedCondition): Mobile is paused
+    // the deviator (TemporaryOwnerManager; ExternalCondition "unit-captured"): -1 = none / the current owner
+    int tempOriginal = -1, tempChanging = -1, tempRemaining = -1; // (map actors too: not set by InitEcoFields)
+    std::vector<int> capturedExpiries; // its timed tokens' Expires (ascending)
+    int capturedPermanent = 0;
+    int cloakRemaining = 0;   // Cloak.remainingTime (InitialDelay at creation)
     // Harvester / DockClientManager / the body animation (WithSpriteBody.DefaultAnimation)
     int harvContents;
     int unloadTicks;
@@ -465,7 +470,7 @@ public:
     // the callbacks are Lua registry refs (-2: none); ids number from 0 in creation order.
     int AddProximityTrigger(WPos pos, int range, int entryRef, int exitRef);   // [ActorMap.AddProximityTrigger]
     void RemoveProximityTrigger(int id);                                       // [ActorMap.RemoveProximityTrigger]
-    int AddCellTrigger(const std::vector<CPos>& cells, int entryRef);         // [ActorMap.AddCellTrigger] (no exit)
+    int AddCellTrigger(const std::vector<CPos>& cells, int entryRef, int exitRef = -2); // [ActorMap.AddCellTrigger] (-2: none)
     void RemoveCellTrigger(int id);                                            // [ActorMap.RemoveCellTrigger]
     void MapsUpdatePosition(const Actor& a);                                       // [World.UpdateMaps]
 
@@ -917,6 +922,14 @@ private:
         WVec nukeLaunchOffset;
         int nukeTrailCount, nukeTrailDelay, nukeTrailInterval;
         int nukeCameraRange, nukeCameraSpawnAdvance, nukeCameraRemoveDelay, nukeCameraRelationships;
+        // CMB9: TemporaryOwnerManager; the actor's ExternalConditions; the Targetable-switching one ("unit-captured")
+        bool tempOwner;
+        std::vector<std::string> externals;
+        std::string captureCondition;  // empty: none
+        uint32_t capturedTargetTypes, freeTargetTypes;
+        // CMB10: Cloak (initial / uncloak delays, UncloakOn flags, damage states pausing it), DetectCloaked
+        bool cloak, detects, detectGated;
+        int cloakInitialDelay, cloakDelay, cloakUncloakOn, cloakPauseStates, detectRange;
         bool hasTakeCover;
         int tcDuration, tcSpeedModifier;
         uint32_t tcDamageTriggers;
@@ -1179,6 +1192,16 @@ private:
   private:
     void TickNukeLaunch(CreepEffect& m);
     void FireCluster(const Warhead& wh, WPos pos, int firedBy, const std::vector<int>& modifiers);
+    void ChangeOwnerImpact(const Warhead& wh, WPos pos, int firedBy);       // [ChangeOwnerWarhead.DoImpact]
+    void GrantConditionImpact(const Warhead& wh, WPos pos, int firedBy);    // [GrantExternalConditionWarhead.DoImpact]
+    bool WarheadValidAgainst(const Warhead& wh, const Actor& victim, int firedBy) const; // [Warhead.IsValidAgainst]
+    void DeviatorTraitsTick(Actor& a); // ExternalCondition.Tick (the captured tokens), TemporaryOwnerManager.Tick
+  public:
+    bool Cloaked(const Actor& a) const;                        // [Cloak.Cloaked]
+    bool CloakVisible(const Actor& a, int viewer) const;       // [Cloak.IsVisible]
+  private:
+    void CloakUncloak(Actor& a, int type);                     // [Cloak.Uncloak] when UncloakOn has the type
+    void CloakTick(Actor& a);                                  // [Cloak.Tick]
     // Missile's constructor (facing: ProjectileArgs.Facing in facings 0..255) and Tick (missile.cpp)
     CreepEffect MakeMissile(int weapon, int firedBy, WPos source, WPos passiveTarget, const SimTarget& guided, int facing,
                             const std::vector<int>* inaccuracyModifiers);
@@ -1382,7 +1405,7 @@ private:
         std::vector<CPos> footprint;
         bool dirty, influencing;            // influencing: still in cellTriggerInfluence (RemoveCellTrigger)
         std::vector<int> current;
-        int entryRef, id;
+        int entryRef, exitRef, id;
     };
     std::vector<CellTrigger> cellTriggers_; // the Dictionary: never shrinks
     int nextTriggerId_;
@@ -1481,7 +1504,7 @@ private:
     struct BotOrder { int kind; int player; int actor; int tmpl; CPos cell; long issued; };
     struct BotState
     {
-        bool enabled, firstTick, resourceMapTicked;
+        bool enabled, firstTick;
         int assignTicks, resourceTicks;
         std::vector<int> rallyStack;
         bool hasResourceCenter;
@@ -1513,8 +1536,11 @@ private:
     enum { BOT_START = 1, BOT_PLACE = 2, BOT_CANCEL = 3, BOT_RALLY = 4 };
     std::vector<uint8_t> botPlayers_;                 // Player.IsBot with an active ModularBot
     std::vector<BotModuleInfo> botModules_;           // shortcut: one module per condition, all players share them
-    std::vector<int> botModuleOf_;                    // per player: the enabled module, -1
-    std::vector<BotState> bots_;                      // per player
+    std::vector<BotState> bots_;                      // per (player, module): BotSlot
+    std::vector<std::vector<BotOrder> > botQueued_;   // per player: ModularBot.orders
+    std::vector<char> botResourceMapTicked_;          // per player: ResourceMapBotModule's first tick done
+    int botCur_ = 0;                                  // the module BaseBuilderTick runs (several can be enabled)
+    size_t BotSlot(int player) const { return size_t(player) * (botModules_.empty() ? 1 : botModules_.size()) + size_t(botCur_); }
     std::vector<std::pair<std::string, BotBuildingInfo> > botBuildings_;
     std::vector<BotOrder> botIssued_;                 // World.IssueOrder'ed, waiting for their net frame
     int conditionTokens_;

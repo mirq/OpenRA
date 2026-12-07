@@ -784,7 +784,12 @@ int PlayerBuild(lua_State* L)
             SimAbort();
         }
         if (queue < 0)
-            return luaL_error(L, "Actor of type %s cannot be produced", types[i].c_str());
+        {
+            // its first Buildable queue is not one of the player's ClassicProductionQueues (the starport's
+            // BulkProductionQueue: harkonnen-06a's Ordos AI): ClassicProductionQueueProperties.Build returns false
+            lua_pushboolean(L, 0);
+            return 1;
+        }
         tmpls.push_back(tmpl);
         queueOf.push_back(queue);
         bool seen = false;
@@ -1352,6 +1357,30 @@ int TriggerOnEnteredFootprint(lua_State* L)
     lua_pushvalue(L, 2);
     const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
     lua_pushinteger(L, m->world_.AddCellTrigger(cells, ref));
+    return 1;
+}
+
+// TriggerGlobal.OnExitedFootprint(cells, func(a, id)): ActorMap.AddCellTrigger(cells, null, onExit); the id.
+int TriggerOnExitedFootprint(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    luaL_checktype(L, 1, LUA_TTABLE);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    std::vector<CPos> cells;
+    for (int i = 1;; ++i)
+    {
+        lua_rawgeti(L, 1, i);
+        if (lua_isnil(L, -1))
+        {
+            lua_pop(L, 1);
+            break;
+        }
+        cells.push_back(CPosArg(L, -1));
+        lua_pop(L, 1);
+    }
+    lua_pushvalue(L, 2);
+    const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    lua_pushinteger(L, m->world_.AddCellTrigger(cells, -2, ref));
     return 1;
 }
 
@@ -2405,6 +2434,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "OnExitedProximityTrigger", TriggerOnExitedProximityTrigger);
     Field(L, this, "RemoveProximityTrigger", TriggerRemoveProximityTrigger);
     Field(L, this, "OnEnteredFootprint", TriggerOnEnteredFootprint);
+    Field(L, this, "OnExitedFootprint", TriggerOnExitedFootprint);
     Field(L, this, "RemoveFootprintTrigger", TriggerRemoveFootprintTrigger);
     Field(L, this, "OnCapture", TriggerOnCapture);
     lua_setglobal(L, "Trigger");

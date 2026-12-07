@@ -669,6 +669,8 @@ bool SimWorld::HiddenUnderFogVisible(const Actor& a, int player) const
 
 bool SimWorld::CanBeViewedByPlayer(const Actor& a, int player) const
 {
+    if (a.info >= 0 && CombatOf(a).cloak && !CloakVisible(a, player))
+        return false; // the IVisibilityModifiers first (Cloak)
     const Reveal& v = reveal_[size_t(a.index)];
     if (v.visibility == DEFAULT_VISIBLE)
         return true;

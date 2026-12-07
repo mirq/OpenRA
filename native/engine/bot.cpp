@@ -231,8 +231,9 @@ bool SimWorld::LoadBot(const PackFile& pack, char* err, size_t errLen)
         snprintf(err, errLen, "bot entry malformed");
         return false;
     }
-    botModuleOf_.assign(players_.size(), -1);
-    bots_.assign(players_.size(), BotState());
+    bots_.assign(players_.size() * (botModules_.empty() ? 1 : botModules_.size()), BotState());
+    botQueued_.assign(players_.size(), std::vector<BotOrder>());
+    botResourceMapTicked_.assign(players_.size(), 0);
     for (size_t i = 0; i < actors_.size(); ++i) // the map actors joined the ActorIndexes in ActorID order
         if (actors_[i].inWorld)
             BotIndexAdded(int(i));
@@ -243,15 +244,17 @@ bool SimWorld::LoadBot(const PackFile& pack, char* err, size_t errLen)
 // condition is enabled: BaseBuilderBotModule.TraitEnabled draws its initial delays.
 int SimWorld::GrantPlayerCondition(int player, const char* condition)
 {
+    // every module requiring the condition is enabled (harkonnen-06b's OrdosMain runs two at once)
+    bool any = false;
     for (size_t m = 0; m < botModules_.size(); ++m)
     {
         if (botModules_[m].condition != condition)
             continue;
-        if (botModuleOf_[size_t(player)] < 0)
+        any = true;
+        BotState& b = bots_[size_t(player) * botModules_.size() + m];
+        if (!b.enabled)
         {
             const BotModuleInfo& info = botModules_[m];
-            BotState& b = bots_[size_t(player)];
-            botModuleOf_[size_t(player)] = int(m);
             b.enabled = true;
             b.firstTick = true;
             // SellRefineryInterval < 0 (PackBuilder): sellRefineryTick = 0, no draw
@@ -264,9 +267,8 @@ int SimWorld::GrantPlayerCondition(int player, const char* condition)
             b.currentBuilder = 0;
             b.hasResourceCenter = false;
         }
-        return ++conditionTokens_;
     }
-    return -1;
+    return any ? ++conditionTokens_ : -1;
 }
 
 bool SimWorld::BotNameIn(const std::vector<std::string>& v, const Actor& a) const { return Has(v, a.type); }
@@ -292,17 +294,20 @@ void SimWorld::BotIndexAdded(int index)
     const Actor& a = actors_[size_t(index)];
     if (a.ownerIndex < 0 || a.eco < 0 || !EcoOf(a).isBuilding || botModules_.empty())
         return;
-    // shortcut: one module exported (03a / 03b); every player's index uses its types
-    const BotModuleInfo& m = botModules_[0];
-    BotState& b = bots_[size_t(a.ownerIndex)];
-    if (BotNameIn(m.refineries, a))
-        b.refineries.Add(index);
-    if (BotNameIn(m.powers, a))
-        b.powers.Add(index);
-    if (BotNameIn(m.conyards, a))
-        b.conyards.Add(index);
-    if (BotNameIn(m.productions, a))
-        b.productions.Add(index);
+    // each module's ActorIndexes (created with the module: tracked whether it is enabled or not)
+    for (size_t k = 0; k < botModules_.size(); ++k)
+    {
+        const BotModuleInfo& m = botModules_[k];
+        BotState& b = bots_[size_t(a.ownerIndex) * botModules_.size() + k];
+        if (BotNameIn(m.refineries, a))
+            b.refineries.Add(index);
+        if (BotNameIn(m.powers, a))
+            b.powers.Add(index);
+        if (BotNameIn(m.conyards, a))
+            b.conyards.Add(index);
+        if (BotNameIn(m.productions, a))
+            b.productions.Add(index);
+    }
 }
 
 void SimWorld::BotIndexRemoved(int index)
@@ -310,11 +315,14 @@ void SimWorld::BotIndexRemoved(int index)
     const Actor& a = actors_[size_t(index)];
     if (a.ownerIndex < 0 || bots_.empty())
         return;
-    BotState& b = bots_[size_t(a.ownerIndex)];
-    b.refineries.Remove(index);
-    b.powers.Remove(index);
-    b.conyards.Remove(index);
-    b.productions.Remove(index);
+    for (size_t k = 0; k < botModules_.size(); ++k)
+    {
+        BotState& b = bots_[size_t(a.ownerIndex) * botModules_.size() + k];
+        b.refineries.Remove(index);
+        b.powers.Remove(index);
+        b.conyards.Remove(index);
+        b.productions.Remove(index);
+    }
 }
 
 void SimWorld::BotQueue(int player, int kind, int actor, int tmpl, CPos cell)
@@ -326,7 +334,7 @@ void SimWorld::BotQueue(int player, int kind, int actor, int tmpl, CPos cell)
     o.tmpl = tmpl;
     o.cell = cell;
     o.issued = 0;
-    bots_[size_t(player)].queued.push_back(o);
+    botQueued_[size_t(player)].push_back(o);
 }
 
 // ModularBot.Tick (the player actor's ITick, before its production queues).
@@ -336,16 +344,19 @@ void SimWorld::BotTick(int player)
         return;
     // ResourceMapBotModule.BotTick (no ConditionalTrait: it ticks for every active bot, first in module
     // order): its first tick draws updateResourceMapInterval; the rest only updates its own map.
-    if (resourceMapInterval_ >= 0 && !bots_[size_t(player)].resourceMapTicked)
+    if (resourceMapInterval_ >= 0 && !botResourceMapTicked_[size_t(player)])
     {
-        bots_[size_t(player)].resourceMapTicked = true;
+        botResourceMapTicked_[size_t(player)] = 1;
         botRandom_.Next(resourceMapInterval_, resourceMapInterval_ << 1);
     }
-    if (botModuleOf_[size_t(player)] >= 0)
-    {
-        BaseBuilderTick(player);
-    }
-    std::vector<BotOrder>& q = bots_[size_t(player)].queued;
+    // the enabled BaseBuilderBotModules, in trait (export) order
+    for (size_t m = 0; m < botModules_.size(); ++m)
+        if (bots_[size_t(player) * botModules_.size() + m].enabled)
+        {
+            botCur_ = int(m);
+            BaseBuilderTick(player);
+        }
+    std::vector<BotOrder>& q = botQueued_[size_t(player)];
     const size_t n = (q.size() + 4) / 5; // MinOrderQuotientPerTick 5
     for (size_t i = 0; i < n && !q.empty(); ++i)
     {
@@ -436,7 +447,7 @@ bool SimWorld::BotRallyPointValid(const Actor& producer, CPos cell, const std::v
 void SimWorld::BotSetRallyPoint(int player, int index)
 {
     const Actor& rp = actors_[size_t(index)];
-    const BotModuleInfo& m = botModules_[size_t(botModuleOf_[size_t(player)])];
+    const BotModuleInfo& m = botModules_[size_t(botCur_)];
     // LocomotorsForProducibles: the player's queues of the producer's Produces types, their BuildableItems'
     // Mobile locomotors, in the world's Locomotor order.
     std::vector<int> locos;
@@ -482,7 +493,7 @@ void SimWorld::BotSetRallyPoint(int player, int index)
 int SimWorld::BotRandomBaseCenter(int player, CPos* out)
 {
     std::vector<int> alive;
-    const BotState& b = bots_[size_t(player)];
+    const BotState& b = bots_[BotSlot(player)];
     for (size_t i = 0; i < b.conyards.entries.size(); ++i)
         if (b.conyards.entries[i] >= 0 && !actors_[size_t(b.conyards.entries[i])].isDead)
             alive.push_back(b.conyards.entries[i]);
@@ -493,8 +504,8 @@ int SimWorld::BotRandomBaseCenter(int player, CPos* out)
 // BaseBuilderBotModule.BotTick
 void SimWorld::BaseBuilderTick(int player)
 {
-    BotState& b = bots_[size_t(player)];
-    const BotModuleInfo& m = botModules_[size_t(botModuleOf_[size_t(player)])];
+    BotState& b = bots_[BotSlot(player)];
+    const BotModuleInfo& m = botModules_[size_t(botCur_)];
     if (b.firstTick)
     {
         // TraitEnabled's draws, redone with the bot stream before the first tick (as the harness does)
@@ -602,9 +613,9 @@ void SimWorld::BaseBuilderTick(int player)
 // BaseBuilderQueueManager.Tick
 void SimWorld::BuilderTick(int player, int builder)
 {
-    BotState& b = bots_[size_t(player)];
+    BotState& b = bots_[BotSlot(player)];
     BotBuilder& u = b.builders[size_t(builder)];
-    const BotModuleInfo& m = botModules_[size_t(botModuleOf_[size_t(player)])];
+    const BotModuleInfo& m = botModules_[size_t(botCur_)];
     if (u.failCount >= m.maxFailed)
     {
         // BaseExpansionModules is an empty array (not null): with a failing base centre, failCount resets.
@@ -639,9 +650,9 @@ void SimWorld::BuilderTick(int player, int builder)
 // BaseBuilderQueueManager.TickQueue
 bool SimWorld::BuilderTickQueue(int player, int builder, int queue, const std::vector<int>& buildings, bool* queuedThisTick)
 {
-    BotState& b = bots_[size_t(player)];
+    BotState& b = bots_[BotSlot(player)];
     BotBuilder& u = b.builders[size_t(builder)];
-    const BotModuleInfo& m = botModules_[size_t(botModuleOf_[size_t(player)])];
+    const BotModuleInfo& m = botModules_[size_t(botCur_)];
     const EcoPlayer& pl = players_[size_t(player)];
     const EcoQueue& q = pl.queues[size_t(queue)];
     const ProductionItem* current = q.queue.empty() ? NULL : &q.queue[0];
@@ -712,8 +723,8 @@ bool SimWorld::BuilderTickQueue(int player, int builder, int queue, const std::v
 int SimWorld::ChooseBuildingToBuild(int player, int builder, int queue, const std::vector<int>& buildings, int minExcessPower)
 {
     (void)builder;
-    BotState& b = bots_[size_t(player)];
-    const BotModuleInfo& m = botModules_[size_t(botModuleOf_[size_t(player)])];
+    BotState& b = bots_[BotSlot(player)];
+    const BotModuleInfo& m = botModules_[size_t(botCur_)];
     const EcoPlayer& pl = players_[size_t(player)];
     std::vector<std::string> buildable;
     BuildableItemsAt(player, queue, &buildable);
@@ -864,9 +875,9 @@ bool SimWorld::BotFindPos(int player, int tmpl, CPos center, CPos target, int mi
 // BaseBuilderQueueManager.ChooseBuildLocation (Building / Refinery; RequestedRefineries is always empty)
 bool SimWorld::ChooseBuildLocation(int player, int builder, int tmpl, bool refinery, CPos* out)
 {
-    BotState& b = bots_[size_t(player)];
+    BotState& b = bots_[BotSlot(player)];
     BotBuilder& u = b.builders[size_t(builder)];
-    const BotModuleInfo& m = botModules_[size_t(botModuleOf_[size_t(player)])];
+    const BotModuleInfo& m = botModules_[size_t(botCur_)];
     CPos baseCenter;
     BotRandomBaseCenter(player, &baseCenter);
     u.hasKeepsFailing = true; // (location, baseCenterKeepsFailing, variant) = ...: always a centre here

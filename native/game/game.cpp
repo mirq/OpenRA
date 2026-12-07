@@ -235,7 +235,7 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     delete world_;
     world_ = new SimWorld();
     static const char* const kDifficultyIds[3] = { "easy", "normal", "hard" };
-    bool ok = pack.Load(path, err, sizeof(err), 2048) && world_->Load(pack, err, sizeof(err));
+    bool ok = pack.Load(path, err, sizeof(err), 8192) && world_->Load(pack, err, sizeof(err));
     if (ok)
     {
         world_->SetLobbyOption("difficulty", kDifficultyIds[settings_.difficulty]);

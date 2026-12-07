@@ -60,7 +60,8 @@ for m in $MAPS; do
 done
 # the Ordos and Harkonnen campaigns: packs under their full map names (the 01a palette, as every mission's)
 for m in ordos-01a ordos-01b ordos-02a ordos-02b ordos-03a ordos-03b ordos-04 ordos-05 ordos-06a ordos-06b \
-	ordos-07 harkonnen-01a harkonnen-01b harkonnen-02a harkonnen-02b harkonnen-03a harkonnen-03b harkonnen-05; do
+	ordos-07 ordos-08 ordos-09a ordos-09b harkonnen-01a harkonnen-01b harkonnen-02a harkonnen-02b harkonnen-03a harkonnen-03b \
+	harkonnen-04 harkonnen-05 harkonnen-06a harkonnen-06b harkonnen-07 harkonnen-08 harkonnen-09a harkonnen-09b; do
 	d="$D2K_OUT/$m"
 	mkdir -p "$d" && cp "$D2K_OUT/mission.palette" "$D2K_OUT/mission.palette.map" "$d/" || die "missing $D2K_OUT/mission.palette"
 	echo "pack $m ..."

@@ -207,7 +207,7 @@ namespace OpenRA.PackBuilder
 					ms.WriteByte((byte)(int)info.RevealForRelationships);
 				}
 
-				if (Implementing(a, "IVisibilityModifier").Any())
+				if (Implementing(a, "IVisibilityModifier").Any(t => t.GetType().Name != "Cloak")) // Cloak: the combat entry (CMB10)
 					throw new InvalidDataException($"{a.Info.Name}: IVisibilityModifier not modelled");
 				var dv = Implementing(a, "IDefaultVisibility").ToList();
 				if (dv.Count > 1)

@@ -253,7 +253,10 @@ namespace OpenRA.PackBuilder
 				}
 
 				var gains = a.TraitOrDefault<GainsExperience>();
-				var damageState = a.TraitsImplementing<GrantConditionOnDamageState>().ToList();
+				// the one pausing a Cloak (cloak-force-disabled) is the combat entry's (CMB10)
+				var cloakPause = a.TraitsImplementing<Cloak>().Select(c => c.Info.PauseOnCondition?.Expression).FirstOrDefault();
+				var damageState = a.TraitsImplementing<GrantConditionOnDamageState>()
+					.Where(d => Field<GrantConditionOnDamageStateInfo>(d, "info").Condition != cloakPause).ToList();
 				if (damageState.Count > 1 && a.TraitOrDefault<Mobile>() == null)
 				{
 					// Buildings (the outpost: heavy-damage smoke, severe-damaged dish): their damage-state

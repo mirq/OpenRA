@@ -1385,3 +1385,16 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - ordos-07 (vision_provider, Player.UnitsLost: PlayerStatistics.UnitsDead counted in UpdatesPlayerStatistics.Killed,
   script flag 1024; thumper unexported) and harkonnen-03b (crate_script: its zero-share crate action left out -- the
   crate-action count is now written after filtering) identical; gate 40 has 20 runs. Rechecked 05 hard, 09a hard.
+- Starport: OpenRA's Lua Build uses only ClassicProductionQueues, so the AI's starport purchases return false (native
+  too); the BulkProductionQueue is left out (no native order reaches it). Trigger.OnExitedFootprint.
+- The deviator ported (CMB9): ChangeOwnerWarhead (TemporaryOwnerManager: owner back after Duration, activities
+  cancelled; original-owner bookkeeping in ChangeOwnerSync), GrantExternalConditionWarhead "unit-captured" (timed
+  tokens; the Targetable mask switches while held -- PackBuilder grants the condition to read it).
+- Bot: several BaseBuilderBotModules enabled per player (harkonnen-06b's OrdosMain: two conditions) -- per (player,
+  module) state, the order queue per player, each module its own ActorIndexes.
+- Cloak (CMB10, combat entry): Cloak (InitialDelay, CloakDelay, UncloakOn Attack/Damage/Heal, paused by its damage-state
+  condition) and DetectCloaked (range; the outpost's gated by low power) -> CanBeViewedByPlayer. Fremen and the stealth
+  raider are exported now (the saboteur stays unexported: Demolition). Pack directory limit 2048 -> 8192 entries.
+- Identical (gate 40 now 27 runs): harkonnen-04 / 06a (deviator) / 06b / 07 / 08 (deviator) / 09b, ordos-08 easy to
+  7900; every cached trace rechecked. Open: ordos-09a / 09b (an extra queued AttackMove in OpenRA at a Lua CheckArea),
+  harkonnen-09a (compare_world parse error), the AirstrikePower (ordos-08 / 09a / 09b from ~8000).

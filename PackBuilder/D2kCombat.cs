@@ -7,7 +7,7 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB8 (CMB8: NukePower per actor, the FireCluster warhead; CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
+// "combat" CMB10 (CMB10: Cloak, DetectCloaked; CMB9: TemporaryOwnerManager, ExternalConditions, the target types under the Targetable-switching one; CMB8: NukePower per actor, the FireCluster warhead; CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
 // Guard / Guardable, ActorMap.LargestBlockingActorRadius -- Atreides 04; CMB5: + the crate actions at the end of each record; CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
 // conditional death effects, SpawnActorOnDeath moved to "units"), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
@@ -80,7 +80,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kCombat
 	{
-		public const uint TypeCMB8 = 0x434D4238;
+		public const uint TypeCMB10 = 0x434D4241;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -913,6 +913,62 @@ namespace OpenRA.PackBuilder
 						throw new InvalidDataException($"{a.Info.Name}: NukePower camera with PassiveVisibility not modelled");
 					Be32(body, ((WDist)ni.CameraRange).Length); Be32(body, (int)ni.CameraSpawnAdvance); Be32(body, (int)ni.CameraRemoveDelay);
 					body.WriteByte((byte)(int)ni.CameraRelationships);
+				}
+
+				// CMB9: u8 TemporaryOwnerManager; u8 n + str the actor's ExternalCondition names; u8 a Targetable-switching
+				// one (the deviator's "unit-captured"); if 1: str condition, i32 the enabled TargetTypes while it is granted
+				body.WriteByte((byte)(a.TraitOrDefault<TemporaryOwnerManager>() != null ? 1 : 0));
+				var externals = a.TraitsImplementing<ExternalCondition>().Select(e => e.Info.Condition).Distinct().ToList();
+				WriteStrs(body, externals);
+				var switching = externals.Where(c => a.Info.TraitInfos<TargetableInfo>().Any(t => t.RequiresCondition?.Variables.Contains(c) == true)).ToList();
+				if (switching.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: several Targetable-switching ExternalConditions not modelled");
+				body.WriteByte((byte)switching.Count);
+				if (switching.Count == 1)
+				{
+					var token = a.GrantCondition(switching[0]);
+					var captured = names.Mask(a.GetEnabledTargetTypes());
+					a.RevokeCondition(token);
+					Str(body, switching[0]);
+					Be32(body, captured);
+				}
+
+				// CMB10: Cloak: u8 present; if 1: i32 InitialDelay, CloakDelay, UncloakOn, u8 damage states pausing it
+				// (GrantConditionOnDamageState -> PauseOnCondition). DetectCloaked: u8 present; if 1: i32 Range, u8 gated
+				// by "!disabled" (the outpost at low power). Detection types are all "Cloak" in d2k (checked).
+				var cloaks = a.TraitsImplementing<Cloak>().ToList();
+				if (cloaks.Count > 1 || cloaks.Any(c => c.IsTraitDisabled || c.Info.CloakedCondition != null || c.Info.CloakType != null ||
+					c.Info.DetectionTypes != new OpenRA.Primitives.BitSet<DetectionType>("Cloak") || c.Info.UncloakOn.HasFlag(UncloakType.Move) ||
+					a.Info.HasTraitInfo<FrozenUnderFogInfo>()))
+					throw new InvalidDataException($"{a.Info.Name}: Cloak settings not modelled");
+				body.WriteByte((byte)cloaks.Count);
+				if (cloaks.Count == 1)
+				{
+					var ci = cloaks[0].Info;
+					Be32(body, ci.InitialDelay); Be32(body, ci.CloakDelay); Be32(body, (int)ci.UncloakOn);
+					var pauseStates = 0;
+					if (ci.PauseOnCondition != null)
+					{
+						var pv = ci.PauseOnCondition.Variables.ToList();
+						var g = a.Info.TraitInfos<GrantConditionOnDamageStateInfo>().Where(x => pv.Count == 1 && x.Condition == pv[0] && ci.PauseOnCondition.Expression == pv[0]).ToList();
+						if (g.Count != 1)
+							throw new InvalidDataException($"{a.Info.Name}: Cloak.PauseOnCondition not modelled");
+						pauseStates = (int)g[0].ValidDamageStates;
+					}
+
+					body.WriteByte((byte)pauseStates);
+				}
+
+				var detects = a.TraitsImplementing<DetectCloaked>().ToList();
+				if (detects.Count > 1 || detects.Any(d => d.Info.DetectionTypes != new OpenRA.Primitives.BitSet<DetectionType>("Cloak") ||
+					(d.Info.RequiresCondition != null && d.Info.RequiresCondition.Expression != "!disabled") ||
+					a.TraitsImplementing<IDetectCloakedModifier>().Any()))
+					throw new InvalidDataException($"{a.Info.Name}: DetectCloaked settings not modelled");
+				body.WriteByte((byte)detects.Count);
+				if (detects.Count == 1)
+				{
+					Be32(body, detects[0].Info.Range.Length);
+					body.WriteByte((byte)(detects[0].Info.RequiresCondition != null ? 1 : 0));
 				}
 
 				var killedOrder = Implementing(a, "INotifyKilled").Select(t => t.GetType().Name).ToList();
