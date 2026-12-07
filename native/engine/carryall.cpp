@@ -49,7 +49,10 @@ void SimWorld::SetNotMobile(Actor& a, int delta)
     a.notMobile += delta;
     const bool now = MobilePaused(a);
     if (was != now && a.mobileType >= 0 && a.inWorld)
+    {
         map_.SetKind(a.mapSlot, now ? NOT_MOBILE : (a.movementTypes & MT_HORIZONTAL) ? MOBILE_MOVING : MOBILE_STATIONARY);
+        MobilePauseChanged(a);
+    }
 }
 
 // Carryable.Reserve

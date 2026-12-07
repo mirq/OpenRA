@@ -1,0 +1,3 @@
+# Atreides 08 normal (gate 38, run WITH Lua): no orders; a harvester locked for a carryall pickup blocks the
+# hierarchical path finder (Mobile paused), lost at tick 12266.
+lobby difficulty normal

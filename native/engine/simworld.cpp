@@ -930,7 +930,8 @@ bool SimWorld::CellBlocksPath(const Locomotor& loco, CPos cell, std::vector<uint
     for (size_t k = 0; k < ids->size(); ++k)
     {
         const Actor& a = actors_[size_t((*ids)[k] - 1)];
-        if (a.mobileType < 0 && (unitInfo_.empty() || a.eco < 0 || CrushablePlayers(a, loco.crushes) == 0) &&
+        // ActorIsBlocking: a Mobile that is not paused (disabled / immovable: never here) moves out of the way
+        if ((a.mobileType < 0 || MobilePaused(a)) && (unitInfo_.empty() || a.eco < 0 || CrushablePlayers(a, loco.crushes) == 0) &&
             !map_.IsTransit(a.mapSlot, cell)) // ActorCellIsBlocking: transit-only cells (repair pad) do not block
             return !(loco.sharesCell && map_.HasFreeSubCell(cell, subCellCount_));
     }
@@ -1148,13 +1149,27 @@ void SimWorld::AddInfluence(Actor& a)
     }
     for (size_t c = 0; c < a.occupied.size(); ++c)
         if (a.occupied[c].X() >= 0 && a.occupied[c].Y() >= 0 && a.occupied[c].X() < mapW_ && a.occupied[c].Y() < mapH_)
+        {
             map_.AddInfluence(a.mapSlot, a.occupied[c], a.occupiedSubCell[c]);
+            PathCellUpdated(a.occupied[c]); // ActorMap.CellUpdated -> RequireBlockingRefreshInCell
+        }
 }
 
 void SimWorld::RemoveInfluence(Actor& a)
 {
     for (size_t c = 0; c < a.occupied.size(); ++c)
+    {
         map_.RemoveInfluence(a.mapSlot, a.occupied[c]);
+        PathCellUpdated(a.occupied[c]);
+    }
+}
+
+// Mobile.TraitPaused / TraitResumed -> ActorMap.UpdateOccupiedCells -> CellUpdated
+void SimWorld::MobilePauseChanged(Actor& a)
+{
+    if (a.mobileType >= 0 && a.inWorld)
+        for (size_t c = 0; c < a.occupied.size(); ++c)
+            PathCellUpdated(a.occupied[c]);
 }
 
 // Mobile.SetLocation
@@ -2784,6 +2799,7 @@ void SimWorld::RunFrameTask(FrameTask t)
         break;
     case FT_MAKE_DONE:
         actors_[size_t(t.actor)].mobilePaused = false; // RevokeCondition (Mobile resumes: no ActorMap change)
+        MobilePauseChanged(actors_[size_t(t.actor)]);
         actors_[size_t(t.actor)].buildIncomplete = false;
         break;
     case FT_SPAWN_SOLD:

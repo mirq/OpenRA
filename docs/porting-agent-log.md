@@ -1331,3 +1331,18 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   06a hard / prod and 06b prod / normal rechecked identical; 06a / 06b packs byte-identical with the new PackBuilder.
 - run_all_tests: packs 07; a map without its own palette gets a copy of the 01a palette (all per-map palettes are
   copies of it), so the bundle needs no rebuild for new missions.
+
+## Session 43 (cont.): Atreides 08 without orders at parity
+
+- Pack: stealth_raider and saboteur unexported (Cloak not ported; 08's script creates saboteurs only once Atreides owns
+  sellable buildings -- not reached without orders, Actor.Create of the unexported type aborts); ChangeOwner /
+  GrantExternalCondition warheads exported (the deviator; native aborts on their impact: not ported, not reached).
+- Native: ChangeOwnerSync for AutoTarget units (stance + priorities from the type's template for the new owner;
+  AttackFollow targets reset), the Lua Owner setter (frame end ChangeOwner), Player.GetActors, Actor.Attack,
+  HasProperty("Sell"/"Attack"), Utils.Concat. SpreadDamage's circle HitShape distance uses the vertical offsets
+  (a SonicBlast flies above the ground). HierarchicalPathFinder: a mobile actor whose Mobile is paused ("notmobile":
+  locked for a carryall pickup) is an immovable blocker, re-evaluated on every ActorMap CellUpdated (mobile influence
+  add / remove, pause changes) -- found by replaying FindPathToTargetCell in both engines at the diverging tick.
+- WorldHarness (additive): an uninitialised SonicBlastRenderer stands in on the world actor (SonicBlast's constructor
+  looks it up; the real one needs Game.Renderer).
+- 08 easy / normal / hard 15000 ticks identical; gate 38 (3 runs). Rechecked 06a, 06b, 07 cached traces: identical.

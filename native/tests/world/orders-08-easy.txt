@@ -1,0 +1,2 @@
+# Atreides 08 easy (gate 38, run WITH Lua): no orders.
+lobby difficulty easy

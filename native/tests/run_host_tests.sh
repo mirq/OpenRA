@@ -419,6 +419,28 @@ else
 	echo "NOT RUN (no 07/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Atreides 08 with Lua against OpenRA: the sonic tank's SonicBlast (SpreadDamage on a hit shape's vertical offsets),
+# smugglers changing owner (ChangeOwnerSync with AutoTarget), Utils.Concat, Player.GetActors, Actor.Attack, a paused
+# Mobile (carryall pickup lock) as an immovable blocker of the hierarchical path finder. Not ported yet: the saboteur
+# (Cloak, Demolition) and the deviator's ChangeOwner warhead (both abort; not reached in these runs).
+step "38 08 with Lua (3 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/08/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run08 in orders-08-hard:7000 orders-08-normal:12500 orders-08-easy:9000; do
+		o08=${run08%%:*}; n08=${run08##*:}
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-08 \
+			native/tests/world/$o08.txt $n08 /tmp/opencode/m38-cs.trace >/tmp/opencode/m38-cs.log 2>&1 )
+		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/08/mission.pack" \
+			--orders ../../tests/world/$o08.txt --ticks $n08 --trace /tmp/opencode/m38-n.trace >/tmp/opencode/m38-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/m38-cs.trace /tmp/opencode/m38-n.trace 2>&1) \
+			&& r="$r$o08: $c; " || { r="$r$o08: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f /tmp/opencode/m38-cs.trace /tmp/opencode/m38-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 08/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

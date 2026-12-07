@@ -619,6 +619,7 @@ public:
     void AttachUnitTask(int carrier, int cargo);
     void CarryableReleased(Actor& cargo);
     bool HasBuildingAt(CPos cell) const { return InMap(cell) && !buildingInfluence_[CellIndex(cell)].empty(); }
+    void MobilePauseChanged(Actor& a);
     static bool MobilePaused(const Actor& a) { return a.mobilePaused || a.notMobile > 0; } // Mobile.IsTraitPaused
     bool FindLandingLocation(const Actor& a, CPos cell, int range, CPos* out) const;
     void AddLandingInfluence(Actor& a, CPos cell);              // [Aircraft.AddInfluence]
