@@ -327,7 +327,7 @@ void SimWorld::FindCarryableForTransport(Actor& c)
 // Carryall.Tick: the cargo may be killed in the same tick as, but after it was attached.
 void SimWorld::AircraftTick(Actor& a)
 {
-    if (a.carrying && (a.cargo < 0 || actors_[size_t(a.cargo)].isDead))
+    if (a.carrying && (a.cargo < 0 || actors_[size_t(a.cargo)].isDead || actors_[size_t(a.cargo)].disposing))
         DetachCarryable(a);
 }
 
@@ -396,13 +396,13 @@ void AircraftCreationActivity::OnFirstRun(SimWorld& w, SimActor& self)
 
 void FerryUnitActivity::OnFirstRun(SimWorld& w, SimActor& self)
 {
-    if (self.cargo >= 0 && !w.ActorAt(self.cargo).isDead)
+    if (self.cargo >= 0 && !w.ActorAt(self.cargo).isDead && !w.ActorAt(self.cargo).disposing)
         QueueChild(w.Own(self, new PickupUnitActivity(cargo_, 0)));
 }
 
 bool FerryUnitActivity::Tick(SimWorld& w, SimActor& self)
 {
-    if (IsCanceling() || self.cargo < 0 || w.ActorAt(self.cargo).isDead)
+    if (IsCanceling() || self.cargo < 0 || w.ActorAt(self.cargo).isDead || w.ActorAt(self.cargo).disposing)
         return true;
     const SimActor& cargo = w.ActorAt(cargo_);
     const CPos destination = cargo.hasCarryDest ? cargo.carryDest : self.cell;
@@ -420,7 +420,7 @@ void PickupUnitActivity::OnFirstRun(SimWorld& w, SimActor& self)
 {
     SimActor& cargo = w.ActorAt(cargo_);
     // AppearsFriendlyTo: the same owner here
-    if (cargo.isDead || cargo.ownerIndex != self.ownerIndex)
+    if (cargo.isDead || cargo.disposing || cargo.ownerIndex != self.ownerIndex)
     {
         reserveFailed_ = true;
         return;
@@ -439,7 +439,7 @@ bool PickupUnitActivity::Tick(SimWorld& w, SimActor& self)
     if (IsCanceling() || reserveFailed_)
         return true;
     SimActor& cargo = w.ActorAt(cargo_);
-    if (cargo.isDead || cargo.ownerIndex != self.ownerIndex || self.cargo != cargo_)
+    if (cargo.isDead || cargo.disposing || cargo.ownerIndex != self.ownerIndex || self.cargo != cargo_)
     {
         Cancel(w, self, true);
         return false;
@@ -496,7 +496,7 @@ void PickupUnitActivity::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
 void AttachUnitActivity::OnFirstRun(SimWorld& w, SimActor& self)
 {
     const SimActor& cargo = w.ActorAt(cargo_);
-    if (cargo.isDead || self.cargo != cargo_ || cargo.ownerIndex != self.ownerIndex)
+    if (cargo.isDead || cargo.disposing || self.cargo != cargo_ || cargo.ownerIndex != self.ownerIndex) // IsDead: Disposed too
         return;
     w.QueueFrameTask(SimWorld::FT_ATTACH_UNIT, self.index, cargo_);
 }

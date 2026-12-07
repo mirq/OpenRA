@@ -1,0 +1,32 @@
+# Atreides 06a production (gate 36, run WITH Lua, easy): the mcv deploys (DeployTransform), a base (placements checked
+# against the C# harness), two medium gun turrets (runtime AttackTurreted paused by build-incomplete), infantry, trikes,
+# combat and siege tanks (upgrade.heavy).
+10 #158 DeployTransform
+20 @Atreides StartProduction wind_trap 1
+284 @Atreides PlaceBuilding wind_trap 28 76
+304 @Atreides StartProduction refinery 1
+1032 @Atreides PlaceBuilding refinery 25 75
+1052 @Atreides StartProduction wind_trap 1
+1344 @Atreides PlaceBuilding wind_trap 30 79
+1364 @Atreides StartProduction barracks 1
+1761 @Atreides PlaceBuilding barracks 37 77
+1781 @Atreides StartProduction light_factory 1
+1800 @Atreides StartProduction light_inf 5
+1810 @Atreides StartProduction trooper 3
+2244 @Atreides PlaceBuilding light_factory 39 75
+2264 @Atreides StartProduction wind_trap 1
+2300 @Atreides StartProduction trike 3
+2583 @Atreides PlaceBuilding wind_trap 35 79
+2603 @Atreides StartProduction heavy_factory 1
+3522 @Atreides PlaceBuilding heavy_factory 26 78
+3542 @Atreides StartProduction outpost 1
+3600 @Atreides StartProduction upgrade.heavy 1
+3610 @Atreides StartProduction combat_tank_a 2
+4698 @Atreides PlaceBuilding outpost 40 78
+4718 @Atreides StartProduction medium_gun_turret 1
+5000 @Atreides StartProduction siege_tank 3
+5660 @Atreides PlaceBuilding medium_gun_turret 32 71
+5680 @Atreides StartProduction medium_gun_turret 1
+6600 @Atreides StartProduction combat_tank_a 3
+6624 @Atreides PlaceBuilding medium_gun_turret 38 71
+8000 @Atreides StartProduction quad 3

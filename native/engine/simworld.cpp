@@ -2783,7 +2783,10 @@ void SimWorld::RunFrameTask(FrameTask t)
         }
         else if (weapons_[size_t(p.weapon)].projectile != 0)
         {
-            creepEffects_.push_back(MakeBullet(p.weapon, p.firedBy, p.source, p.target)); // Create + World.Add
+            // Create + World.Add; FireProjectilesOnDeath's args carry the dead actor's (rank) inaccuracy / firepower modifiers
+            const Actor& v = actors_[size_t(p.firedBy)];
+            creepEffects_.push_back(MakeBullet(p.weapon, p.firedBy, p.source, p.target, &UnitModifiers(v, MOD_INACCURACY)));
+            creepEffects_.back().damageModifiers = UnitModifiers(v, MOD_FIREPOWER);
             creepEffects_.back().seq = ++effectSeq_;
         }
         break;
@@ -2899,7 +2902,7 @@ void SimWorld::RunFrameTask(FrameTask t)
         const Actor& cargo = actors_[size_t(t.arg)];
         if (cargo.isDead || !cargo.inWorld || actors_[size_t(t.actor)].cargo != t.arg)
         {
-            LogLine("simworld: AttachUnit's cargo gone at the frame end (not ported)");
+            LogLine("simworld: AttachUnit's cargo gone at the frame end (not ported): tick %d carrier %d cargo %d dead %d inWorld %d carrier.cargo %d arg %d attached %d", worldTick_, int(actors_[size_t(t.actor)].id), int(cargo.id), int(cargo.isDead), int(cargo.inWorld), actors_[size_t(t.actor)].cargo, t.arg, int(cargo.carryAttached));
             SimAbort();
         }
         AttachUnitTask(t.actor, t.arg);

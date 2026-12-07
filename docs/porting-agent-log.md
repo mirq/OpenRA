@@ -1289,3 +1289,11 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - `run_all_tests.sh`: packs 06a too; the bundle unpacks with `tar --skip-old-files` (new palettes are added to an
   existing ~/d2k-out). The bundle was rebuilt with 06a's palette.
 - Nothing left running; no changes outside the repo besides ~/openra-amiga-testdata.tar.gz (rebuilt).
+- 06a prod (16000 ticks) now identical; added to gate 36 (4 runs). Two fixes:
+  * FireProjectilesOnDeath Bullets (Debris*) carry the dead actor's rank InaccuracyMultiplier / FirepowerMultiplier
+    (ProjectileArgs.InaccuracyModifiers / DamageModifiers) like the DebrisMissile branch already did -- a rank-1 siege
+    tank's debris landed short (first diff tick 12086).
+  * Carryall activities: Actor.IsDead includes Disposed, so a cargo swallowed by a sandworm (Dispose, no Kill) cancels
+    PickupUnit / AttachUnit / FerryUnit and Carryall.Tick's detach (was: SimAbort "AttachUnit's cargo gone", tick 15181;
+    the abort line now names carrier / cargo / state).
+  Re-checked 06a lose / normal / hard after both fixes: identical. Older gates not rerun here (fast PC).
