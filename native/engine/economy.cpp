@@ -108,6 +108,9 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
 {
     r.Strs(&e.provides);
     r.Strs(&e.produces);
+    e.bulkLocomotors.resize(r.U8()); // ECO8: LocomotorsForProducibles of the BulkProductionQueue (the starport)
+    for (size_t i = 0; i < e.bulkLocomotors.size(); ++i)
+        e.bulkLocomotors[i] = r.U8();
     e.power = r.S32();
     e.scalePower = r.U8() != 0;
     e.storage = r.S32();
@@ -475,7 +478,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO7)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO8)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;

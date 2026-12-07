@@ -29,6 +29,7 @@ struct EcoInfo
 {
     std::vector<std::string> provides;  // ITechTreePrerequisite.ProvidesPrerequisites
     std::vector<std::string> produces;  // Production.Produces (enabled traits)
+    std::vector<int> bulkLocomotors;    // ECO8: locomotors of the BulkProductionQueue items (the starport; bot rally points)
     int power;                          // Power.Amount (sum)
     bool scalePower;                    // ScalePowerWithHealth
     int storage;                        // StoresPlayerResources.Capacity

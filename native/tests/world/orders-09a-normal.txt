@@ -1,0 +1,2 @@
+# Atreides 09a normal (gate 39, run WITH Lua): no orders; 9900 ticks (the Death Hand fires from tick 10000: NukePower not ported yet).
+lobby difficulty normal

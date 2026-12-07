@@ -38,7 +38,7 @@
 //     ActorMap; the trace omits them). Their queue is the player's "Upgrade" queue (QueueType); an upgrade
 //     is a prerequisite of its units (quad, trooper) once built.
 //
-// Atreides 03a / 03b above easy ("economy" ECO4, "bot" BOT1; engine/bot.cpp): the campaign bot (ModularBot,
+// Atreides 03a / 03b above easy ("economy" ECO4, "bot" BOT2; engine/bot.cpp): the campaign bot (ModularBot,
 // the always-ticking ResourceMapBotModule, the BaseBuilderBotModule the script enables with
 // player.GrantCondition), 03b's HarvesterDebris.Deploy (Transforms -> sandworm.script, whose WithMakeAnimation
 // pauses its Mobile while the mouth plays), the effect pass in World.Add order. For the UI:
@@ -1393,7 +1393,7 @@ private:
     World world_;
     MersenneTwister sharedRandom_;
 
-    // ---- the campaign bot (engine/bot.cpp, "bot" BOT1): ModularBot + BaseBuilderBotModule
+    // ---- the campaign bot (engine/bot.cpp, "bot" BOT2): ModularBot + BaseBuilderBotModule
   public:
     // Transforms.DeployTransform: TransformProperties.Deploy (the script's actor.Deploy(), 03b's HarvesterDebris;
     // queued) or the "DeployTransform" order (the mcv, not queued): queues the Transform activity; at its frame end
@@ -1491,6 +1491,7 @@ private:
     std::vector<BotOrder> botIssued_;                 // World.IssueOrder'ed, waiting for their net frame
     int conditionTokens_;
     int resourceMapInterval_;                         // ResourceMapBotModule.UpdateResourceMapInverval (-1: none)
+    bool resourcesValuable_;   // BOT2: false when the ResourceMapModule values no resource type (d2k: "spice" vs "Spice")
     MersenneTwister botRandom_;                       // World.LocalRandom of the bot modules (harness: BotTickSwap)
 };
 

@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO7 (ECO7: + make animation of buildings, Sellable; ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
+// "economy" ECO8 (ECO8: + the bulk queues' locomotors after Produces; ECO7: + make animation of buildings, Sellable; ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -99,7 +99,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO7 = 0x45434F37;
+		public const uint TypeECO8 = 0x45434F38;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -208,6 +208,20 @@ namespace OpenRA.PackBuilder
 			if (production.Any(p => p.IsTraitPaused))
 				throw new InvalidDataException($"{a.Info.Name}: paused Production not modelled");
 			Strs(s, production.SelectMany(p => p.Info.Produces).Distinct());
+
+			// ECO8: BaseBuilderBotModule.LocomotorsForProducibles also reads the queues the native world does not model
+			// (the starport's BulkProductionQueue): u8 n, u8 locomotor index (world order) of their items' Mobile.
+			// shortcut: the union over every item of those queues, prerequisites ignored; exact while all of them share
+			// the locomotors (d2k starport: vehicle, tank) -- a per-item prerequisite check if that changes.
+			var bulkTypes = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name == "ProductionBulkAirdrop")
+				.SelectMany(p => p.Info.Produces).ToHashSet();
+			var allLocos = world.WorldActor.TraitsImplementing<Locomotor>().ToList();
+			var bulkLocos = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^' && x.TraitInfoOrDefault<BuildableInfo>()?.Queue.Any(bulkTypes.Contains) == true)
+				.Select(x => x.TraitInfoOrDefault<MobileInfo>()?.Locomotor).Where(n => n != null).Distinct()
+				.Select(n => allLocos.FindIndex(l => l.Info.Name == n)).Where(i => i >= 0).OrderBy(i => i).ToList();
+			s.WriteByte((byte)bulkLocos.Count);
+			foreach (var i in bulkLocos)
+				s.WriteByte((byte)i);
 
 			var powers = a.TraitsImplementing<Power>().Where(p => !p.IsTraitDisabled).ToList();
 			Be32(s, powers.Sum(p => p.Info.Amount));
@@ -512,6 +526,9 @@ namespace OpenRA.PackBuilder
 			}
 
 			var pb = a.TraitOrDefault<PrimaryBuilding>();
+			// the palace: disabled (RequiresCondition atreides || ordos) or without a Production to pick: no effect
+			if (pb != null && !pb.IsPrimary && (pb.IsTraitDisabled || (pb.Info.ProductionQueues.Length == 0 && a.TraitOrDefault<Production>() == null)))
+				pb = null;
 			if (pb != null && (pb.IsTraitDisabled || pb.IsPrimary || pb.Info.ProductionQueues.Length == 0))
 				throw new InvalidDataException($"{a.Info.Name}: PrimaryBuilding state not modelled");
 			s.WriteByte((byte)(pb != null ? 1 : 0));

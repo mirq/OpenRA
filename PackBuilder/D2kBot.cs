@@ -7,7 +7,7 @@
 // The bot modules draw from World.LocalRandom, which OpenRA seeds from the clock: OpenRA.WorldHarness gives
 // them their own MersenneTwister(0) (BotTickSwap), and so does the native world (SimWorld::botRandom_).
 //
-// "bot" BOT1, big-endian; str = u8 length + ASCII:
+// "bot" BOT2 (BOT2: + u8 resources valuable after the ResourceMapBotModule interval), big-endian; str = u8 length + ASCII:
 //   u8 player count (World.Players order); per player: u8 an active ModularBot (Player.IsBot)
 //   i32 ResourceMapBotModule.UpdateResourceMapInverval (-1: none; it ticks for every active bot: one draw)
 //   u8 module count; per module:
@@ -37,7 +37,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kBot
 	{
-		public const uint TypeBOT1 = 0x424F5431;
+		public const uint TypeBOT2 = 0x424F5432;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -93,6 +93,11 @@ namespace OpenRA.PackBuilder
 			if (maps.Count > 1 || maps.Any(r => r.ValuableResourceTypes.Any(t => t != "spice")))
 				throw new InvalidDataException("ResourceMapBotModule: only one, valuing spice only, is modelled");
 			Be32(s, maps.Count == 1 ? maps[0].UpdateResourceMapInverval : -1);
+
+			// BaseBuilderBotModule's ResourceMapModule (always enabled when present) counts only ValuableResourceTypes, compared
+			// with the ResourceLayer's type names case-sensitively: d2k values "spice", its type is "Spice" -- nothing counts.
+			var resourceTypes = world.WorldActor.Info.TraitInfos<ResourceLayerInfo>().SelectMany(r => r.ResourceTypes.Keys).ToList();
+			s.WriteByte((byte)(maps.Count == 0 || resourceTypes.All(maps[0].ValuableResourceTypes.Contains) ? 1 : 0));
 
 			s.WriteByte((byte)exported.Count);
 			foreach (var m in exported)

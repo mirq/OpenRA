@@ -5,7 +5,7 @@
 // FluentProvider with placeholder arguments; the lobby options (ScriptLobbyDropdown values) and per
 // actor the script-visible traits.
 //
-// "script" SCR3, big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
+// "script" SCR4 (SCR4: + the Valued cost table at the end), big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
 //   u8 version (1)
 //   i32 DateTime ticks per second (1000 / the default game speed's Timestep)
 //   u8 local player (World.Players order: the harness / game client's slot)
@@ -41,7 +41,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kScript
 	{
-		public const uint TypeSCR3 = 0x53435233;
+		public const uint TypeSCR4 = 0x53435234;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -267,6 +267,15 @@ namespace OpenRA.PackBuilder
 						s.WriteByte((byte)(off ? 1 : 0));
 					}
 				}
+			}
+
+			// SCR4: u16 n; per actor type with Valued (rules order): str name, i32 Cost (ActorGlobal.Cost)
+			var valued = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^' && x.HasTraitInfo<ValuedInfo>()).ToList();
+			Be16(s, valued.Count);
+			foreach (var v in valued)
+			{
+				Str(s, v.Name);
+				Be32(s, v.TraitInfo<ValuedInfo>().Cost);
 			}
 
 			Console.WriteLine($"  script: {scripts.Count} scripts ({string.Join(", ", scripts.Select(x => x.Name))}), {messages.Count} messages, " +

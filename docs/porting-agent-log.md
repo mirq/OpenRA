@@ -1346,3 +1346,15 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - WorldHarness (additive): an uninitialised SonicBlastRenderer stands in on the world actor (SonicBlast's constructor
   looks it up; the real one needs Game.Renderer).
 - 08 easy / normal / hard 15000 ticks identical; gate 38 (3 runs). Rechecked 06a, 06b, 07 cached traces: identical.
+
+## Session 43 (cont.): Atreides 09a / 09b to tick 9900
+
+- Pack formats: SCR4 (+ the Valued cost table: Actor.Cost), BOT2 (+ resources valuable: OpenRA's ResourceMapModule is
+  always enabled and values "spice" while the resource type is "Spice", so the bot never places refineries by
+  resources -- the base-centre FindPos instead), ECO8 (+ per producer the locomotors of its BulkProductionQueue items:
+  the starport; LocomotorsForProducibles for the bot's rally points). Every mission pack must be rebuilt (run_all_tests
+  does). PrimaryBuilding on the palace (disabled / no Production) is exported as absent.
+- Lua: Player.GetActorsByTypes, Actor.Cost; ActivateNukePower aborts (the Death Hand: NukePower / NukeLaunch / FireCluster
+  not ported; fires from tick 10000 in 09a / 09b).
+- 09a / 09b easy / normal / hard identical to tick 9900; gate 39 (6 runs). Rechecked 03a hard, 05 hard, 06a prod,
+  06b prod, 07 attack, 08 normal: identical.

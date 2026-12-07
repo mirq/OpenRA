@@ -1,6 +1,6 @@
 // engine/bot.cpp -- the campaign bot (SimWorld members): ModularBot and the BaseBuilderBotModule the mission
 // script enables (03a / 03b above easy: Ordos.GrantCondition("base-rebuilder")), from PackBuilder's "bot" entry
-// (BOT1, D2kBot.cs). Ported from
+// (BOT2, D2kBot.cs). Ported from
 //   OpenRA.Mods.Common/Traits/Player/ModularBot.cs (Tick: modules, then ceil(n / MinOrderQuotientPerTick) orders),
 //   OpenRA.Mods.Common/Traits/BotModules/BaseBuilderBotModule.cs (TraitEnabled, BotTick, SetRallyPoint,
 //     ChooseRallyLocationNear, LocomotorsForProducibles, IsRallyPointValid, HasAdequateRefineryCount),
@@ -160,7 +160,7 @@ void SimWorld::DotNetSet::Remove(int v)
 bool SimWorld::LoadBot(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("bot");
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_BOT1)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_BOT2)
     {
         snprintf(err, errLen, "bot entry missing (rebuild the mission pack)");
         return false;
@@ -176,6 +176,7 @@ bool SimWorld::LoadBot(const PackFile& pack, char* err, size_t errLen)
     for (size_t i = 0; i < botPlayers_.size(); ++i)
         botPlayers_[i] = uint8_t(r.U8());
     resourceMapInterval_ = r.S32();
+    resourcesValuable_ = r.U8() != 0; // BOT2: the ResourceMapModule's ValuableResourceTypes match the resource type
     botModules_.resize(size_t(r.U8()));
     for (size_t m = 0; m < botModules_.size() && r.ok; ++m)
     {
@@ -454,6 +455,10 @@ void SimWorld::BotSetRallyPoint(int player, int index)
                 used[size_t(l)] = 1;
         }
     }
+    const std::vector<int>& bulk = EcoOf(rp).bulkLocomotors; // the starport's BulkProductionQueue (not modelled)
+    for (size_t i = 0; i < bulk.size(); ++i)
+        if (size_t(bulk[i]) < used.size())
+            used[size_t(bulk[i])] = 1;
     for (size_t l = 0; l < used.size(); ++l)
         if (used[l])
             locos.push_back(int(l));
@@ -531,7 +536,7 @@ void SimWorld::BaseBuilderTick(int player)
             std::vector<CPos> cells;
             FindTilesInAnnulus(actors_[size_t(c)].cell, m.minBaseRadius, m.maxBaseRadius, &cells);
             bool any = false;
-            for (size_t i = 0; i < cells.size() && !any; ++i)
+            for (size_t i = 0; i < cells.size() && !any && resourcesValuable_; ++i)
                 any = resources_[CellIndex(cells[i])] > 0;
             if (!any)
                 continue;
@@ -871,7 +876,7 @@ bool SimWorld::ChooseBuildLocation(int player, int builder, int tmpl, bool refin
         std::vector<CPos> annulus, nearby;
         FindTilesInAnnulus(resourceCenter, m.minBaseRadius, m.maxBaseRadius, &annulus);
         for (size_t i = 0; i < annulus.size(); ++i)
-            if (resources_[CellIndex(annulus[i])] > 0)
+            if (resourcesValuable_ && resources_[CellIndex(annulus[i])] > 0)
                 nearby.push_back(annulus[i]);
         int closest = -1;
         if (u.failCount <= 0)

@@ -441,6 +441,28 @@ else
 	echo "NOT RUN (no 08/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Atreides 09a / 09b with Lua against OpenRA: map-placed starport / high tech factory / research centre / repair pad /
+# palace (PrimaryBuilding inert), Corrino, Actor.Cost (SCR4 cost table), GetActorsByTypes, the bot's refinery placement
+# (ResourceMapModule values no resource type: "spice" vs "Spice", BOT2) and its starport rally point (the bulk queue's
+# locomotors, ECO8). The Death Hand (NukePower, ActivateNukePower) is not ported: the runs stop before tick 10000.
+step "39 09a / 09b with Lua (6 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/09a/mission.pack" ] && [ -f "$D2K_OUT/09b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run09 in 09a-hard 09a-normal 09a-easy 09b-hard 09b-normal 09b-easy; do
+		m09=${run09%%-*}
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m09 \
+			native/tests/world/orders-$run09.txt 9900 /tmp/opencode/m39-cs.trace >/tmp/opencode/m39-cs.log 2>&1 )
+		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m09/mission.pack" \
+			--orders ../../tests/world/orders-$run09.txt --ticks 9900 --trace /tmp/opencode/m39-n.trace >/tmp/opencode/m39-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/m39-cs.trace /tmp/opencode/m39-n.trace 2>&1) \
+			&& r="$r$run09: $c; " || { r="$r$run09: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f /tmp/opencode/m39-cs.trace /tmp/opencode/m39-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 09a / 09b mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

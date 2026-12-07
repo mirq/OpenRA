@@ -2,6 +2,7 @@
 #include "mission.h"
 
 #include <string.h>
+#include <algorithm>
 
 #include "../engine/log.h"
 #include "../engine/ecoact.h"
@@ -15,7 +16,7 @@ extern "C" {
 #include "../third_party/lua51/lualib.h"
 }
 
-#define PACK_TYPE_SCR3 0x53435233u // 'SCR3' (mission script, PackBuilder D2kScript)
+#define PACK_TYPE_SCR4 0x53435234u // 'SCR4' (mission script, PackBuilder D2kScript)
 
 namespace openra_port {
 
@@ -460,6 +461,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorPatrol, idx);
     else if (strcmp(k, "AttackMove") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttackMove, idx);
+    else if (strcmp(k, "ActivateNukePower") == 0)
+        return luaL_error(L, "ActivateNukePower (NukePower, the Death Hand) is not ported");
     else if (strcmp(k, "Attack") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttack, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
@@ -593,6 +596,49 @@ int PlayerActors(lua_State* L)
     int n = 0;
     for (size_t i = 0; i < actors.size(); ++i)
         if (actors[i].ownerIndex == p && !IsDead(actors[i]) && actors[i].inWorld)
+        {
+            m->PushActor(L, int(i));
+            lua_rawseti(L, -2, ++n);
+        }
+    return 1;
+}
+
+// ActorGlobal.Cost(type): the type's Valued.Cost
+int ActorCost(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const char* type = luaL_checkstring(L, 1);
+    std::map<std::string, int>::const_iterator it = m->costs_.find(type);
+    if (it == m->costs_.end())
+        return luaL_error(L, "Unknown actor type or no Valued: '%s'", type);
+    lua_pushinteger(L, it->second);
+    return 1;
+}
+
+// PlayerProperties.GetActorsByTypes(types): World.Actors (ActorID order) owned, alive, in the world, of one of the types
+int PlayerActorsByTypes(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int p = Up2(L);
+    std::vector<std::string> types;
+    luaL_checktype(L, 1, LUA_TTABLE);
+    for (int i = 1;; ++i)
+    {
+        lua_rawgeti(L, 1, i);
+        if (lua_isnil(L, -1))
+        {
+            lua_pop(L, 1);
+            break;
+        }
+        types.push_back(luaL_checkstring(L, -1));
+        lua_pop(L, 1);
+    }
+    const std::vector<SimActor>& actors = m->world_.Actors();
+    lua_newtable(L);
+    int n = 0;
+    for (size_t i = 0; i < actors.size(); ++i)
+        if (actors[i].ownerIndex == p && !IsDead(actors[i]) && actors[i].inWorld &&
+            std::find(types.begin(), types.end(), actors[i].type) != types.end())
         {
             m->PushActor(L, int(i));
             lua_rawseti(L, -2, ++n);
@@ -814,6 +860,8 @@ int PlayerIndex(lua_State* L)
         Closure(L, m, PlayerActorsByType, p);
     else if (strcmp(k, "GetActors") == 0)
         Closure(L, m, PlayerActors, p);
+    else if (strcmp(k, "GetActorsByTypes") == 0)
+        Closure(L, m, PlayerActorsByTypes, p);
     else if (strcmp(k, "Color") == 0)
         lua_pushinteger(L, p); // PlayerProperties.Color: only passed to the UI (SetMissionText), never simulated
     else if (strcmp(k, "IsBot") == 0)
@@ -2052,7 +2100,7 @@ void MissionScript::QueueTask(const Task& t)
 bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 {
     const int entry = pack.FindEntry("script");
-    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR3)
+    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR4)
     {
         snprintf(err, errLen, "script entry missing (regenerate the mission pack)");
         return false;
@@ -2144,6 +2192,12 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
                 at.prioAttackMoveOff.push_back(uint8_t(r.U8()));
             }
         }
+    }
+    const int costs = r.U16(); // SCR4: ActorGlobal.Cost
+    for (int i = 0; i < costs && r.ok; ++i)
+    {
+        const std::string name = r.Str();
+        costs_[name] = r.S32();
     }
     if (!r.ok || r.p != r.end || mapActors_.size() > world_.Actors().size() ||
         int(templates_.size()) != int(world_.templateNames_.size()) || localPlayer_ >= int(players_.size()))
@@ -2283,6 +2337,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 
     lua_newtable(L);
     Field(L, this, "Create", ActorCreate);
+    Field(L, this, "Cost", ActorCost);
     lua_setglobal(L, "Actor");
 
     lua_newtable(L);
