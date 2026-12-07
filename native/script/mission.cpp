@@ -1698,6 +1698,23 @@ int UtilsWhere(lua_State* L)
     return 1;
 }
 
+// UtilsGlobal.Concat(first, second): a new table with both collections' values in order
+int UtilsConcat(lua_State* L)
+{
+    std::vector<int> refs;
+    TableValues(L, 1, &refs);
+    TableValues(L, 2, &refs);
+    lua_newtable(L);
+    const int t = lua_gettop(L);
+    for (size_t i = 0; i < refs.size(); ++i)
+    {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, refs[i]);
+        lua_rawseti(L, t, int(i) + 1);
+    }
+    Unref(L, refs);
+    return 1;
+}
+
 // UtilsGlobal.Random: collection.Random(SharedRandom) = xs[r.Next(xs.Count)]
 int UtilsRandom(lua_State* L)
 {
@@ -2237,6 +2254,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "Any", UtilsAny);
     Field(L, this, "All", UtilsAll);
     Field(L, this, "Where", UtilsWhere);
+    Field(L, this, "Concat", UtilsConcat);
     Field(L, this, "Random", UtilsRandom);
     Field(L, this, "RandomInteger", UtilsRandomInteger);
     Field(L, this, "Shuffle", UtilsShuffle);

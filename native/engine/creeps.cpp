@@ -289,6 +289,11 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
         const Warhead& wh = w.warheads[i];
         if (wh.kind == 1)
             SpreadDamage(w, wh, pos, firedBy, modifiers);
+        else if (wh.kind == 5 || wh.kind == 6)
+        {
+            LogLine("simworld: %s impact (ChangeOwner / GrantExternalCondition, not ported)", w.name.c_str());
+            SimAbort();
+        }
         else if (wh.kind == 4)
             HitTile(pos, wh.damage); // DamagesConcreteWarhead
         else if (wh.kind == 3)

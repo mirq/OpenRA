@@ -782,7 +782,8 @@ private:
     };
     struct Warhead
     {
-        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource, 4 DamagesConcrete (damage)
+        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource, 4 DamagesConcrete (damage), 5 ChangeOwner, 6 GrantExternalCondition
+        int ownerRange, duration; // ChangeOwner / GrantExternalCondition (+ resource: the condition)
         int sizeOuter, sizeInner;   // CreateResource
         std::string resource;
         int damage;

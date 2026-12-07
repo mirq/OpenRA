@@ -357,6 +357,19 @@ namespace OpenRA.PackBuilder
 						s.WriteByte(4);
 						Be32(s, (int)d.Damage);
 						break;
+					case "ChangeOwnerWarhead":
+						// the deviator: TemporaryOwnerManager.ChangeOwner (the native world aborts on an impact: not ported yet)
+						s.WriteByte(5);
+						Be32(s, ((WDist)d.Range).Length); Be32(s, (int)d.Duration);
+						Be32(s, names.Mask((IEnumerable)d.ValidTargets)); Be32(s, names.Mask((IEnumerable)d.InvalidTargets));
+						s.WriteByte((byte)(int)d.ValidRelationships);
+						break;
+					case "GrantExternalConditionWarhead":
+						s.WriteByte(6);
+						Str(s, (string)d.Condition); Be32(s, ((WDist)d.Range).Length); Be32(s, (int)d.Duration);
+						Be32(s, names.Mask((IEnumerable)d.ValidTargets)); Be32(s, names.Mask((IEnumerable)d.InvalidTargets));
+						s.WriteByte((byte)(int)d.ValidRelationships);
+						break;
 					default:
 						throw new InvalidDataException($"weapon {name}: warhead {wh.GetType().Name} not supported");
 				}

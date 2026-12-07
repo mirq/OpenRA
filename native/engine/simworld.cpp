@@ -310,6 +310,17 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 wh.resource = r.Str();
                 continue;
             }
+            if (wh.kind == 5 || wh.kind == 6)
+            {
+                if (wh.kind == 6)
+                    wh.resource = r.Str();
+                wh.ownerRange = r.S32();
+                wh.duration = r.S32();
+                wh.validTargets = uint32_t(r.S32());
+                wh.invalidTargets = uint32_t(r.S32());
+                wh.validRelationships = r.U8();
+                continue;
+            }
             if (wh.kind != 1)
             {
                 r.ok = false;

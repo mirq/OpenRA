@@ -696,7 +696,7 @@ namespace OpenRA.PackBuilder
 		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre"];
+		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "stealth_raider", "saboteur"]; // stealth_raider, saboteur: Cloak not ported
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
