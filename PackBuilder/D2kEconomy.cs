@@ -299,7 +299,13 @@ namespace OpenRA.PackBuilder
 			}
 
 			// KillsSelf is internal to Mods.Common: reached through reflection.
-			var killsSelf = Traits(a, "KillsSelf").ToList();
+			// KillsSelf@MELTDOWN (devastator) needs "overload", never granted (GrantConditionOnDeploy@REACTOR not ported)
+			var killsSelf = Traits(a, "KillsSelf").Where(k =>
+			{
+				var ki = k.GetType().GetField("Info").GetValue(k);
+				var rc = (BooleanExpression)ki.GetType().GetField("RequiresCondition").GetValue(ki);
+				return rc == null || rc.Expression != "overload";
+			}).ToList();
 			if (killsSelf.Count > 1)
 				throw new InvalidDataException($"{a.Info.Name}: more than one KillsSelf");
 			if (killsSelf.Count == 0)
@@ -462,8 +468,8 @@ namespace OpenRA.PackBuilder
 			{
 				var ci = (AutoCarryableInfo)autoCarryable.Info;
 				var pauseExpr = ((BooleanExpression)a.Info.TraitInfo<MobileInfo>().PauseOnCondition)?.Expression;
-				if (ci.CarriedCondition != "notmobile" || ci.LockedCondition != "notmobile" || ci.RequiresCondition != null ||
-					(pauseExpr != "notmobile" && pauseExpr != "notmobile || being-demolished") || a.TraitsImplementing<IDelayCarryallPickup>().Any())
+				if (ci.CarriedCondition != "notmobile" || ci.LockedCondition != "notmobile" || !D2kUnits.Unconditional(ci.RequiresCondition) ||
+					(pauseExpr != "notmobile" && pauseExpr != "notmobile || being-demolished") || a.TraitsImplementing<IDelayCarryallPickup>().Any(t => t is not GrantConditionOnDeploy))
 					throw new InvalidDataException($"{a.Info.Name}: AutoCarryable conditions not modelled");
 				Be32(s, ci.MinDistance.Length);
 			}

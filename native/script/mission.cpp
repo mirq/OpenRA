@@ -987,6 +987,13 @@ int MapClosestEdgeCell(lua_State* L)
     return 1;
 }
 
+// MapGlobal.CenterOfCell(cell): Map.CenterOfCell (flat map)
+int MapCenterOfCell(lua_State* L)
+{
+    Self(L)->PushWPos(L, CenterOfCell(CPosArg(L, 1)));
+    return 1;
+}
+
 // ------------------------------------------------------------------ Trigger (TriggerGlobal.cs)
 
 // TriggerGlobal.AfterDelay: World.AddFrameEndTask(w => w.Add(new DelayedAction(delay, DoCall)))
@@ -2277,6 +2284,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "ActorsInCircle", MapActorsInCircle);
     Field(L, this, "TerrainType", MapTerrainType);
     Field(L, this, "ClosestEdgeCell", MapClosestEdgeCell);
+    Field(L, this, "CenterOfCell", MapCenterOfCell);
     Field(L, this, "LobbyOptionOrDefault", MapLobbyOptionOrDefault);
     Field(L, this, "LobbyOption", MapLobbyOptionOnly);
     lua_newtable(L);

@@ -398,6 +398,27 @@ else
 	echo "NOT RUN (no 06a or 06b mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Atreides 07 with Lua against OpenRA: Map.CenterOfCell (proximity triggers), the SonicBlast projectile and the
+# devastator in the pack (its deploy / meltdown not ported: never ordered), long voice entry names.
+# Needs $D2K_OUT/07/mission.pack (PackBuilder d2kmap ... atreides-07).
+step "37 07 with Lua (4 runs) identical to OpenRA"
+if [ -f "$D2K_OUT/07/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run07 in orders-07-attack:12000 orders-07-hard:12000 orders-07-normal:12500 orders-07-easy:9000; do
+		o07=${run07%%:*}; n07=${run07##*:}
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-07 \
+			native/tests/world/$o07.txt $n07 /tmp/opencode/m37-cs.trace >/tmp/opencode/m37-cs.log 2>&1 )
+		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/07/mission.pack" \
+			--orders ../../tests/world/$o07.txt --ticks $n07 --trace /tmp/opencode/m37-n.trace >/tmp/opencode/m37-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/m37-cs.trace /tmp/opencode/m37-n.trace 2>&1) \
+			&& r="$r$o07: $c; " || { r="$r$o07: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f /tmp/opencode/m37-cs.trace /tmp/opencode/m37-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 07/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

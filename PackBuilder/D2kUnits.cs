@@ -119,12 +119,17 @@ namespace OpenRA.PackBuilder
 		// over the conditions the native world tracks (harvester-empty, cruising); every other
 		// variable keeps the actor's value at export (being-demolished: never granted in the supported
 		// missions -- no Demolition actor). Shared with D2kCombat.
+		// No condition, or one that is always true in the native world: "!overload" / "!meltdown" (the devastator's
+		// GrantConditionOnDeploy@REACTOR is not ported, no deploy order reaches it).
+		public static bool Unconditional(BooleanExpression expr) =>
+			expr == null || expr.Expression is "!overload" or "!meltdown";
+
 		public static int TruthTable(Actor a, BooleanExpression expr)
 		{
 			if (expr == null)
 				return 15;
 			foreach (var v in expr.Variables)
-				if (v is not "harvester-empty" and not "cruising" and not "being-demolished")
+				if (v is not "harvester-empty" and not "cruising" and not "being-demolished" and not "overload" and not "meltdown")
 					throw new InvalidDataException($"{a.Info.Name}: death trait condition {expr.Expression} not modelled");
 			var current = Field<Dictionary<string, int>>(a, "conditionCache");
 			var table = 0;
@@ -134,7 +139,11 @@ namespace OpenRA.PackBuilder
 				{
 					["harvester-empty"] = bit & 1,
 					["cruising"] = bit >> 1,
-					["being-demolished"] = 0
+					["being-demolished"] = 0,
+
+					// the devastator's GrantConditionOnDeploy@REACTOR is not ported (no deploy order reaches it)
+					["overload"] = 0,
+					["meltdown"] = 0
 				};
 				if (expr.Evaluate(d))
 					table |= 1 << bit;

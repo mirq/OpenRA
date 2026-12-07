@@ -801,7 +801,7 @@ private:
         std::vector<int> burstDelays;
         uint32_t validTargets, invalidTargets;
         bool canTargetSelf;
-        int projectile; // 0 none, 1 InstantHit, 2 Bullet, 3 Missile (CMB7)
+        int projectile; // 0 none, 1 InstantHit, 2 Bullet, 3 Missile (CMB7), 4 SonicBlast
         int inaccuracy, inaccuracyType;
         int speedMin, speedMax, angleMin, angleMax; // Bullet (+ inaccuracy above)
         int bounceCount, bounceRangeModifier, width, bounceRelationships;
@@ -811,6 +811,9 @@ private:
         int mLockOnInaccuracy, mLockOnProbability, mHRot, mVRot, mGravity, mRangeLimit, mCruiseAltitude;
         int mHomingDelay, mCloseEnough;
         bool mExplodeWhenEmpty, mAllowSnapping;
+        // SonicBlast (4; width / inaccuracy / blockable above): Speed (1 or 2 values), DamageInterval, MinDistance, Falloff at Range
+        int sSpeedCount, sDamageInterval, sMinDistance;
+        std::vector<int> sFalloff, sRange;
         std::vector<Warhead> warheads;
     };
     const Weapon& ArmWeapon(const Actor& a, int k) const; // armament k's weapon
@@ -1121,7 +1124,7 @@ private:
         int owner;
         std::vector<std::string> types;
     };
-    struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1) / Missile (kind 2, engine/missile.cpp)
+    struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1) / Missile (kind 2, engine/missile.cpp) / SonicBlast (3)
     {
         uint32_t seq;
         int kind;
@@ -1146,6 +1149,9 @@ private:
     // Bullet's constructor; inaccuracyModifiers: ProjectileArgs.InaccuracyModifiers (NULL: none)
     CreepEffect MakeBullet(int weapon, int firedBy, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers = NULL);
     bool TickBullet(CreepEffect& b, WPos* impact);                                   // Bullet.Tick: explodes
+    WVec ProjectileInaccuracy(const Weapon& w, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers);
+    CreepEffect MakeSonicBlast(int weapon, int firedBy, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers);
+    void TickSonicBlast(CreepEffect& b);
     // Missile's constructor (facing: ProjectileArgs.Facing in facings 0..255) and Tick (missile.cpp)
     CreepEffect MakeMissile(int weapon, int firedBy, WPos source, WPos passiveTarget, const SimTarget& guided, int facing,
                             const std::vector<int>* inaccuracyModifiers);

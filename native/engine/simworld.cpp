@@ -268,6 +268,26 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             w.mAllowSnapping = r.U8() != 0;
             w.mCloseEnough = r.S32();
         }
+        else if (w.projectile == 4)
+        {
+            w.sSpeedCount = r.U8();
+            w.speedMin = r.S32();
+            w.speedMax = r.S32();
+            w.sDamageInterval = r.S32();
+            w.sMinDistance = r.S32();
+            w.width = r.S32();
+            w.inaccuracy = r.S32();
+            w.inaccuracyType = r.U8();
+            w.blockable = r.U8() != 0;
+            const int steps = r.U8();
+            for (int k = 0; k < steps && r.ok; ++k)
+            {
+                w.sFalloff.push_back(r.S32());
+                w.sRange.push_back(r.S32());
+            }
+            if (w.sDamageInterval <= 0 || steps < 1)
+                r.ok = false;
+        }
         else if (w.projectile != 0)
             r.ok = false;
         w.warheads.resize(size_t(r.U8()));
@@ -1876,6 +1896,16 @@ void SimWorld::FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barre
         m.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
         m.seq = ++effectSeq_;
         creepEffects_.push_back(m);
+        RevealOnFire(a, t);
+        return;
+    }
+    if (w.projectile == 4)
+    {
+        // SonicBlast: Projectile.Create (its constructor's draws), World.Add -- ticks in this tick's effect pass
+        CreepEffect b = MakeSonicBlast(weaponIndex, a.index, source, passiveTarget, &UnitModifiers(a, MOD_INACCURACY));
+        b.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
+        b.seq = ++effectSeq_;
+        creepEffects_.push_back(b);
         RevealOnFire(a, t);
         return;
     }

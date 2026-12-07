@@ -5,7 +5,7 @@
 #   2. unpacks the test data bundle into $HOME (made by make_test_bundle.sh on the dev PC);
 #      files that already exist are left alone
 #   3. builds OpenRA (make all), the WorldHarness and the PackBuilder
-#   4. rebuilds the mission packs of atreides-01a .. 06b and ui.pack into $D2K_OUT (default ~/d2k-out)
+#   4. rebuilds the mission packs of atreides-01a .. 07 and ui.pack into $D2K_OUT (default ~/d2k-out)
 #   5. runs native/tests/run_host_tests.sh --csharp and writes the log to ~/openra-gates.log
 #
 # Gate 3 (WarpOS build) needs the Amiga cross toolchain; without it the gate reports NOT RUN.
@@ -14,7 +14,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 D2K_OUT="${D2K_OUT:-$HOME/d2k-out}"
 export D2K_OUT
-MAPS="01a 01b 02a 02b 03a 03b 04 05 06a 06b"
+MAPS="01a 01b 02a 02b 03a 03b 04 05 06a 06b 07"
 die() { echo "run_all_tests: $*" >&2; exit 1; }
 
 # 1. tools
@@ -49,7 +49,10 @@ done
 for m in $MAPS; do
 	d="$D2K_OUT/$m"
 	[ "$m" = 01a ] && d="$D2K_OUT"
-	[ -f "$d/mission.palette" ] || die "missing $d/mission.palette"
+	# every mission so far uses the 01a palette: a map without its own palette gets a copy of it
+	if [ ! -f "$d/mission.palette" ]; then
+		mkdir -p "$d" && cp "$D2K_OUT/mission.palette" "$D2K_OUT/mission.palette.map" "$d/" || die "missing $d/mission.palette"
+	fi
 	echo "pack atreides-$m ..."
 	dotnet bin/OpenRA.PackBuilder.dll d2kmap "mods/d2k/maps/atreides-$m" "$HOME/d2k-content/base" \
 		"$d/mission.pack" "$d/mission.render" mission "$HOME/d2k-support" > "$d/pack.log" 2>&1 \

@@ -1,0 +1,2 @@
+# Atreides 07 hard (gate 37, run WITH Lua): no orders; lost at tick 11281.
+lobby difficulty hard

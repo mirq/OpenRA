@@ -1315,3 +1315,19 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Gate 36 gets 06b hard (6000, lost at 4586), normal (13500, lost at 13054), easy (9000), prod (12000, base +
   units; 06a lose / normal / hard / prod rechecked identical after the shroud change); run_all_tests packs 06b
   (its palette is already in the bundle). Older gates not rerun here (fast PC).
+
+## Session 43 (main session, 2026-12-07): Atreides 07 at parity
+
+- 06b prod (12000 ticks) added to gate 36 and pushed (2157da3e66).
+- Atreides 07 pack: PackBuilder exports the SonicBlast projectile (weapon `Sound`, projectile code 4: speeds, DamageInterval,
+  MinDistance, Width, inaccuracy, Blockable, Falloff/Range steps); the devastator's `overload` / `meltdown` conditions are
+  treated as never granted (GrantConditionOnDeploy@REACTOR not ported, no deploy order reaches it: `D2kUnits.Unconditional`,
+  TruthTable, KillsSelf@MELTDOWN skipped, its IDelayCarryallPickup accepted).
+- Native: SonicBlast effect (kind 3, `MakeSonicBlast` / `TickSonicBlast` in creeps.cpp, the inaccuracy shared with Bullet
+  as `ProjectileInaccuracy`); `Map.CenterOfCell`; pack entry names up to 63 bytes (`voice.combat_tank_h.HarkonnenSmall`;
+  +32 bytes per directory entry, ~55 KB for 07's 1720 entries). SonicBlast is not exercised by a fixture yet (07's
+  Atreides cannot reach a research centre in the fixtures).
+- 07 easy / normal / hard without orders (15000 ticks) and an attack fixture (12000) identical to OpenRA; gate 37 (4 runs).
+  06a hard / prod and 06b prod / normal rechecked identical; 06a / 06b packs byte-identical with the new PackBuilder.
+- run_all_tests: packs 07; a map without its own palette gets a copy of the 01a palette (all per-map palettes are
+  copies of it), so the bundle needs no rebuild for new missions.

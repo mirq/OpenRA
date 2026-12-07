@@ -88,7 +88,7 @@ public:
 private:
     struct Entry
     {
-        char name[32];
+        char name[64]; // voice.<type>.<owner> (Atreides 07: voice.combat_tank_h.HarkonnenSmall)
         uint32_t type;
         uint64_t offset;
         uint64_t length;

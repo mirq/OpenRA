@@ -269,6 +269,26 @@ namespace OpenRA.PackBuilder
 				Be32(s, ((WDist)p.CruiseAltitude).Length); Be32(s, (int)p.HomingActivationDelay);
 				s.WriteByte((byte)((bool)p.AllowSnapping ? 1 : 0)); Be32(s, ((WDist)p.CloseEnough).Length);
 			}
+			else if (w.Projectile.GetType().Name == "SonicBlastInfo")
+			{
+				// SonicBlast (OpenRA.Mods.D2k/Projectiles/SonicBlast.cs): a straight blast hitting every DamageInterval ticks
+				// with a range falloff; the renderer draws nothing that the sim sees.
+				var speed = ((IEnumerable)p.Speed).Cast<WDist>().ToList();
+				var falloff = ((IEnumerable)p.Falloff).Cast<int>().ToList();
+				var range = ((IEnumerable)p.Range).Cast<WDist>().ToList();
+				if (speed.Count > 2 || falloff.Count != range.Count || falloff.Count > 255)
+					throw new InvalidDataException($"weapon {name}: SonicBlast settings not modelled");
+				s.WriteByte(4);
+				s.WriteByte((byte)speed.Count); Be32(s, speed[0].Length); Be32(s, speed[^1].Length);
+				Be32(s, (int)p.DamageInterval); Be32(s, ((WDist)p.MinDistance).Length); Be32(s, ((WDist)p.Width).Length);
+				Be32(s, ((WDist)p.Inaccuracy).Length); s.WriteByte((byte)(int)p.InaccuracyType);
+				s.WriteByte((byte)((bool)p.Blockable ? 1 : 0));
+				s.WriteByte((byte)falloff.Count);
+				for (var i = 0; i < falloff.Count; i++)
+				{
+					Be32(s, falloff[i]); Be32(s, range[i].Length);
+				}
+			}
 			else
 				throw new InvalidDataException($"weapon {name}: projectile {w.Projectile.GetType().Name} not supported");
 

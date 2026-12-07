@@ -450,6 +450,8 @@ void SimWorld::TickCreepEffect(size_t i)
             const std::vector<int> mods = creepEffects_[i].damageModifiers; // copy: impacts may add effects
             WeaponImpact(weapon, pos, firedBy, &mods);
         }
+        else if (creepEffects_[i].kind == 3)
+            TickSonicBlast(creepEffects_[i]); // may not touch creepEffects_ (adds go to pendingEffects_)
         else
         {
             WPos pos;
@@ -461,6 +463,28 @@ void SimWorld::TickCreepEffect(size_t i)
             WeaponImpact(weapon, pos, firedBy, &mods); // may not touch creepEffects_ (adds go to pendingEffects_)
         }
     }
+}
+
+// Util.GetProjectileInaccuracy (InaccuracyModifiers: the shooter's rank; range modifiers are 100%) times
+// WVec.FromPDF(SharedRandom, 2) / 1024: the offset a Bullet / SonicBlast adds to its passive target.
+WVec SimWorld::ProjectileInaccuracy(const Weapon& w, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers)
+{
+    // Util.GetProjectileInaccuracy (InaccuracyModifiers: the shooter's rank; range modifiers are 100%)
+    const int inaccuracy = inaccuracyModifiers && !inaccuracyModifiers->empty()
+        ? ApplyPercentageModifiers(w.inaccuracy, &(*inaccuracyModifiers)[0], int(inaccuracyModifiers->size()))
+        : w.inaccuracy;
+    const int length = WPos::Diff(passiveTarget, source).Length();
+    int maxOffset = inaccuracy;
+    if (w.inaccuracyType == 0)
+        maxOffset = inaccuracy * length / w.range;
+    else if (w.inaccuracyType == 1)
+        maxOffset = inaccuracy * length / 1024;
+    const int x0 = sharedRandom_.Next(-1024, 1024);
+    const int x1 = sharedRandom_.Next(-1024, 1024);
+    const int y0 = sharedRandom_.Next(-1024, 1024);
+    const int y1 = sharedRandom_.Next(-1024, 1024);
+    const int px = (x0 + x1) / 2, py = (y0 + y1) / 2;
+    return WVec::Make(px * maxOffset / 1024, py * maxOffset / 1024, 0);
 }
 
 // Bullet's constructor: LaunchAngle, Speed (Next(low, high) draws only for a range), the inaccuracy
@@ -484,28 +508,40 @@ SimWorld::CreepEffect SimWorld::MakeBullet(int weapon, int firedBy, WPos source,
     b.speed = sharedRandom_.Next(w.speedMin, w.speedMax);
     b.target = passiveTarget;
     if (w.inaccuracy > 0)
-    {
-        // Util.GetProjectileInaccuracy (InaccuracyModifiers: the shooter's rank; range modifiers are 100%)
-        const int inaccuracy = inaccuracyModifiers && !inaccuracyModifiers->empty()
-            ? ApplyPercentageModifiers(w.inaccuracy, &(*inaccuracyModifiers)[0], int(inaccuracyModifiers->size()))
-            : w.inaccuracy;
-        const int length = WPos::Diff(passiveTarget, source).Length();
-        int maxOffset = inaccuracy;
-        if (w.inaccuracyType == 0)
-            maxOffset = inaccuracy * length / w.range;
-        else if (w.inaccuracyType == 1)
-            maxOffset = inaccuracy * length / 1024;
-        const int x0 = sharedRandom_.Next(-1024, 1024);
-        const int x1 = sharedRandom_.Next(-1024, 1024);
-        const int y0 = sharedRandom_.Next(-1024, 1024);
-        const int y1 = sharedRandom_.Next(-1024, 1024);
-        const int px = (x0 + x1) / 2, py = (y0 + y1) / 2;
-        b.target = WPos::Add(b.target, WVec::Make(px * maxOffset / 1024, py * maxOffset / 1024, 0));
-    }
+        b.target = WPos::Add(b.target, ProjectileInaccuracy(w, source, passiveTarget, inaccuracyModifiers));
     const int len = WPos::Diff(b.target, source).Length() / b.speed;
     b.length = len > 1 ? len : 1;
     b.ticks = 0;
     b.remainingBounces = w.bounceCount;
+    b.delay = b.delayInfo = 0;
+    return b;
+}
+
+// SonicBlast's constructor (OpenRA.Mods.D2k/Projectiles/SonicBlast.cs): Speed (a draw only for two values), the
+// inaccuracy, then the blast is stretched to MinDistance from the shooter's CenterPosition along its yaw.
+SimWorld::CreepEffect SimWorld::MakeSonicBlast(int weapon, int firedBy, WPos source, WPos passiveTarget,
+                                               const std::vector<int>* inaccuracyModifiers)
+{
+    const Weapon& w = weapons_[size_t(weapon)];
+    CreepEffect b;
+    b.kind = 3;
+    b.removed = false;
+    b.firedBy = firedBy;
+    b.weapon = weapon;
+    b.speed = w.sSpeedCount > 1 ? sharedRandom_.Next(w.speedMin, w.speedMax) : w.speedMin;
+    b.source = b.pos = b.lastPos = source;
+    b.target = passiveTarget;
+    if (w.inaccuracy > 0)
+        b.target = WPos::Add(b.target, ProjectileInaccuracy(w, source, passiveTarget, inaccuracyModifiers));
+    const WVec dir = RotateYaw(WVec::Make(0, -1024, 0), WPos::Diff(b.target, b.pos).Yaw());
+    const int dist = WPos::Diff(actors_[size_t(firedBy)].pos, b.target).Length();
+    const int extra = w.sMinDistance > dist ? w.sMinDistance - dist : 0;
+    b.target = WPos::Add(b.target, WVec::Make(dir.x * extra / 1024, dir.y * extra / 1024, dir.z * extra / 1024));
+    const int len = WPos::Diff(b.target, b.pos).Length() / b.speed;
+    b.length = len > 1 ? len : 1;
+    b.ticks = 0;
+    b.remainingBounces = 0;
+    b.angle = 0;
     b.delay = b.delayInfo = 0;
     return b;
 }
@@ -519,6 +555,41 @@ static WPos LerpQuadratic(const WPos& a, const WPos& b, WAngle pitch, int mul, i
     const int64_t num = int64_t(WPos::Diff(b, a).Length()) * pitch.Tan() * mul * (div - mul);
     const int64_t den = int64_t(1024) * div * div;
     return WPos::Make(ret.x, ret.y, int32_t((num + int64_t(ret.z) * den) / den));
+}
+
+// SonicBlast.Tick: removed at the frame end once past its length (that tick still moves and hits); an impact every
+// DamageInterval ticks with the range falloff appended to the shooter's damage modifiers.
+void SimWorld::TickSonicBlast(CreepEffect& b)
+{
+    const Weapon& w = weapons_[size_t(b.weapon)];
+    if (b.ticks++ >= b.length)
+        b.removed = true;
+    b.lastPos = b.pos;
+    b.pos = LerpQuadratic(b.source, b.target, WAngle::Make(0), b.ticks, b.length);
+    WPos blocked;
+    if (w.blockable && AnyBlockingActorsBetween(actors_[size_t(b.firedBy)].ownerIndex, b.lastPos, b.pos, w.width, &blocked))
+    {
+        b.pos = blocked;
+        b.length = b.ticks < b.length ? b.ticks : b.length;
+    }
+    if (b.ticks % w.sDamageInterval != 0)
+        return;
+    // GetFalloff: int2.Lerp between the steps around the distance from the source, 0 beyond the last
+    const int distance = WPos::Diff(b.source, b.pos).Length();
+    int falloff = 0, inner = w.sRange[0];
+    for (size_t i = 1; i < w.sRange.size(); ++i)
+    {
+        const int outer = w.sRange[i];
+        if (outer > distance)
+        {
+            falloff = w.sFalloff[i - 1] + (w.sFalloff[i] - w.sFalloff[i - 1]) * (distance - inner) / (outer - inner);
+            break;
+        }
+        inner = outer;
+    }
+    std::vector<int> mods = b.damageModifiers; // copy: impacts may add effects
+    mods.push_back(falloff);
+    WeaponImpact(b.weapon, b.pos, b.firedBy, &mods);
 }
 
 // Bullet.Tick + ShouldExplode (blockable by walls; no trail draws: PackBuilder); true: Explode at *impact.

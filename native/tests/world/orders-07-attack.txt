@@ -1,0 +1,21 @@
+# Atreides 07 attack (gate 37, run WITH Lua, easy): the whole army attack-moves to the Harkonnen construction yard;
+# lost at tick 11506.
+10 #159 AttackMove 4 5
+10 #160 AttackMove 4 5
+10 #161 AttackMove 4 5
+10 #162 AttackMove 4 5
+10 #163 AttackMove 4 5
+10 #164 AttackMove 4 5
+10 #165 AttackMove 4 5
+10 #166 AttackMove 4 5
+10 #167 AttackMove 4 5
+10 #168 AttackMove 4 5
+10 #169 AttackMove 4 5
+10 #170 AttackMove 4 5
+10 #171 AttackMove 4 5
+10 #173 AttackMove 4 5
+10 #174 AttackMove 4 5
+10 #175 AttackMove 4 5
+10 #176 AttackMove 4 5
+10 #177 AttackMove 4 5
+10 #178 AttackMove 4 5
