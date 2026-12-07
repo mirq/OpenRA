@@ -427,11 +427,34 @@ int ActorDeploy(lua_State* L)
 
 int ActorSell(lua_State* L);
 
+// NukeProperties.ActivateNukePower(target): NukePower.Activate(Self, CenterOfCell(target)); INotifySupportPower.Activated
+// (the palace's activation overlay) draws only.
+int ActorActivateNukePower(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    m->world_.NukeActivate(Up2(L), CenterOfCell(CPosArg(L, 1)));
+    return 0;
+}
+
 int ActorIndex(lua_State* L)
 {
     MissionScript* m = Self(L);
     const int idx = ActorArg(L, 1);
     const char* k = luaL_checkstring(L, 2);
+    if (idx < -1)
+    {
+        // a player actor (the Death Hand's SourceActor, passed as a trigger's attacker / killer): it is never in the
+        // world; Owner and Type are what the campaign scripts read
+        if (strcmp(k, "Owner") == 0)
+            m->PushPlayer(L, -2 - idx);
+        else if (strcmp(k, "Type") == 0)
+            lua_pushstring(L, "player");
+        else if (strcmp(k, "IsDead") == 0 || strcmp(k, "IsInWorld") == 0)
+            lua_pushboolean(L, 0);
+        else
+            return luaL_error(L, "a player actor's '%s' is not ported", k);
+        return 1;
+    }
     const SimActor& a = m->world_.Actors()[size_t(idx)];
     if (strcmp(k, "Type") == 0)
         lua_pushstring(L, a.type.c_str()); // GeneralProperties.Type
@@ -461,8 +484,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorPatrol, idx);
     else if (strcmp(k, "AttackMove") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttackMove, idx);
-    else if (strcmp(k, "ActivateNukePower") == 0)
-        return luaL_error(L, "ActivateNukePower (NukePower, the Death Hand) is not ported");
+    else if (strcmp(k, "ActivateNukePower") == 0 && m->world_.HasNuke(a) && !Destroyed(a))
+        Closure(L, m, ActorActivateNukePower, idx);
     else if (strcmp(k, "Attack") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttack, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))

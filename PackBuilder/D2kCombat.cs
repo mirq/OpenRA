@@ -7,7 +7,7 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB7 (CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
+// "combat" CMB8 (CMB8: NukePower per actor, the FireCluster warhead; CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
 // Guard / Guardable, ActorMap.LargestBlockingActorRadius -- Atreides 04; CMB5: + the crate actions at the end of each record; CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
 // conditional death effects, SpawnActorOnDeath moved to "units"), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
@@ -80,7 +80,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kCombat
 	{
-		public const uint TypeCMB7 = 0x434D4237;
+		public const uint TypeCMB8 = 0x434D4238;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -211,7 +211,7 @@ namespace OpenRA.PackBuilder
 			return i;
 		}
 
-		static void WriteWeapon(Stream s, string name, WeaponInfo w, Names names)
+		static void WriteWeapon(Stream s, string name, WeaponInfo w, Names names, Func<WeaponInfo, int> weaponIndexOf)
 		{
 			Str(s, name);
 			Be32(s, w.Range.Length); Be32(s, w.MinRange.Length); Be32(s, w.ReloadDelay); Be32(s, w.Burst);
@@ -352,6 +352,26 @@ namespace OpenRA.PackBuilder
 					case "LeaveSmudgeWarhead":
 						// SmudgeLayer: LocalRandom / CosmeticRandom only, no simulation effect
 						s.WriteByte(2);
+						break;
+					case "FireClusterWarhead":
+					{
+						// the Death Hand's DeathHandCluster: projectiles at the footprint's X cells, then RandomClusterCount
+						// random x cells (SharedRandom)
+						var sub = Field<WeaponInfo>(wh, "weapon");
+						var fp = new string(((string)d.Footprint).Where(c => !char.IsWhiteSpace(c)).ToArray());
+						var dims = (CVec)d.Dimensions;
+						if (fp.Length != dims.X * dims.Y)
+							throw new InvalidDataException($"weapon {name}: FireCluster footprint size");
+						s.WriteByte(7);
+						s.WriteByte((byte)weaponIndexOf(sub));
+						Be32(s, (int)d.RandomClusterCount); Be32(s, dims.X); Be32(s, dims.Y);
+						Str(s, fp);
+						break;
+					}
+
+					case "ShakeScreenWarhead":
+					case "FlashEffectWarhead":
+						s.WriteByte(2); // screen effects only
 						break;
 					case "DamagesConcreteWarhead":
 						s.WriteByte(4);
@@ -860,6 +880,39 @@ namespace OpenRA.PackBuilder
 				body.WriteByte((byte)(a.Info.HasTraitInfo<GuardInfo>() && a.Info.HasTraitInfo<IMoveInfo>() ? 1 : 0));
 				Be32(body, a.Info.TraitInfoOrDefault<GuardableInfo>()?.Range.Length ?? -1);
 
+				// CMB8: NukePower (the Death Hand; the native world fires it from the Lua ActivateNukePower): u8 present;
+				// if 1: u8 MissileWeapon, i32 MissileDelay, FlightDelay, FlightVelocity, the launch offset
+				// (BodyOrientation.LocalToWorld(SpawnOffset)) x y z, u8 SkipAscent (or no body), i32 DetonationAltitude,
+				// u8 RemoveMissileOnDetonation, u8 trail sequence count (0: no TrailImage), i32 TrailDelay, TrailInterval,
+				// i32 CameraRange, CameraSpawnAdvance, CameraRemoveDelay, u8 CameraRelationships.
+				var nukes = Traits(a, "NukePower").Where(t => !(bool)((dynamic)t).IsTraitDisabled).ToList();
+				if (nukes.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: several NukePowers not modelled");
+				body.WriteByte((byte)nukes.Count);
+				if (nukes.Count == 1)
+				{
+					dynamic ni = ((dynamic)nukes[0]).Info;
+					var nw = (WeaponInfo)ni.WeaponInfo;
+					body.WriteByte((byte)Weapon(nw, ((string)ni.MissileWeapon).ToLowerInvariant()));
+					foreach (var wh in nw.Warheads.Where(w => w.GetType().Name == "FireClusterWarhead"))
+						Weapon(Field<WeaponInfo>(wh, "weapon"), ((string)((dynamic)wh).Weapon).ToLowerInvariant());
+					var orient = a.TraitOrDefault<BodyOrientation>();
+					var skip = (bool)ni.SkipAscent || orient == null;
+					var off = skip ? WVec.Zero : orient.LocalToWorld((WVec)ni.SpawnOffset);
+					Be32(body, (int)ni.MissileDelay); Be32(body, (int)ni.FlightDelay); Be32(body, ((WDist)ni.FlightVelocity).Length);
+					Be32(body, off.X); Be32(body, off.Y); Be32(body, off.Z);
+					body.WriteByte((byte)(skip ? 1 : 0));
+					Be32(body, ((WDist)ni.DetonationAltitude).Length);
+					body.WriteByte((byte)((bool)ni.RemoveMissileOnDetonation ? 1 : 0));
+					var trail = string.IsNullOrEmpty((string)ni.TrailImage) ? 0 : ((IEnumerable)ni.TrailSequences).Cast<object>().Count();
+					body.WriteByte((byte)trail);
+					Be32(body, (int)ni.TrailDelay); Be32(body, (int)ni.TrailInterval);
+					if (!(bool)ni.RevealGeneratedShroud && ((WDist)ni.CameraRange).Length != 0)
+						throw new InvalidDataException($"{a.Info.Name}: NukePower camera with PassiveVisibility not modelled");
+					Be32(body, ((WDist)ni.CameraRange).Length); Be32(body, (int)ni.CameraSpawnAdvance); Be32(body, (int)ni.CameraRemoveDelay);
+					body.WriteByte((byte)(int)ni.CameraRelationships);
+				}
+
 				var killedOrder = Implementing(a, "INotifyKilled").Select(t => t.GetType().Name).ToList();
 				if (killedOrder.LastIndexOf("FireProjectilesOnDeath") > killedOrder.IndexOf("FireWarheadsOnDeath") && killedOrder.Contains("FireWarheadsOnDeath"))
 					throw new InvalidDataException($"{a.Info.Name}: FireProjectilesOnDeath after FireWarheadsOnDeath not modelled");
@@ -896,6 +949,11 @@ namespace OpenRA.PackBuilder
 			Be32(ms, world.LobbyInfo.GlobalSettings.RandomSeed);
 			Be32(ms, randomDraws);
 
+			// FireCluster's IsValidAgainst(terrain target): the native world takes every terrain type's TargetTypes as "Ground"
+			if (map.Rules.TerrainInfo.TerrainTypes.Any(t => t.TargetTypes != new OpenRA.Primitives.BitSet<TargetableType>("Ground")))
+				throw new InvalidDataException("terrain TargetTypes other than Ground not modelled");
+			names.Index("Ground");
+
 			// Missile homing ignores JamsMissiles (none in d2k; CMB7).
 			if (map.Rules.Actors.Values.Any(ai => ai.HasTraitInfo<JamsMissilesInfo>()))
 				throw new InvalidDataException("JamsMissiles not modelled");
@@ -904,7 +962,7 @@ namespace OpenRA.PackBuilder
 			using var weaponStream = new MemoryStream();
 			weaponStream.WriteByte((byte)weapons.Count);
 			for (var i = 0; i < weapons.Count; i++)
-				WriteWeapon(weaponStream, weaponNames[i], weapons[i], names);
+				WriteWeapon(weaponStream, weaponNames[i], weapons[i], names, x => weapons.IndexOf(x));
 
 			ms.WriteByte((byte)names.List.Count);
 			foreach (var n in names.List)

@@ -1358,3 +1358,13 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   not ported; fires from tick 10000 in 09a / 09b).
 - 09a / 09b easy / normal / hard identical to tick 9900; gate 39 (6 runs). Rechecked 03a hard, 05 hard, 06a prod,
   06b prod, 07 attack, 08 normal: identical.
+- The Death Hand ported (CMB8 combat entry): NukePower per actor (launch offset, delays, velocity, detonation
+  altitude, trail, camera), NukeLaunch effect (creeps.cpp TickNukeLaunch; the trail's sequence draw), the camera's
+  delayed RevealShroudEffect (FT_NUKE_CAMERA), the FireCluster warhead (X cells, then each random x cell picked right
+  before its Bullet -- the draws interleave), ShakeScreen / FlashEffect as no-ops. Its SourceActor is the player actor:
+  firedBy = -2 - player (SourceOwner), never retaliated against; Lua sees a player-actor stand-in (Owner, Type
+  "player"). PackBuilder checks every terrain type's TargetTypes is Ground (FireCluster's terrain target check).
+- WorldHarness (additive): ScreenShaker's effects are dropped before each tick (it scrolls the missing viewport).
+- 09a / 09b normal identical to tick 12500 (the nuke at 10000 / 11000); gate 39 runs them to 12500. Rechecked 05 hard,
+  06a prod, 06b prod, 07 attack, 08 normal, 09a hard: identical.
+- Disk: ~/d2k-agent07/tr keeps only a few cached C# traces (each 100-180 MB); the disk was full at one point.

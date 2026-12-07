@@ -162,6 +162,11 @@ namespace OpenRA.WorldHarness
 				om.TickImmediate();
 				if (!om.TryTick())
 					continue;
+				// ScreenShaker (ShakeScreenWarhead: the Death Hand) only scrolls the viewport, which the headless
+				// world lacks: its effects are dropped before each tick.
+				var shaker = world.WorldActor.TraitsImplementing<ITick>().FirstOrDefault(t => t.GetType().Name == "ScreenShaker");
+				if (shaker != null)
+					((System.Collections.IList)shaker.GetType().GetField("shakeEffects", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(shaker)).Clear();
 				if (rngLog != null)
 					InstrumentedTick(world, rngLog, tick);
 				else

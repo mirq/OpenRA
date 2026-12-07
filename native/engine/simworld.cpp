@@ -184,7 +184,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB7, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMB8, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -308,6 +308,18 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 wh.sizeOuter = r.S32();
                 wh.sizeInner = r.S32();
                 wh.resource = r.Str();
+                continue;
+            }
+            if (wh.kind == 7)
+            {
+                // FireCluster: weapon, RandomClusterCount, Dimensions, footprint ('X' always, 'x' random)
+                wh.clusterWeapon = r.U8();
+                wh.clusterCount = r.S32();
+                wh.clusterW = r.S32();
+                wh.clusterH = r.S32();
+                wh.resource = r.Str();
+                if (int(wh.resource.size()) != wh.clusterW * wh.clusterH)
+                    r.ok = false;
                 continue;
             }
             if (wh.kind == 5 || wh.kind == 6)
@@ -681,6 +693,26 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         c.outerRadius = r.S32();
         c.hasGuard = r.U8() != 0;    // CMB6: Guard (the script's actor.Guard)
         c.guardableRange = r.S32(); // Guardable.Range (-1: none)
+        c.nuke = r.U8() != 0; // CMB8: NukePower
+        if (c.nuke)
+        {
+            c.nukeWeapon = r.U8();
+            c.nukeMissileDelay = r.S32();
+            c.nukeFlightDelay = r.S32();
+            c.nukeVelocity = r.S32();
+            const int ox = r.S32(), oy = r.S32(), oz = r.S32();
+            c.nukeLaunchOffset = WVec::Make(ox, oy, oz);
+            c.nukeSkipAscent = r.U8() != 0;
+            c.nukeDetonationAltitude = r.S32();
+            c.nukeRemoveOnDetonation = r.U8() != 0;
+            c.nukeTrailCount = r.U8();
+            c.nukeTrailDelay = r.S32();
+            c.nukeTrailInterval = r.S32();
+            c.nukeCameraRange = r.S32();
+            c.nukeCameraSpawnAdvance = r.S32();
+            c.nukeCameraRemoveDelay = r.S32();
+            c.nukeCameraRelationships = r.U8();
+        }
     }
     if (!r.ok || r.p != r.end)
     {
@@ -1995,7 +2027,7 @@ void SimWorld::TickInstantHit(InstantHit& p)
 void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int firedBy, const std::vector<int>& modifiers)
 {
     (void)w;
-    const Actor& attacker = actors_[size_t(firedBy)];
+    const int attackerOwner = SourceOwner(firedBy); // a player actor (the Death Hand) has no Actor here
     const int outer = wh.range.back();
     // World.FindActorsOnCircle(pos, outer): FindActorsInCircle(pos, outer + LargestActorRadius), in
     // ActorMap bin order (spatial.cpp).
@@ -2012,7 +2044,7 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
             continue;
         if (!wh.affectsParent && int(i) == firedBy)
             continue;
-        if ((wh.validRelationships & Relationship(attacker.ownerIndex, victim.ownerIndex)) == 0)
+        if ((wh.validRelationships & Relationship(attackerOwner, victim.ownerIndex)) == 0)
             continue;
         if (!TargetTypesValid(vc.targetTypes, wh.validTargets, wh.invalidTargets))
             continue;
@@ -2165,10 +2197,11 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     if (vc.hasAutoTarget && victim.current == NULL && victim.stance >= 1 && damage >= 0 &&
         !AutoTargetOverride(victim, &overridden)) // a target overriding auto-targeting (AttackFollow)
     {
-        Actor& att = actors_[size_t(attacker)];
+        // a player actor (attacker < -1) is never in the world: no retaliation
+        Actor& att = actors_[size_t(attacker >= 0 ? attacker : victim.index)];
         // ActiveAttackBases.Any(a => a.HasAnyValidWeapons(attackerAsTarget)); AppearsFriendlyTo
         bool validWeapon = false;
-        for (int k = 0; k < ArmCount(victim) && HasAttack(victim) && att.inWorld && !validWeapon; ++k)
+        for (int k = 0; k < ArmCount(victim) && HasAttack(victim) && attacker >= 0 && att.inWorld && !validWeapon; ++k)
         {
             const Weapon& w = ArmWeapon(victim, k);
             validWeapon = WeaponValidAgainst(*this, CombatOf(actors_[size_t(attacker)]).targetTypes, attacker == victim.index,
@@ -2176,7 +2209,7 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         }
         // Don't fire at an invisible enemy when we can't move to reveal it (C#)
         const bool seen = AllowMove(victim) || CanBeViewedByPlayer(att, victim.ownerIndex);
-        if (att.inWorld && seen && validWeapon && Relationship(victim.ownerIndex, att.ownerIndex) != 4)
+        if (attacker >= 0 && att.inWorld && seen && validWeapon && Relationship(victim.ownerIndex, att.ownerIndex) != 4)
         {
             int aggressor = attacker;
             if (victim.stance > 1)
@@ -2762,6 +2795,23 @@ void SimWorld::RunFrameTask(FrameTask t)
     case FT_CAPTURE:
         CaptureTask(t.actor, t.arg, t.owner, t.facing);
         break;
+    case FT_NUKE_CAMERA:
+    {
+        // NukePower.Activate: RevealShroudEffect(target, CameraRange, Visibility, owner, CameraRelationships,
+        // delay: FlightDelay - CameraSpawnAdvance, duration: CameraSpawnAdvance + CameraRemoveDelay)
+        const CombatInfo& c = CombatOf(actors_[size_t(t.actor)]);
+        RevealEffect e;
+        e.pos = t.pos;
+        e.owner = t.arg;
+        e.radius = c.nukeCameraRange;
+        e.relationships = c.nukeCameraRelationships;
+        e.duration = c.nukeCameraSpawnAdvance + c.nukeCameraRemoveDelay;
+        e.ticks = -(c.nukeFlightDelay - c.nukeCameraSpawnAdvance);
+        e.addedTo = 0;
+        e.seq = ++effectSeq_;
+        revealEffects_.push_back(e);
+        break;
+    }
     case FT_CHANGE_OWNER:
         ChangeOwnerSync(t.actor, t.arg);
         break;

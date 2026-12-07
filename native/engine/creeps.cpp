@@ -289,6 +289,8 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
         const Warhead& wh = w.warheads[i];
         if (wh.kind == 1)
             SpreadDamage(w, wh, pos, firedBy, modifiers);
+        else if (wh.kind == 7)
+            FireCluster(wh, pos, firedBy, modifiers);
         else if (wh.kind == 5 || wh.kind == 6)
         {
             LogLine("simworld: %s impact (ChangeOwner / GrantExternalCondition, not ported)", w.name.c_str());
@@ -457,6 +459,8 @@ void SimWorld::TickCreepEffect(size_t i)
         }
         else if (creepEffects_[i].kind == 3)
             TickSonicBlast(creepEffects_[i]); // may not touch creepEffects_ (adds go to pendingEffects_)
+        else if (creepEffects_[i].kind == 4)
+            TickNukeLaunch(creepEffects_[i]);
         else
         {
             WPos pos;
@@ -551,6 +555,124 @@ SimWorld::CreepEffect SimWorld::MakeSonicBlast(int weapon, int firedBy, WPos sou
     return b;
 }
 
+static WPos LerpQuadratic(const WPos& a, const WPos& b, WAngle pitch, int mul, int div);
+
+// NukePower.Activate (OpenRA.Mods.Common/Traits/SupportPowers/NukePower.cs): the NukeLaunch (Projectiles/NukeLaunch.cs)
+// is added at the frame end, then the camera's RevealShroudEffect; the beacon draws nothing the sim sees.
+void SimWorld::NukeActivate(int actor, WPos target)
+{
+    const Actor& a = actors_[size_t(actor)];
+    const CombatInfo& c = CombatOf(a);
+    CreepEffect m;
+    m.kind = 4;
+    m.removed = false;
+    m.firedBy = PlayerActorSource(a.ownerIndex); // SourceActor = firedBy.PlayerActor
+    m.weapon = c.nukeWeapon;
+    m.nukeInfo = a.info;
+    const WPos launch = c.nukeSkipAscent ? WPos::Make(0, 0, 0) : WPos::Add(a.pos, c.nukeLaunchOffset);
+    m.delay = m.delayInfo = c.nukeMissileDelay;
+    m.length = c.nukeFlightDelay; // impactDelay
+    m.turn = c.nukeSkipAscent ? 0 : c.nukeFlightDelay / 2;
+    const WVec offset = WVec::Make(0, 0, c.nukeVelocity * (c.nukeFlightDelay - m.turn));
+    m.source = launch;
+    m.target = WPos::Add(launch, offset);
+    m.descendSource = WPos::Add(target, offset);
+    m.descendTarget = target;
+    m.pos = m.lastPos = c.nukeSkipAscent ? m.descendSource : m.source;
+    m.trailTicks = c.nukeTrailDelay;
+    m.ticks = 0;
+    m.detonated = false;
+    m.speed = m.angle = m.remainingBounces = 0;
+    pendingEffects_.push_back(m);
+    QueueFrameTask(FT_ADD_EFFECT, actor, int(pendingEffects_.size()) - 1);
+    if (c.nukeCameraRange != 0)
+    {
+        FrameTask t;
+        t.kind = FT_NUKE_CAMERA;
+        t.actor = actor;
+        t.arg = a.ownerIndex;
+        t.cell = CPos::Make(0, 0, 0);
+        t.pos = target;
+        t.owner = a.ownerIndex;
+        t.facing = t.speed = 0;
+        frameTasks_.push_back(t);
+    }
+}
+
+// NukeLaunch.Tick: the launch delay, the ascent to the turn, the descent; a trail SpriteEffect every TrailInterval
+// ticks draws its sequence from SharedRandom (one sequence: Next(1), no draw); explodes at the impact delay or below
+// DetonationAltitude while descending (Target.FromPos(pos), SourceActor the player actor).
+void SimWorld::TickNukeLaunch(CreepEffect& m)
+{
+    if (m.delay-- > 0)
+        return;
+    const CombatInfo& c = combat_[size_t(m.nukeInfo)];
+    const bool descending = m.ticks >= m.turn;
+    if (!descending)
+        m.pos = LerpQuadratic(m.source, m.target, WAngle::Make(0), m.ticks, m.turn);
+    else
+        m.pos = LerpQuadratic(m.descendSource, m.descendTarget, WAngle::Make(0), m.ticks - m.turn, m.length - m.turn);
+    if (c.nukeTrailCount > 0 && --m.trailTicks < 0)
+    {
+        sharedRandom_.Next(c.nukeTrailCount); // trailSequences.Random(SharedRandom)
+        m.trailTicks = c.nukeTrailInterval;
+    }
+    if (m.ticks == m.length || (descending && m.pos.z <= c.nukeDetonationAltitude))
+    {
+        // Explode(removeProjectile: ticks == impactDelay || RemoveMissileOnDetonation): removed at the frame end
+        if (m.ticks == m.length || c.nukeRemoveOnDetonation)
+            m.removed = true;
+        if (!m.detonated)
+        {
+            m.detonated = true;
+            const int weapon = m.weapon, firedBy = m.firedBy;
+            const WPos pos = m.pos;
+            WeaponImpact(weapon, pos, firedBy, NULL); // may not touch creepEffects_ (adds go to pendingEffects_)
+        }
+    }
+    m.ticks++;
+}
+
+// FireClusterWarhead.DoImpact: the footprint's 'X' cells, then RandomClusterCount random 'x' cells (SharedRandom);
+// FireProjectileAtCell: a terrain target valid for the weapon (in the map, "Ground"), Projectile.Create now (its
+// draws), World.Add at the frame end. Only Bullet cluster weapons (DeathHandCluster).
+void SimWorld::FireCluster(const Warhead& wh, WPos pos, int firedBy, const std::vector<int>& modifiers)
+{
+    const CPos center = CellContaining(pos);
+    const int x0 = center.X() - (wh.clusterW - 1) / 2, y0 = center.Y() - (wh.clusterH - 1) / 2;
+    std::vector<CPos> fixed, random;
+    for (int j = 0, k = 0; j < wh.clusterH; ++j)
+        for (int i = 0; i < wh.clusterW; ++i, ++k)
+        {
+            if (wh.resource[size_t(k)] == 'X')
+                fixed.push_back(CPos::Make(x0 + i, y0 + j, 0));
+            else if (wh.resource[size_t(k)] == 'x')
+                random.push_back(CPos::Make(x0 + i, y0 + j, 0));
+        }
+    const Weapon& sub = weapons_[size_t(wh.clusterWeapon)];
+    if (sub.projectile != 2)
+    {
+        LogLine("simworld: a FireCluster weapon without a Bullet (not ported)");
+        SimAbort();
+    }
+    uint32_t ground = 0;
+    for (size_t i = 0; i < combatNames_.size(); ++i)
+        if (combatNames_[i] == "Ground")
+            ground = uint32_t(1) << i;
+    // the X cells, then each random x cell picked right before its projectile (the Bullet's draws interleave)
+    const int count = wh.clusterCount == 0 || random.empty() ? 0 : wh.clusterCount < 0 ? int(random.size()) : wh.clusterCount;
+    for (int i = 0; i < int(fixed.size()) + count; ++i)
+    {
+        const CPos cell = i < int(fixed.size()) ? fixed[size_t(i)] : random[size_t(sharedRandom_.Next(int(random.size())))];
+        if (!CanStayInCell(cell) || (sub.validTargets & ground) == 0 || (sub.invalidTargets & ground) != 0)
+            continue; // WeaponInfo.IsValidAgainst(Target.FromCell): Map.Contains, the terrain's TargetTypes
+        CreepEffect b = MakeBullet(wh.clusterWeapon, firedBy, pos, CenterOfCell(cell));
+        b.damageModifiers = modifiers;
+        pendingEffects_.push_back(b);
+        QueueFrameTask(FT_ADD_EFFECT, firedBy >= 0 ? firedBy : 0, int(pendingEffects_.size()) - 1);
+    }
+}
+
 // WPos.LerpQuadratic (the decimal arithmetic is exact here: 64-bit, truncated toward zero)
 static WPos LerpQuadratic(const WPos& a, const WPos& b, WAngle pitch, int mul, int div)
 {
@@ -572,7 +694,7 @@ void SimWorld::TickSonicBlast(CreepEffect& b)
     b.lastPos = b.pos;
     b.pos = LerpQuadratic(b.source, b.target, WAngle::Make(0), b.ticks, b.length);
     WPos blocked;
-    if (w.blockable && AnyBlockingActorsBetween(actors_[size_t(b.firedBy)].ownerIndex, b.lastPos, b.pos, w.width, &blocked))
+    if (w.blockable && AnyBlockingActorsBetween(SourceOwner(b.firedBy), b.lastPos, b.pos, w.width, &blocked))
     {
         b.pos = blocked;
         b.length = b.ticks < b.length ? b.ticks : b.length;
@@ -606,7 +728,7 @@ bool SimWorld::TickBullet(CreepEffect& b, WPos* impact)
     *impact = b.pos;
     // Check for walls or other blocking obstacles (BlocksProjectiles, CMB6)
     WPos blocked;
-    if (w.blockable && AnyBlockingActorsBetween(actors_[size_t(b.firedBy)].ownerIndex, b.lastPos, b.pos, w.width, &blocked))
+    if (w.blockable && AnyBlockingActorsBetween(SourceOwner(b.firedBy), b.lastPos, b.pos, w.width, &blocked))
     {
         b.pos = *impact = blocked;
         return true;
@@ -643,7 +765,7 @@ bool SimWorld::TickBullet(CreepEffect& b, WPos* impact)
 // (FindActorsOnCircle: the ActorMap bins decide which actors are seen at all, spatial.cpp.)
 bool SimWorld::AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int relationships) const
 {
-    const int owner = actors_[size_t(firedBy)].ownerIndex;
+    const int owner = SourceOwner(firedBy);
     std::vector<int> found;
     FindActorsInCircle(pos, radius + largestActorRadius_, &found);
     for (size_t n = 0; n < found.size(); ++n)

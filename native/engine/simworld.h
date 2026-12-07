@@ -734,7 +734,8 @@ public:
         FT_CAPTURED_RESET = 31, // CaptureManager.OnCapture's task: BeingCaptured = false (actor)
         FT_SELL_REVERSED = 32, // WithMakeAnimation.Reverse's task: QueueActivity(false, Sell) (actor)
         FT_SPAWN_SOLD = 33,    // SpawnActorsOnSell's CreateActor (arg = template, cell, owner)
-        FT_CHANGE_OWNER = 34   // Actor.ChangeOwner's task: ChangeOwnerSync (actor, arg = new owner)
+        FT_CHANGE_OWNER = 34,  // Actor.ChangeOwner's task: ChangeOwnerSync (actor, arg = new owner)
+        FT_NUKE_CAMERA = 35    // NukePower.Activate's RevealShroudEffect (actor = the palace, pos = the target)
     };
     void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
     void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
@@ -785,7 +786,8 @@ private:
     };
     struct Warhead
     {
-        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource, 4 DamagesConcrete (damage), 5 ChangeOwner, 6 GrantExternalCondition
+        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource, 4 DamagesConcrete (damage), 5 ChangeOwner, 6 GrantExternalCondition, 7 FireCluster
+        int clusterWeapon, clusterCount, clusterW, clusterH; // FireCluster (+ resource: the footprint)
         int ownerRange, duration; // ChangeOwner / GrantExternalCondition (+ resource: the condition)
         int sizeOuter, sizeInner;   // CreateResource
         std::string resource;
@@ -909,6 +911,12 @@ private:
         int blockHeight, blockRelationships, outerRadius;
         bool hasGuard;           // Guard + IMove (CMB6)
         int guardableRange;      // Guardable.Range (-1: not guardable)
+        // CMB8: NukePower (the Death Hand; fired by the script's ActivateNukePower)
+        bool nuke, nukeSkipAscent, nukeRemoveOnDetonation;
+        int nukeWeapon, nukeMissileDelay, nukeFlightDelay, nukeVelocity, nukeDetonationAltitude;
+        WVec nukeLaunchOffset;
+        int nukeTrailCount, nukeTrailDelay, nukeTrailInterval;
+        int nukeCameraRange, nukeCameraSpawnAdvance, nukeCameraRemoveDelay, nukeCameraRelationships;
         bool hasTakeCover;
         int tcDuration, tcSpeedModifier;
         uint32_t tcDamageTriggers;
@@ -1128,8 +1136,12 @@ private:
         int owner;
         std::vector<std::string> types;
     };
-    struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1) / Missile (kind 2, engine/missile.cpp) / SonicBlast (3)
+    struct CreepEffect // FireProjectilesEffect (kind 0) / Bullet (kind 1) / Missile (kind 2, engine/missile.cpp) / SonicBlast (3) / NukeLaunch (4)
     {
+        // NukeLaunch (source / target: the ascent; delay: the launch delay; length: FlightDelay = impactDelay)
+        WPos descendSource, descendTarget;
+        int turn, trailTicks, nukeInfo; // nukeInfo: the palace's combat record
+        bool detonated;
         uint32_t seq;
         int kind;
         bool removed;
@@ -1156,6 +1168,16 @@ private:
     WVec ProjectileInaccuracy(const Weapon& w, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers);
     CreepEffect MakeSonicBlast(int weapon, int firedBy, WPos source, WPos passiveTarget, const std::vector<int>* inaccuracyModifiers);
     void TickSonicBlast(CreepEffect& b);
+  public:
+    void NukeActivate(int actor, WPos target);                   // [NukePower.Activate] (ActivateNukePower)
+    bool HasNuke(const Actor& a) const { return CombatOf(a).nuke; }
+    // A projectile's SourceActor: an actor index, -1 none, or -2 - player for a player actor (the Death Hand's
+    // NukeLaunch fires with firedBy.PlayerActor, which the native world has no actor for).
+    static int PlayerActorSource(int player) { return -2 - player; }
+    int SourceOwner(int firedBy) const { return firedBy >= 0 ? actors_[size_t(firedBy)].ownerIndex : -2 - firedBy; }
+  private:
+    void TickNukeLaunch(CreepEffect& m);
+    void FireCluster(const Warhead& wh, WPos pos, int firedBy, const std::vector<int>& modifiers);
     // Missile's constructor (facing: ProjectileArgs.Facing in facings 0..255) and Tick (missile.cpp)
     CreepEffect MakeMissile(int weapon, int firedBy, WPos source, WPos passiveTarget, const SimTarget& guided, int facing,
                             const std::vector<int>* inaccuracyModifiers);

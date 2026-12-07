@@ -444,16 +444,16 @@ fi
 # Atreides 09a / 09b with Lua against OpenRA: map-placed starport / high tech factory / research centre / repair pad /
 # palace (PrimaryBuilding inert), Corrino, Actor.Cost (SCR4 cost table), GetActorsByTypes, the bot's refinery placement
 # (ResourceMapModule values no resource type: "spice" vs "Spice", BOT2) and its starport rally point (the bulk queue's
-# locomotors, ECO8). The Death Hand (NukePower, ActivateNukePower) is not ported: the runs stop before tick 10000.
+# locomotors, ECO8), the Death Hand (NukePower / NukeLaunch / FireCluster, CMB8) in the normal runs (12500 ticks).
 step "39 09a / 09b with Lua (6 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/09a/mission.pack" ] && [ -f "$D2K_OUT/09b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run09 in 09a-hard 09a-normal 09a-easy 09b-hard 09b-normal 09b-easy; do
-		m09=${run09%%-*}
+	for run09 in 09a-hard:9900 09a-normal:12500 09a-easy:9900 09b-hard:9900 09b-normal:12500 09b-easy:9900; do
+		n09=${run09##*:}; run09=${run09%%:*}; m09=${run09%%-*}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m09 \
-			native/tests/world/orders-$run09.txt 9900 /tmp/opencode/m39-cs.trace >/tmp/opencode/m39-cs.log 2>&1 )
+			native/tests/world/orders-$run09.txt $n09 /tmp/opencode/m39-cs.trace >/tmp/opencode/m39-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m09/mission.pack" \
-			--orders ../../tests/world/orders-$run09.txt --ticks 9900 --trace /tmp/opencode/m39-n.trace >/tmp/opencode/m39-n.log 2>&1 )
+			--orders ../../tests/world/orders-$run09.txt --ticks $n09 --trace /tmp/opencode/m39-n.trace >/tmp/opencode/m39-n.log 2>&1 )
 		c=$(python3 tests/world/compare_world.py /tmp/opencode/m39-cs.trace /tmp/opencode/m39-n.trace 2>&1) \
 			&& r="$r$run09: $c; " || { r="$r$run09: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
