@@ -1005,7 +1005,7 @@ int RunSimWorldMode(int argc, char** argv)
     const char* packPath = NULL;
     const char* ordersPath = NULL;
     const char* tracePath = NULL;
-    long ticks = 0;
+    long ticks = 0, traceFrom = 0;
     bool lua = false;
     for (int i = 1; i < argc; ++i)
         if (strcmp(argv[i], "--lua") == 0)
@@ -1020,10 +1020,12 @@ int RunSimWorldMode(int argc, char** argv)
             tracePath = argv[++i];
         else if (strcmp(argv[i], "--ticks") == 0)
             ticks = atol(argv[++i]);
+        else if (strcmp(argv[i], "--trace-from") == 0)
+            traceFrom = atol(argv[++i]); // order-file generators: only the last ticks are read
     }
     if (!packPath || !ordersPath || !tracePath || ticks <= 0)
     {
-        fprintf(stderr, "usage: --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT [--lua]\n");
+        fprintf(stderr, "usage: --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT [--trace-from T] [--lua]\n");
         return 2;
     }
     StartWaker();
@@ -1054,7 +1056,8 @@ int RunSimWorldMode(int argc, char** argv)
     {
         orders.Apply(world, t);
         world.Tick();
-        world.WriteTrace(tf, int(t));
+        if (t >= traceFrom)
+            world.WriteTrace(tf, int(t));
     }
     const bool ok = fclose(tf) == 0;
     printf("simworld: %ld ticks, %u actors\n", ticks, (unsigned)world.Actors().size());
