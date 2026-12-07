@@ -1,0 +1,2 @@
+# ordos-09a easy (gate 40, run WITH Lua): no orders.
+lobby difficulty easy

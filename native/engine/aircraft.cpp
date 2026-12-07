@@ -539,4 +539,131 @@ void ReleaseUnitActivity::OnFirstRun(SimWorld& w, SimActor& self)
     w.ReleaseCargo(self);
 }
 
+// ------------------------------------------------------------------ AirstrikePower (Traits/SupportPowers/AirstrikePower.cs)
+
+// Map.DistanceToEdge: the projected map corners (rectangular cells) along dir from pos.
+int SimWorld::DistanceToEdge(WPos pos, const WVec& dir) const
+{
+    const int left = bounds_[0] * 1024, top = bounds_[1] * 1024;
+    const int right = (bounds_[0] + bounds_[2] - 1) * 1024 - 1, bottom = (bounds_[1] + bounds_[3]) * 1024 - 1;
+    const int px = pos.x, py = pos.y - pos.z; // pos - (0, z, z)
+    const int x = dir.x == 0 ? 0x7FFFFFFF : ((dir.x < 0 ? left : right) - px) / dir.x;
+    const int y = dir.y == 0 ? 0x7FFFFFFF : ((dir.y < 0 ? top : bottom) - py) / dir.y;
+    return (x < y ? x : y) * dir.Length();
+}
+
+// AirstrikePower.SendAirstrike: the squad is created now (returned to the script), added at the frame end.
+void SimWorld::SendAirstrike(int actor, WPos target, int facing, std::vector<int>* aircraft)
+{
+    Actor& self = actors_[size_t(actor)];
+    const CombatInfo& c = CombatOf(self);
+    if (facing < 0)
+        facing = 1024 * sharedRandom_.Next(c.asFacings) / c.asFacings;
+    const WAngle yaw = WAngle::Make(facing);
+    const WVec delta = RotateYaw(WVec::Make(0, -1024, 0), yaw);
+    target = WPos::Add(target, WVec::Make(0, 0, c.asAltitude));
+    const int startLen = DistanceToEdge(target, WVec::Make(-delta.x, -delta.y, -delta.z)) + c.asCordon;
+    const int finishLen = DistanceToEdge(target, delta) + c.asCordon;
+    const WPos startEdge = WPos::Add(target, WVec::Make(-(startLen * delta.x / 1024), -(startLen * delta.y / 1024), -(startLen * delta.z / 1024)));
+    const WPos finishEdge = WPos::Add(target, WVec::Make(finishLen * delta.x / 1024, finishLen * delta.y / 1024, finishLen * delta.z / 1024));
+
+    Airstrike s;
+    s.source = actor;
+    s.camera = -1;
+    s.target = target;
+    s.finishEdge = finishEdge;
+    const int strike = int(airstrikes_.size());
+    const WVec so = c.asOffset;
+    for (int i = -c.asSquad / 2; i <= c.asSquad / 2; ++i)
+    {
+        if (i == 0 && (c.asSquad & 1) == 0)
+            continue; // even-sized squads skip the lead plane
+        // includes the 90 degree rotation between body and world coordinates
+        const WVec spawnOffset = RotateYaw(WVec::Make(i * so.y, -AbsI(i) * so.x, 0), yaw);
+        const WVec targetOffset = RotateYaw(WVec::Make(i * so.y, 0, 0), yaw);
+        const WPos at = WPos::Add(startEdge, spawnOffset);
+        const int idx = CreateActor(c.asUnit, self.ownerIndex, CellContaining(at), true, at, facing);
+        Actor& a = actors_[size_t(idx)];
+        a.strike = strike;
+        a.bomberTarget = WPos::Add(target, targetOffset); // AttackBomber.SetTarget
+        s.aircraft.push_back(idx);
+        s.spawnOffsets.push_back(spawnOffset);
+        s.inRange.push_back(0);
+        if (aircraft)
+            aircraft->push_back(idx);
+    }
+    airstrikes_.push_back(s);
+    QueueFrameTask(FT_AIRSTRIKE_ADD, actor, strike);
+}
+
+// AttackBomber.Tick
+void SimWorld::AttackBomberTick(Actor& a)
+{
+    const bool wasInAttackRange = a.inAttackRange;
+    a.inAttackRange = false;
+    if (a.inWorld)
+    {
+        // target - DistanceAboveTerrain(target): the ground under it (flat d2k terrain: z 0)
+        const SimTarget t = SimTarget::FromPos(WPos::Make(a.bomberTarget.x, a.bomberTarget.y, 0));
+        for (size_t k = 0; k < a.arms.size(); ++k)
+        {
+            if (!TargetInRange(t, a.pos, ArmWeapon(a, int(k)).range))
+                continue;
+            a.inAttackRange = true;
+            CheckFireArm(a, int(k), t);
+        }
+    }
+    if (a.strike < 0)
+        return;
+    Airstrike& s = airstrikes_[size_t(a.strike)];
+    size_t j = 0;
+    while (s.aircraft[j] != a.index)
+        ++j;
+    if (a.inAttackRange && !wasInAttackRange)
+    {
+        // OnEnterRange: the camera when the first plane enters the target area (RemoveBeacon: no sim effect)
+        bool any = false;
+        for (size_t k = 0; k < s.inRange.size(); ++k)
+            any = any || s.inRange[k];
+        if (CombatOf(actors_[size_t(s.source)]).asCamera >= 0 && s.camera < 0 && !any)
+            QueueFrameTask(FT_AIRSTRIKE_CAMERA, s.source, a.strike);
+        s.inRange[j] = 1;
+    }
+    if (!a.inAttackRange && wasInAttackRange)
+    {
+        // OnExitRange: the camera goes when the last plane leaves the target area
+        s.inRange[j] = 0;
+        bool any = false;
+        for (size_t k = 0; k < s.inRange.size(); ++k)
+            any = any || s.inRange[k];
+        if (!any)
+            AirstrikeRemoveCamera(s);
+    }
+}
+
+// AirstrikePower.RemoveCamera: Wait(CameraRemoveDelay), RemoveSelf
+void SimWorld::AirstrikeRemoveCamera(Airstrike& s)
+{
+    if (s.camera < 0)
+        return;
+    Actor& cam = actors_[size_t(s.camera)];
+    QueueActivity(cam, true, Own(cam, new WaitActivity(CombatOf(actors_[size_t(s.source)]).asCameraDelay, true)));
+    QueueActivity(cam, true, Own(cam, new RemoveSelfActivity()));
+}
+
+// The airstrike's OnRemovedFromWorld (shot down or at the map's edge): once every plane is out of the world
+void SimWorld::AirstrikeRemoved(Actor& a)
+{
+    Airstrike& s = airstrikes_[size_t(a.strike)];
+    bool allOut = true;
+    for (size_t k = 0; k < s.aircraft.size(); ++k)
+    {
+        if (s.aircraft[k] == a.index)
+            s.inRange[k] = 0;
+        allOut = allOut && !actors_[size_t(s.aircraft[k])].inWorld;
+    }
+    if (allOut)
+        AirstrikeRemoveCamera(s);
+}
+
 } // namespace openra_port

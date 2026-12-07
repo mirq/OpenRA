@@ -1740,6 +1740,8 @@ void SimWorld::RemoveFromWorld(int index, bool ownerChange)
         a.occupiedSubCell.clear();
     }
     a.inWorld = false;
+    if (a.strike >= 0)
+        AirstrikeRemoved(a); // AttackBomber.RemovedFromWorld -> the airstrike's OnRemovedFromWorld
     if (!ownerChange)
     {
         a.current = NULL;

@@ -165,7 +165,7 @@ namespace OpenRA.PackBuilder
 
 			// modelled by the combat entry (D2kCombat checks their order): the units the mission
 			// script creates (plan P7, D2kScript.ActorTypes)
-			"WithInfantryBody", "TakeCover", "AttackFrontal", "AutoTarget", "Armament", "Turreted", "AttackTurreted", "Cloak",
+			"WithInfantryBody", "TakeCover", "AttackFrontal", "AutoTarget", "Armament", "Turreted", "AttackTurreted", "Cloak", "AttackBomber",
 		];
 
 		// Health / ChangesHealth: only tick while damaged below StartIfBelow (no healing modelled):
@@ -444,8 +444,10 @@ namespace OpenRA.PackBuilder
 				var ai = aircraft.Info;
 				var carryall = a.TraitOrDefault<Carryall>();
 				var cargoTransport = carryall == null && a.Info.HasTraitInfo<CargoInfo>();
-				if (ai.Repulsable || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || !ai.VTOL || ai.TurnToLand || (carryall == null && !cargoTransport) ||
-					(ai.CanHover && !cargoTransport) || ai.InitialFacing != WAngle.Zero)
+				// A plane (not VTOL, no hover, no slide) only as the AttackBomber of an airstrike: created airborne, flies its script
+				var bomber = a.Info.HasTraitInfo<AttackBomberInfo>();
+				if (ai.Repulsable || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || ai.VTOL == bomber || ai.TurnToLand || (carryall == null && !cargoTransport && !bomber) ||
+					(ai.CanHover && !cargoTransport) || (bomber && (ai.CanSlide || ai.IdleBehavior != IdleBehaviorType.None)) || ai.InitialFacing != WAngle.Zero)
 					throw new InvalidDataException($"{a.Info.Name}: Aircraft settings not modelled");
 				s.WriteByte(1);
 				Be32(s, ai.CruiseAltitude.Length); Be32(s, ai.Speed);

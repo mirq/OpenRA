@@ -1398,3 +1398,15 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - Identical (gate 40 now 27 runs): harkonnen-04 / 06a (deviator) / 06b / 07 / 08 (deviator) / 09b, ordos-08 easy to
   7900; every cached trace rechecked. Open: ordos-09a / 09b (an extra queued AttackMove in OpenRA at a Lua CheckArea),
   harkonnen-09a (compare_world parse error), the AirstrikePower (ordos-08 / 09a / 09b from ~8000).
+- Trigger Self (ScriptTriggers.Triggerable.Self = self.ToLuaValue: a new Lua value per trigger, so a table keyed by the
+  script's actor value misses it): ordos-09a / 09b SendPatrol's Defending[owner][self] check -- identical now.
+- KillsSelf: Kill / Dispose's World.Remove runs in a further frame end task (the spawned bloom now follows the husks
+  queued in the same frame): harkonnen-09a identical. compare_world.py: player names with spaces learnt from the whole
+  first tick ("Atreides Small Base 1" before "Atreides Small Base").
+- AirstrikePower (CMB11 'CMBB'): Lua TargetAirstrike -> SendAirstrike (random QuantizedFacings facing, Map.DistanceToEdge
+  + Cordon, the squad created now and added at the frame end with Fly / Fly / RemoveSelf), AttackBomber (tick before
+  Aircraft and Armament; OnEnteredAttackRange spawns the CameraActor at the frame end, the last plane leaving or all
+  removed queue Wait(CameraRemoveDelay) + RemoveSelf on it), GravityBomb projectile, terrain targets in
+  WeaponInfo.IsValidAgainst (AirThreshold, "Ground"). PackBuilder: the airstrike's UnitType / CameraActor become
+  templates; planes only as AttackBomber (no VTOL / hover / slide). A shot-down ornithopter aborts (FallsToEarth husk
+  not ported). ordos-08 / 09a / 09b identical to 10000 (past the first strike); gate 40 extended.

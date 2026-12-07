@@ -39,15 +39,13 @@ def ticks_of(path):
     spaced = []
     with opener(path, 'rt') as f:
         for n, line in enumerate(f):
-            if n > 20000 or (line.startswith('T ') and n > 0):
+            if line.startswith("T ") and n > 0:
                 break
             if line.startswith('P '):
-                w = line.split()[1:]
-                k = 0
-                while k < len(w) and not w[k].lstrip('-').isdigit():
-                    k += 1
-                if k > 1:
-                    spaced.append(' '.join(w[:k]))
+                w = line.split()[1:-5]  # P <name> cash resources capacity provided drained
+                if len(w) > 1:
+                    spaced.append(' '.join(w))
+    spaced.sort(key=len, reverse=True)  # "Atreides Small Base 1" before "Atreides Small Base"
     t = draws = cur = curo = None
     with opener(path, 'rt') as f:
         for line in f:

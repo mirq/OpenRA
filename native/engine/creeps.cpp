@@ -460,6 +460,23 @@ void SimWorld::TickCreepEffect(size_t i)
             TickSonicBlast(creepEffects_[i]); // may not touch creepEffects_ (adds go to pendingEffects_)
         else if (creepEffects_[i].kind == 4)
             TickNukeLaunch(creepEffects_[i]);
+        else if (creepEffects_[i].kind == 5)
+        {
+            // GravityBomb.Tick: falls; at the passive target's height: removed at the frame end, Impact
+            CreepEffect& b = creepEffects_[i];
+            const Weapon& w = weapons_[size_t(b.weapon)];
+            b.lastPos = b.pos;
+            b.pos = WPos::Add(b.pos, b.velocity);
+            b.velocity = WVec::Make(b.velocity.x + w.gAcceleration.y, b.velocity.y - w.gAcceleration.x, b.velocity.z + w.gAcceleration.z);
+            if (b.pos.z > b.target.z)
+                return;
+            b.pos = WPos::Make(b.pos.x, b.pos.y, b.target.z);
+            b.removed = true;
+            const int weapon = b.weapon, firedBy = b.firedBy;
+            const WPos pos = b.pos;
+            const std::vector<int> mods = b.damageModifiers; // copy: impacts may add effects
+            WeaponImpact(weapon, pos, firedBy, &mods);
+        }
         else
         {
             WPos pos;
@@ -1098,6 +1115,12 @@ void SimWorld::OverlaysAnimTick(Actor& a)
 // FireProjectilesOnDeath before FireWarheadsOnDeath): FireProjectilesOnDeath, FireWarheadsOnDeath.
 void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
 {
+    if (CombatOf(victim).bomber)
+    {
+        // shortcut: the ornithopter's husk (FallsToEarth, its Debris weapons) is not ported; port it when a fixture shoots one down
+        LogLine("simworld: an airstrike aircraft was killed (FallsToEarth not ported)");
+        SimAbort();
+    }
     const CombatInfo& c = CombatOf(victim);
     // UpdatesPlayerStatistics, GivesExperience, ScriptTriggers: the INotifyKilled order of every unit (^ExistsInWorld)
     if (script_)

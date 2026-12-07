@@ -464,7 +464,8 @@ else
 fi
 
 # The Ordos and Harkonnen campaigns with Lua against OpenRA (no orders): each map's pack in $D2K_OUT/<map> (run_all_tests).
-# Not ported yet: the AirstrikePower (ordos-08 / 09a / 09b fire it from tick ~8000), the saboteur's Demolition.
+# ordos-08 / 09a / 09b run past their first AirstrikePower (tick 8000). Not ported yet: a shot-down ornithopter
+# (FallsToEarth: the native world aborts), the saboteur's Demolition.
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
 if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
@@ -473,7 +474,7 @@ if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -
 		harkonnen-01a:hard:4500 harkonnen-01b:hard:4400 harkonnen-02a:hard:4500 harkonnen-02b:hard:3800 harkonnen-03a:hard:4100 \
 		harkonnen-05:hard:7400 ordos-07:hard:10000 ordos-07:easy:8000 harkonnen-03b:hard:7000 \
 		harkonnen-04:hard:6300 harkonnen-06a:hard:9800 harkonnen-06b:hard:6900 harkonnen-07:hard:9400 harkonnen-08:hard:8500 \
-		harkonnen-09b:hard:8000 ordos-08:easy:7900; do
+		harkonnen-09b:hard:8000 harkonnen-09a:hard:8000 ordos-08:easy:10000 ordos-09a:easy:10000 ordos-09b:hard:10000; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/$m40 \
 			native/tests/world/orders-$m40-$d40.txt $n40 /tmp/opencode/m40-cs.trace >/tmp/opencode/m40-cs.log 2>&1 )

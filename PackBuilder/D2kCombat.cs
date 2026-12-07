@@ -7,7 +7,7 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB10 (CMB10: Cloak, DetectCloaked; CMB9: TemporaryOwnerManager, ExternalConditions, the target types under the Targetable-switching one; CMB8: NukePower per actor, the FireCluster warhead; CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
+// "combat" CMB11 (CMB11: AttackBomber (attack 4), GravityBomb (projectile 5: i32 Velocity x y z, Acceleration x y z), AirstrikePower per actor; CMB10: Cloak, DetectCloaked; CMB9: TemporaryOwnerManager, ExternalConditions, the target types under the Targetable-switching one; CMB8: NukePower per actor, the FireCluster warhead; CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
 // Guard / Guardable, ActorMap.LargestBlockingActorRadius -- Atreides 04; CMB5: + the crate actions at the end of each record; CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
 // conditional death effects, SpawnActorOnDeath moved to "units"), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
@@ -40,7 +40,7 @@
 //       i32 ScanRadius, i32 MinimumScanTimeInterval, MaximumScanTimeInterval;
 //       u8 n; per active AutoTargetPriority (priority order): i32 Priority, mask ValidTargets,
 //       mask InvalidTargets, u8 ValidRelationships, u8 off while attack-moving (AttackMoveCondition)
-//     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow, 3 AttackTurreted); if not 0: i16 FacingTolerance; (CMB7) u8 flags
+//     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow, 3 AttackTurreted, 4 AttackBomber); if not 0: i16 FacingTolerance; (CMB7) u8 flags
 //       (bit 0 TargetFrozenActors, bit 1 ForceFireIgnoresActors);
 //       (3: u8 OpportunityFire, PersistentTargeting; i32 RangeMargin; u8 pause: bit 0 build-incomplete, bit 1 low power (CMB7))
 //       (2: i32 AttackDelay, ReturnDelay); u8 armamentCount; per armament: u8 weapon index,
@@ -81,6 +81,7 @@ namespace OpenRA.PackBuilder
 	static class D2kCombat
 	{
 		public const uint TypeCMB10 = 0x434D4241;
+		public const uint TypeCMB11 = 0x434D4242; // CMB11: AttackBomber, GravityBomb, AirstrikePower
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -288,6 +289,15 @@ namespace OpenRA.PackBuilder
 				{
 					Be32(s, falloff[i]); Be32(s, range[i].Length);
 				}
+			}
+			else if (w.Projectile.GetType().Name == "GravityBombInfo")
+			{
+				// CMB11: GravityBomb (Projectiles/GravityBomb.cs): falls by Velocity (+ Acceleration) to the target's height.
+				// Image with one sequence draws nothing (Exts.Random of one).
+				if (((IEnumerable)p.Sequences).Cast<object>().Count() > 1 || !string.IsNullOrEmpty((string)p.OpenSequence))
+					throw new InvalidDataException($"weapon {name}: GravityBomb settings not modelled");
+				s.WriteByte(5);
+				Vec(s, (WVec)p.Velocity); Vec(s, (WVec)p.Acceleration);
 			}
 			else
 				throw new InvalidDataException($"weapon {name}: projectile {w.Projectile.GetType().Name} not supported");
@@ -527,8 +537,8 @@ namespace OpenRA.PackBuilder
 						throw new InvalidDataException($"{a.Info.Name}: IOverrideAutoTarget not supported");
 				}
 
-				var attacks = Traits(a, "AttackFrontal").Concat(Traits(a, "AttackSwallow")).Concat(Traits(a, "AttackTurreted")).Cast<dynamic>().ToList();
-				if (Implementing(a, "IIssueOrder").Any(t => t.GetType().Name.StartsWith("Attack", StringComparison.Ordinal) && t.GetType().Name is not "AttackFrontal" and not "AttackSwallow" and not "AttackTurreted" and not "AttackMove"))
+				var attacks = Traits(a, "AttackFrontal").Concat(Traits(a, "AttackSwallow")).Concat(Traits(a, "AttackTurreted")).Concat(Traits(a, "AttackBomber")).Cast<dynamic>().ToList();
+				if (Implementing(a, "IIssueOrder").Any(t => t.GetType().Name.StartsWith("Attack", StringComparison.Ordinal) && t.GetType().Name is not "AttackFrontal" and not "AttackSwallow" and not "AttackTurreted" and not "AttackBomber" and not "AttackMove"))
 					throw new InvalidDataException($"{a.Info.Name}: attack traits other than AttackFrontal not supported");
 				if (attacks.Count > 1)
 					throw new InvalidDataException($"{a.Info.Name}: more than one AttackFrontal");
@@ -540,9 +550,14 @@ namespace OpenRA.PackBuilder
 					var ab = attacks[0];
 					var swallow = ((object)ab).GetType().Name == "AttackSwallow";
 					var turreted = ((object)ab).GetType().Name == "AttackTurreted";
+					var bomber = ((object)ab).GetType().Name == "AttackBomber"; // CMB11: kind 4, the airstrike's ornithopter (no AutoTarget, no orders)
+					// AmmoPool without AmmoCondition gates nothing (the ornithopter's: Armament fires on, the count is unused)
+					if (bomber && (Traits(a, "AutoTarget").Any() || !a.Info.HasTraitInfo<RejectsOrdersInfo>() ||
+						a.Info.TraitInfos<AmmoPoolInfo>().Any(p => p.AmmoCondition != null) || a.Info.HasTraitInfo<ReloadAmmoPoolInfo>()))
+						throw new InvalidDataException($"{a.Info.Name}: AttackBomber with AutoTarget / orders not modelled");
 					if ((bool)ab.IsTraitDisabled || (bool)ab.Info.AttackRequiresEnteringCell != swallow || (!turreted && (ab.Info.PauseOnCondition != null || ab.Info.RequiresCondition != null)))
 						throw new InvalidDataException($"{a.Info.Name}: unsupported AttackFrontal settings");
-					body.WriteByte((byte)(swallow ? 2 : turreted ? 3 : 1));
+					body.WriteByte((byte)(swallow ? 2 : turreted ? 3 : bomber ? 4 : 1));
 					Be16(body, ((WAngle)ab.Info.FacingTolerance).Angle);
 					// CMB7: AttackBase.TargetFrozenActors (bit 0), ForceFireIgnoresActors (bit 1: order targeting only, the UI)
 					body.WriteByte((byte)(((bool)ab.Info.TargetFrozenActors ? 1 : 0) | ((bool)ab.Info.ForceFireIgnoresActors ? 2 : 0)));
@@ -913,6 +928,25 @@ namespace OpenRA.PackBuilder
 						throw new InvalidDataException($"{a.Info.Name}: NukePower camera with PassiveVisibility not modelled");
 					Be32(body, ((WDist)ni.CameraRange).Length); Be32(body, (int)ni.CameraSpawnAdvance); Be32(body, (int)ni.CameraRemoveDelay);
 					body.WriteByte((byte)(int)ni.CameraRelationships);
+				}
+
+				// CMB11: AirstrikePower: u8 present; if 1: u8 UnitType template, u8 CameraActor template (255: none),
+				// i32 SquadSize, SquadOffset x y z, QuantizedFacings, Cordon, CameraRemoveDelay, the unit's CruiseAltitude
+				var strikes = a.TraitsImplementing<AirstrikePower>().Where(t => !t.IsTraitDisabled).ToList();
+				if (strikes.Count > 1)
+					throw new InvalidDataException($"{a.Info.Name}: several AirstrikePowers not modelled");
+				body.WriteByte((byte)strikes.Count);
+				if (strikes.Count == 1)
+				{
+					var si = (AirstrikePowerInfo)strikes[0].Info;
+					var ut = templates.FindIndex(t => t.Info.Name == si.UnitType.ToLowerInvariant());
+					var ct = si.CameraActor == null ? 255 : templates.FindIndex(t => t.Info.Name == si.CameraActor.ToLowerInvariant());
+					if (ut < 0 || ct < 0)
+						throw new InvalidDataException($"{a.Info.Name}: AirstrikePower actors missing from the templates");
+					body.WriteByte((byte)ut); body.WriteByte((byte)ct);
+					Be32(body, si.SquadSize); Vec(body, si.SquadOffset); Be32(body, si.QuantizedFacings);
+					Be32(body, si.Cordon.Length); Be32(body, si.CameraRemoveDelay);
+					Be32(body, map.Rules.Actors[si.UnitType.ToLowerInvariant()].TraitInfo<AircraftInfo>().CruiseAltitude.Length);
 				}
 
 				// CMB9: u8 TemporaryOwnerManager; u8 n + str the actor's ExternalCondition names; u8 a Targetable-switching

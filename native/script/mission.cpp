@@ -465,6 +465,24 @@ int ActorActivateNukePower(lua_State* L)
     return 0;
 }
 
+// AirstrikeProperties.TargetAirstrike(target, facing = nil): INotifySupportPower.Activated (the factory's
+// activation overlay) draws only; SendAirstrike returns the aircraft.
+int ActorTargetAirstrike(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const WPos target = WPosArg(L, 1);
+    const int facing = lua_isnoneornil(L, 2) ? -1 : int(luaL_checkinteger(L, 2));
+    std::vector<int> aircraft;
+    m->world_.SendAirstrike(Up2(L), target, facing, &aircraft);
+    lua_createtable(L, int(aircraft.size()), 0);
+    for (size_t i = 0; i < aircraft.size(); ++i)
+    {
+        m->PushActor(L, aircraft[i]);
+        lua_rawseti(L, -2, int(i + 1));
+    }
+    return 1;
+}
+
 int ActorIndex(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -519,6 +537,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorAttackMove, idx);
     else if (strcmp(k, "ActivateNukePower") == 0 && m->world_.HasNuke(a) && !Destroyed(a))
         Closure(L, m, ActorActivateNukePower, idx);
+    else if (strcmp(k, "TargetAirstrike") == 0 && m->world_.HasAirstrike(a) && !Destroyed(a))
+        Closure(L, m, ActorTargetAirstrike, idx);
     else if (strcmp(k, "Attack") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttack, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
@@ -1191,7 +1211,7 @@ int RegisterActorTrigger(lua_State* L, int kind)
     t.kind = kind;
     lua_pushvalue(L, 2);
     t.func = luaL_ref(L, LUA_REGISTRYINDEX);
-    lua_pushvalue(L, 1);
+    m->PushActor(L, idx); // Triggerable.Self = self.ToLuaValue(Context): a new value, not the script's (a table key differs)
     t.self = luaL_ref(L, LUA_REGISTRYINDEX);
     m->ActorTriggers(idx).push_back(t);
     return 0;

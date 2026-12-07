@@ -1,5 +1,6 @@
 // engine/simworld.cpp -- see simworld.h. Functions cite their C# source.
 #include "simworld.h"
+#include "ecoact.h"
 
 #include <algorithm>
 #include <stdlib.h>
@@ -184,7 +185,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMBA, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMBB, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -287,6 +288,11 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             }
             if (w.sDamageInterval <= 0 || steps < 1)
                 r.ok = false;
+        }
+        else if (w.projectile == 5)
+        {
+            w.gVelocity = r.Vec(); // GravityBomb (CMB11)
+            w.gAcceleration = r.Vec();
         }
         else if (w.projectile != 0)
             r.ok = false;
@@ -421,6 +427,9 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         c.hasAttack = attackKind != 0;
         c.swallow = attackKind == 2;
         c.attackFollow = attackKind == 3; // AttackTurreted (CMB6)
+        c.bomber = attackKind == 4;       // AttackBomber (CMB11)
+        if (attackKind > 4)
+            r.ok = false;
         c.attackDelay = c.returnDelay = 0;
         c.weapon = -1;
         c.targetRelationships = 0;
@@ -712,6 +721,23 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             c.nukeCameraSpawnAdvance = r.S32();
             c.nukeCameraRemoveDelay = r.S32();
             c.nukeCameraRelationships = r.U8();
+        }
+        c.airstrike = r.U8() != 0; // CMB11: AirstrikePower
+        c.asUnit = c.asCamera = -1;
+        if (c.airstrike)
+        {
+            c.asUnit = r.U8();
+            c.asCamera = r.U8();
+            if (c.asCamera == 255)
+                c.asCamera = -1;
+            c.asSquad = r.S32();
+            c.asOffset = r.Vec();
+            c.asFacings = r.S32();
+            c.asCordon = r.S32();
+            c.asCameraDelay = r.S32();
+            c.asAltitude = r.S32();
+            if (c.asFacings <= 0)
+                r.ok = false;
         }
         c.tempOwner = r.U8() != 0; // CMB9
         c.externals.resize(size_t(r.U8()));
@@ -1678,8 +1704,21 @@ bool SimWorld::WeaponValidAgainstTarget(const Actor& a, const Weapon& w, const S
             return false;
         return TargetTypesValid(f.targetTypes, w.validTargets, w.invalidTargets);
     }
+    if (t.type == SimTarget::TERRAIN)
+    {
+        // WeaponInfo.IsValidAgainst(Terrain target): above AirThreshold (128, never changed in d2k) "Air"; else in
+        // the map and the terrain's TargetTypes (every d2k terrain type's are "Ground", PackBuilder asserts)
+        const char* type = t.pos.z > 128 ? "Air" : "Ground";
+        if (t.pos.z <= 128 && !CanStayInCell(CellContaining(t.pos)))
+            return false;
+        uint32_t mask = 0;
+        for (size_t i = 0; i < combatNames_.size(); ++i)
+            if (combatNames_[i] == type)
+                mask = uint32_t(1) << i;
+        return (w.validTargets & mask) != 0 && (w.invalidTargets & mask) == 0;
+    }
     if (t.type != SimTarget::ACTOR || !TargetValid(t))
-        return false; // shortcut: terrain targets (force fire) are not supported
+        return false;
     if (!w.canTargetSelf && t.actor == a.index)
         return false;
     return TargetTypesValid(CombatOf(actors_[size_t(t.actor)]).targetTypes, w.validTargets, w.invalidTargets);
@@ -1990,6 +2029,25 @@ void SimWorld::FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barre
     {
         // SonicBlast: Projectile.Create (its constructor's draws), World.Add -- ticks in this tick's effect pass
         CreepEffect b = MakeSonicBlast(weaponIndex, a.index, source, passiveTarget, &UnitModifiers(a, MOD_INACCURACY));
+        b.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
+        b.seq = ++effectSeq_;
+        creepEffects_.push_back(b);
+        RevealOnFire(a, t);
+        return;
+    }
+    if (w.projectile == 5)
+    {
+        // GravityBomb: ProjectileArgs.Facing = the body's facing (no turret); Velocity converted (Y, -X, Z) and
+        // rotated by it, Acceleration only converted. Added now, ticks in this tick's effect pass.
+        const int yaw = a.facing < 0 ? 0 : a.facing;
+        CreepEffect b;
+        b.kind = 5;
+        b.removed = false;
+        b.firedBy = a.index;
+        b.weapon = weaponIndex;
+        b.source = b.pos = b.lastPos = source;
+        b.target = passiveTarget;
+        b.velocity = RotateYaw(WVec::Make(w.gVelocity.y, -w.gVelocity.x, w.gVelocity.z), WAngle::Make(yaw));
         b.damageModifiers = UnitModifiers(a, MOD_FIREPOWER);
         b.seq = ++effectSeq_;
         creepEffects_.push_back(b);
@@ -2538,6 +2596,8 @@ void SimWorld::TraitTicks(Actor& a)
     ShroudRevealTick(a); // AffectsShroud.Tick (a RevealsShroud pair switched by "disabled")
     if (e.killsSelf)
         KillsSelfTick(a);
+    if (c.bomber)
+        AttackBomberTick(a); // before Health, Aircraft, Armament (PACKBUILDER_TRAITS)
     if (e.aircraft)
         AircraftTick(a);
     if (e.bloom)
@@ -2832,6 +2892,30 @@ void SimWorld::RunFrameTask(FrameTask t)
     case FT_CAPTURE:
         CaptureTask(t.actor, t.arg, t.owner, t.facing);
         break;
+    case FT_AIRSTRIKE_ADD:
+    {
+        // SendAirstrike's frame end task: per aircraft w.Add, Fly(target + offset), Fly(finishEdge + offset), RemoveSelf
+        const Airstrike s = airstrikes_[size_t(t.arg)];
+        for (size_t j = 0; j < s.aircraft.size(); ++j)
+        {
+            Actor& a = actors_[size_t(s.aircraft[j])];
+            AddToWorld(a.index);
+            QueueActivity(a, true, Own(a, new FlyActivity(WPos::Add(s.target, s.spawnOffsets[j]), 0, 0, 0)));
+            QueueActivity(a, true, Own(a, new FlyActivity(WPos::Add(s.finishEdge, s.spawnOffsets[j]), 0, 0, 0)));
+            QueueActivity(a, true, Own(a, new RemoveSelfActivity()));
+        }
+        break;
+    }
+    case FT_AIRSTRIKE_CAMERA:
+    {
+        // OnEnterRange's task: w.CreateActor(CameraActor, LocationInit(CellContaining(target)), OwnerInit(self.Owner))
+        Airstrike& s = airstrikes_[size_t(t.arg)];
+        const CombatInfo& c = CombatOf(actors_[size_t(s.source)]);
+        const int idx = CreateActor(c.asCamera, actors_[size_t(s.source)].ownerIndex, CellContaining(s.target), false, WPos::Make(0, 0, 0), -1);
+        AddToWorld(idx);
+        airstrikes_[size_t(t.arg)].camera = idx;
+        break;
+    }
     case FT_NUKE_CAMERA:
     {
         // NukePower.Activate: RevealShroudEffect(target, CameraRange, Visibility, owner, CameraRelationships,
@@ -3067,13 +3151,21 @@ void SimWorld::RunFrameTask(FrameTask t)
         // KillsSelf.Kill: Actor.Kill (Health) -> INotifyKilled (SpawnActorOnDeath draws Next(100))
         // -> Dispose; SpawnActorOnDeath creates its actor once RemovedFromWorld has run.
         Actor& a = actors_[size_t(t.actor)];
-        if (a.isDead || !a.inWorld)
-            break;
         const EcoInfo& e = EcoOf(a);
-        bool spawn = false;
-        if (e.spawnOnDeath && sharedRandom_.Next(100) <= e.spawnProbability)
-            spawn = true;
-        a.isDead = true;
+        if (t.arg == 0)
+        {
+            if (a.isDead || !a.inWorld)
+                break;
+            // Kill / Dispose: World.Remove runs in a further frame end task, queued behind the ones already pending
+            FrameTask d = t;
+            d.arg = 1 + (e.spawnOnDeath && sharedRandom_.Next(100) <= e.spawnProbability ? 1 : 0);
+            a.isDead = true;
+            frameTasks_.push_back(d);
+            break;
+        }
+        if (!a.inWorld)
+            break;
+        const bool spawn = t.arg == 2;
         if (!e.ksRemoveInstead && CombatOf(a).maxHp >= 0)
             ShroudActorKilled(a);
         RemoveFromWorld(t.actor);

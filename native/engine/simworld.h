@@ -234,6 +234,9 @@ struct SimActor
     std::vector<int> capturedExpiries; // its timed tokens' Expires (ascending)
     int capturedPermanent = 0;
     int cloakRemaining = 0;   // Cloak.remainingTime (InitialDelay at creation)
+    int strike = -1;          // the airstrike (airstrikes_) an AttackBomber flies for
+    WPos bomberTarget;        // AttackBomber.target (SetTarget)
+    bool inAttackRange = false; // AttackBomber.inAttackRange
     // Harvester / DockClientManager / the body animation (WithSpriteBody.DefaultAnimation)
     int harvContents;
     int unloadTicks;
@@ -740,7 +743,9 @@ public:
         FT_SELL_REVERSED = 32, // WithMakeAnimation.Reverse's task: QueueActivity(false, Sell) (actor)
         FT_SPAWN_SOLD = 33,    // SpawnActorsOnSell's CreateActor (arg = template, cell, owner)
         FT_CHANGE_OWNER = 34,  // Actor.ChangeOwner's task: ChangeOwnerSync (actor, arg = new owner)
-        FT_NUKE_CAMERA = 35    // NukePower.Activate's RevealShroudEffect (actor = the palace, pos = the target)
+        FT_NUKE_CAMERA = 35,   // NukePower.Activate's RevealShroudEffect (actor = the palace, pos = the target)
+        FT_AIRSTRIKE_ADD = 36, // SendAirstrike's task: w.Add + the Fly / Fly / RemoveSelf of each aircraft (arg = strike)
+        FT_AIRSTRIKE_CAMERA = 37 // OnEnterRange's task: the CameraActor at the target (arg = strike)
     };
     void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
     void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
@@ -824,6 +829,7 @@ private:
         bool mExplodeWhenEmpty, mAllowSnapping;
         // SonicBlast (4; width / inaccuracy / blockable above): Speed (1 or 2 values), DamageInterval, MinDistance, Falloff at Range
         int sSpeedCount, sDamageInterval, sMinDistance;
+        WVec gVelocity, gAcceleration; // GravityBomb (CMB11, projectile 5)
         std::vector<int> sFalloff, sRange;
         std::vector<Warhead> warheads;
     };
@@ -918,6 +924,10 @@ private:
         int guardableRange;      // Guardable.Range (-1: not guardable)
         // CMB8: NukePower (the Death Hand; fired by the script's ActivateNukePower)
         bool nuke, nukeSkipAscent, nukeRemoveOnDetonation;
+        bool bomber;    // CMB11: AttackBomber (the airstrike's ornithopter)
+        bool airstrike; // CMB11: AirstrikePower: UnitType / CameraActor templates (-1: none), SquadSize, SquadOffset, ...
+        int asUnit, asCamera, asSquad, asFacings, asCordon, asCameraDelay, asAltitude;
+        WVec asOffset;
         int nukeWeapon, nukeMissileDelay, nukeFlightDelay, nukeVelocity, nukeDetonationAltitude;
         WVec nukeLaunchOffset;
         int nukeTrailCount, nukeTrailDelay, nukeTrailInterval;
@@ -1185,6 +1195,8 @@ private:
     void NukeActivate(int actor, WPos target);                   // [NukePower.Activate] (ActivateNukePower)
     int GrantRevealCondition(int actor, const char* condition, int duration); // [ExternalCondition.GrantCondition] -1: none
     bool HasNuke(const Actor& a) const { return CombatOf(a).nuke; }
+    bool HasAirstrike(const Actor& a) const { return CombatOf(a).airstrike; }
+    void SendAirstrike(int actor, WPos target, int facing, std::vector<int>* aircraft); // [AirstrikePower.SendAirstrike] facing -1: random
     // A projectile's SourceActor: an actor index, -1 none, or -2 - player for a player actor (the Death Hand's
     // NukeLaunch fires with firedBy.PlayerActor, which the native world has no actor for).
     static int PlayerActorSource(int player) { return -2 - player; }
@@ -1243,6 +1255,19 @@ private:
     SpawnManager spawnManager_;
     std::vector<uint8_t> insurance_;
     std::vector<CreepEffect> creepEffects_, pendingEffects_;
+    struct Airstrike // AirstrikePower.SendAirstrike's closure state
+    {
+        int source, camera;              // the power's actor; the camera actor (-1: none yet)
+        WPos target, finishEdge;         // target at cruise altitude
+        std::vector<int> aircraft;       // creation order
+        std::vector<WVec> spawnOffsets;
+        std::vector<char> inRange;       // aircraftInRange
+    };
+    std::vector<Airstrike> airstrikes_;
+    void AttackBomberTick(Actor& a);          // [AttackBomber.Tick]
+    void AirstrikeRemoveCamera(Airstrike& s); // [AirstrikePower.RemoveCamera]
+    void AirstrikeRemoved(Actor& a);          // [AttackBomber.OnRemovedFromWorld] handler
+    int DistanceToEdge(WPos pos, const WVec& dir) const; // [Map.DistanceToEdge]
     void BodyAnimTick(Actor& a);
     void WriteEconomyTrace(FILE* f) const;
 
