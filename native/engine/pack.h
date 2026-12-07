@@ -52,7 +52,7 @@ namespace openra_port {
 #define PACK_TYPE_UNT3 0x554E5433u // 'UNT3' (concrete, veterancy, husks, crushing; UNT2: SpawnActorOnDeath offsets; UNT3: capturing; PackBuilder D2kUnits)
 #define PACK_TYPE_CRP1 0x43525031u // 'CRP1' (worms, spawners, bloom spawns, PackBuilder D2kCreeps)
 #define PACK_TYPE_ECO8 0x45434F38u // 'ECO8' (ECO8: bulk queue locomotors; economy, base building, all production queues, load deliveries, concrete prerequisites; ECO5: unexported producible types; ECO6: aircraft carrier fields, AutoCarryable; ECO7: building make animation, Sellable; PackBuilder D2kEconomy)
-#define PACK_TYPE_SHR1 0x53485231u // 'SHR1' (shroud / fog rules, PackBuilder D2kShroud)
+#define PACK_TYPE_SHR2 0x53485232u // 'SHR2' (shroud / fog rules, PackBuilder D2kShroud)
 #define PACK_TYPE_BOT2 0x424F5432u // 'BOT2' (the campaign bot's conditional base builder, PackBuilder D2kBot)
 
 class PackFile

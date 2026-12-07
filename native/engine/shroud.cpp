@@ -32,6 +32,15 @@ struct ShroudReader
         return ok;
     }
     int U8() { return Need(1) ? *p++ : 0; }
+    std::string Str()
+    {
+        const int n = U8();
+        if (!Need(size_t(n)))
+            return std::string();
+        const std::string s(reinterpret_cast<const char*>(p), size_t(n));
+        p += n;
+        return s;
+    }
     int S16()
     {
         if (!Need(2))
@@ -71,7 +80,7 @@ WPos Projected(const WPos& pos) { return WPos::Make(pos.x, pos.y - pos.z, 0); }
 bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("shroud");
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_SHR1)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_SHR2)
     {
         snprintf(err, errLen, "shroud entry missing (rebuild the mission pack)");
         return false;
@@ -122,6 +131,10 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
         v.altActive = false;
         v.airPair = false;
         v.airState = 0;
+        v.extGated = false;
+        v.extCondition.clear();
+        v.extPermanent = 0;
+        v.extExpiries.clear();
         if (v.reveals)
         {
             v.range = r.S32();
@@ -132,9 +145,17 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
             if (v.type > VIS_GROUND)
                 r.ok = false;
             const int variant = r.U8(); // v4: 1 the low-power variant (the outpost); v5: 2 the carryall's airborne pair
-            if (variant > 2)
+            if (variant > 3)
                 r.ok = false;
-            if (variant != 0)
+            if (variant == 3)
+            {
+                // SHR2: gated by an ExternalCondition (campaign vision_provider): no cells while no token is held
+                v.extGated = true;
+                v.extCondition = r.Str();
+                v.altRange = 0;
+                v.altActive = true;
+            }
+            else if (variant != 0)
                 v.altRange = r.S32();
             v.airPair = variant == 2;
         }
@@ -336,6 +357,8 @@ void SimWorld::ShroudAddedToWorld(Actor& a)
     v.cachedPos = a.pos;
     if (v.airPair)
         v.airState = a.cruising ? 2 : a.airborne ? 1 : 0; // CachedTraitDisabled of RevealsShroud@lifting_low / _high
+    else if (v.extGated)
+        v.altActive = v.extPermanent + int(v.extExpiries.size()) == 0;
     else if (v.altRange >= 0)
         v.altActive = PowerState(a.ownerIndex) != 0; // CachedTraitDisabled: "disabled" = lowpower
     AddShroudSources(a);
@@ -419,12 +442,41 @@ void SimWorld::ShroudRevealTick(Actor& a)
         AddShroudSources(a);
         return;
     }
-    const bool disabled = v.altRange >= 0 ? PowerState(a.ownerIndex) != 0 : v.altActive;
+    if (v.extGated)
+    {
+        // ExternalCondition.Tick (before RevealsShroud in the trait order): tokens with Expires < WorldTick are revoked
+        size_t expired = 0;
+        while (expired < v.extExpiries.size() && v.extExpiries[expired] < worldTick_)
+            ++expired;
+        v.extExpiries.erase(v.extExpiries.begin(), v.extExpiries.begin() + long(expired));
+    }
+    const bool disabled = v.extGated ? v.extPermanent + int(v.extExpiries.size()) == 0
+                                     : v.altRange >= 0 ? PowerState(a.ownerIndex) != 0 : v.altActive;
     if (v.rangeCached && disabled == v.altActive)
         return;
     v.rangeCached = true;
     v.altActive = disabled;
     AddShroudSources(a);
+}
+
+// ExternalCondition.GrantCondition(self, source, duration) of the condition gating the actor's RevealsShroud: a
+// permanent token, or a timed one expiring at WorldTick + duration (kept in ascending order).
+int SimWorld::GrantRevealCondition(int actor, const char* condition, int duration)
+{
+    Reveal& v = reveal_[size_t(actor)];
+    if (!v.reveals || !v.extGated || v.extCondition != condition)
+        return -1;
+    if (duration > 0)
+    {
+        const int expires = worldTick_ + duration;
+        std::vector<int>::iterator it = v.extExpiries.begin();
+        while (it != v.extExpiries.end() && *it < expires)
+            ++it;
+        v.extExpiries.insert(it, expires);
+    }
+    else
+        v.extPermanent++;
+    return ++revealTokens_;
 }
 
 // AffectsShroud.CenterPositionChanged (Mobile.SetCenterPosition -> INotifyCenterPositionChanged).

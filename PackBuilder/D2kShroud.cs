@@ -2,7 +2,7 @@
 // RevealOnDeath, HiddenUnderFog, FrozenUnderFog + FrozenActorLayer), read from the REAL world at tick 0. Anything
 // the native sim does not model is a hard error, so a pack never silently describes another game.
 //
-// "shroud" SHR1, big-endian:
+// "shroud" SHR2 (SHR2: reveal pairing 3 = gated by an ExternalCondition, + its name), big-endian:
 //   u8 version (5)
 //   u8 playerCount (= the "world" entry's, World.Players order); per player: u8 IsBot
 //   u16 actorCount (= the "world" entry's actors, same order); per actor:
@@ -34,13 +34,20 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kShroud
 	{
-		public const uint TypeSHR1 = 0x53485231;
+		public const uint TypeSHR2 = 0x53485232;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
 		static void Be32(Stream s, int v)
 		{
 			s.WriteByte((byte)(v >> 24)); s.WriteByte((byte)(v >> 16)); s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v);
+		}
+
+		static void Str(Stream s, string v)
+		{
+			var b = System.Text.Encoding.ASCII.GetBytes(v);
+			s.WriteByte((byte)b.Length);
+			s.Write(b, 0, b.Length);
 		}
 
 		static IEnumerable<object> Implementing(Actor a, string iface) =>
@@ -131,7 +138,19 @@ namespace OpenRA.PackBuilder
 					var rs = affects[0];
 					var info = rs.Info;
 					var paired = info.RequiresCondition?.Expression == "!disabled" || airPair;
-					if ((info.RequiresCondition != null && !paired) || (!paired && (bool)rs.IsTraitDisabled) || (int)info.MaxHeightDelta >= 0 || !(bool)info.RevealGeneratedShroud)
+					// SHR2: RequiresCondition = one ExternalCondition (no caps) of the actor: the script's GrantCondition
+					// (campaign vision_provider: "activate" for a duration)
+					string ext = null;
+					if (!paired && info.RequiresCondition != null)
+					{
+						var v = ((OpenRA.Support.BooleanExpression)info.RequiresCondition).Variables.ToList();
+						if (v.Count == 1 && info.RequiresCondition.Expression == v[0] && a.TraitsImplementing<OpenRA.Mods.Common.Traits.ExternalCondition>()
+							.Count(e => e.Info.Condition == v[0] && e.Info.SourceCap == 0 && e.Info.TotalCap == 0) == 1 &&
+							((Dictionary<string, int>)typeof(Actor).GetField("conditionCache", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(a)).GetValueOrDefault(v[0]) == 0)
+							ext = v[0];
+					}
+
+					if ((info.RequiresCondition != null && !paired && ext == null) || (!paired && ext == null && (bool)rs.IsTraitDisabled) || (int)info.MaxHeightDelta >= 0 || !(bool)info.RevealGeneratedShroud)
 						throw new InvalidDataException($"{a.Info.Name}: RevealsShroud with conditions / MaxHeightDelta / passive visibility not modelled");
 					ms.WriteByte(1);
 					Be32(ms, ((WDist)info.Range).Length);
@@ -139,7 +158,9 @@ namespace OpenRA.PackBuilder
 					Be32(ms, ((WDist)info.MoveRecalculationThreshold).Length);
 					ms.WriteByte((byte)(int)info.Type);
 					ms.WriteByte((byte)(int)info.ValidRelationships);
-					ms.WriteByte((byte)(alt == null ? 0 : airPair ? 2 : 1));
+					ms.WriteByte((byte)(ext != null ? 3 : alt == null ? 0 : airPair ? 2 : 1));
+					if (ext != null)
+						Str(ms, ext);
 					if (alt != null)
 					{
 						if ((int)alt.Info.MaxHeightDelta >= 0 || !(bool)alt.Info.RevealGeneratedShroud)

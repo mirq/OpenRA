@@ -1368,3 +1368,17 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
 - 09a / 09b normal identical to tick 12500 (the nuke at 10000 / 11000); gate 39 runs them to 12500. Rechecked 05 hard,
   06a prod, 06b prod, 07 attack, 08 normal, 09a hard: identical.
 - Disk: ~/d2k-agent07/tr keeps only a few cached C# traces (each 100-180 MB); the disk was full at one point.
+
+## Session 43 (cont.): the Ordos and Harkonnen campaigns, first batch
+
+- Lua: Trigger.OnAnyKilled / OnKilledOrCaptured (KillGroup mode 1), Actor.Destroy (RemoveSelf), Actor.GrantCondition
+  for ExternalConditions read only by render traits (SCR5 list: harkonnen-05's "modified" outpost) and for the
+  RevealsShroud-gating one (SHR2: campaign vision_provider "activate", timed tokens expiring at WorldTick + duration).
+- PackBuilder: OpenRA's customtiles.r16 (mods/d2k/bits) mapped to PALETTE.BIN indices when the CD has no .R8;
+  GrantExternalConditionCrateAction skipped when no actor type accepts its condition (zero shares); thumper unexported.
+- compare_world.py: player names with spaces (harkonnen-05 "Ordos Main Base") are learnt from the P lines.
+- Identical to OpenRA (no orders): ordos-01a easy 5000 (hard ends with the map script's own Lua error at 3026, as
+  in OpenRA), 01b / 02a / 02b / 03a / 03b / 04 / 05 / 06a / 06b hard, 06b easy; harkonnen-01a / 01b / 02a / 02b / 03a /
+  05 hard. Gate 40 (17 runs); run_all_tests packs them under their full names.
+- Not packed yet: Cloak (fremen, saboteur, stealth raider), starport purchases (BulkProductionQueue +
+  ProductionBulkAirdrop: harkonnen-06a / 06b / 08), and what probes show for ordos-07 / harkonnen-03b / 07.

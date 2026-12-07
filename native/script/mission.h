@@ -130,11 +130,12 @@ public:
         std::vector<int> actors, group;
         int func;
     };
-    struct KillGroup // Trigger.OnAllKilled / OnAllKilledOrCaptured (OnKilledInternal)
+    struct KillGroup // Trigger.OnAllKilled / OnAllKilledOrCaptured / OnAnyKilled / OnKilledOrCaptured (OnKilledInternal)
     {
         std::vector<int> group;
         int func;
-        bool orCaptured, done;
+        bool orCaptured, done; // orCaptured: OnCapturedInternal subscribed too
+        int mode;              // 0 all of the group, 1 any member (OnAnyKilled: f(killed); OnKilledOrCaptured: f())
     };
     struct BuildHandler // ClassicProductionQueueProperties.Build's ProductionHandler
     {
@@ -192,6 +193,8 @@ public:
     std::vector<std::pair<std::string, std::string> > fluent_;
     std::vector<ActorFlags> mapActors_, templates_;
     std::map<std::string, int> costs_; // ActorGlobal.Cost: Valued.Cost per actor type (SCR4)
+    std::vector<std::string> inertConditions_; // "type:condition" read only by render traits (SCR5)
+    int conditionTokens_ = 0;
     std::vector<PlayerState> players_;
     std::vector<std::vector<Trig> > actorTriggers_;    // per actor index
     std::vector<std::vector<int> > removedGroups_;     // per actor index: OnAllRemovedFromWorld groups

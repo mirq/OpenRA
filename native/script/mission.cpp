@@ -16,7 +16,7 @@ extern "C" {
 #include "../third_party/lua51/lualib.h"
 }
 
-#define PACK_TYPE_SCR4 0x53435234u // 'SCR4' (mission script, PackBuilder D2kScript)
+#define PACK_TYPE_SCR5 0x53435235u // 'SCR5' (mission script, PackBuilder D2kScript)
 
 namespace openra_port {
 
@@ -276,6 +276,35 @@ int ActorMove(lua_State* L)
 
 // CombatProperties.AttackMove(cell, closeEnough = 0)
 // CombatProperties.Attack(targetActor, allowMove = true, forceAttack = false): AttackBase.AttackTarget(queued: true)
+// GeneralProperties.Destroy: QueueActivity(new RemoveSelf()) (no death notification)
+int ActorDestroy(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimActor& a = m->world_.ActorAt(Up2(L));
+    m->world_.QueueActivity(a, true, m->world_.Own(a, new RemoveSelfActivity()));
+    return 0;
+}
+
+// ConditionProperties.GrantCondition(condition, duration = 0): only an ExternalCondition no simulated trait reads
+// (SCR5); the token is never revoked by anything the sim sees.
+int ActorGrantCondition(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const SimActor& a = m->world_.Actors()[size_t(Up2(L))];
+    const std::string key = a.type + ":" + luaL_checkstring(L, 1);
+    const int duration = lua_gettop(L) >= 2 && !lua_isnil(L, 2) ? IntArg(L, 2) : 0;
+    const int token = m->world_.GrantRevealCondition(Up2(L), luaL_checkstring(L, 1), duration);
+    if (token >= 0)
+    {
+        lua_pushinteger(L, token); // the RevealsShroud-gating ExternalCondition (vision_provider)
+        return 1;
+    }
+    if (std::find(m->inertConditions_.begin(), m->inertConditions_.end(), key) == m->inertConditions_.end())
+        return luaL_error(L, "GrantCondition('%s') on %s: a simulated condition (not ported)", luaL_checkstring(L, 1), a.type.c_str());
+    lua_pushinteger(L, ++m->conditionTokens_);
+    return 1;
+}
+
 int ActorAttack(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -474,6 +503,10 @@ int ActorIndex(lua_State* L)
         lua_pushboolean(L, a.current == NULL); // Actor.IsIdle
     else if (strcmp(k, "Stop") == 0)
         Closure(L, m, ActorStop, idx);
+    else if (strcmp(k, "Destroy") == 0 && !Destroyed(a))
+        Closure(L, m, ActorDestroy, idx);
+    else if (strcmp(k, "GrantCondition") == 0 && !Destroyed(a))
+        Closure(L, m, ActorGrantCondition, idx);
     else if (strcmp(k, "CallFunc") == 0)
         Closure(L, m, ActorCallFunc, idx);
     else if (strcmp(k, "Wait") == 0)
@@ -1178,13 +1211,19 @@ int TriggerOnAnyProduction(lua_State* L)
 
 // TriggerGlobal.OnAllKilled / OnAllKilledOrCaptured: OnKilledInternal of every member (duplicates
 // subscribe twice); the function runs when the group is empty.
-int RegisterKillGroup(lua_State* L, bool orCaptured)
+int RegisterKillGroup(lua_State* L, bool orCaptured, int mode = 0)
 {
     MissionScript* m = Self(L);
-    luaL_checktype(L, 1, LUA_TTABLE);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     MissionScript::KillGroup g;
-    ActorList(L, 1, &g.group);
+    g.mode = mode;
+    if (mode == 1 && orCaptured)
+        g.group.push_back(ActorArg(L, 1)); // OnKilledOrCaptured(actor, func)
+    else
+    {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        ActorList(L, 1, &g.group);
+    }
     for (size_t i = 0; i < g.group.size(); ++i)
         if (!(m->Flags(g.group[i]) & MissionScript::F_TRIGGERS))
             return luaL_error(L, "Actor '%s' requires the ScriptTriggers trait before attaching a trigger",
@@ -1207,6 +1246,8 @@ int RegisterKillGroup(lua_State* L, bool orCaptured)
 
 int TriggerOnAllKilled(lua_State* L) { return RegisterKillGroup(L, false); }
 int TriggerOnAllKilledOrCaptured(lua_State* L) { return RegisterKillGroup(L, true); }
+int TriggerOnAnyKilled(lua_State* L) { return RegisterKillGroup(L, false, 1); }        // f(killed), once
+int TriggerOnKilledOrCaptured(lua_State* L) { return RegisterKillGroup(L, true, 1); }  // f(), once
 
 // TriggerGlobal.ClearAll -> ScriptTriggers.ClearAll: every trigger list cleared at the frame end.
 int TriggerClearAll(lua_State* L)
@@ -2123,7 +2164,7 @@ void MissionScript::QueueTask(const Task& t)
 bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
 {
     const int entry = pack.FindEntry("script");
-    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR4)
+    if (entry < 0 || pack.EntryType(entry) != PACK_TYPE_SCR5)
     {
         snprintf(err, errLen, "script entry missing (regenerate the mission pack)");
         return false;
@@ -2221,6 +2262,12 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     {
         const std::string name = r.Str();
         costs_[name] = r.S32();
+    }
+    const int inert = r.U16(); // SCR5: ExternalConditions read only by render traits
+    for (int i = 0; i < inert && r.ok; ++i)
+    {
+        const std::string type = r.Str();
+        inertConditions_.push_back(type + ":" + r.Str());
     }
     if (!r.ok || r.p != r.end || mapActors_.size() > world_.Actors().size() ||
         int(templates_.size()) != int(world_.templateNames_.size()) || localPlayer_ >= int(players_.size()))
@@ -2336,6 +2383,8 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     Field(L, this, "OnIdle", TriggerOnIdle);
     Field(L, this, "OnDamaged", TriggerOnDamaged);
     Field(L, this, "OnKilled", TriggerOnKilled);
+    Field(L, this, "OnAnyKilled", TriggerOnAnyKilled);
+    Field(L, this, "OnKilledOrCaptured", TriggerOnKilledOrCaptured);
     Field(L, this, "OnProduction", TriggerOnProduction);
     Field(L, this, "OnAnyProduction", TriggerOnAnyProduction);
     Field(L, this, "OnAllKilled", TriggerOnAllKilled);
@@ -2707,6 +2756,19 @@ void MissionScript::OnKilled(int actor, int attacker)
     for (size_t k = 0; k < subs.size(); ++k)
     {
         KillGroup& g = killGroups_[size_t(subs[k])];
+        if (g.mode == 1)
+        {
+            // OnAnyKilled f(killed) / OnKilledOrCaptured f(): the first event only
+            if (!g.done && !fatal_)
+            {
+                lua_rawgeti(L_, LUA_REGISTRYINDEX, g.func);
+                if (!g.orCaptured)
+                    PushActor(L_, actor);
+                Call(g.orCaptured ? 0 : 1);
+                g.done = true;
+            }
+            continue;
+        }
         bool removed = false;
         for (size_t i = 0; i < g.group.size() && !removed; ++i)
             if (g.group[i] == actor)
@@ -2752,7 +2814,17 @@ void MissionScript::OnCaptured(int actor, int captor, int oldOwner, int newOwner
     {
         KillGroup& g = killGroups_[size_t(subs[k])];
         if (!g.orCaptured)
-            continue; // Trigger.OnAllKilled subscribes OnKilledInternal only
+            continue; // Trigger.OnAllKilled / OnAnyKilled subscribe OnKilledInternal only
+        if (g.mode == 1)
+        {
+            if (!g.done && !fatal_) // OnKilledOrCaptured
+            {
+                lua_rawgeti(L_, LUA_REGISTRYINDEX, g.func);
+                Call(0);
+                g.done = true;
+            }
+            continue;
+        }
         bool removed = false;
         for (size_t i = 0; i < g.group.size() && !removed; ++i)
             if (g.group[i] == actor)

@@ -713,7 +713,7 @@ namespace OpenRA.PackBuilder
 		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "stealth_raider", "saboteur"]; // stealth_raider, saboteur: Cloak not ported
+		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "stealth_raider", "saboteur", "thumper"]; // stealth_raider, saboteur: Cloak not ported; thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
@@ -956,7 +956,7 @@ namespace OpenRA.PackBuilder
 					throw new InvalidDataException("developer cheats not modelled");
 				foreach (var bulk in p.PlayerActor.TraitsImplementing<ProductionQueue>().Where(q => q is not ClassicProductionQueue))
 					if (Field<System.Collections.IDictionary>(bulk, "Producible").Keys.Cast<ActorInfo>().Any(ai => templateNames.Contains(ai.Name)))
-						throw new InvalidDataException($"{bulk.GetType().Name}@{bulk.Info.Type}: items reachable, not modelled");
+						throw new InvalidDataException($"{bulk.GetType().Name}@{bulk.Info.Type}: items reachable, not modelled: {string.Join(",", Field<System.Collections.IDictionary>(bulk, "Producible").Keys.Cast<ActorInfo>().Where(ai => templateNames.Contains(ai.Name)).Select(ai => ai.Name))}");
 				var queues = p.PlayerActor.TraitsImplementing<ClassicProductionQueue>().ToList();
 				s.WriteByte((byte)queues.Count);
 				foreach (var queue in queues)

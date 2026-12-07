@@ -58,6 +58,16 @@ for m in $MAPS; do
 		"$d/mission.pack" "$d/mission.render" mission "$HOME/d2k-support" > "$d/pack.log" 2>&1 \
 		|| die "pack atreides-$m failed, see $d/pack.log"
 done
+# the Ordos and Harkonnen campaigns: packs under their full map names (the 01a palette, as every mission's)
+for m in ordos-01a ordos-01b ordos-02a ordos-02b ordos-03a ordos-03b ordos-04 ordos-05 ordos-06a ordos-06b \
+	harkonnen-01a harkonnen-01b harkonnen-02a harkonnen-02b harkonnen-03a harkonnen-05; do
+	d="$D2K_OUT/$m"
+	mkdir -p "$d" && cp "$D2K_OUT/mission.palette" "$D2K_OUT/mission.palette.map" "$d/" || die "missing $D2K_OUT/mission.palette"
+	echo "pack $m ..."
+	dotnet bin/OpenRA.PackBuilder.dll d2kmap "mods/d2k/maps/$m" "$HOME/d2k-content/base" \
+		"$d/mission.pack" "$d/mission.render" mission "$HOME/d2k-support" > "$d/pack.log" 2>&1 \
+		|| die "pack $m failed, see $d/pack.log"
+done
 dotnet bin/OpenRA.PackBuilder.dll d2kui "$D2K_OUT/mission.palette" "$D2K_OUT/ui.pack" > "$D2K_OUT/ui.log" 2>&1 \
 	|| die "ui.pack failed, see $D2K_OUT/ui.log"
 

@@ -5,7 +5,7 @@
 // FluentProvider with placeholder arguments; the lobby options (ScriptLobbyDropdown values) and per
 // actor the script-visible traits.
 //
-// "script" SCR4 (SCR4: + the Valued cost table at the end), big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
+// "script" SCR5 (SCR5: + the render-only ExternalConditions at the end; SCR4: + the Valued cost table), big-endian; str = u8 length + UTF-8, text = u32 length + UTF-8:
 //   u8 version (1)
 //   i32 DateTime ticks per second (1000 / the default game speed's Timestep)
 //   u8 local player (World.Players order: the harness / game client's slot)
@@ -41,7 +41,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kScript
 	{
-		public const uint TypeSCR4 = 0x53435234;
+		public const uint TypeSCR5 = 0x53435235;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -276,6 +276,28 @@ namespace OpenRA.PackBuilder
 			{
 				Str(s, v.Name);
 				Be32(s, v.TraitInfo<ValuedInfo>().Cost);
+			}
+
+			// SCR5: u16 n; per (actor type, ExternalCondition) read only by render traits (Tooltip*, decorations): str type,
+			// str condition -- the script's actor.GrantCondition of one changes nothing the sim sees (harkonnen-05's
+			// "modified" outpost); any other condition aborts natively.
+			static bool RenderOnly(TraitInfo t) => t.GetType().Name is "TooltipInfo" or "TooltipDescriptionInfo" or
+				"WithTextDecorationInfo" or "WithDecorationInfo" or "EditorOnlyTooltipInfo";
+			var inert = new List<(string, string)>();
+			foreach (var ai in world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^'))
+				foreach (var ec in ai.TraitInfos<ExternalConditionInfo>())
+				{
+					var readers = ai.TraitInfos<TraitInfo>().Where(t => t.GetType().GetFields().Any(f => f.FieldType == typeof(OpenRA.Support.BooleanExpression) &&
+						((OpenRA.Support.BooleanExpression)f.GetValue(t))?.Variables.Contains(ec.Condition) == true)).ToList();
+					if (readers.All(RenderOnly))
+						inert.Add((ai.Name, ec.Condition));
+				}
+
+			Be16(s, inert.Count);
+			foreach (var (type, cond) in inert)
+			{
+				Str(s, type);
+				Str(s, cond);
 			}
 
 			Console.WriteLine($"  script: {scripts.Count} scripts ({string.Join(", ", scripts.Select(x => x.Name))}), {messages.Count} messages, " +

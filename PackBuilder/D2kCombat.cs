@@ -811,6 +811,11 @@ namespace OpenRA.PackBuilder
 						"GiveCashCrateAction" => 1, "ExplodeCrateAction" => 2, "LevelUpCrateAction" => 3,
 						"GiveUnitCrateAction" => 4, "GiveBaseBuilderCrateAction" => 5, "RevealMapCrateAction" => 6, _ => 0
 					};
+					// GrantExternalConditionCrateAction (campaign crate_script) whose condition no actor type accepts:
+					// GetSelectionShares is 0 for every collector, so it changes neither the draw nor the pick
+					if (kind == 0 && ca.GetType().Name == "GrantExternalConditionCrateAction" &&
+						!map.Rules.Actors.Values.Any(ai => ai.TraitInfos<ExternalConditionInfo>().Any(e => e.Condition == (string)F(ci, "Condition"))))
+						continue;
 					if (kind == 0)
 					{
 						if (!ca.IsTraitDisabled)

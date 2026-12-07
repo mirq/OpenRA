@@ -731,7 +731,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
             continue;
         const size_t o = size_t(a.ownerIndex);
         Reveal& v = reveal_[i];
-        if (v.reveals && !v.airPair && v.altRange >= 0)
+        if (v.reveals && !v.airPair && !v.extGated && v.altRange >= 0)
             v.altActive = provided[o] < drained[o];
         if (a.powerTracked)
             (a.powerAmount > 0 ? provided[o] : drained[o]) += a.powerAmount > 0 ? a.powerAmount : -a.powerAmount;

@@ -219,11 +219,11 @@ namespace OpenRA.PackBuilder
 			var nextActorId = (uint)typeof(World).GetField("nextAID", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(world);
 			var randomDraws = world.SharedRandom.TotalCount;
 			var templates = D2kEconomy.CreateTemplates(world, templateNames);
-			entries.Add(("shroud", D2kShroud.TypeSHR1, D2kShroud.Export(world, actors, templates)));
+			entries.Add(("shroud", D2kShroud.TypeSHR2, D2kShroud.Export(world, actors, templates)));
 			entries.Add(("combat", D2kCombat.TypeCMB8, D2kCombat.Export(world, actors, templates, randomDraws)));
 			entries.Add(("economy", D2kEconomy.TypeECO8, D2kEconomy.Export(world, actors, templateNames, templates, nextActorId)));
 			entries.Add(("creeps", D2kCreeps.TypeCRP1, D2kCreeps.Export(world, actors, templateNames, templates)));
-			entries.Add(("script", D2kScript.TypeSCR4, D2kScript.Export(Game.ModData, mapDir, world, actors, templates)));
+			entries.Add(("script", D2kScript.TypeSCR5, D2kScript.Export(Game.ModData, mapDir, world, actors, templates)));
 			entries.Add(("units", D2kUnits.TypeUNT3, D2kUnits.Export(world, actors, templateNames, templates)));
 			entries.Add(("bot", D2kBot.TypeBOT2, D2kBot.Export(world)));
 			Console.WriteLine($"  world: {w}x{h} cells, {locomotors.Count} locomotors, {mobileTypes.Count} mobile types, {actors.Count} actors");

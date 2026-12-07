@@ -463,6 +463,30 @@ else
 	echo "NOT RUN (no 09a / 09b mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# The Ordos and Harkonnen campaigns with Lua against OpenRA (no orders): each map's pack in $D2K_OUT/<map> (run_all_tests).
+# Not packed yet: Cloak (fremen: ordos-08 / 09a / 09b, harkonnen-04 / 09a / 09b), starport purchases (harkonnen-06a /
+# 06b / 08), the thumper (ordos-07), GrantExternalConditionCrateAction (harkonnen-03b / 07).
+step "40 Ordos / Harkonnen with Lua identical to OpenRA"
+if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run40 in ordos-01a:easy:5000 ordos-01b:hard:5100 ordos-02a:hard:6800 ordos-02b:hard:6000 ordos-03a:hard:5600 \
+		ordos-03b:hard:8000 ordos-04:hard:9000 ordos-05:hard:8000 ordos-06a:hard:3500 ordos-06b:hard:7600 ordos-06b:easy:6000 \
+		harkonnen-01a:hard:4500 harkonnen-01b:hard:4400 harkonnen-02a:hard:4500 harkonnen-02b:hard:3800 harkonnen-03a:hard:4100 \
+		harkonnen-05:hard:7400; do
+		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/$m40 \
+			native/tests/world/orders-$m40-$d40.txt $n40 /tmp/opencode/m40-cs.trace >/tmp/opencode/m40-cs.log 2>&1 )
+		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m40/mission.pack" \
+			--orders ../../tests/world/orders-$m40-$d40.txt --ticks $n40 --trace /tmp/opencode/m40-n.trace >/tmp/opencode/m40-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py /tmp/opencode/m40-cs.trace /tmp/opencode/m40-n.trace 2>&1) \
+			&& r="$r$m40-$d40: ok; " || { r="$r$m40-$d40: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f /tmp/opencode/m40-cs.trace /tmp/opencode/m40-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no ordos-01a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

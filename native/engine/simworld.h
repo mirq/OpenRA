@@ -1170,6 +1170,7 @@ private:
     void TickSonicBlast(CreepEffect& b);
   public:
     void NukeActivate(int actor, WPos target);                   // [NukePower.Activate] (ActivateNukePower)
+    int GrantRevealCondition(int actor, const char* condition, int duration); // [ExternalCondition.GrantCondition] -1: none
     bool HasNuke(const Actor& a) const { return CombatOf(a).nuke; }
     // A projectile's SourceActor: an actor index, -1 none, or -2 - player for a player actor (the Death Hand's
     // NukeLaunch fires with firedBy.PlayerActor, which the native world has no actor for).
@@ -1296,6 +1297,10 @@ private:
         bool altActive;
         bool airPair;                 // v5 carryall: range while !airborne, altRange while airborne && !cruising
         int airState;                 // its cached state (0 ground, 1 airborne, 2 cruising)
+        bool extGated;                // SHR2: RequiresCondition = an ExternalCondition (altRange 0 while no token)
+        std::string extCondition;
+        int extPermanent;             // ExternalCondition's permanent tokens
+        std::vector<int> extExpiries; // its timed tokens' Expires (ascending)
         bool rangeCached;             // AffectsShroud.cachedRange was set by a Tick (false: WDist.Zero)
         bool onDeath;                 // RevealOnDeath
         int deathDuration, deathRadius, deathRelationships;
@@ -1340,6 +1345,7 @@ private:
         uint32_t addedTo;
     };
     std::vector<RevealEffect> revealEffects_;
+    int revealTokens_ = 0;
     void ProjectedCellsInRange(WPos pos, int minRange, int maxRange, std::vector<int>* out) const;
     const Frozen* FrozenOf(int player, int actor) const;
     const Frozen& FrozenAt(const SimTarget& t) const { return frozen_[size_t(t.actor) * shroud_.size() + size_t(t.viewer)]; }

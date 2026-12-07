@@ -34,9 +34,26 @@ def ticks_of(path):
     """Yield (tick, draws, actors, other) one tick at a time: traces of 20000 ticks are >100 MB, and
     holding two of them as dicts took several GB (it hung an 8 GB PC)."""
     opener = gzip.open if path.endswith('.gz') else open
+    # Player names with spaces (harkonnen-05's "Ordos Main Base"): learnt from the first tick's P lines (the name,
+    # then numbers) and written with underscores before splitting.
+    spaced = []
+    with opener(path, 'rt') as f:
+        for n, line in enumerate(f):
+            if n > 20000 or (line.startswith('T ') and n > 0):
+                break
+            if line.startswith('P '):
+                w = line.split()[1:]
+                k = 0
+                while k < len(w) and not w[k].lstrip('-').isdigit():
+                    k += 1
+                if k > 1:
+                    spaced.append(' '.join(w[:k]))
     t = draws = cur = curo = None
     with opener(path, 'rt') as f:
         for line in f:
+            for name in spaced:
+                if name in line:
+                    line = line.replace(name, name.replace(' ', '_'))
             p = line.rstrip('\n').split(' ')
             if not p or not p[0]:
                 continue

@@ -80,10 +80,65 @@ namespace OpenRA.PackBuilder
 
 		static ISpriteFrame[] LoadR8(string contentDir, string file)
 		{
+			// OpenRA's own true-colour tiles (mods/d2k/bits/customtiles.r16) have no CD .R8 twin: their pixels are mapped
+			// to the nearest PALETTE.BIN index (alpha 0: index 0), as the game draws the indexed tiles.
+			var bits = Path.Combine("mods", "d2k", "bits", Path.ChangeExtension(file, ".r16").ToLowerInvariant());
+			if (!File.Exists(Path.Combine(contentDir, file)) && File.Exists(bits))
+				return IndexR16(contentDir, bits);
 			using var s = File.OpenRead(Path.Combine(contentDir, file));
 			if (!new R8Loader().TryParseSprite(s, file, out var f, out _))
 				throw new InvalidDataException(file + ": not an R8 file");
 			return f;
+		}
+
+		static ISpriteFrame[] IndexR16(string contentDir, string path)
+		{
+			ISpriteFrame[] frames;
+			using (var s = File.OpenRead(path))
+				if (!new R8Loader().TryParseSprite(s, path, out frames, out _))
+					throw new InvalidDataException(path + ": not an R8 / R16 file");
+			var rgb = LoadPaletteRgb(contentDir);
+			var result = new ISpriteFrame[frames.Length];
+			for (var n = 0; n < frames.Length; n++)
+			{
+				var f = (R8Loader.Frame)frames[n];
+				if (f.Type == SpriteFrameType.Indexed8)
+				{
+					result[n] = f;
+					continue;
+				}
+
+				var px = f.Size.Width * f.Size.Height;
+				var data = new byte[px];
+				for (var i = 0; i < px; i++)
+				{
+					int b = f.Data[4 * i], g = f.Data[4 * i + 1], r = f.Data[4 * i + 2], a = f.Data[4 * i + 3];
+					if (a == 0)
+						continue;
+					var best = 1;
+					var bestD = int.MaxValue;
+					for (var k = 1; k < 256; k++)
+					{
+						int dr = rgb[3 * k] - r, dg = rgb[3 * k + 1] - g, db = rgb[3 * k + 2] - b;
+						var d = dr * dr + dg * dg + db * db;
+						if (d < bestD)
+						{
+							bestD = d;
+							best = k;
+						}
+					}
+
+					data[i] = (byte)best;
+				}
+
+				// get-only auto properties: their backing fields
+				const System.Reflection.BindingFlags bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+				typeof(R8Loader.Frame).GetField("<Data>k__BackingField", bf).SetValue(f, data);
+				typeof(R8Loader.Frame).GetField("<Type>k__BackingField", bf).SetValue(f, SpriteFrameType.Indexed8);
+				result[n] = f;
+			}
+
+			return result;
 		}
 
 		// PALETTE.BIN through upstream's palette loading (6-bit VGA values, high bits replicated).
