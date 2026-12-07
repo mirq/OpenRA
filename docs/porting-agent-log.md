@@ -1312,5 +1312,6 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
     power prefix sets `altActive`.
   * Carryall release (`ReleaseCargo`): Mobile.SetPosition -> SetLocation clears IsBlocking; native kept the flag of a
     harvester notified as a blocker before its pickup, so its MoveCooldownHelper resumed at once instead of waiting.
-- Gate 36 gets 06b hard (6000, lost at 4586), normal (13500, lost at 13054), easy (9000); run_all_tests packs 06b
+- Gate 36 gets 06b hard (6000, lost at 4586), normal (13500, lost at 13054), easy (9000), prod (12000, base +
+  units; 06a lose / normal / hard / prod rechecked identical after the shroud change); run_all_tests packs 06b
   (its palette is already in the bundle). Older gates not rerun here (fast PC).

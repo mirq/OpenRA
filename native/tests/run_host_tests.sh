@@ -379,11 +379,11 @@ fi
 # cells, the mcv's DeployTransform into a construction yard (06a prod), runtime gun turrets with their make animation
 # (AttackTurreted paused by build-incomplete), the rocket turret paused at low power (06b), the campaign bot above easy.
 # Needs $D2K_OUT/06a|06b/mission.pack (PackBuilder d2kmap ... atreides-06a / 06b). 06a win: not at parity yet.
-step "36 06a / 06b with Lua (7 runs) identical to OpenRA"
+step "36 06a / 06b with Lua (8 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -f "$D2K_OUT/06b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run06 in orders-06a-prod:16000:06a orders-06a-lose:12000:06a orders-06a-normal:9000:06a orders-06a-hard:6000:06a \
-		orders-06b-hard:6000:06b orders-06b-normal:13500:06b orders-06b-easy:9000:06b; do
+		orders-06b-hard:6000:06b orders-06b-normal:13500:06b orders-06b-easy:9000:06b orders-06b-prod:12000:06b; do
 		o06=${run06%%:*}; rest06=${run06#*:}; n06=${rest06%%:*}; m06=${rest06##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m06 \
 			native/tests/world/$o06.txt $n06 /tmp/opencode/m36-cs.trace >/tmp/opencode/m36-cs.log 2>&1 )

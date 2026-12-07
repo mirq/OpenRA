@@ -1,0 +1,26 @@
+# Atreides 06b production (gate 36, run WITH Lua, easy): a base around the construction yard (placements found with the
+# native world, checked against the C# harness), infantry, trikes, combat and siege tanks; the light factory falls.
+20 @Atreides StartProduction wind_trap 1
+245 @Atreides PlaceBuilding wind_trap 71 27
+265 @Atreides StartProduction refinery 1
+1095 @Atreides PlaceBuilding refinery 67 30
+1115 @Atreides StartProduction barracks 1
+1417 @Atreides PlaceBuilding barracks 68 26
+1437 @Atreides StartProduction light_factory 1
+1500 @Atreides StartProduction light_inf 5
+1510 @Atreides StartProduction trooper 3
+2131 @Atreides PlaceBuilding light_factory 68 23
+2151 @Atreides StartProduction wind_trap 1
+2200 @Atreides StartProduction trike 3
+2970 @Atreides PlaceBuilding wind_trap 65 30
+2990 @Atreides StartProduction heavy_factory 1
+4235 @Atreides PlaceBuilding heavy_factory 65 26
+4255 @Atreides StartProduction outpost 1
+4300 @Atreides StartProduction upgrade.heavy 1
+4310 @Atreides StartProduction combat_tank_a 2
+5809 @Atreides PlaceBuilding outpost 68 19
+5829 @Atreides StartProduction medium_gun_turret 1
+5900 @Atreides StartProduction siege_tank 2
+6873 @Atreides PlaceBuilding medium_gun_turret 74 29
+7000 @Atreides StartProduction combat_tank_a 3
+7100 @Atreides StartProduction quad 2
