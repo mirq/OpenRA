@@ -1410,3 +1410,7 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   WeaponInfo.IsValidAgainst (AirThreshold, "Ground"). PackBuilder: the airstrike's UnitType / CameraActor become
   templates; planes only as AttackBomber (no VTOL / hover / slide). A shot-down ornithopter aborts (FallsToEarth husk
   not ported). ordos-08 / 09a / 09b identical to 10000 (past the first strike); gate 40 extended.
+- SpreadDamage with DamageCalculationType HitShape: the closest of all the victim's HitShapes (circles and LocalYaw-0
+  rectangles, Rectangle.DistanceFromEdge; a rectangle on a facing actor aborts) -- harkonnen-09b stopped at 12511 on a
+  building's rectangle; identical to 16000 now (gate 40). ordos-07 / harkonnen-07 / 08 / 09a / 09b launch no airstrike
+  before 16000 with the probe orders.

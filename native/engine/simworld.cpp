@@ -2141,23 +2141,42 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
         int falloffDistance = 0;
         if (wh.calcType == 0)
         {
-            // HitShape (one circle): Circle.DistanceFromEdge -- above VerticalTopOffset / below VerticalBottomOffset
-            // the distance to that edge (a SonicBlast flies above the ground), else on the impact's plane
-            if (vc.hitShape != 1 || vc.shapes.size() != 1)
+            // HitShape: the closest of the actor's HitShapes (all enabled in d2k), DistanceFromEdge(pos, origin,
+            // orientation): above VerticalTopOffset / below VerticalBottomOffset measured from that edge's plane
+            if (vc.shapes.empty())
             {
-                LogLine("simworld: HitShape damage on a non-circle shape (not ported)");
+                LogLine("simworld: HitShape damage without the shapes (not ported)");
                 SimAbort();
             }
-            const Shape& h = vc.shapes[0];
-            int dz = 0;
-            if (pos.z > victim.pos.z + h.top)
-                dz = pos.z - (victim.pos.z + h.top);
-            else if (pos.z < victim.pos.z + h.bottom)
-                dz = pos.z - (victim.pos.z + h.bottom);
-            const WVec d = WVec::Make(pos.x - victim.pos.x, pos.y - victim.pos.y, dz);
-            falloffDistance = d.Length() - vc.hitRadius;
-            if (falloffDistance < 0)
-                falloffDistance = 0;
+            int closest = 0x7FFFFFFF;
+            for (size_t k = 0; k < vc.shapes.size(); ++k)
+            {
+                const Shape& h = vc.shapes[k];
+                int dz = 0;
+                if (pos.z > victim.pos.z + h.top)
+                    dz = pos.z - (victim.pos.z + h.top);
+                else if (pos.z < victim.pos.z + h.bottom)
+                    dz = pos.z - (victim.pos.z + h.bottom);
+                const WVec d = WVec::Make(pos.x - victim.pos.x, pos.y - victim.pos.y, dz);
+                int dist;
+                if (h.type == 1)
+                    dist = d.Length() - h.radius > 0 ? d.Length() - h.radius : 0; // Circle
+                else
+                {
+                    // Rectangle (LocalYaw 0, PackBuilder): rotated by -Orientation (none without a facing)
+                    if (victim.facing > 0)
+                    {
+                        LogLine("simworld: rectangle HitShape damage on a rotated actor (not ported)");
+                        SimAbort();
+                    }
+                    const int ex = (d.x - h.cx < 0 ? h.cx - d.x : d.x - h.cx) - h.qx;
+                    const int ey = (d.y - h.cy < 0 ? h.cy - d.y : d.y - h.cy) - h.qy;
+                    dist = WVec::Make(ex > 0 ? ex : 0, ey > 0 ? ey : 0, 0).HorizontalLength();
+                }
+                if (dist < closest)
+                    closest = dist;
+            }
+            falloffDistance = closest;
         }
         else if (wh.calcType == 1)
         {
