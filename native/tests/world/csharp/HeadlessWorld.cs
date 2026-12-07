@@ -89,6 +89,16 @@ namespace OpenRA.WorldHarness
 			// Player construction asks Game.IsHost, which reads the (internal) static OrderManager.
 			typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, om);
 			var world = CreateWorldWithoutRenderer(map, modData, om, noLua);
+
+			// SonicBlast's constructor looks up the world's SonicBlastRenderer (removed above: its constructor needs
+			// Game.Renderer) and only keeps the reference: an uninitialised instance stands in for it.
+			var sonic = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("OpenRA.Mods.D2k.Traits.SonicBlastRenderer")).FirstOrDefault(x => x != null);
+			if (sonic != null)
+			{
+				var dict = typeof(World).GetField("TraitDict", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(world);
+				dict.GetType().GetMethod("AddTrait").Invoke(dict, [world.WorldActor, System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(sonic)]);
+			}
+
 			om.World = world;
 			LoadCompleteWithoutRenderer(world);
 			om.StartGame();

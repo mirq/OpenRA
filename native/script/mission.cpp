@@ -200,6 +200,10 @@ int ActorHasProperty(lua_State* L)
     const int f = Destroyed(a) ? 0 : m->Flags(idx);
     if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0 || strcmp(name, "Patrol") == 0) && (f & MissionScript::F_COMBAT))
         has = true;
+    if ((strcmp(name, "Attack") == 0 || strcmp(name, "CanTarget") == 0) && (f & MissionScript::F_COMBAT))
+        has = true;
+    if (strcmp(name, "Sell") == 0 && f != 0 && a.eco >= 0 && m->world_.EcoOf(a).sellable) // SellableProperties
+        has = true;
     if (strcmp(name, "Move") == 0 && (f & MissionScript::F_MOBILE))
         has = true;
     if ((strcmp(name, "Health") == 0 || strcmp(name, "MaxHealth") == 0 || strcmp(name, "Kill") == 0) && (f & MissionScript::F_HEALTH))
@@ -270,6 +274,35 @@ int ActorMove(lua_State* L)
 }
 
 // CombatProperties.AttackMove(cell, closeEnough = 0)
+// CombatProperties.Attack(targetActor, allowMove = true, forceAttack = false): AttackBase.AttackTarget(queued: true)
+int ActorAttack(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    SimWorld& w = m->world_;
+    SimActor& a = w.ActorAt(Up2(L));
+    const int target = ActorArg(L, 1);
+    const bool allowMove = lua_gettop(L) >= 2 && !lua_isnil(L, 2) ? lua_toboolean(L, 2) != 0 : true;
+    const bool force = lua_gettop(L) >= 3 && !lua_isnil(L, 3) ? lua_toboolean(L, 3) != 0 : false;
+    w.AttackTarget(a, w.ActorTarget(target), true, allowMove, force);
+    return 0;
+}
+
+// GeneralProperties.Owner setter: if (Self.Owner != value) Self.ChangeOwner(value) (a frame end task)
+int ActorNewIndex(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int idx = ActorArg(L, 1);
+    const char* k = luaL_checkstring(L, 2);
+    if (strcmp(k, "Owner") == 0)
+    {
+        const int owner = PlayerArg(L, 3);
+        if (m->world_.Actors()[size_t(idx)].ownerIndex != owner)
+            m->world_.ChangeOwner(idx, owner);
+        return 0;
+    }
+    return luaL_error(L, "Actor does not define a writable property '%s'", k);
+}
+
 int ActorAttackMove(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -427,6 +460,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorPatrol, idx);
     else if (strcmp(k, "AttackMove") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
         Closure(L, m, ActorAttackMove, idx);
+    else if (strcmp(k, "Attack") == 0 && (m->Flags(idx) & MissionScript::F_COMBAT) && !Destroyed(a))
+        Closure(L, m, ActorAttack, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
         Closure(L, m, ActorMove, idx);
     else if (strcmp(k, "Health") == 0 && (m->Flags(idx) & MissionScript::F_HEALTH) && !Destroyed(a))
@@ -548,6 +583,23 @@ int PlayerHasNoRequiredUnits(lua_State* L)
 }
 
 // PlayerProperties.GetActorsByType: owned, alive, in the world, of that type (ActorID order).
+// PlayerProperties.GetActors: World.Actors (ActorID order) owned, alive, in the world
+int PlayerActors(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    const int p = Up2(L);
+    const std::vector<SimActor>& actors = m->world_.Actors();
+    lua_newtable(L);
+    int n = 0;
+    for (size_t i = 0; i < actors.size(); ++i)
+        if (actors[i].ownerIndex == p && !IsDead(actors[i]) && actors[i].inWorld)
+        {
+            m->PushActor(L, int(i));
+            lua_rawseti(L, -2, ++n);
+        }
+    return 1;
+}
+
 int PlayerActorsByType(lua_State* L)
 {
     MissionScript* m = Self(L);
@@ -760,6 +812,8 @@ int PlayerIndex(lua_State* L)
         Closure(L, m, PlayerHasNoRequiredUnits, p);
     else if (strcmp(k, "GetActorsByType") == 0)
         Closure(L, m, PlayerActorsByType, p);
+    else if (strcmp(k, "GetActors") == 0)
+        Closure(L, m, PlayerActors, p);
     else if (strcmp(k, "Color") == 0)
         lua_pushinteger(L, p); // PlayerProperties.Color: only passed to the UI (SetMissionText), never simulated
     else if (strcmp(k, "IsBot") == 0)
@@ -1953,15 +2007,17 @@ int MissionScript::CreateScriptActor(const std::string& type, int owner, CPos lo
 // owner's Stance (InitialStanceAI for bots and non-playable owners) and the priorities its conditions
 // enable (stance, bot-owned), each marked when AttackMove's attack-move condition (-> ignore-creeps for
 // bot owners) turns it off. SimWorld::CreateActor calls it for every template actor.
-void MissionScript::ApplyOwnerAutoTarget(int idx)
+// A map actor changing owner (ChangeOwnerSync) uses the template of its type; false: none exported.
+bool MissionScript::ApplyOwnerAutoTarget(int idx)
 {
     SimWorld& w = world_;
     SimActor& a = w.actors_[size_t(idx)];
-    if (a.tmpl < 0 || size_t(a.tmpl) >= templates_.size())
-        return;
-    const OwnerAutoTarget& at = templates_[size_t(a.tmpl)].owners[size_t(a.ownerIndex)];
+    const int tmpl = a.tmpl >= 0 ? a.tmpl : w.TemplateIndex(a.type.c_str());
+    if (tmpl < 0 || size_t(tmpl) >= templates_.size())
+        return false;
+    const OwnerAutoTarget& at = templates_[size_t(tmpl)].owners[size_t(a.ownerIndex)];
     if (!at.present)
-        return;
+        return true;
     a.stance = at.stance;
     SimWorld::CombatInfo& c = w.combat_[size_t(a.info)];
     c.prioPriority = at.prioPriority;
@@ -1969,6 +2025,7 @@ void MissionScript::ApplyOwnerAutoTarget(int idx)
     c.prioInvalid = at.prioInvalid;
     c.prioRelationships = at.prioRelationships;
     c.prioAttackMoveOff = at.prioAttackMoveOff;
+    return true;
 }
 
 int MissionScript::Flags(int actor) const
@@ -2154,6 +2211,11 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     lua_setglobal(L, "print");
 
     Metatable(L, this, kActorMeta, ActorIndex, RefEq);
+    luaL_getmetatable(L, kActorMeta);
+    lua_pushlightuserdata(L, this);
+    lua_pushcclosure(L, ActorNewIndex, 1);
+    lua_setfield(L, -2, "__newindex");
+    lua_pop(L, 1);
     Metatable(L, this, kPlayerMeta, PlayerIndex, RefEq);
     luaL_getmetatable(L, kPlayerMeta);
     lua_pushlightuserdata(L, this);

@@ -732,7 +732,8 @@ public:
         FT_CAPTURE = 30,       // CaptureActor.DoCapture's task (actor = captor, arg = target, owner = old owner, facing = Captures)
         FT_CAPTURED_RESET = 31, // CaptureManager.OnCapture's task: BeingCaptured = false (actor)
         FT_SELL_REVERSED = 32, // WithMakeAnimation.Reverse's task: QueueActivity(false, Sell) (actor)
-        FT_SPAWN_SOLD = 33     // SpawnActorsOnSell's CreateActor (arg = template, cell, owner)
+        FT_SPAWN_SOLD = 33,    // SpawnActorsOnSell's CreateActor (arg = template, cell, owner)
+        FT_CHANGE_OWNER = 34   // Actor.ChangeOwner's task: ChangeOwnerSync (actor, arg = new owner)
     };
     void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
     void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
@@ -753,6 +754,7 @@ public:
     void DoCapture(Actor& self, int target, int captures);                            // [CaptureActor.DoCapture]
     void CaptureTask(int captor, int target, int oldOwner, int captures);
     void ChangeOwnerSync(int index, int newOwner);                                    // [Actor.ChangeOwnerSync]
+    void ChangeOwner(int index, int newOwner) { QueueFrameTask(FT_CHANGE_OWNER, index, newOwner); } // [Actor.ChangeOwner]
     bool FrozenValid(const SimTarget& t) const { return FrozenAt(t).owner >= 0; }     // [FrozenActor.IsValid]
 
 private:

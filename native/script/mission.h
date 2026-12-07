@@ -212,7 +212,7 @@ public:
     // helpers used by the bindings
     int CreateScriptActor(const std::string& type, int owner, CPos location, int facing, const char** err);
     void AddScriptActorToWorld(int idx); // World.Add (Actor.Create(type, true, ...))
-    void ApplyOwnerAutoTarget(int actor);
+    bool ApplyOwnerAutoTarget(int actor);
     int PowerStateOf(int player) const;
     bool Call(int nargs);                 // pcall with nargs on the stack above the function; error -> fatal
     void Fatal(const char* what);

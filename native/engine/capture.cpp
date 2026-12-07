@@ -633,11 +633,18 @@ void SimWorld::ChangeOwnerSync(int index, int newOwner)
     a.rallyPath.clear();
     for (size_t k = 0; k < e.rallyPath.size(); ++k)
         a.rallyPath.push_back(a.cell + e.rallyPath[k]);
-    if (CombatOf(a).hasAutoTarget)
+    if (CombatOf(a).hasAutoTarget && (script_ == NULL || !script_->ApplyOwnerAutoTarget(index)))
     {
-        // AutoTarget.OnOwnerChanged: SetStance(InitialStanceAI or InitialStance) -- not ported for a captured unit / defense
-        LogLine("simworld: owner change of %s with AutoTarget (not ported)", a.type.c_str());
+        // AutoTarget.OnOwnerChanged: SetStance(InitialStanceAI or InitialStance) and the priorities the new owner's
+        // conditions enable come from the type's template for that owner (D2kScript); without one: not ported
+        LogLine("simworld: owner change of %s with AutoTarget and no template (not ported)", a.type.c_str());
         SimAbort();
+    }
+    if (CombatOf(a).attackFollow)
+    {
+        // AttackFollow.OnOwnerChanged
+        a.requestedTarget = a.opportunityTarget = SimTarget::Invalid();
+        a.opportunityPersistent = false;
     }
     ShroudOwnerChanged(a, oldOwner);
     if (wasInWorld)

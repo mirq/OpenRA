@@ -2007,13 +2007,20 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
         int falloffDistance = 0;
         if (wh.calcType == 0)
         {
-            // HitShape (circle): DistanceFromEdge on the ground plane
-            if (vc.hitShape != 1)
+            // HitShape (one circle): Circle.DistanceFromEdge -- above VerticalTopOffset / below VerticalBottomOffset
+            // the distance to that edge (a SonicBlast flies above the ground), else on the impact's plane
+            if (vc.hitShape != 1 || vc.shapes.size() != 1)
             {
                 LogLine("simworld: HitShape damage on a non-circle shape (not ported)");
                 SimAbort();
             }
-            const WVec d = WVec::Make(pos.x - victim.pos.x, pos.y - victim.pos.y, 0);
+            const Shape& h = vc.shapes[0];
+            int dz = 0;
+            if (pos.z > victim.pos.z + h.top)
+                dz = pos.z - (victim.pos.z + h.top);
+            else if (pos.z < victim.pos.z + h.bottom)
+                dz = pos.z - (victim.pos.z + h.bottom);
+            const WVec d = WVec::Make(pos.x - victim.pos.x, pos.y - victim.pos.y, dz);
             falloffDistance = d.Length() - vc.hitRadius;
             if (falloffDistance < 0)
                 falloffDistance = 0;
@@ -2739,6 +2746,9 @@ void SimWorld::RunFrameTask(FrameTask t)
         break;
     case FT_CAPTURE:
         CaptureTask(t.actor, t.arg, t.owner, t.facing);
+        break;
+    case FT_CHANGE_OWNER:
+        ChangeOwnerSync(t.actor, t.arg);
         break;
     case FT_CAPTURED_RESET:
         actors_[size_t(t.actor)].beingCaptured = false;
