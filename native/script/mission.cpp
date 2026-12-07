@@ -916,6 +916,8 @@ int PlayerIndex(lua_State* L)
         Closure(L, m, PlayerActorsByType, p);
     else if (strcmp(k, "GetActors") == 0)
         Closure(L, m, PlayerActors, p);
+    else if (strcmp(k, "UnitsLost") == 0) // PlayerStatsProperties.UnitsLost
+        lua_pushinteger(L, size_t(p) < m->unitsDead_.size() ? m->unitsDead_[size_t(p)] : 0);
     else if (strcmp(k, "GetActorsByTypes") == 0)
         Closure(L, m, PlayerActorsByTypes, p);
     else if (strcmp(k, "Color") == 0)
@@ -2844,6 +2846,19 @@ void MissionScript::OnCaptured(int actor, int captor, int oldOwner, int newOwner
 }
 
 void MissionScript::OnDisposing(int actor) { ClearActorTriggers(actor); }
+
+// UpdatesPlayerStatistics.Killed (before GivesExperience and ScriptTriggers in the trait order): while the owner's
+// WinState is Undefined, a unit killed by another actor (a player actor too) adds to the owner's UnitsDead.
+void MissionScript::CountKill(int victim, int attacker)
+{
+    const SimActor& v = world_.Actors()[size_t(victim)];
+    if (!(Flags(victim) & F_UNITSTATS) || attacker == victim || attacker == -1 || v.ownerIndex < 0 ||
+        WinState(v.ownerIndex) != WIN_UNDEFINED)
+        return;
+    if (unitsDead_.size() <= size_t(v.ownerIndex))
+        unitsDead_.resize(size_t(v.ownerIndex) + 1, 0);
+    unitsDead_[size_t(v.ownerIndex)]++;
+}
 
 // Production.DoProduction's notifications (see mission.h).
 void MissionScript::OnProduced(int factory, int unit, const char* queueType, int producer)

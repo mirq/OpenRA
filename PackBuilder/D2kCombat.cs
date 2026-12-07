@@ -801,8 +801,14 @@ namespace OpenRA.PackBuilder
 				if (crateActions.Count > 0 && a.TraitOrDefault<Crate>() == null)
 					throw new InvalidDataException($"{a.Info.Name}: crate actions without a Crate");
 				body.WriteByte((byte)(a.TraitOrDefault<Crate>() != null ? 1 : 0)); // CMB5: is a crate
-				body.WriteByte((byte)crateActions.Count);
 				static object F(object o, string n) => o.GetType().GetField(n).GetValue(o);
+				// left out (they change neither the draw nor the pick): disabled actions of unmodelled kinds, and a
+				// GrantExternalConditionCrateAction (campaign crate_script) whose condition no actor type accepts (0 shares)
+				crateActions = crateActions.Where(ca => ca.GetType().Name is "GiveCashCrateAction" or "ExplodeCrateAction" or "LevelUpCrateAction" or
+					"GiveUnitCrateAction" or "GiveBaseBuilderCrateAction" or "RevealMapCrateAction" || !(ca.IsTraitDisabled ||
+					(ca.GetType().Name == "GrantExternalConditionCrateAction" &&
+					!map.Rules.Actors.Values.Any(ai => ai.TraitInfos<ExternalConditionInfo>().Any(e => e.Condition == (string)F(ca.Info, "Condition")))))).ToList();
+				body.WriteByte((byte)crateActions.Count);
 				foreach (var ca in crateActions)
 				{
 					var ci = ca.Info;
@@ -811,17 +817,8 @@ namespace OpenRA.PackBuilder
 						"GiveCashCrateAction" => 1, "ExplodeCrateAction" => 2, "LevelUpCrateAction" => 3,
 						"GiveUnitCrateAction" => 4, "GiveBaseBuilderCrateAction" => 5, "RevealMapCrateAction" => 6, _ => 0
 					};
-					// GrantExternalConditionCrateAction (campaign crate_script) whose condition no actor type accepts:
-					// GetSelectionShares is 0 for every collector, so it changes neither the draw nor the pick
-					if (kind == 0 && ca.GetType().Name == "GrantExternalConditionCrateAction" &&
-						!map.Rules.Actors.Values.Any(ai => ai.TraitInfos<ExternalConditionInfo>().Any(e => e.Condition == (string)F(ci, "Condition"))))
-						continue;
 					if (kind == 0)
-					{
-						if (!ca.IsTraitDisabled)
-							throw new InvalidDataException($"{a.Info.Name}: crate action {ca.GetType().Name} not modelled");
-						continue;
-					}
+						throw new InvalidDataException($"{a.Info.Name}: crate action {ca.GetType().Name} not modelled");
 					body.WriteByte((byte)kind);
 					body.WriteByte((byte)(ca.IsTraitDisabled ? 0 : 1));
 					Be32(body, ci.SelectionShares); Be32(body, ci.TimeDelay);

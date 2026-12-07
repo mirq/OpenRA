@@ -1382,3 +1382,6 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   05 hard. Gate 40 (17 runs); run_all_tests packs them under their full names.
 - Not packed yet: Cloak (fremen, saboteur, stealth raider), starport purchases (BulkProductionQueue +
   ProductionBulkAirdrop: harkonnen-06a / 06b / 08), and what probes show for ordos-07 / harkonnen-03b / 07.
+- ordos-07 (vision_provider, Player.UnitsLost: PlayerStatistics.UnitsDead counted in UpdatesPlayerStatistics.Killed,
+  script flag 1024; thumper unexported) and harkonnen-03b (crate_script: its zero-share crate action left out -- the
+  crate-action count is now written after filtering) identical; gate 40 has 20 runs. Rechecked 05 hard, 09a hard.

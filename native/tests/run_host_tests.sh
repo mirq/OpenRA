@@ -465,14 +465,14 @@ fi
 
 # The Ordos and Harkonnen campaigns with Lua against OpenRA (no orders): each map's pack in $D2K_OUT/<map> (run_all_tests).
 # Not packed yet: Cloak (fremen: ordos-08 / 09a / 09b, harkonnen-04 / 09a / 09b), starport purchases (harkonnen-06a /
-# 06b / 08), the thumper (ordos-07), GrantExternalConditionCrateAction (harkonnen-03b / 07).
+# 06b / 07 / 08).
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
 if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run40 in ordos-01a:easy:5000 ordos-01b:hard:5100 ordos-02a:hard:6800 ordos-02b:hard:6000 ordos-03a:hard:5600 \
 		ordos-03b:hard:8000 ordos-04:hard:9000 ordos-05:hard:8000 ordos-06a:hard:3500 ordos-06b:hard:7600 ordos-06b:easy:6000 \
 		harkonnen-01a:hard:4500 harkonnen-01b:hard:4400 harkonnen-02a:hard:4500 harkonnen-02b:hard:3800 harkonnen-03a:hard:4100 \
-		harkonnen-05:hard:7400; do
+		harkonnen-05:hard:7400 ordos-07:hard:10000 ordos-07:easy:8000 harkonnen-03b:hard:7000; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/$m40 \
 			native/tests/world/orders-$m40-$d40.txt $n40 /tmp/opencode/m40-cs.trace >/tmp/opencode/m40-cs.log 2>&1 )

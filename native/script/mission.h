@@ -118,7 +118,7 @@ public:
     void WriteTrace(FILE* f) const;
 
     enum { F_TRIGGERS = 1, F_HUNTABLE = 2, F_MUSTBEDESTROYED = 4, F_COMBAT = 8, F_AUTOTARGET = 16, F_ATTACKMOVE = 32,
-           F_MOBILE = 64, F_HEALTH = 128, F_REPAIRABLE = 256, F_PRODUCTION = 512 };
+           F_MOBILE = 64, F_HEALTH = 128, F_REPAIRABLE = 256, F_PRODUCTION = 512, F_UNITSTATS = 1024 };
 
     // Lua bindings (script/mission.cpp) reach the state through these.
     struct Trig
@@ -195,6 +195,8 @@ public:
     std::map<std::string, int> costs_; // ActorGlobal.Cost: Valued.Cost per actor type (SCR4)
     std::vector<std::string> inertConditions_; // "type:condition" read only by render traits (SCR5)
     int conditionTokens_ = 0;
+    std::vector<int> unitsDead_; // PlayerStatistics.UnitsDead per player (Player.UnitsLost)
+    void CountKill(int victim, int attacker); // UpdatesPlayerStatistics.Killed
     std::vector<PlayerState> players_;
     std::vector<std::vector<Trig> > actorTriggers_;    // per actor index
     std::vector<std::vector<int> > removedGroups_;     // per actor index: OnAllRemovedFromWorld groups

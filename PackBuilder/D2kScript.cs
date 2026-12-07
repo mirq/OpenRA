@@ -171,6 +171,9 @@ namespace OpenRA.PackBuilder
 				f |= 256;
 			if (ai.HasTraitInfo<ProductionInfo>())
 				f |= 512;
+			// UpdatesPlayerStatistics.Killed counts a unit death (PlayerStatistics.UnitsDead: Player.UnitsLost)
+			if (ai.HasTraitInfo<UpdatesPlayerStatisticsInfo>() && !ai.HasTraitInfo<BuildingInfo>() && ai.HasTraitInfo<IPositionableInfo>())
+				f |= 1024;
 			return f;
 		}
 

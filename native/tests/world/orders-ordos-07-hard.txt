@@ -1,0 +1,2 @@
+# ordos-07 hard (gate 40, run WITH Lua): no orders.
+lobby difficulty hard

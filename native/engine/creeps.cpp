@@ -952,7 +952,9 @@ void SimWorld::OverlaysAnimTick(Actor& a)
 void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
 {
     const CombatInfo& c = CombatOf(victim);
-    // GivesExperience comes first in every unit's INotifyKilled order (units.cpp), ScriptTriggers next
+    // UpdatesPlayerStatistics, GivesExperience, ScriptTriggers: the INotifyKilled order of every unit (^ExistsInWorld)
+    if (script_)
+        script_->CountKill(victim.index, attacker);
     if (victim.eco >= 0)
         GivesExperienceKilled(victim, attacker);
     if (script_)
