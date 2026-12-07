@@ -1,0 +1,2 @@
+# Atreides 06b easy (gate 36, run WITH Lua): no orders; a carryall drops an Ordos harvester at its refinery.
+lobby difficulty easy

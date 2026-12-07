@@ -1,0 +1,2 @@
+# Atreides 06b hard (gate 36, run WITH Lua): no orders; Ordos and the Mercenaries win at tick 4586.
+lobby difficulty hard

@@ -218,6 +218,8 @@ void SimWorld::ReleaseCargo(Actor& carrier)
     // Mobile.SetPosition(cargo, cell, FullCell) while out of the world: no influence yet.
     const bool shares = locomotors_[size_t(mobileTypes_[size_t(cargo.mobileType)].locomotor)].sharesCell;
     const int sub = shares ? defaultSubCell_ : 0;
+    if (cargo.fromCell.bits != cell.bits || cargo.toCell.bits != cell.bits || cargo.fromSub != sub || cargo.toSub != sub)
+        cargo.isBlocking = false; // Mobile.SetLocation (Atreides 06b: a harvester nudged before its pickup)
     cargo.fromCell = cargo.toCell = cargo.cell = cell;
     cargo.fromSub = cargo.toSub = cargo.subCell = sub;
     cargo.pos = WPos::Add(CenterOfCell(cell), OffsetOfSubCell(sub));

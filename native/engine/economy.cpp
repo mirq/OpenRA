@@ -717,6 +717,23 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
             QueueActivity(a, true, Own(a, new FindAndDeliverResourcesActivity()));
         }
     }
+    // GrantConditionOnPowerState.Created of a map actor reads the power of the actors added before it (UpdateActor
+    // skips actors not in the world yet): the "disabled" RevealsShroud of an early outpost starts enabled and the
+    // full range only replaces it in its first Tick, after Shroud.Tick resolved the cells (Atreides 06b).
+    std::vector<int> provided(players_.size(), 0), drained(players_.size(), 0);
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        Actor& a = actors_[i];
+        if (!a.inWorld || a.ownerIndex < 0)
+            continue;
+        const size_t o = size_t(a.ownerIndex);
+        Reveal& v = reveal_[i];
+        if (v.reveals && !v.airPair && v.altRange >= 0)
+            v.altActive = provided[o] < drained[o];
+        if (a.powerTracked)
+            (a.powerAmount > 0 ? provided[o] : drained[o]) += a.powerAmount > 0 ? a.powerAmount : -a.powerAmount;
+    }
+    ShroudAddMapActors();
     tracedResourcesValid_ = false;
     return true;
 }

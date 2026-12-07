@@ -1297,3 +1297,20 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
     PickupUnit / AttachUnit / FerryUnit and Carryall.Tick's detach (was: SimAbort "AttachUnit's cargo gone", tick 15181;
     the abort line now names carrier / cargo / state).
   Re-checked 06a lose / normal / hard after both fixes: identical. Older gates not rerun here (fast PC).
+
+## Session 42 (main session, 2026-12-07): 06b at parity (no-order runs), 06a win parked
+
+- `--trace-from T` (simworld) for the order generators (commit 51ffd95b02).
+- 06a win: two generator attempts (scratch `~/d2k-agent07/gen06.py` / `gen06w.py`) failed -- the scripted base loses its
+  barracks to the Ordos waves around tick 6400 (outpost cancelled), the army is worn down before the Ordos bases fall.
+  Parked; needs a stronger build / attack generator.
+- 06b hard / normal / easy without orders: 15000 ticks identical to OpenRA after two fixes:
+  * RevealsShroud@lowpower at load: GrantConditionOnPowerState.Created of a map actor sees only the power of the actors
+    added before it (PowerManager.UpdateActor skips actors not in the world), so an early outpost starts "disabled"
+    (4c0 reveal); its 11c0 source only comes in its first Tick, after Shroud.Tick resolved the cells. The map
+    actors' initial shroud sources moved from LoadShroud to LoadEconomy (`ShroudAddMapActors`), after the per-actor
+    power prefix sets `altActive`.
+  * Carryall release (`ReleaseCargo`): Mobile.SetPosition -> SetLocation clears IsBlocking; native kept the flag of a
+    harvester notified as a blocker before its pickup, so its MoveCooldownHelper resumed at once instead of waiting.
+- Gate 36 gets 06b hard (6000, lost at 4586), normal (13500, lost at 13054), easy (9000); run_all_tests packs 06b
+  (its palette is already in the bundle). Older gates not rerun here (fast PC).

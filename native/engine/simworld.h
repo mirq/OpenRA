@@ -939,6 +939,7 @@ private:
     bool LoadPathing(const PackFile& pack, char* err, size_t errLen);
     bool LoadCombat(const PackFile& pack, char* err, size_t errLen);
     bool LoadShroud(const PackFile& pack, char* err, size_t errLen);
+    void ShroudAddMapActors();
     void InitCtx(Actor& a);
     const CombatInfo& CombatOf(const Actor& a) const { return combat_[size_t(a.info)]; }
     const Weapon* ActorWeapon(const Actor& a) const;

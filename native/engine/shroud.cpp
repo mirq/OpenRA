@@ -208,18 +208,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
             f.center = actors_[i].pos;
         }
 
-    // AffectsShroud.AddedToWorld (the map actors were added at their tick-0 positions).
-    for (size_t i = 0; i < actors_.size(); ++i)
-    {
-        Actor& a = actors_[i];
-        Reveal& v = reveal_[i];
-        if (!a.inWorld || !v.reveals)
-            continue;
-        v.cachedLocation = CellContaining(Projected(a.pos));
-        v.cachedPos = a.pos;
-        AddShroudSources(a);
-    }
-    return true;
+    return true; // the map actors' sources: LoadEconomy (their RevealsShroud@lowpower state needs the power)
 }
 
 // Shroud.ProjectedCellsInRange(map, pos, minRange, maxRange) -> cell indices inside Map.Bounds (the
@@ -319,6 +308,22 @@ void SimWorld::ShroudOwnerChanged(const Actor& a, int oldOwner)
     if (f.positions.empty())
         f.positions.push_back(a.pos);
     f.hp = a.hp;
+}
+
+void SimWorld::ShroudAddMapActors()
+{
+    // AffectsShroud.AddedToWorld (the map actors were added at their tick-0 positions;
+    // called by LoadEconomy once the RevealsShroud@lowpower states are known).
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        Actor& a = actors_[i];
+        Reveal& v = reveal_[i];
+        if (!a.inWorld || !v.reveals)
+            continue;
+        v.cachedLocation = CellContaining(Projected(a.pos));
+        v.cachedPos = a.pos;
+        AddShroudSources(a);
+    }
 }
 
 // AffectsShroud.AddedToWorld (RevealsShroud)
