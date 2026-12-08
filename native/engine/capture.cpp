@@ -729,7 +729,7 @@ void SimWorld::ChangeOwnerSync(int index, int newOwner)
     a.ownerIndex = newOwner;
     a.owner = PlayerName(newOwner);
     if (a.mapSlot != 0)
-        map_.SetOwner(a.mapSlot, newOwner); // the blocking relationships (Locomotor.IsBlockedBy) follow the new owner
+        map_.SetActorOwner(a.mapSlot, newOwner); // the blocking relationships (Locomotor.IsBlockedBy) follow the new owner
     a.generation++;
     // TemporaryOwnerManager.OnOwnerChanged: its own change ends; any other one is the new original owner
     if (a.tempChanging >= 0 && a.tempChanging == newOwner)

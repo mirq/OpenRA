@@ -1514,3 +1514,8 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   campaign script or bot does); it needs a "kamikadze" bit in the death-trait truth tables and conditional KillsSelf /
   TakeCover / WithInfantryBody records (units, economy and combat pack versions). The UI offers no deploy for it; its
   Demolish (enter a building) works.
+- UI deploy: a right click on a selected unit with Transforms (the mcv) deploys it (Transforms' DeployOrderTargeter),
+  sent only when CanDeployTransform (a blocked deploy's ClearBlockersOrders is not ported). Without it a human player
+  could not deploy the starting mcv.
+- WarpOS build fix: ActorMap::SetOwner clashed with an Amiga header macro (SetOwner) -- renamed SetActorOwner. Built
+  with ~/amiga/env.sh's WOS_TOOLCHAIN_BIN / MOS2WOS_ROOT (make -f Makefile.wos WOS_TOOLCHAIN_BIN=... MOS2WOS_ROOT=...).

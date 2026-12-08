@@ -49,7 +49,7 @@ public:
     void AddInfluence(uint32_t id, CPos cell, int subCell = 0); // subCell 0 = SubCell.FullCell
     void RemoveInfluence(uint32_t id, CPos cell); // every node of `id` in `cell` (RemoveInfluenceInner)
     void SetKind(uint32_t id, int kind) { actors_[id - 1].kind = kind; }
-    void SetOwner(uint32_t id, int owner) { actors_[id - 1].owner = owner; }
+    void SetActorOwner(uint32_t id, int owner) { actors_[id - 1].owner = owner; }
     // The influence nodes of `cell` (id, sub-cell), newest first like ActorMap's linked list.
     void GetInfluenceAt(CPos cell, std::vector<uint32_t>* ids, std::vector<int>* subCells) const;
     // Appends the occupants of `cell` in insertion order (C# result order is irrelevant: every

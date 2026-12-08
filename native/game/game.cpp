@@ -638,6 +638,12 @@ void Game::SimTick()
             world_->PlaceBuilding(localIndex_, o.type.c_str(), o.cell);
         else if (o.kind == ORDER_REPAIR)
             world_->IssueRepairAt(o.actor, o.target); // Repairable "Repair"
+        else if (o.kind == ORDER_DEPLOY)
+        {
+            // Transforms "DeployTransform" (the mcv); a blocked deploy (ClearBlockersOrders) is not ported: not sent
+            if (world_->CanDeployTransform(o.actor))
+                world_->DeployTransform(o.actor, false);
+        }
         else if (o.target >= 0)
             world_->IssueAttackAt(o.actor, o.target, false);
         else
@@ -1439,6 +1445,18 @@ void Game::OrderMove(const InputState& in)
                 o.kind = ORDER_RALLY;
                 orders_.push_back(o);
             }
+            continue;
+        }
+        // Transforms' DeployOrderTargeter: a right click on the selected unit itself deploys it (the mcv)
+        if (hover == int(i) && actors[i].eco >= 0 && world_->EcoOf(actors[i]).hasTransform && world_->CanDeployTransform(int(i)))
+        {
+            PendingOrder o;
+            o.tick = SimWorld::OrderTick(simTick_);
+            o.actor = int(i);
+            o.target = -1;
+            o.cell = CPos::Make(cx, cy, 0);
+            o.kind = ORDER_DEPLOY;
+            orders_.push_back(o);
             continue;
         }
         // Repairable's EnterAlliedActorTargeter "Repair": a damaged unit onto one of its RepairActors (the repair pad)
