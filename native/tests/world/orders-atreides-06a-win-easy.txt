@@ -1,0 +1,49 @@
+# Atreides 06a easy on the win fixture map (native/tests/world/maps/atreides-06a-win: the script's Ordos factories and
+# the Ordos starport at 1% health, two Atreides groups next to them, the Ordos units the script does not name removed;
+# gate 40, run WITH Lua): the factories and the starport fall, the Ordos units are hunted down, the script marks the
+# primary objectives completed (KillOrdos, KillOrdosStarport) and Atreides wins.
+lobby difficulty easy
+5 WinB1 Attack OStarport
+5 WinB2 Attack OStarport
+5 WinB3 Attack OStarport
+5 WinB4 Attack OStarport
+5 WinA1 Attack OLightFactory2
+5 WinA2 Attack OLightFactory2
+5 WinA3 Attack OHighTechFactory1
+5 WinA4 Attack OHighTechFactory1
+5 WinA5 Attack OBarracks1
+5 WinA6 Attack OBarracks1
+5 WinA7 Attack OLightFactory1
+5 WinA8 Attack OLightFactory1
+5 WinW1 Attack OHeavyFactory
+5 WinW2 Attack OHeavyFactory
+5 WinW3 Attack OBarracks2
+5 WinW4 Attack OBarracks2
+5 WinW5 Attack OLightFactory3
+5 WinW6 Attack OLightFactory3
+5 WinE1 Attack OBarracks1
+5 WinE2 Attack OBarracks1
+5 WinE3 Attack OBarracks1
+5 WinE4 Attack OBarracks1
+5 WinE5 Attack OLightFactory1
+5 WinE6 Attack OLightFactory1
+5 WinE7 Attack OLightFactory1
+5 WinE8 Attack OLightFactory1
+150 WinA1 Attack OPower1
+150 WinA2 Attack OPower2
+150 WinA3 Attack OPower3
+150 WinA4 Attack ORefinery1
+150 WinA5 Attack ORepairPad
+150 WinA6 Attack OPower10
+150 WinA7 Attack OPower8
+150 WinA8 Attack OPower4
+150 WinA9 Attack ORefinery1
+150 WinE1 Attack ORefinery2
+150 WinE2 Attack OPower9
+150 WinE3 Attack ORefinery2
+150 WinE4 Attack OPower9
+150 WinW1 Attack OPower5
+150 WinW2 Attack OPower6
+150 WinW3 Attack OPower7
+150 WinW4 Attack OPower4
+150 WinW5 Attack OPower8

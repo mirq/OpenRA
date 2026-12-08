@@ -498,8 +498,10 @@ namespace OpenRA.PackBuilder
 				// ... or a plane's husk falling to earth (FallsToEarth; Repulsable: the native world aborts at cruise altitude)
 				var falls = a.Info.HasTraitInfo<FallsToEarthInfo>();
 				var plane = bomber || falls;
-				if ((ai.Repulsable && !falls) || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || ai.VTOL == plane || ai.TurnToLand || (carryall == null && !cargoTransport && !plane) ||
-					(ai.CanHover && !cargoTransport) || (plane && (ai.CanSlide || ai.IdleBehavior != IdleBehaviorType.None)) || ai.InitialFacing != WAngle.Zero)
+				// (FallToEarth does not look at VTOL / CanSlide: a carryall's husk falls like a plane's)
+				if ((ai.Repulsable && !falls) || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || (ai.VTOL == plane && !falls) || ai.TurnToLand ||
+					(carryall == null && !cargoTransport && !plane) || (ai.CanHover && !cargoTransport) ||
+					(plane && ((ai.CanSlide && !falls) || ai.IdleBehavior != IdleBehaviorType.None)) || ai.InitialFacing != WAngle.Zero)
 					throw new InvalidDataException($"{a.Info.Name}: Aircraft settings not modelled");
 				s.WriteByte(1);
 				Be32(s, ai.CruiseAltitude.Length); Be32(s, ai.Speed);
@@ -906,8 +908,8 @@ namespace OpenRA.PackBuilder
 		}
 
 		// The husks a killed unit leaves (SpawnActorOnDeath fired by Killed, D2kUnits), of the world's
-		// actors and of every template, transitively (aircraft husks too: FallsToEarth, CMB12). The
-		// native world aborts when a carryall dies (it only can while landed for a few ticks).
+		// actors and of every template, transitively (aircraft husks too: FallsToEarth, CMB12; the carryalls' as well:
+		// a reinforcement carryall can be shot down in flight).
 		// A KillsSelf that can fire (unconditional or enabled by a GrantConditionOnTerrain: the bloom's
 		// spawn point); its SpawnActorOnDeath is exported here, not as a husk. A KillsSelf on a condition
 		// nothing grants (rock_avalanche: cliff avalanches are not modelled) never fires.
@@ -934,9 +936,7 @@ namespace OpenRA.PackBuilder
 				foreach (var sp in info.TraitInfos<SpawnActorOnDeathInfo>())
 				{
 					var name = sp.Actor.ToLowerInvariant();
-					var husk = world.Map.Rules.Actors[name];
-					if (sp.RequiresCondition?.Expression == "being-demolished" || names.Contains(name) ||
-						(husk.HasTraitInfo<FallsToEarthInfo>() && info.HasTraitInfo<CarryallInfo>())) // a carryall's death aborts natively
+					if (sp.RequiresCondition?.Expression == "being-demolished" || names.Contains(name))
 						continue;
 					names.Add(name);
 					types.Add(name);

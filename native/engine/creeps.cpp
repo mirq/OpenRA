@@ -1159,7 +1159,8 @@ void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
             {
                 const WAngle yaw = WAngle::Make(sharedRandom_.Next(1024));
                 const int facing = WAngle::Make(sharedRandom_.Next(1024)).Facing(); // ProjectileArgs.Facing (a Missile)
-                const WPos source = victim.pos; // DistanceAboveTerrain >= 0 here
+                // a husk that hit the ground sits below it: source = CenterPosition - (0, 0, DistanceAboveTerrain)
+                const WPos source = victim.pos.z < 0 ? WPos::Make(victim.pos.x, victim.pos.y, 0) : victim.pos;
                 PendingProjectile p;
                 p.weapon = d.weapons[j];
                 p.firedBy = victim.index;
@@ -1169,6 +1170,38 @@ void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
                 pendingProjectiles_.push_back(p);
                 QueueFrameTask(FT_PROJECTILE, victim.index, int(pendingProjectiles_.size()) - 1);
             }
+        }
+    }
+    // Carryall.Killed / Cargo.Killed (after the SpawnActorOnDeaths; a carryall holds either a carried unit or
+    // passengers): the carried unit is put at the carryall's cell and killed by the attacker; the passengers are
+    // killed (no EjectOnDeath in the air); then UnreserveCarryable.
+    if (victim.carrying && victim.cargo >= 0)
+    {
+        Actor& c = actors_[size_t(victim.cargo)];
+        victim.carrying = false;
+        victim.cargo = -1;
+        if (!c.isDead)
+        {
+            SetPosition(c, CellContaining(victim.pos), c.fromSub);
+            InflictDamage(c, attacker, MaxHp(c), 0, true); // Actor.Kill
+        }
+    }
+    else if (victim.cargo >= 0)
+        UnreserveCarryable(victim);
+    if (!victim.passengers.empty())
+    {
+        if (victim.eco >= 0 && EcoOf(victim).ejectOnDeath)
+        {
+            LogLine("simworld: %s killed with passengers and EjectOnDeath (not modelled)", victim.type.c_str());
+            SimAbort();
+        }
+        const std::vector<int> passengers = victim.passengers;
+        victim.passengers.clear();
+        for (size_t i = 0; i < passengers.size(); ++i)
+        {
+            Actor& p = actors_[size_t(passengers[i])];
+            if (!p.isDead)
+                InflictDamage(p, attacker, MaxHp(p), 0, true);
         }
     }
     FireDeathWeapons(victim, attacker);

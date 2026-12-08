@@ -1523,3 +1523,15 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   button ("Fremen 33%" at frame 1500, 88% at 4000) at the map's top left; the starport tab is disabled while a delivery
   is under way (BulkProductionQueue.BuildableItems: none), afterwards it lists the starport items with the Purchase
   button; the repair pad built in the game is drawn; the power readout 0 (550 / 550) is right.
+- Atreides 06a win fixture (native/tests/world/maps/atreides-06a-win, orders-atreides-06a-win-easy.txt; replaces the
+  parked generator attempts): the script's Ordos factories, starport, wind traps, refineries and repair pad at 1% health,
+  the Ordos walls / construction yard / gun turrets / units the script does not name removed, four Atreides groups next
+  to the targets (Attack orders at 5 and 150). Atreides wins at 785 (KillOrdos, KillOrdosStarport); identical to 1200,
+  gate 40.
+- Found on the way: (1) a carryall's death (a reinforcement carryall.reinforce shot down in flight): its husks
+  (carryall.husk / carryall.huskVTOL, FallsToEarth) are exported now (PackBuilder accepted VTOL / CanSlide for a falling
+  husk: FallToEarth ignores both); Carryall.Killed (a carried unit is put at the carryall's cell and killed) and
+  Cargo.Killed (the passengers are killed; EjectOnDeath aborts) after the SpawnActorOnDeaths, then UnreserveCarryable.
+  (2) FireProjectilesOnDeath of an actor below the ground (a husk that hit it, z < 0): the source is lifted to the
+  ground (CenterPosition - DistanceAboveTerrain); native launched the debris below ground, so it burst at once.
+- Debugging aid used and removed: a temporary print in a local copy of OpenRA.Mods.Common/Traits/Health.cs (reverted).
