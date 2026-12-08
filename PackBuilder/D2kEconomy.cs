@@ -736,7 +736,7 @@ namespace OpenRA.PackBuilder
 		// the campaign bot builds them).
 		// thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported; carryall.starport: an aircraft flies in under
 		// its own power from a starport delivery (the carryall is not exported either)
-		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "thumper", "carryall.starport"];
+		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "thumper", "carryall.starport"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 

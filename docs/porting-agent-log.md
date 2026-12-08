@@ -1470,3 +1470,7 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   the Ordos AI's starport items return false). Every pack rebuilt; all cached traces and the three fixtures identical.
 - Disk: cmp.sh writes the C# trace uncompressed first (2+ GB at 20000 ticks on big maps); new ~/d2k-agent07/fix.sh
   streams it through a FIFO into gzip like sweep.sh.
+- research_centre exported (a plain building; it unlocks the palace for players in 08 / 09). Every pack rebuilt, all
+  cached traces and the three fixtures identical. Still not for human players: the palace's support powers (NukePower,
+  ProduceActorPower Fremen / saboteur: no charging, no UI -- they are simply absent, nothing aborts), high_tech_factory
+  and repair_pad (unexported: never offered in the palette), the saboteur's deploy.
