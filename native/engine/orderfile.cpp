@@ -48,6 +48,13 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
             orders_.push_back(o);
         else if (strcmp(o.verb, "PurchaseOrder") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
             orders_.push_back(o);
+        else if (strcmp(o.verb, "SupportPower") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
+        {
+            // "@<player> SupportPower <key> [<cell x> <cell y>]": the target cell, if any (o.y = -1: none)
+            o.x = o.y = -1;
+            sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y);
+            orders_.push_back(o);
+        }
         else if (strcmp(o.verb, "PlaceBuilding") == 0 &&
                  sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y) == 6)
             orders_.push_back(o);
@@ -95,6 +102,7 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
             const int player = world.PlayerIndex(o.name + 1);
             const bool ok = strcmp(o.verb, "StartProduction") == 0 ? world.StartProduction(player, o.type, o.x)
                 : strcmp(o.verb, "PurchaseOrder") == 0             ? world.PurchaseOrder(player, o.type)
+                : strcmp(o.verb, "SupportPower") == 0              ? world.SupportPowerOrder(player, o.type, o.y >= 0, CPos::Make(o.x, o.y, 0))
                                                                    : world.PlaceBuilding(player, o.type, CPos::Make(o.x, o.y, 0));
             if (!ok)
                 fprintf(stderr, "orders: %s %s %s refused\n", o.name, o.verb, o.type);

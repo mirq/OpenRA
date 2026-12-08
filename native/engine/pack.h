@@ -51,7 +51,7 @@ namespace openra_port {
 #define PACK_TYPE_CMBC 0x434D4243u // 'CMBC' (CMB12: FallsToEarth, CreateEffect Inaccuracy; CMB11: AttackBomber, GravityBomb, AirstrikePower; CMB10: Cloak, DetectCloaked; CMB9: TemporaryOwnerManager, captured target types; CMB8: NukePower, FireCluster; combat rules + state + templates + crates; CMB7: TargetFrozenActors, Missile, RevealMap crates, a turret paused by low power; CMB6: AttackTurreted, Turreted, several armaments, recoil, BlocksProjectiles; PackBuilder D2kCombat)
 #define PACK_TYPE_UNT3 0x554E5433u // 'UNT3' (concrete, veterancy, husks, crushing; UNT2: SpawnActorOnDeath offsets; UNT3: capturing; PackBuilder D2kUnits)
 #define PACK_TYPE_CRP1 0x43525031u // 'CRP1' (worms, spawners, bloom spawns, PackBuilder D2kCreeps)
-#define PACK_TYPE_ECO9 0x45434F39u // 'ECO9' (ECO9: the BulkProductionQueue (starport), ProductionBulkAirdrop; ECO8: bulk queue locomotors; economy, base building, all production queues, load deliveries, concrete prerequisites; ECO5: unexported producible types; ECO6: aircraft carrier fields, AutoCarryable; ECO7: building make animation, Sellable; PackBuilder D2kEconomy)
+#define PACK_TYPE_ECO10 0x45434F41u // 'ECOA' (ECO10: the support powers; ECO9: the BulkProductionQueue (starport), ProductionBulkAirdrop; ECO8: bulk queue locomotors; economy, base building, all production queues, load deliveries, concrete prerequisites; ECO5: unexported producible types; ECO6: aircraft carrier fields, AutoCarryable; ECO7: building make animation, Sellable; PackBuilder D2kEconomy)
 #define PACK_TYPE_SHR2 0x53485232u // 'SHR2' (shroud / fog rules, PackBuilder D2kShroud)
 #define PACK_TYPE_BOT2 0x424F5432u // 'BOT2' (the campaign bot's conditional base builder, PackBuilder D2kBot)
 

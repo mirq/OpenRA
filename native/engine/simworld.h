@@ -617,6 +617,10 @@ public:
     WVec FlyStep(const Actor& a, WAngle facing) const;          // [Aircraft.FlyStep]
     WAngle AircraftTurnSpeed(const Actor& a) const { return WAngle::Make(EcoOf(a).airTurnSpeed); } // [GetTurnSpeed(false)]
     int LandAltitude(const Actor& a) const;                     // [Aircraft.LandAltitude]
+    // a player's support powers (supportpower.cpp)
+    bool SupportPowerOrder(int player, const char* key, bool hasTarget, CPos cell); // [SupportPowerManager.ResolveOrder]
+    int SupportPowerCount(int player) const;
+    bool SupportPowerAt(int player, int i, std::string* key, int* ticksLeft, int* total, bool* ready, bool* targeted) const;
     // the starport (starport.cpp), for its activities and the orders
     int SelectExit(int factory, int tmpl, const char* type);    // [Production.SelectExit] exit index, -1: none
     bool PurchaseOrder(int player, const char* type);           // [BulkProductionQueue "PurchaseOrder"]
@@ -1124,6 +1128,14 @@ private:
     bool BuildUnit(int player, int queue, int tmpl);
     bool CanUseExit(Actor& factory, int tmpl, const EcoExit& exit);
     bool Produce(int factory, int tmpl, const char* type, int player);
+    // supportpower.cpp: SupportPowerManager
+    const EcoInfo::SupportPowerDef& PowerDef(const EcoPlayer::PowerInstance& p) const;
+    bool PowerDisabled(int player, const EcoPlayer::PowerInstance& p) const;
+    bool PowerPaused(const Actor& a, const EcoInfo::SupportPowerDef& d) const;
+    void SupportPowersActorAdded(int index);
+    void SupportPowersActorRemoved(int index);
+    void SupportPowersTechUpdate(int player);
+    void SupportPowersTick(int player);
     // starport.cpp: BulkProductionQueue, ProductionBulkAirdrop
     bool BulkBuildable(int player, int queue, const EcoQueueItemInfo& item) const;
     void BulkQueueTick(int player, int queue);

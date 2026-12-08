@@ -401,7 +401,7 @@ class LandOnActorActivity : public Activity
 {
 public:
     LandOnActorActivity(int target, WVec offset, int facing)
-        : target_(target), offset_(offset), facing_(facing), landingInitiated_(false), lastPos_(WPos::Make(0, 0, 0)) {}
+        : target_(target), offset_(offset), facing_(facing), landingInitiated_(false), lastPos_(WPos::Make(0, 0, 0)), gen_(-1) {}
     const char* Name() const { return "Land"; }
 
 protected:
@@ -413,6 +413,7 @@ private:
     int facing_;
     bool landingInitiated_;
     WPos lastPos_;
+    int gen_; // Target.FromActor's generation (taken on the first tick; an owner change invalidates the target)
 };
 
 } // namespace openra_port

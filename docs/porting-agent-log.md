@@ -1474,3 +1474,16 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   cached traces and the three fixtures identical. Still not for human players: the palace's support powers (NukePower,
   ProduceActorPower Fremen / saboteur: no charging, no UI -- they are simply absent, nothing aborts), high_tech_factory
   and repair_pad (unexported: never offered in the palette), the saboteur's deploy.
+- A player's support powers (economy ECO10 'ECOA'; engine/supportpower.cpp): SupportPowerManager per player (ActorAdded /
+  ActorRemoved on World.Add / Remove and the map's actors at load; SupportPowerInstance charging, paused by low power,
+  the TechTree watcher that only blocks once prerequisites were met and lost; Activate: NukePower -> NukeActivate,
+  ProduceActorPower -> Production.Produce of each actor at the owner's producers of Type). PackBuilder: NukePower /
+  ProduceActorPower records per actor (OneShot / AllowMultiple refused), their actors become templates. Orders:
+  "@<player> SupportPower <key> [x y]" (order files, harness). UI: text buttons at the map's top left (charge %, READY;
+  the Death Hand waits for a map click, right click cancels) -- not yet seen on screen. Fixtures: atreides-08-port gets a
+  palace + wind traps (Fremen at 2304, identical to 2600); new harkonnen-08-nuke (a player palace, the Death Hand fired at
+  7600 hits the Ordos palace at 8073): identical to 8105, gate 40 runs 8100.
+- Land on an actor (LandOnActorActivity) checks the target's generation (Target.FromActor: an owner change invalidates
+  it -- a carryall picking up a harvester when the script hands both to another player climbs away).
+- Open: harkonnen-08-nuke after 8105 -- harvester 38, dropped by its carryall at (12,19) beside a refinery that changed
+  owner, ends its Move "blocked" in OpenRA (Mobile.CanStayInCell false there?) but not natively; not yet understood.

@@ -469,7 +469,8 @@ fi
 # mission was checked to 20000 with these orders (docs/porting-agent-log.md).
 # Fixture maps (tests/world/maps): ordos-08-orni shoots an ornithopter down (FallsToEarth), atreides-08-sab sends the
 # saboteur early (Demolition / Demolishable), atreides-08-port gives the player a starport (BulkProductionQueue,
-# PurchaseOrder, the frigate's DeliverBulkOrder).
+# PurchaseOrder, the frigate's DeliverBulkOrder) and a palace (the Fremen ProduceActorPower), harkonnen-08-nuke fires
+# the player's Death Hand (NukePower) at the Ordos palace.
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
 if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
@@ -479,7 +480,8 @@ if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -
 		harkonnen-05:hard:7400 ordos-07:hard:10000 ordos-07:easy:8000 harkonnen-03b:hard:7000 \
 		harkonnen-04:hard:6300 harkonnen-06a:hard:9800 harkonnen-06b:hard:20000 harkonnen-07:hard:9400 harkonnen-08:hard:8500 \
 		harkonnen-09b:hard:16000 harkonnen-09a:hard:20000 ordos-08:easy:20000 ordos-09a:easy:10000 ordos-09b:hard:20000 \
-		ordos-08-orni:easy:19800 atreides-08-sab:hard:6000 atreides-08-port:hard:2600; do
+		ordos-08-orni:easy:19800 atreides-08-sab:hard:6000 atreides-08-port:hard:2600 \
+		harkonnen-08-nuke:hard:8100; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
 		map40=mods/d2k/maps/$m40; [ -d tests/world/maps/$m40 ] && map40=native/tests/world/maps/$m40 # parity fixture maps
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" $map40 \

@@ -515,7 +515,9 @@ bool LandOnActorActivity::Tick(SimWorld& w, SimActor& self)
 {
     const EcoInfo& e = w.EcoOf(self);
     const SimActor& t = w.ActorAt(target_);
-    const bool valid = t.inWorld && !t.isDead;
+    if (gen_ < 0)
+        gen_ = t.generation;
+    const bool valid = t.inWorld && !t.isDead && t.generation == gen_; // Target.Type != Invalid
     if (IsCanceling() || !valid)
     {
         if (landingInitiated_)

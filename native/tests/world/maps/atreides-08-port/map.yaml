@@ -679,6 +679,24 @@ Actors:
 	StarportFixture: starport
 		Location: 91,8
 		Owner: Atreides
+	PalaceFixture: palace
+		Location: 87,8
+		Owner: Atreides
+	WindTrapFixture0: wind_trap
+		Location: 84,8
+		Owner: Atreides
+	WindTrapFixture1: wind_trap
+		Location: 84,11
+		Owner: Atreides
+	WindTrapFixture2: wind_trap
+		Location: 87,12
+		Owner: Atreides
+	WindTrapFixture3: wind_trap
+		Location: 81,8
+		Owner: Atreides
+	WindTrapFixture4: wind_trap
+		Location: 81,11
+		Owner: Atreides
 
 Rules: d2k|rules/campaign-rules.yaml, d2k|rules/campaign-tooltips.yaml, d2k|rules/campaign-palettes.yaml, rules.yaml
 

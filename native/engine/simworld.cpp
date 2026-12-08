@@ -1005,6 +1005,9 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
     // ActorID order; the ActorMap has not ticked yet.
     InitSpatial();
     for (size_t i = 0; i < actors_.size(); ++i)
+        if (actors_[i].inWorld)
+            SupportPowersActorAdded(int(i)); // the map's actors joined the world while it loaded: ActorAdded
+    for (size_t i = 0; i < actors_.size(); ++i)
     {
         if (actors_[i].inWorld)
             MapsAddPosition(int(i));

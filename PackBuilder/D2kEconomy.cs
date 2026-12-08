@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO9 (ECO9: + the BulkProductionQueue among the queues (a u8 bulk flag + its fields), ProductionBulkAirdrop after the bulk locomotors; ECO8: + the bulk queues' locomotors after Produces; ECO7: + make animation of buildings, Sellable; ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
+// "economy" ECO10 (ECO10: + the support powers after ProductionBulkAirdrop; ECO9: + the BulkProductionQueue among the queues (a u8 bulk flag + its fields), ProductionBulkAirdrop after the bulk locomotors; ECO8: + the bulk queues' locomotors after Produces; ECO7: + make animation of buildings, Sellable; ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -100,7 +100,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO9 = 0x45434F39; // ECO9: the BulkProductionQueue (starport) and ProductionBulkAirdrop
+		public const uint TypeECO10 = 0x45434F41; // ECO10 ('ECOA'): the support powers; ECO9: the BulkProductionQueue (starport) and ProductionBulkAirdrop
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -235,6 +235,40 @@ namespace OpenRA.PackBuilder
 					throw new InvalidDataException($"{a.Info.Name}: its delivery transport {pbi.ActorType} is not a template");
 				s.WriteByte((byte)tt);
 				Vec(s, pbi.LandOffset);
+			}
+
+			// ECO10: the support powers a player charges and fires (NukePower, ProduceActorPower; enabled -- the palace's
+			// faction conditions): u8 n; per: str OrderName, u8 kind (0 Nuke, 1 ProduceActor), i32 ChargeInterval,
+			// u8 StartFullyCharged, u8 paused by "disabled" (low power); u8 n, str Prerequisites; kind 1: str Type,
+			// u8 n, u8 actor template. (AirstrikePower: the script's only -- CMB11.)
+			var sps = a.TraitsImplementing<SupportPower>().Where(t => !t.IsTraitDisabled &&
+				t.GetType().Name is "NukePower" or "ProduceActorPower").ToList();
+			s.WriteByte((byte)sps.Count);
+			foreach (var sp in sps)
+			{
+				var spi = sp.Info;
+				var pause = spi.PauseOnCondition?.Expression;
+				if (spi.OneShot || spi.AllowMultiple || (pause != null && pause != "disabled"))
+					throw new InvalidDataException($"{a.Info.Name}: support power {spi.OrderName} settings not modelled");
+				Str(s, spi.OrderName);
+				var produce = spi as ProduceActorPowerInfo;
+				s.WriteByte((byte)(produce != null ? 1 : 0));
+				Be32(s, spi.ChargeInterval);
+				s.WriteByte((byte)(spi.StartFullyCharged ? 1 : 0));
+				s.WriteByte((byte)(pause != null ? 1 : 0));
+				Strs(s, spi.Prerequisites);
+				if (produce != null)
+				{
+					Str(s, produce.Type);
+					s.WriteByte((byte)produce.Actors.Length);
+					foreach (var n in produce.Actors)
+					{
+						var ti = templateNames.IndexOf(n.ToLowerInvariant());
+						if (ti < 0)
+							throw new InvalidDataException($"{a.Info.Name}: {spi.OrderName} produces {n}, not a template");
+						s.WriteByte((byte)ti);
+					}
+				}
 			}
 
 			var powers = a.TraitsImplementing<Power>().Where(p => !p.IsTraitDisabled).ToList();
@@ -852,9 +886,14 @@ namespace OpenRA.PackBuilder
 
 			// The transport a starport delivery arrives in (ProductionBulkAirdrop.ActorType: the frigate), for a reachable or
 			// a map starport.
+			// ... and what a support power produces (ProduceActorPower: the palace's Fremen / saboteur).
 			foreach (var name in all.ToList().Concat(world.Actors.Select(a => a.Info.Name)))
+			{
 				foreach (var pba in world.Map.Rules.Actors[name].TraitInfos<ProductionBulkAirdropInfo>())
 					all.Add(pba.ActorType.ToLowerInvariant());
+				foreach (var pap in world.Map.Rules.Actors[name].TraitInfos<ProduceActorPowerInfo>())
+					all.AddRange(pap.Actors.Select(n => n.ToLowerInvariant()));
+			}
 
 			return all.Distinct().ToList();
 		}

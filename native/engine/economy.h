@@ -30,6 +30,16 @@ struct EcoInfo
     std::vector<std::string> provides;  // ITechTreePrerequisite.ProvidesPrerequisites
     std::vector<std::string> produces;  // Production.Produces (enabled traits)
     std::vector<int> bulkLocomotors;    // ECO8: locomotors of the BulkProductionQueue items (the starport; bot rally points)
+    // ECO10: the support powers a player charges (NukePower, ProduceActorPower)
+    struct SupportPowerDef
+    {
+        std::string orderName, type;     // OrderName; ProduceActorPower.Type
+        int kind, chargeInterval;        // 0 NukePower, 1 ProduceActorPower
+        bool startCharged, pausable;     // StartFullyCharged; PauseOnCondition "disabled" (low power)
+        std::vector<std::string> prerequisites;
+        std::vector<int> actors;         // ProduceActorPower.Actors (templates)
+    };
+    std::vector<SupportPowerDef> powers;
     bool airdrop;                       // ECO9: ProductionBulkAirdrop (the starport): its delivery transport, LandOffset
     int airdropTransport;
     WVec landOffset;
@@ -202,6 +212,16 @@ struct EcoPlayer
     bool wasLowPower;
     std::vector<std::string> prerequisites; // provided by the player actor itself
     std::vector<EcoQueue> queues;           // the ClassicProductionQueues and the BulkProductionQueue, in trait order
+    // SupportPowerManager.Powers (keyed by OrderName, AllowMultiple is never set): SupportPowerInstance
+    struct PowerInstance
+    {
+        std::string key;
+        int eco, power;                      // the defining actor type (ecoInfo_) and its powers[] index
+        int remainingSub;                    // remainingSubTicks (RemainingTicks = / 100)
+        bool active, prereqsAvailable, watcherHas, instancesEnabled;
+        std::vector<int> instances;          // the actors (SupportPower traits) of the key
+    };
+    std::vector<PowerInstance> powers;
 };
 
 } // namespace openra_port

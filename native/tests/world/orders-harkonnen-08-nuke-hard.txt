@@ -1,0 +1,4 @@
+# harkonnen-08 hard on the Death Hand fixture map (native/tests/world/maps/harkonnen-08-nuke: a player palace at 70,86 with
+# wind traps; gate 40, run WITH Lua): the player's NukePower charges (7500 ticks) and is fired at the Ordos palace.
+lobby difficulty hard
+7600 @Harkonnen SupportPower NukePowerInfoOrder 54 39

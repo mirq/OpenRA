@@ -119,6 +119,28 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         e.airdropTransport = r.U8();
         e.landOffset = r.Vec();
     }
+    e.powers.resize(r.U8()); // ECO10: the support powers
+    for (size_t i = 0; i < e.powers.size(); ++i)
+    {
+        EcoInfo::SupportPowerDef& d = e.powers[i];
+        d.orderName = r.Str();
+        d.kind = r.U8();
+        d.chargeInterval = r.S32();
+        d.startCharged = r.U8() != 0;
+        d.pausable = r.U8() != 0;
+        r.Strs(&d.prerequisites);
+        d.type.clear();
+        d.actors.clear();
+        if (d.kind == 1)
+        {
+            d.type = r.Str();
+            d.actors.resize(r.U8());
+            for (size_t k = 0; k < d.actors.size(); ++k)
+                d.actors[k] = r.U8();
+        }
+        else if (d.kind != 0)
+            r.ok = false;
+    }
     e.power = r.S32();
     e.scalePower = r.U8() != 0;
     e.storage = r.S32();
@@ -486,7 +508,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO9)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO10)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -1081,6 +1103,7 @@ void SimWorld::PlayerTicks()
         BotTick(int(p)); // ModularBot comes before the ClassicProductionQueues (bot.cpp)
         for (size_t q = 0; q < players_[p].queues.size(); ++q)
             QueueTick(int(p), int(q));
+        SupportPowersTick(int(p)); // SupportPowerManager (after the production queues in the player's trait order)
     }
 }
 
@@ -1674,6 +1697,7 @@ void SimWorld::AddToWorld(int index)
     const EcoInfo& e = EcoOf(a);
     a.inWorld = true;
     BotIndexAdded(index); // World.Add: ActorAdded (the bot modules' ActorIndexes)
+    SupportPowersActorAdded(index); // ... and SupportPowerManager.ActorAdded
     if (!e.noSpace)
         MapsAddPosition(index); // World.AddToMaps (Mobile / Building / Aircraft / Immobile / Husk AddedToWorld)
     if (script_)
@@ -1723,6 +1747,7 @@ void SimWorld::RemoveFromWorld(int index, bool ownerChange)
     Actor& a = actors_[size_t(index)];
     const EcoInfo& e = EcoOf(a);
     BotIndexRemoved(index); // World.Remove: ActorRemoved
+    SupportPowersActorRemoved(index); // ... and SupportPowerManager.ActorRemoved
     if (script_)
     {
         // World.Remove: IsInWorld = false, then INotifyRemovedFromWorld with ScriptTriggers first

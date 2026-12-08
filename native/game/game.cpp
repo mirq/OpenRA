@@ -520,7 +520,29 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             rightX_ = in.mouseX;
             rightY_ = in.mouseY;
         }
-        if (!placing_.empty())
+        if (in.mouseReleased[MOUSE_LEFT] && PowerButtonAt(pressX_, pressY_) >= 0 && PowerButtonAt(in.mouseX, in.mouseY) == PowerButtonAt(pressX_, pressY_))
+            PowerClicked(PowerButtonAt(in.mouseX, in.mouseY)); // SupportPowersWidget
+        else if (!powerTarget_.empty())
+        {
+            // SelectGenericPowerTarget / SelectNukePowerTarget: left click on the map fires, right click gives up.
+            const CPos cell = CPos::Make((in.mouseX + camera_.x) / 32 + world_->BoundsX(),
+                                         (in.mouseY + camera_.y) / 32 + world_->BoundsY(), 0);
+            if (in.mouseReleased[MOUSE_LEFT] && in.mouseX < kMapViewW)
+            {
+                PendingOrder o;
+                o.tick = SimWorld::OrderTick(simTick_);
+                o.actor = -1;
+                o.target = 1;
+                o.cell = cell;
+                o.kind = ORDER_POWER;
+                o.type = powerTarget_;
+                orders_.push_back(o);
+                powerTarget_.clear();
+            }
+            else if (in.mouseReleased[MOUSE_RIGHT])
+                powerTarget_.clear();
+        }
+        else if (!placing_.empty())
         {
             // PlaceBuildingOrderGenerator: left click places (when it fits), right click gives up.
             const CPos cell = CPos::Make((in.mouseX + camera_.x) / 32 + world_->BoundsX(),
@@ -556,6 +578,7 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     if (!placing_.empty() && in.mouseX < kMapViewW)
         DrawPlacement(fb, in);
     DrawSidebar(in, fb);
+    DrawSupportPowers(fb);
     DrawScriptUi(in, fb);
     // The selection box being dragged.
     if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
@@ -609,6 +632,8 @@ void Game::SimTick()
             world_->StartProduction(localIndex_, o.type.c_str(), 1);
         else if (o.kind == ORDER_PURCHASE)
             world_->PurchaseOrder(localIndex_, o.type.c_str()); // PurchaseWidgetLogic: the starport delivery
+        else if (o.kind == ORDER_POWER)
+            world_->SupportPowerOrder(localIndex_, o.type.c_str(), o.target == 1, o.cell); // SupportPowerManager
         else if (o.kind == ORDER_PLACE)
             world_->PlaceBuilding(localIndex_, o.type.c_str(), o.cell);
         else if (o.target >= 0)
@@ -1061,6 +1086,71 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
     }
     if (productionTab_ >= 0 && productionTab_ < tabCount && tabEnabled[productionTab_])
         DrawProduction(in, fb, x0 + 39, py + 1, queueOf[productionTab_], productionTab_ == 0);
+}
+
+// SupportPowersWidget (the D2k palette at the map's top left): one button per power of the local player, its
+// charge in percent or READY. shortcut: text buttons, not the powers' icons.
+static const int kPowerX = 4, kPowerY = 40, kPowerW = 128, kPowerH = 24;
+
+int Game::PowerButtonAt(int x, int y) const
+{
+    if (!world_ || localIndex_ < 0 || x < kPowerX || x >= kPowerX + kPowerW || y < kPowerY)
+        return -1;
+    const int i = (y - kPowerY) / (kPowerH + 4);
+    return i < world_->SupportPowerCount(localIndex_) && (y - kPowerY) % (kPowerH + 4) < kPowerH ? i : -1;
+}
+
+static const char* PowerLabel(const std::string& key)
+{
+    if (key == "NukePowerInfoOrder")
+        return "Death Hand";
+    if (key == "ProduceActorPower.Fremen")
+        return "Fremen";
+    if (key == "ProduceActorPower.Saboteur")
+        return "Saboteur";
+    return key.c_str();
+}
+
+void Game::PowerClicked(int i)
+{
+    std::string key;
+    int left = 0, total = 0;
+    bool ready = false, targeted = false;
+    if (!world_->SupportPowerAt(localIndex_, i, &key, &left, &total, &ready, &targeted) || !ready)
+        return;
+    if (targeted)
+    {
+        powerTarget_ = key; // SupportPowerInstance.Target -> the power's order generator
+        placing_.clear();
+        return;
+    }
+    PendingOrder o; // ProduceActorPower.SelectTarget: the order at once, without a target
+    o.tick = SimWorld::OrderTick(simTick_);
+    o.actor = o.target = -1;
+    o.cell = CPos::Make(0, 0, 0);
+    o.kind = ORDER_POWER;
+    o.type = key;
+    orders_.push_back(o);
+}
+
+void Game::DrawSupportPowers(FrameBuffer& fb)
+{
+    for (int i = 0; localIndex_ >= 0 && i < world_->SupportPowerCount(localIndex_); ++i)
+    {
+        std::string key;
+        int left = 0, total = 0;
+        bool ready = false, targeted = false;
+        if (!world_->SupportPowerAt(localIndex_, i, &key, &left, &total, &ready, &targeted))
+            continue;
+        const int y = kPowerY + i * (kPowerH + 4);
+        ui_.Panel(fb, "dialog", kPowerX, y, kPowerW, kPowerH);
+        char text[64];
+        if (ready)
+            snprintf(text, sizeof(text), "%s %s", PowerLabel(key), powerTarget_ == key ? "..." : "READY");
+        else
+            snprintf(text, sizeof(text), "%s %d%%", PowerLabel(key), total > 0 ? (total - left) * 100 / total : 0);
+        ui_.Text(fb, FONT_BOLD, text, kPowerX, y + 4, ready ? COLOUR_WHITE : COLOUR_GREY, ALIGN_CENTER, kPowerW);
+    }
 }
 
 // ProductionPaletteWidget (IconSize 58x48, IconMargin 2,0): the Building queue's buildable items,

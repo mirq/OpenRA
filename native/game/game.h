@@ -118,7 +118,7 @@ private:
         int kind;         // ORDER_UNIT (Move/Attack above), ORDER_PRODUCE, ORDER_PLACE
         std::string type; // the actor type of a production / placement order
     };
-    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY, ORDER_PURCHASE };
+    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY, ORDER_PURCHASE, ORDER_POWER };
     struct Icon { int w, h; std::vector<uint8_t> px; };
     // Actors created by the simulation since the last call get their image (typeimg) and selection slot.
     void SyncActors();
@@ -139,6 +139,10 @@ private:
     std::vector<std::pair<std::string, int> > typeImage_; // actor type -> images_ index
     std::vector<std::pair<std::string, Icon> > icons_;    // actor type -> production icon
     std::string placing_;                                 // building type being placed, "" if none
+    std::string powerTarget_;                             // a support power waiting for its target cell, "" if none
+    int PowerButtonAt(int x, int y) const;                // the support power button under (x, y), -1: none
+    void PowerClicked(int i);
+    void DrawSupportPowers(FrameBuffer& fb);
     int displayCash_;
 
     Ui ui_;
