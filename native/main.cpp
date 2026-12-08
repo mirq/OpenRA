@@ -1286,6 +1286,17 @@ int main(int argc, char** argv)
 #endif
         if (strcmp(argv[i], "--simworld") == 0)
             return RunSimWorldMode(argc, argv);
+        if (strcmp(argv[i], "--writetest") == 0 && i + 1 < argc)
+        {
+            // Board check: 2 million known lines (120 MB) through stdio as --simworld writes its trace.
+            FILE* f = fopen(argv[i + 1], "w");
+            if (!f)
+                return 1;
+            setvbuf(f, NULL, _IOFBF, 64 * 1024);
+            for (long n = 0; n < 2000000; n++)
+                fprintf(f, "W %08ld 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM\n", n);
+            return fclose(f) == 0 ? 0 : 1;
+        }
         if (strcmp(argv[i], "--hpftest") == 0)
             return RunHpfTestMode(argc, argv);
         if (strcmp(argv[i], "--spritetest") == 0)

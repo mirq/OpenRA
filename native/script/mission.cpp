@@ -1303,7 +1303,7 @@ int TriggerClearAll(lua_State* L)
     if (!(m->Flags(idx) & MissionScript::F_TRIGGERS))
         return luaL_error(L, "Actor '%s' requires the ScriptTriggers trait before attaching a trigger",
                           m->world_.Actors()[size_t(idx)].type.c_str());
-    MissionScript::Task t;
+    MissionScript::Task t = MissionScript::Task(); // value-initialised: kind 2 leaves the effect fields unused
     t.kind = 2;
     t.effect.actor = idx;
     t.effect.func = -1;

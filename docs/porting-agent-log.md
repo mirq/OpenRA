@@ -1554,3 +1554,21 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   wget). Worked instead: `scp` to `mirek@a314.local:/home/mirek/a314shared/ob/`, then on the Amiga `Copy PI0:ob/#? RAM:oc/`;
   the trace came back the same way. `PI0:ob` deleted afterwards; `RAM:ob` (partial files, held by the stuck wget) and
   `RAM:oc` are left on the Amiga until the next reboot. A314shd needs a reboot to reconnect.
+
+### 2026-12-08 — board: starport fixture (2600) and NUL words in RAM: trace files
+
+- atreides-08-port to 2600 on the A4000 (same WarpOS build, pack and trace copied through `scp` to the Pi share +
+  `Copy` to `RAM:oc`): the trace is identical to the Linux native trace (= C#) **except for zeroed 16-bit words**:
+  run 1 had 1 (`A 80 wall` -> `A \0\0 0`, file offset 24648988), run 2 had 5 at other offsets, all at file offsets
+  divisible by 4. The text around them is correct, so the sim produced the right values; the bytes were zeroed in
+  the file. A 122 MB RAM -> RAM -> PI0: copy with the PPC idle came through bit-identical and the stored trace did not
+  change in RAM, so the zeroing happens only while the PPC program runs. Open: is it our program (no ASan/UBSan
+  memory error on Linux for the same run; UBSan only flagged an uninitialised bool copied by `Trigger.ClearAll`'s
+  task, now value-initialised in `script/mission.cpp`, harmless) or WarpOS/newlib/the machine state (A314shd and a
+  stuck `wget` were still hanging since the failed download).
+- New `--writetest FILE` mode (`main.cpp`): 2 million known lines (122 MB) through stdio with the trace's 64 KB
+  buffer, no sim; separates the write path from the sim on the board. Not run yet: while starting it (Delete of the
+  old traces, Copy of the new binary from PI0:) the agent stopped answering; Workbench shows, no requester. The
+  board needs a power cycle (user approval).
+- Board results so far: 06a win 1200 identical; port 2600 identical apart from the zeroed words (WarpOS: FAIL until
+  the cause is known).
