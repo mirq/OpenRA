@@ -1535,3 +1535,7 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   (2) FireProjectilesOnDeath of an actor below the ground (a husk that hit it, z < 0): the source is lifted to the
   ground (CenterPosition - DistanceAboveTerrain); native launched the debris below ground, so it burst at once.
 - Debugging aid used and removed: a temporary print in a local copy of OpenRA.Mods.Common/Traits/Health.cs (reverted).
+- Board attempt (2026-12-08 ~14:40 board time): the atreides-06a-win fixture (WarpOS build 108575e979, files in RAM:ob/
+  via wget: oraw, w06.pack, w06.txt) started through a314sh (`--simworld --lua ... --ticks 1200 --trace RAM:ob/t.txt`);
+  the link to the TF Pi dropped at once and the Pi stayed unreachable (screen black): the machine hung or reset. No
+  result. Needs a power cycle (user approval) and a look at why the run took the board down.
