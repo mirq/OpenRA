@@ -1539,3 +1539,7 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   via wget: oraw, w06.pack, w06.txt) started through a314sh (`--simworld --lua ... --ticks 1200 --trace RAM:ob/t.txt`);
   the link to the TF Pi dropped at once and the Pi stayed unreachable (screen black): the machine hung or reset. No
   result. Needs a power cycle (user approval) and a look at why the run took the board down.
+- Native smoke after today's exports (high_tech_factory, repair_pad, carryall husks): all 42 campaign missions with
+  pany-hard to 20000 ticks run through natively (scratch ~/d2k-agent07/nsmoke.sh), except ordos-01a hard, which ends with
+  the map script's own Lua error at 3026 (MarkCompletedObjective(nil), as in OpenRA). Not a parity check: the C# sweep
+  to 20000 is left to the fast PC's run_all_tests (gate 40 lengths).
