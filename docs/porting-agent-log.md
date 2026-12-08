@@ -1519,3 +1519,7 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   could not deploy the starting mcv.
 - WarpOS build fix: ActorMap::SetOwner clashed with an Amiga header macro (SetOwner) -- renamed SetActorOwner. Built
   with ~/amiga/env.sh's WOS_TOOLCHAIN_BIN / MOS2WOS_ROOT (make -f Makefile.wos WOS_TOOLCHAIN_BIN=... MOS2WOS_ROOT=...).
+- UI seen (Linux, SDL dummy driver, --replay orders-atreides-08-port-hard.txt, --input clicks, --shot): the support power
+  button ("Fremen 33%" at frame 1500, 88% at 4000) at the map's top left; the starport tab is disabled while a delivery
+  is under way (BulkProductionQueue.BuildableItems: none), afterwards it lists the starport items with the Purchase
+  button; the repair pad built in the game is drawn; the power readout 0 (550 / 550) is right.
