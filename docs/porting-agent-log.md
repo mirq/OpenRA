@@ -1572,3 +1572,21 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   board needs a power cycle (user approval).
 - Board results so far: 06a win 1200 identical; port 2600 identical apart from the zeroed words (WarpOS: FAIL until
   the cause is known).
+
+### 2026-12-08 — board: all five world fixtures identical (simulation); zeroed words are a write-path fault
+
+Power cycle by phonecam (user: "You can switch Amiga on and off whenever you need"). Transfers: `scp` to the Pi share
+(`/home/mirek/a314shared/ob`, deleted afterwards) + `Copy PI0:ob/... RAM:oc/`. Reference = the Linux native trace of
+the same build (identical to C# per `rebuild-fx.sh`). Board results (WarpOS build of this commit's sources):
+- atreides-06a-win 1200: identical (earlier today).
+- atreides-08-port 2600: one run byte-identical (md5 = Linux); 6 other runs identical except 1-5 zeroed 16-bit words each
+  (2-10 bytes, at file offsets divisible by 4, always NUL; no non-zero mismatch in any run). Sim PASS.
+- atreides-08-sab 6000, `--trace-from 5000`: identical. harkonnen-08-nuke 12000, `--trace-from 11000`: identical.
+  ordos-08-orni 19800, `--trace-from 19000`: identical. (Full traces of these do not fit in the A4000's RAM.)
+- Zeroed words, what is known: not the waker (corrupt runs with `--nowaker` and with a 64 KB waker stack; both
+  experiments reverted), not ASan-visible on Linux (also with a 4 GB quarantine), not polling (`List` during the run),
+  not the copy (RAM -> RAM -> PI0: bit-identical with the PPC idle; a 122 MB file sitting in RAM during a sim run was
+  untouched); the new `--writetest FILE [waker]` (122 MB of known lines through the same 64 KB stdio buffer, ~1 min)
+  came out clean twice. They hit only trace data being written during a long PPC run, at random places per run
+  (so not the deterministic sim). Open: WarpOS / newlib Write path or hardware. `getenv` of an ENV: variable
+  (`OPENRA_WAKER=0`) showed no effect on the board (unconfirmed whether it is read at all).

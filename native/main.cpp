@@ -1293,9 +1293,15 @@ int main(int argc, char** argv)
             if (!f)
                 return 1;
             setvbuf(f, NULL, _IOFBF, 64 * 1024);
+            const bool waker = i + 2 < argc && strcmp(argv[i + 2], "waker") == 0; // as --simworld runs
+            if (waker)
+                StartWaker();
             for (long n = 0; n < 2000000; n++)
                 fprintf(f, "W %08ld 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM\n", n);
-            return fclose(f) == 0 ? 0 : 1;
+            const bool ok = fclose(f) == 0;
+            if (waker)
+                StopWaker();
+            return ok ? 0 : 1;
         }
         if (strcmp(argv[i], "--hpftest") == 0)
             return RunHpfTestMode(argc, argv);
