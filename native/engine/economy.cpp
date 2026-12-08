@@ -111,6 +111,14 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
     e.bulkLocomotors.resize(r.U8()); // ECO8: LocomotorsForProducibles of the BulkProductionQueue (the starport)
     for (size_t i = 0; i < e.bulkLocomotors.size(); ++i)
         e.bulkLocomotors[i] = r.U8();
+    e.airdrop = r.U8() != 0; // ECO9: ProductionBulkAirdrop
+    e.airdropTransport = -1;
+    e.landOffset = WVec::Make(0, 0, 0);
+    if (e.airdrop)
+    {
+        e.airdropTransport = r.U8();
+        e.landOffset = r.Vec();
+    }
     e.power = r.S32();
     e.scalePower = r.U8() != 0;
     e.storage = r.S32();
@@ -478,7 +486,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
 {
     const int idx = pack.FindEntry("economy");
     std::vector<uint8_t> buf;
-    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO8)
+    if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_ECO9)
     {
         snprintf(err, errLen, "economy entry missing (rebuild the mission pack)");
         return false;
@@ -582,6 +590,16 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
             {
                 snprintf(err, errLen, "economy: InfiniteBuildLimit not modelled");
                 return false;
+            }
+            eq.bulk = r.U8() != 0; // ECO9: the BulkProductionQueue
+            eq.payUpFront = eq.refundUndelivered = eq.deliveryStarted = false;
+            eq.maxCapacity = eq.deliveryDelay = eq.deliveryLeft = 0;
+            if (eq.bulk)
+            {
+                eq.maxCapacity = r.S32();
+                eq.deliveryDelay = r.S32();
+                eq.payUpFront = r.U8() != 0;
+                eq.refundUndelivered = r.U8() != 0;
             }
             const int items = r.U8();
             for (int i = 0; i < items; ++i)
@@ -1028,6 +1046,11 @@ void SimWorld::ItemTick(int player, int queue, ProductionItem& item)
 void SimWorld::QueueTick(int player, int queue)
 {
     EcoQueue& p = players_[size_t(player)].queues[size_t(queue)];
+    if (p.bulk)
+    {
+        BulkQueueTick(player, queue); // the starport (starport.cpp)
+        return;
+    }
     const bool enabled = ProducerCount(player, p.type.c_str()) > 0; // no Production trait is ever paused here
     p.enabled = enabled;
     if (!enabled)
@@ -1090,6 +1113,8 @@ void SimWorld::StartProductionIn(int player, int queue, int tmpl, int count)
     const EcoQueueItemInfo* info = QueueItemInfo(player, queue, tmpl);
     if (!p.enabled || !info || !ItemBuildable(player, *info))
         return; // ignored, as OpenRA ignores it
+    if (p.bulk && !BulkBuildable(player, queue, *info))
+        return; // BulkProductionQueue: BuildableItems
 
     int fromLimit = 0x7FFFFFFF;
     int inQueue = 0;
@@ -1115,11 +1140,24 @@ void SimWorld::StartProductionIn(int player, int queue, int tmpl, int count)
     const int amount = count < fromLimit ? count : fromLimit;
     for (int n = 0; n < amount; ++n)
     {
+        EcoPlayer& pl = players_[size_t(player)];
+        if (p.payUpFront && info->cost > pl.cash + pl.resources)
+            return;
         ProductionItem item;
         memset(&item, 0, sizeof(item));
         item.tmpl = tmpl;
         item.totalTime = item.remainingTime = 1;
         item.totalCost = item.remainingCost = info->cost;
+        if (p.payUpFront)
+        {
+            // BeginProduction with PayUpFront: what resources cover, TakeCash(TotalCost), nothing left to pay
+            if (pl.resources > 0 && pl.resources <= item.totalCost)
+                item.resourcesPaid = pl.resources;
+            else if (pl.resources > item.totalCost)
+                item.resourcesPaid = item.totalCost;
+            TakeCash(player, item.totalCost);
+            item.remainingCost = 0;
+        }
         p.queue.push_back(item);
     }
 }
@@ -1183,7 +1221,7 @@ void SimWorld::BuildableItemsAt(int player, int queue, std::vector<std::string>*
     if (!q.enabled)
         return;
     for (size_t i = 0; i < q.items.size(); ++i)
-        if (ItemBuildable(player, q.items[i]))
+        if (q.bulk ? BulkBuildable(player, queue, q.items[i]) : ItemBuildable(player, q.items[i]))
             out->push_back(templateNames_[size_t(q.items[i].tmpl)]);
 }
 

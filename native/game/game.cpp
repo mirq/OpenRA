@@ -607,6 +607,8 @@ void Game::SimTick()
             world_->SetRallyPoint(o.actor, o.cell);
         else if (o.kind == ORDER_PRODUCE)
             world_->StartProduction(localIndex_, o.type.c_str(), 1);
+        else if (o.kind == ORDER_PURCHASE)
+            world_->PurchaseOrder(localIndex_, o.type.c_str()); // PurchaseWidgetLogic: the starport delivery
         else if (o.kind == ORDER_PLACE)
             world_->PlaceBuilding(localIndex_, o.type.c_str(), o.cell);
         else if (o.target >= 0)
@@ -1018,11 +1020,12 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
     for (int r = 0; r < 4; ++r)
         ui_.Image(fb, "sidebar-iconrow", x0, py + r * 48);
     ui_.Image(fb, "sidebar-bottom", x0, py + 4 * 48);
-    // ProductionTypeButtons (x 6, y 2 + Y; ProductionGroup = the queue's Group/Type); the starport tab
-    // (Y 186) would not fit at 480 lines.
+    // ProductionTypeButtons (x 6, y 2 + Y; ProductionGroup = the queue's Group/Type). OpenRA spaces them 31
+    // apart; at 480 lines the seventh (the starport) only fits 27 apart.
     static const struct { const char* icon; const char* queue; int y; } kTabs[] = {
-        { "building", "Building", 0 }, { "upgrade", "Upgrade", 31 }, { "infantry", "Infantry", 62 },
-        { "vehicle", "Vehicle", 93 }, { "armor", "Armor", 124 }, { "aircraft", "Aircraft", 155 },
+        { "building", "Building", 0 }, { "upgrade", "Upgrade", 27 }, { "infantry", "Infantry", 54 },
+        { "vehicle", "Vehicle", 81 }, { "armor", "Armor", 108 }, { "aircraft", "Aircraft", 135 },
+        { "starport", "Starport", 162 },
     };
     const int tabCount = int(sizeof(kTabs) / sizeof(kTabs[0]));
     int queueOf[8];
@@ -1067,7 +1070,8 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
 {
     std::vector<std::string> items;
     world_->BuildableItemsAt(localIndex_, queue, &items);
-    for (size_t i = 0; i < items.size() && i < 12; ++i)
+    const size_t maxItems = world_->QueueIsBulk(localIndex_, queue) ? 9 : 12; // the starport's fourth row: Purchase
+    for (size_t i = 0; i < items.size() && i < maxItems; ++i)
     {
         const int ix = x0 + int(i % 3) * 60, iy = y0 + int(i / 3) * 48;
         const Icon* icon = NULL;
@@ -1098,6 +1102,8 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
                 ++count;
             }
         }
+        const int ordered = world_->BulkReadyOfType(localIndex_, queue, items[i].c_str()); // the starport's order
+        count += ordered;
         if (any && first.totalTime > 0 && !clock_.empty())
         {
             // The clock frame (TotalTime - RemainingTime) * (Length - 1) / TotalTime, centred on the
@@ -1116,7 +1122,7 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
         if (any && first.done)
             ui_.Text(fb, FONT_BOLD, ui_.Str("productionpalette-sidebar-production-palette.ready", "READY"), ix,
                      iy + 16, COLOUR_WHITE, ALIGN_CENTER, 58);
-        if (count > 1)
+        if (count > 1 || ordered > 0)
         {
             char text[12];
             snprintf(text, sizeof(text), "%d", count);
@@ -1140,6 +1146,31 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
                 sounds_.PlaySpeech(strcmp(world_->QueueType(localIndex_, queue), "Infantry") == 0 ? "Training"
                                                                                                     : "Building");
             }
+        }
+    }
+    // The starport (PurchaseWidgetLogic): the fourth row holds the Purchase button, or the delivery's countdown.
+    if (world_->QueueIsBulk(localIndex_, queue))
+    {
+        int left = 0;
+        const int by = y0 + 3 * 48 + 10;
+        if (world_->BulkDelivery(localIndex_, queue, &left))
+        {
+            // WidgetUtils.FormatTime(DeliveryDelay, Timestep): whole seconds rounded up (the default 40 ms timestep)
+            const int secs = left > 0 ? (left * 40 + 999) / 1000 : 0;
+            char text[48];
+            snprintf(text, sizeof(text), "%s %d:%02d", ui_.Str("purchase-panel-label-delivery", "DELIVERY IN:"), secs / 60, secs % 60);
+            ui_.Text(fb, FONT_BOLD, text, x0, by + 6, COLOUR_WHITE, ALIGN_CENTER, 178);
+        }
+        else if (ui_.Button(fb, in, ui_.Str("purchase-button", "Purchase"), x0 + 29, by, 120, 26,
+                            world_->BulkReadyCount(localIndex_, queue) > 0))
+        {
+            PendingOrder o;
+            o.tick = SimWorld::OrderTick(simTick_);
+            o.actor = o.target = -1;
+            o.cell = CPos::Make(0, 0, 0);
+            o.kind = ORDER_PURCHASE;
+            o.type = world_->QueueType(localIndex_, queue);
+            orders_.push_back(o);
         }
     }
 }

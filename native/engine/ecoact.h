@@ -81,6 +81,48 @@ private:
     int acceleration_, spin_;
 };
 
+// Activities/Air/DeliverBulkOrder.cs (starport.cpp): land on the starport, unload the order through its exits.
+class DeliverBulkOrderActivity : public Activity
+{
+public:
+    DeliverBulkOrderActivity(int producer, int player, int queue) : producer_(producer), player_(player), queue_(queue), delayBetweenUnloads_(0) {}
+    const char* Name() const { return "DeliverBulkOrder"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+    void OnLastRun(SimWorld& w, SimActor& self);
+
+private:
+    int producer_, player_, queue_, delayBetweenUnloads_;
+};
+
+// Activities/Air/FlyOffMap.cs with a target cell (Fly, then FlyForward until 25 ticks off the map).
+class FlyOffMapActivity : public Activity
+{
+public:
+    explicit FlyOffMapActivity(CPos target) : target_(target), endingDelay_(25) { childHasPriority_ = false; }
+    const char* Name() const { return "FlyOffMap"; }
+
+protected:
+    void OnFirstRun(SimWorld& w, SimActor& self);
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    CPos target_;
+    int endingDelay_;
+};
+
+// Activities/Air/FlyForward.cs (no tick limit, no distance): fly on at cruise altitude until cancelled.
+class FlyForwardActivity : public Activity
+{
+public:
+    const char* Name() const { return "FlyForward"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+};
+
 // Fly(self, Target.FromPos(pos)) / Fly(self, target, minRange, maxRange): terrain targets only.
 class FlyActivity : public Activity
 {

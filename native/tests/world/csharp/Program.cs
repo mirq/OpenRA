@@ -17,6 +17,7 @@
 //   (an actor name "#<ActorID>" names an actor created during the run)
 //   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
 //     actor, queued, as ProductionPaletteWidget does)
+//   "<tick> @<player> PurchaseOrder <queue type>"  (PurchaseWidgetLogic: the BulkProductionQueue's delivery)
 //   "<tick> @<player> PlaceBuilding <actor type> <cell x> <cell y>"  (PlaceBuildingOrderGenerator:
 //     subject the player actor, Target.FromCell(top left), TargetString, ExtraData = the queue's
 //     actor (the player actor for ClassicProductionQueue), ExtraLocation (0, 0))
@@ -128,6 +129,8 @@ namespace OpenRA.WorldHarness
 						var player = world.Players.First(p => p.InternalName == o[1][1..]).PlayerActor;
 						if (o[2] == "StartProduction")
 							world.IssueOrder(Order.StartProduction(player, o[3], int.Parse(o[4])));
+						else if (o[2] == "PurchaseOrder") // PurchaseWidgetLogic (the starport's Purchase button)
+							world.IssueOrder(new Order("PurchaseOrder", player, false) { TargetString = o[3] });
 						else if (o[2] == "PlaceBuilding")
 							world.IssueOrder(new Order(world.Map.Rules.Actors[o[3]].TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "LineBuildInfo") ? "LineBuild" : "PlaceBuilding", player, // PlaceBuildingOrderGenerator: walls send LineBuild
 								 Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false)

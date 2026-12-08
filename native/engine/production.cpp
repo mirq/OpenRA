@@ -69,7 +69,9 @@ void SimWorld::BuildUnitTask(int player, int queue, int tmpl)
     bool any = false;
     for (size_t i = 0; i < q.queue.size() && !any; ++i)
         any = q.queue[i].done && q.queue[i].tmpl == tmpl;
-    if (any)
+    if (any && q.bulk)
+        BulkBuildUnit(player, queue, tmpl); // the starport (starport.cpp)
+    else if (any)
         BuildUnit(player, queue, tmpl);
 }
 
@@ -145,9 +147,21 @@ bool SimWorld::CanUseExit(Actor& factory, int tmpl, const EcoExit& exit)
     return !IsBlockedForEntrySub(l.world, map_, cache, cell, map_.Get(factory.mapSlot), BLOCK_ALL, factory.mapSlot, 0, false);
 }
 
-// Production.Produce: SelectExit (RallyPoint path empty: RandomExitOrDefault, else
-// NearestExitOrDefault to the first rally cell), then DoProduction.
+// Production.Produce: SelectExit, then DoProduction.
 bool SimWorld::Produce(int factoryIndex, int tmpl, const char* type, int player)
+{
+    const int chosen = SelectExit(factoryIndex, tmpl, type);
+    const EcoInfo& fe = EcoOf(actors_[size_t(factoryIndex)]);
+    // exit != null || self.OccupiesSpace == null || !producee.HasTraitInfo<IOccupySpaceInfo>()
+    if (chosen < 0 && !fe.noSpace && !ecoInfo_[size_t(templateEcoBase_ + tmpl)].noSpace)
+        return false;
+    DoProduction(factoryIndex, tmpl, chosen < 0 ? NULL : &fe.exits[size_t(chosen)], type, player);
+    return true;
+}
+
+// Production.SelectExit (RallyPoint path empty: RandomExitOrDefault, else NearestExitOrDefault to the first rally
+// cell) with CanUseExit; the exit's index, -1: none.
+int SimWorld::SelectExit(int factoryIndex, int tmpl, const char* type)
 {
     Actor& factory = actors_[size_t(factoryIndex)];
     const EcoInfo& fe = EcoOf(factory);
@@ -207,11 +221,7 @@ bool SimWorld::Produce(int factoryIndex, int tmpl, const char* type, int player)
                 chosen = items[i];
     }
 
-    // exit != null || self.OccupiesSpace == null || !producee.HasTraitInfo<IOccupySpaceInfo>()
-    if (chosen < 0 && !fe.noSpace && !ecoInfo_[size_t(templateEcoBase_ + tmpl)].noSpace)
-        return false;
-    DoProduction(factoryIndex, tmpl, chosen < 0 ? NULL : &fe.exits[size_t(chosen)], type, player);
-    return true;
+    return chosen;
 }
 
 // ProductionProperties.Produce's WaitFor: every Production trait (one per actor here) tries

@@ -542,7 +542,7 @@ bool LandOnActorActivity::Tick(SimWorld& w, SimActor& self)
         QueueChild(w.Own(self, new FlyActivity(targetPosition, 0, 0, 0)));
         return false;
     }
-    if (facing_ != self.facing)
+    if (facing_ >= 0 && facing_ != self.facing) // Land without a facing (DeliverBulkOrder): no turn
     {
         QueueChild(w.Own(self, new TurnActivity(WAngle::Make(facing_))));
         return false;

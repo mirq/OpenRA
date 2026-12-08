@@ -74,6 +74,8 @@ namespace OpenRA.PackBuilder
 			("prod-armor-disabled", "glyphs.png", 68, 85, 16, 16),
 			("prod-aircraft", "glyphs.png", 85, 68, 16, 16),
 			("prod-aircraft-disabled", "glyphs.png", 85, 85, 16, 16),
+			("prod-starport", "glyphs.png", 102, 68, 16, 16),
+			("prod-starport-disabled", "glyphs.png", 102, 85, 16, 16),
 		];
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }

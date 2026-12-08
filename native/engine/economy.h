@@ -30,6 +30,9 @@ struct EcoInfo
     std::vector<std::string> provides;  // ITechTreePrerequisite.ProvidesPrerequisites
     std::vector<std::string> produces;  // Production.Produces (enabled traits)
     std::vector<int> bulkLocomotors;    // ECO8: locomotors of the BulkProductionQueue items (the starport; bot rally points)
+    bool airdrop;                       // ECO9: ProductionBulkAirdrop (the starport): its delivery transport, LandOffset
+    int airdropTransport;
+    WVec landOffset;
     int power;                          // Power.Amount (sum)
     bool scalePower;                    // ScalePowerWithHealth
     int storage;                        // StoresPlayerResources.Capacity
@@ -179,6 +182,14 @@ struct EcoQueue
     int itemLimit, queueLimit;
     std::vector<EcoQueueItemInfo> items;
     std::vector<ProductionItem> queue;
+    // ECO9: a BulkProductionQueue (the starport): its settings and the delivery state (ActorsReadyForDelivery:
+    // template, resources paid, cash paid; DeliveryDelay; deliveryProcessStarted)
+    bool bulk, payUpFront, refundUndelivered;
+    int maxCapacity, deliveryDelay;
+    struct Ready { int tmpl, resources, cash; };
+    std::vector<Ready> ready;
+    bool deliveryStarted;
+    int deliveryLeft;
 };
 
 struct EcoPlayer
@@ -190,7 +201,7 @@ struct EcoPlayer
     int powerProvided, powerDrained;
     bool wasLowPower;
     std::vector<std::string> prerequisites; // provided by the player actor itself
-    std::vector<EcoQueue> queues;           // the ClassicProductionQueues, in trait order
+    std::vector<EcoQueue> queues;           // the ClassicProductionQueues and the BulkProductionQueue, in trait order
 };
 
 } // namespace openra_port

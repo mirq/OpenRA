@@ -1,0 +1,7 @@
+# Atreides 08 hard on the starport fixture map (native/tests/world/maps/atreides-08-port: a player starport at 91,8;
+# gate 40, run WITH Lua): BulkProductionQueue (paid up front), PurchaseOrder, the frigate's DeliverBulkOrder (lands,
+# unloads through the starport's exits), FlyOffMap.
+lobby difficulty hard
+10 @Atreides StartProduction trike.starport 2
+10 @Atreides StartProduction quad.starport 1
+60 @Atreides PurchaseOrder Starport

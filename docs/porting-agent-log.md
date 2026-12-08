@@ -1454,7 +1454,19 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   native/tests/world/maps; run_all_tests.sh packs them. A Demolishable without a Condition (the sietch) grants nothing
   (flag 8). Every pack rebuilt; the cached traces and both fixtures rechecked identical.
 - The thumper stays unexported: every campaign map that reaches its tech level disables it (Prerequisites ~disabled);
-  only a GiveUnit crate could hand one out (native aborts). Not ported: the starport (BulkProductionQueue,
-  ProductionBulkAirdrop) for human players.
+  only a GiveUnit crate could hand one out (native aborts).
+- The starport for human players (economy ECO9 'ECO9'; engine/starport.cpp): BulkProductionQueue among the player's
+  queues in trait order (PayUpFront at BeginProduction, MaxCapacity, the items move to ActorsReadyForDelivery when
+  done, "PurchaseOrder" clears the queue and starts the DeliveryDelay countdown, DeliverFinished refunds what was not
+  delivered), ProductionBulkAirdrop (the frigate from Map.ChooseClosestEdgeCell, facing the starport, at the frame end;
+  its RandomExitOrDefault draw), DeliverBulkOrder (Land on the starport with LandOffset, BeforeUnloadDelay, one item per
+  BetweenUnloadDelay through Production.SelectExit -- now shared with Produce --, then AfterUnloadDelay, FlyOffMap,
+  RemoveSelf; OnActorDispose via the transport's bulk fields), FlyOffMap / FlyForward. Templates: the *.starport items
+  and the frigate (carryall.starport unexported: an aircraft flies in by itself). Order files / the harness:
+  "@<player> PurchaseOrder <queue>". UI: a seventh production tab (27 px apart to fit 480 lines), the ordered
+  counts on the icons, Purchase button / "DELIVERY IN: m:ss" in the fourth row (not yet seen on screen). Fixture map
+  native/tests/world/maps/atreides-08-port (a player starport at 91,8): two trikes and a quad bought and delivered,
+  identical to 2600 (orders-atreides-08-port-hard.txt). Lua Build skips the bulk queue (ClassicProductionQueueProperties:
+  the Ordos AI's starport items return false). Every pack rebuilt; all cached traces and the three fixtures identical.
 - Disk: cmp.sh writes the C# trace uncompressed first (2+ GB at 20000 ticks on big maps); new ~/d2k-agent07/fix.sh
   streams it through a FIFO into gzip like sweep.sh.

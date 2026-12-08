@@ -235,6 +235,7 @@ struct SimActor
     int capturedPermanent = 0;
     int cloakRemaining = 0;   // Cloak.remainingTime (InitialDelay at creation)
     int strike = -1;          // the airstrike (airstrikes_) an AttackBomber flies for
+    int bulkPlayer = -1, bulkQueue = -1; // a starport transport's order (DeliverBulkOrder still queued: OnActorDispose)
     // Demolishable: the pending demolitions (DemolishAction: saboteur, Delay, DamageTypes); each holds a
     // "being-demolished" token (the death traits' truth tables, Sellable, the devastator's Mobile pause)
     struct Demolition { int saboteur, delay; uint32_t damageTypes; };
@@ -616,6 +617,18 @@ public:
     WVec FlyStep(const Actor& a, WAngle facing) const;          // [Aircraft.FlyStep]
     WAngle AircraftTurnSpeed(const Actor& a) const { return WAngle::Make(EcoOf(a).airTurnSpeed); } // [GetTurnSpeed(false)]
     int LandAltitude(const Actor& a) const;                     // [Aircraft.LandAltitude]
+    // the starport (starport.cpp), for its activities and the orders
+    int SelectExit(int factory, int tmpl, const char* type);    // [Production.SelectExit] exit index, -1: none
+    bool PurchaseOrder(int player, const char* type);           // [BulkProductionQueue "PurchaseOrder"]
+    void BulkDeliverFinished(int player, int queue);            // [BulkProductionQueue.DeliverFinished]
+    int BulkReadyCount(int player, int queue) const;
+    bool QueueIsBulk(int player, int queue) const;              // the UI: the starport tab
+    int BulkReadyOfType(int player, int queue, const char* type) const;
+    bool BulkDelivery(int player, int queue, int* ticksLeft) const; // the delivery under way (countdown, -1: arrived)
+    int BulkReadyLast(int player, int queue) const;             // the last ActorsReadyForDelivery's template
+    void QueueBulkUnload(int producer, int owner, int player, int queue, int exit);
+    int ClosestAirdropProducer(const Actor& self) const;
+    CPos ChooseClosestEdgeCell(CPos cell) const;                // [Map.ChooseClosestEdgeCell]
     void SetAirPosition(Actor& a, WPos pos);                    // [Aircraft.SetPosition]
     int FallToEarthAcceleration(const Actor& a);                // [FallToEarth] its constructor's draw
     bool FallToEarthTick(Actor& self, int acceleration, int* spin); // [FallToEarth.Tick] true: landed and killed
@@ -764,7 +777,9 @@ public:
         FT_NUKE_CAMERA = 35,   // NukePower.Activate's RevealShroudEffect (actor = the palace, pos = the target)
         FT_AIRSTRIKE_ADD = 36, // SendAirstrike's task: w.Add + the Fly / Fly / RemoveSelf of each aircraft (arg = strike)
         FT_AIRSTRIKE_CAMERA = 37, // OnEnterRange's task: the CameraActor at the target (arg = strike)
-        FT_DEMOLISH = 38          // Demolish.OnEnterComplete's task (actor = saboteur, arg = target)
+        FT_DEMOLISH = 38,         // Demolish.OnEnterComplete's task (actor = saboteur, arg = target)
+        FT_BULK_DELIVER = 39,     // ProductionBulkAirdrop.DeliverOrder's task (actor = producer, arg = queue, owner = player)
+        FT_BULK_UNLOAD = 40       // DeliverBulkOrder's DoProduction (actor = producer, arg = queue, owner = player, facing = exit, speed = owner)
     };
     void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
     void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
@@ -1109,6 +1124,16 @@ private:
     bool BuildUnit(int player, int queue, int tmpl);
     bool CanUseExit(Actor& factory, int tmpl, const EcoExit& exit);
     bool Produce(int factory, int tmpl, const char* type, int player);
+    // starport.cpp: BulkProductionQueue, ProductionBulkAirdrop
+    bool BulkBuildable(int player, int queue, const EcoQueueItemInfo& item) const;
+    void BulkQueueTick(int player, int queue);
+    bool BulkBuildUnit(int player, int queue, int tmpl);
+    int BulkProducer(int player, const char* type, bool airdropOnly) const;
+    void BulkDeliveryArrived(int player, int queue);
+    void BulkDeliverOrder(int producer, int player, int queue);
+    void BulkDeliverTask(int producer, int player, int queue);
+    void BulkTransportDisposing(Actor& a);
+    void BulkUnloadTask(int producer, int owner, int player, int queue, int exit);
     void DoProduction(int factory, int tmpl, const EcoExit* exit, const char* type, int player); // exit NULL: none
     void ProduceTask(int pending);
     void RepairTick(Actor& a);

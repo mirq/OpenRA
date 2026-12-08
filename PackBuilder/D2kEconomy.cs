@@ -8,7 +8,7 @@
 //
 // Anything the native sim does not model is a hard error, as in D2kCombat.
 //
-// "economy" ECO8 (ECO8: + the bulk queues' locomotors after Produces; ECO7: + make animation of buildings, Sellable; ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
+// "economy" ECO9 (ECO9: + the BulkProductionQueue among the queues (a u8 bulk flag + its fields), ProductionBulkAirdrop after the bulk locomotors; ECO8: + the bulk queues' locomotors after Produces; ECO7: + make animation of buildings, Sellable; ECO6: + the Aircraft carrier fields and AutoCarryable; ECO3: + the load deliveries at the end; ECO4: + D2kBuilding.ConcretePrerequisites; ECO5: + the unexported producible types at the end), big-endian; str = u8 length + ASCII:
 //   u32 the next ActorID at tick 0 (World.NextAID: actors created later number from here)
 //   u8 terrainTypeCount; str name per terrain type (TerrainInfo.TerrainTypes order)
 //   u8 per cell: terrain index of the map tile, without custom terrain (mapW*mapH, row-major)
@@ -20,9 +20,10 @@
 //   u8 playerCount ("world" order); per player:
 //     i32 Cash, Resources, ResourceCapacity; u8 has PowerManager; i32 PowerProvided, PowerDrained
 //     u8 n; str prerequisites the player actor itself provides
-//     u8 queueCount: the player's ClassicProductionQueues in trait order (ECO2; ECO1 had only the
+//     u8 queueCount: the player's ClassicProductionQueues and BulkProductionQueue in trait order (ECO2; ECO1 had only the
 //       Building queue); per queue: str Type; i32 LowPowerModifier; u8 SpeedUp; u8 n; i32 BuildTimeSpeedReduction[n];
-//       i32 ItemLimit, QueueLimit, InfiniteBuildLimit; u8 itemCount; per item (Producible order, the
+//       i32 ItemLimit, QueueLimit, InfiniteBuildLimit; (ECO9) u8 bulk; if 1: i32 MaxCapacity, DeliveryDelay, u8 PayUpFront,
+//       RefundUndeliveredActors; u8 itemCount; per item (Producible order, the
 //       templates only): u8 template index, i32 cost (GetProductionCost), i32 time (ProductionQueue.GetBuildTime,
 //       before the ClassicProductionQueue speed-up), i32 BuildLimit, u8 n, str prerequisite[n]
 //   u8 templateCount; per template: str type, then the actor record below
@@ -99,7 +100,7 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kEconomy
 	{
-		public const uint TypeECO8 = 0x45434F38;
+		public const uint TypeECO9 = 0x45434F39; // ECO9: the BulkProductionQueue (starport) and ProductionBulkAirdrop
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -197,11 +198,9 @@ namespace OpenRA.PackBuilder
 				throw new InvalidDataException($"{a.Info.Name}: Crate.Duration (timed removal) not modelled");
 			var prereqs = a.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).Where(p => p != null).ToList();
 			Strs(s, prereqs);
-			// ProductionBulkAirdrop (the starport) serves only a BulkProductionQueue ("Starport"), which no exported
-			// ClassicProductionQueue builds: the native world models no starport production (left out here).
-			// ProductionFromMapEdge (high_tech_factory, Aircraft): left out as well; its items are unexported (Templates).
-			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name != "ProductionBulkAirdrop" &&
-				p.GetType().Name != "ProductionFromMapEdge").ToList();
+			// ProductionBulkAirdrop (the starport) serves only a BulkProductionQueue ("Starport"): its Produces are listed
+			// (the queue's Enabled), its delivery in the ECO9 record below. ProductionFromMapEdge (high_tech_factory, Aircraft): left out as well; its items are unexported (Templates).
+			var production = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name != "ProductionFromMapEdge").ToList();
 			if (a.TraitsImplementing<Production>().Any(p => p.GetType().Name == "ProductionBulkAirdrop" &&
 				world.Players.Any(pl => pl.PlayerActor.TraitsImplementing<ClassicProductionQueue>().Any(q => p.Info.Produces.Contains(q.Info.Type)))))
 				throw new InvalidDataException($"{a.Info.Name}: ProductionBulkAirdrop for a ClassicProductionQueue not modelled");
@@ -222,6 +221,21 @@ namespace OpenRA.PackBuilder
 			s.WriteByte((byte)bulkLocos.Count);
 			foreach (var i in bulkLocos)
 				s.WriteByte((byte)i);
+
+			// ECO9: ProductionBulkAirdrop: u8 present; if 1: u8 ActorType template, i32 LandOffset x, y, z
+			var airdrops = a.TraitsImplementing<Production>().Where(p => !p.IsTraitDisabled && p.GetType().Name == "ProductionBulkAirdrop").ToList();
+			if (airdrops.Count > 1)
+				throw new InvalidDataException($"{a.Info.Name}: several ProductionBulkAirdrops not modelled");
+			s.WriteByte((byte)airdrops.Count);
+			if (airdrops.Count == 1)
+			{
+				var pbi = (ProductionBulkAirdropInfo)airdrops[0].Info;
+				var tt = templateNames.IndexOf(pbi.ActorType.ToLowerInvariant());
+				if (tt < 0)
+					throw new InvalidDataException($"{a.Info.Name}: its delivery transport {pbi.ActorType} is not a template");
+				s.WriteByte((byte)tt);
+				Vec(s, pbi.LandOffset);
+			}
 
 			var powers = a.TraitsImplementing<Power>().Where(p => !p.IsTraitDisabled).ToList();
 			Be32(s, powers.Sum(p => p.Info.Amount));
@@ -508,7 +522,7 @@ namespace OpenRA.PackBuilder
 			// Production's exits (Exit.cs), RallyPoint, PrimaryBuilding (ECO2).
 			var exits = a.TraitsImplementing<Exit>().Where(e => !e.IsTraitDisabled).ToList();
 			if (production.Count > 0 && (a.TraitsImplementing<Exit>().Any(e => e.IsTraitDisabled) ||
-				production.Any(p => p.GetType() != typeof(Production)) || a.Info.TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "ReservableInfo")))
+				production.Any(p => p.GetType() != typeof(Production) && p.GetType().Name != "ProductionBulkAirdrop") || a.Info.TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "ReservableInfo")))
 				throw new InvalidDataException($"{a.Info.Name}: conditional exits / Production variants / Reservable not modelled");
 			s.WriteByte((byte)exits.Count);
 			foreach (var e in exits)
@@ -720,19 +734,21 @@ namespace OpenRA.PackBuilder
 		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "thumper"]; // thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported
+		// thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported; carryall.starport: an aircraft flies in under
+		// its own power from a starport delivery (the carryall is not exported either)
+		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "thumper", "carryall.starport"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
 		public static List<string> Templates(World world)
 		{
-			var types = world.Players.First(p => p.PlayerReference.Playable).PlayerActor.TraitsImplementing<ClassicProductionQueue>()
-				.Select(q => q.Info.Type).ToList();
+			var types = world.Players.First(p => p.PlayerReference.Playable).PlayerActor.TraitsImplementing<ProductionQueue>()
+				.Where(q => q is ClassicProductionQueue || q is BulkProductionQueue).Select(q => q.Info.Type).ToList();
 			var items = world.Map.Rules.Actors.Values.Where(x => x.Name[0] != '^' &&
 				x.TraitInfoOrDefault<BuildableInfo>()?.Queue.Any(types.Contains) == true).ToList();
 			var reached = new List<string>();
 			foreach (var player in world.Players.OrderBy(p => p.PlayerReference.Playable ? 0 : 1))
-				if (player.PlayerActor.TraitsImplementing<ClassicProductionQueue>().Any())
+				if (player.PlayerActor.TraitsImplementing<ProductionQueue>().Any(q => q is ClassicProductionQueue || q is BulkProductionQueue))
 					foreach (var r in Reachable(world, player, items).Where(r => { if (Environment.GetEnvironmentVariable("PACKBUILDER_REACH") != null) Console.WriteLine($"  reach {player.InternalName} {player.Faction.InternalName} {r}"); return true; }))
 						if (!reached.Contains(r))
 							reached.Add(r);
@@ -833,6 +849,12 @@ namespace OpenRA.PackBuilder
 			var asm = world.WorldActor.Info.TraitInfoOrDefault<ActorSpawnManagerInfo>();
 			if (asm != null)
 				all.AddRange(asm.Actors);
+
+			// The transport a starport delivery arrives in (ProductionBulkAirdrop.ActorType: the frigate), for a reachable or
+			// a map starport.
+			foreach (var name in all.ToList().Concat(world.Actors.Select(a => a.Info.Name)))
+				foreach (var pba in world.Map.Rules.Actors[name].TraitInfos<ProductionBulkAirdropInfo>())
+					all.Add(pba.ActorType.ToLowerInvariant());
 
 			return all.Distinct().ToList();
 		}
@@ -962,11 +984,9 @@ namespace OpenRA.PackBuilder
 				var dev = p.PlayerActor.Trait<DeveloperMode>();
 				if (dev.AllTech || dev.FastBuild || dev.BuildAnywhere || dev.UnlimitedPower)
 					throw new InvalidDataException("developer cheats not modelled");
-				// BulkProductionQueue (the starport): no native order reaches it -- the native UI has no starport tab and the
-				// script's Build only uses ClassicProductionQueues (it returns false for starport items, as in OpenRA).
-				// shortcut: a human player's starport purchases are not offered; port BulkProductionQueue +
-				// ProductionBulkAirdrop + DeliverBulkOrder when the UI gets a starport tab.
-				var queues = p.PlayerActor.TraitsImplementing<ClassicProductionQueue>().ToList();
+				// The ClassicProductionQueues and the BulkProductionQueue (the starport; the script's Build only uses the classic
+				// ones -- it returns false for starport items, as in OpenRA), in trait order.
+				var queues = p.PlayerActor.TraitsImplementing<ProductionQueue>().Where(q => q is ClassicProductionQueue || q is BulkProductionQueue).ToList();
 				s.WriteByte((byte)queues.Count);
 				foreach (var queue in queues)
 					WriteQueue(s, p, queue, templateNames);
@@ -1028,18 +1048,30 @@ namespace OpenRA.PackBuilder
 			return list;
 		}
 
-		static void WriteQueue(Stream s, Player p, ClassicProductionQueue queue, List<string> templateNames)
+		static void WriteQueue(Stream s, Player p, ProductionQueue queue, List<string> templateNames)
 		{
-				var qi = (ClassicProductionQueueInfo)queue.Info;
+				var qi = queue.Info;
+				var bulk = queue as BulkProductionQueue;
 				Str(s, qi.Type);
-				if (qi.PayUpFront || qi.BuildDurationModifier != 100 || qi.Factions.Count > 0 || qi.InfiniteBuildLimit >= 0)
+				if ((qi.PayUpFront && bulk == null) || qi.BuildDurationModifier != 100 || qi.Factions.Count > 0 || qi.InfiniteBuildLimit >= 0)
 					throw new InvalidDataException($"{qi.Type} queue settings not modelled");
 				Be32(s, qi.LowPowerModifier);
-				s.WriteByte((byte)(qi.SpeedUp ? 1 : 0));
-				s.WriteByte((byte)qi.BuildTimeSpeedReduction.Length);
-				foreach (var r in qi.BuildTimeSpeedReduction)
+				var ci = qi as ClassicProductionQueueInfo;
+				s.WriteByte((byte)(ci != null && ci.SpeedUp ? 1 : 0));
+				var reduction = ci?.BuildTimeSpeedReduction ?? [];
+				s.WriteByte((byte)reduction.Length);
+				foreach (var r in reduction)
 					Be32(s, r);
 				Be32(s, qi.ItemLimit); Be32(s, qi.QueueLimit); Be32(s, qi.InfiniteBuildLimit);
+				// ECO9: u8 bulk (BulkProductionQueue); if 1: i32 MaxCapacity, DeliveryDelay; u8 PayUpFront, RefundUndeliveredActors
+				s.WriteByte((byte)(bulk != null ? 1 : 0));
+				if (bulk != null)
+				{
+					var bi0 = (BulkProductionQueueInfo)qi;
+					Be32(s, bi0.MaxCapacity); Be32(s, bi0.DeliveryDelay);
+					s.WriteByte((byte)(bi0.PayUpFront ? 1 : 0));
+					s.WriteByte((byte)(bi0.RefundUndeliveredActors ? 1 : 0));
+				}
 				var producible = Field<System.Collections.IDictionary>(queue, "Producible").Keys.Cast<ActorInfo>()
 					.Where(ai => templateNames.Contains(ai.Name)).ToList();
 				s.WriteByte((byte)producible.Count);

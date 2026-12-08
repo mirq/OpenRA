@@ -3016,12 +3016,14 @@ void SimWorld::RunFrameTask(FrameTask t)
         }
         WormDisposing(actors_[size_t(t.actor)]);
         CaptureDisposing(actors_[size_t(t.actor)]);
+        BulkTransportDisposing(actors_[size_t(t.actor)]);
         break;
     case FT_REMOVE:
         if (actors_[size_t(t.actor)].inWorld)
             RemoveFromWorld(t.actor);
         WormDisposing(actors_[size_t(t.actor)]); // INotifyActorDisposing: Sandworm
         CaptureDisposing(actors_[size_t(t.actor)]); // CurrentActivity.OnActorDispose: CaptureActor's CancelCapture
+        BulkTransportDisposing(actors_[size_t(t.actor)]); // ... and DeliverBulkOrder's DeliverFinished
         break;
     case FT_CAPTURE:
         CaptureTask(t.actor, t.arg, t.owner, t.facing);
@@ -3336,6 +3338,12 @@ void SimWorld::RunFrameTask(FrameTask t)
     }
     case FT_DEMOLISH:
         DemolishTask(t.actor, t.arg);
+        break;
+    case FT_BULK_DELIVER:
+        BulkDeliverTask(t.actor, t.owner, t.arg);
+        break;
+    case FT_BULK_UNLOAD:
+        BulkUnloadTask(t.actor, t.speed, t.owner, t.arg, t.facing);
         break;
     case FT_SPAWN:
     {

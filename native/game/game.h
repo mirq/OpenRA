@@ -118,7 +118,7 @@ private:
         int kind;         // ORDER_UNIT (Move/Attack above), ORDER_PRODUCE, ORDER_PLACE
         std::string type; // the actor type of a production / placement order
     };
-    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY };
+    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY, ORDER_PURCHASE };
     struct Icon { int w, h; std::vector<uint8_t> px; };
     // Actors created by the simulation since the last call get their image (typeimg) and selection slot.
     void SyncActors();
