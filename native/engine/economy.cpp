@@ -1484,6 +1484,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.hp = c.initHp;
     a.stance = c.initStance;
     a.cloakRemaining = c.cloakInitialDelay; // Cloak's constructor
+    a.demolishPausesMobile = (c.demolishFlags & 2) != 0;
 
     a.mobileType = templateMobileType_[size_t(tmpl)];
     a.facing = -1;
@@ -1598,6 +1599,8 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
 
     actors_.push_back(a);
     Actor& added = actors_.back();
+    if (c.falls) // FallsToEarth.Created: QueueActivity(false, new FallToEarth(self, info)) (its draw)
+        QueueActivity(added, false, Own(added, new FallToEarthActivity(*this, added)));
     SetCrushableFlags(added);
     ShroudActorCreated(added, tmpl, location);
     if (added.mobileType >= 0)

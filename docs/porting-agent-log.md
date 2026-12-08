@@ -1434,3 +1434,27 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   every pack rebuilt.
 - All four sweep divergences identical to 20000 now. Harness debug aids (env, not compared): WORLDHARNESS_MISSILES
   (Missile state per tick), WORLDHARNESS_WATCH=ID:FROM-TO (activity tree, MoveResult, Move / MoveOnto internals).
+- Atreides 01a-09b swept to 20000 (hard, probe orders): all identical -- every campaign mission (42) now matches OpenRA
+  to tick 20000 with the probe orders.
+- FallsToEarth (CMB12 'CMBC'): aircraft husks are exported (not the carryall's: its death still aborts); FallToEarth
+  (FallsToEarth.Created queues it, its SharedRandom +-1 spin draw, MaximumSpinSpeed, Moves: FlyStep, Velocity), on the
+  ground the Explosion weapon and self.Kill (the husk's debris); a husk exactly at cruise altitude aborts (repulsion not
+  ported). CreateEffect with an Inaccuracy (warhead kind 8: ActorTypeAtImpact / terrain checks, then WVec.FromPDF's 4
+  draws). Fixture map native/tests/world/maps/ordos-08-orni (ornithopter HP 1000): identical to 19800, the plane shot
+  down at 19162 (orders-ordos-08-orni-easy.txt).
+- Saboteur exported: Demolition (CMB12 record; the Demolish activity on a new EnterActivity base shared with
+  CaptureActor), Demolishable (flags; the actor's pending demolitions = the "being-demolished" token: death-trait truth
+  tables now 8 entries -- bit 2 --, Sellable off, the devastator's Mobile pause; its tick after D2kBuilding / Mobile),
+  Cloak's Uncloak on Demolish, EnterBehaviour Suicide; Lua Actor.Demolish. The saboteur's "triggered" (deploy, script
+  ExternalCondition) is not ported: TakeCover / KillsSelf@SuicideKillCount / kamikadze are exported as never granted and
+  GrantCondition("triggered") is a script error. PlasmaExplosion: DestroyResource (warhead kind 9), delayed LeaveSmudge
+  allowed, Versus keys that name no Armor type dropped (they never apply; the 32-name table overflowed). Fixture map
+  native/tests/world/maps/atreides-08-sab (EarlyGameStage 1000): the mcv deploys, the saboteur enters siege tank 28 at
+  4189, it blows at 4241 -- identical to 6000 (orders-atreides-08-sab-hard.txt). Gate 40 takes fixture maps from
+  native/tests/world/maps; run_all_tests.sh packs them. A Demolishable without a Condition (the sietch) grants nothing
+  (flag 8). Every pack rebuilt; the cached traces and both fixtures rechecked identical.
+- The thumper stays unexported: every campaign map that reaches its tech level disables it (Prerequisites ~disabled);
+  only a GiveUnit crate could hand one out (native aborts). Not ported: the starport (BulkProductionQueue,
+  ProductionBulkAirdrop) for human players.
+- Disk: cmp.sh writes the C# trace uncompressed first (2+ GB at 20000 ticks on big maps); new ~/d2k-agent07/fix.sh
+  streams it through a FIFO into gzip like sweep.sh.

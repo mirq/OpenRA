@@ -330,6 +330,12 @@ void SimWorld::FindCarryableForTransport(Actor& c)
 // Carryall.Tick: the cargo may be killed in the same tick as, but after it was attached.
 void SimWorld::AircraftTick(Actor& a)
 {
+    if (CombatOf(a).falls && a.cruising && a.inWorld)
+    {
+        // shortcut: Aircraft.Repulse (Repulsable: a falling husk exactly at its CruiseAltitude); port it when a fixture gets there
+        LogLine("simworld: a falling aircraft husk at cruise altitude (repulsion not ported)");
+        SimAbort();
+    }
     if (a.carrying && (a.cargo < 0 || actors_[size_t(a.cargo)].isDead || actors_[size_t(a.cargo)].disposing))
         DetachCarryable(a);
 }

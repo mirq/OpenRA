@@ -313,12 +313,13 @@ namespace OpenRA.PackBuilder
 			}
 
 			// KillsSelf is internal to Mods.Common: reached through reflection.
-			// KillsSelf@MELTDOWN (devastator) needs "overload", never granted (GrantConditionOnDeploy@REACTOR not ported)
+			// KillsSelf@MELTDOWN (devastator) needs "overload", never granted (GrantConditionOnDeploy@REACTOR not ported); the
+			// saboteur's KillsSelf@SuicideKillCount needs "triggered" (its deploy / the script's ExternalCondition: aborts natively)
 			var killsSelf = Traits(a, "KillsSelf").Where(k =>
 			{
 				var ki = k.GetType().GetField("Info").GetValue(k);
 				var rc = (BooleanExpression)ki.GetType().GetField("RequiresCondition").GetValue(ki);
-				return rc == null || rc.Expression != "overload";
+				return rc == null || (rc.Expression != "overload" && rc.Expression != "triggered"); // triggered: the saboteur's deploy / script
 			}).ToList();
 			if (killsSelf.Count > 1)
 				throw new InvalidDataException($"{a.Info.Name}: more than one KillsSelf");
@@ -446,8 +447,11 @@ namespace OpenRA.PackBuilder
 				var cargoTransport = carryall == null && a.Info.HasTraitInfo<CargoInfo>();
 				// A plane (not VTOL, no hover, no slide) only as the AttackBomber of an airstrike: created airborne, flies its script
 				var bomber = a.Info.HasTraitInfo<AttackBomberInfo>();
-				if (ai.Repulsable || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || ai.VTOL == bomber || ai.TurnToLand || (carryall == null && !cargoTransport && !bomber) ||
-					(ai.CanHover && !cargoTransport) || (bomber && (ai.CanSlide || ai.IdleBehavior != IdleBehaviorType.None)) || ai.InitialFacing != WAngle.Zero)
+				// ... or a plane's husk falling to earth (FallsToEarth; Repulsable: the native world aborts at cruise altitude)
+				var falls = a.Info.HasTraitInfo<FallsToEarthInfo>();
+				var plane = bomber || falls;
+				if ((ai.Repulsable && !falls) || ai.Pitch != WAngle.Zero || ai.Roll != WAngle.Zero || ai.VTOL == plane || ai.TurnToLand || (carryall == null && !cargoTransport && !plane) ||
+					(ai.CanHover && !cargoTransport) || (plane && (ai.CanSlide || ai.IdleBehavior != IdleBehaviorType.None)) || ai.InitialFacing != WAngle.Zero)
 					throw new InvalidDataException($"{a.Info.Name}: Aircraft settings not modelled");
 				s.WriteByte(1);
 				Be32(s, ai.CruiseAltitude.Length); Be32(s, ai.Speed);
@@ -716,7 +720,7 @@ namespace OpenRA.PackBuilder
 		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
 		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
 		// the campaign bot builds them).
-		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "saboteur", "thumper"]; // saboteur: Demolition / its deploy not ported; thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported
+		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "research_centre", "thumper"]; // thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
@@ -834,7 +838,7 @@ namespace OpenRA.PackBuilder
 		}
 
 		// The husks a killed unit leaves (SpawnActorOnDeath fired by Killed, D2kUnits), of the world's
-		// actors and of every template, transitively. Aircraft husks (FallsToEarth) are left out: the
+		// actors and of every template, transitively (aircraft husks too: FallsToEarth, CMB12). The
 		// native world aborts when a carryall dies (it only can while landed for a few ticks).
 		// A KillsSelf that can fire (unconditional or enabled by a GrantConditionOnTerrain: the bloom's
 		// spawn point); its SpawnActorOnDeath is exported here, not as a husk. A KillsSelf on a condition
@@ -863,7 +867,8 @@ namespace OpenRA.PackBuilder
 				{
 					var name = sp.Actor.ToLowerInvariant();
 					var husk = world.Map.Rules.Actors[name];
-					if (husk.HasTraitInfo<FallsToEarthInfo>() || sp.RequiresCondition?.Expression == "being-demolished" || names.Contains(name))
+					if (sp.RequiresCondition?.Expression == "being-demolished" || names.Contains(name) ||
+						(husk.HasTraitInfo<FallsToEarthInfo>() && info.HasTraitInfo<CarryallInfo>())) // a carryall's death aborts natively
 						continue;
 					names.Add(name);
 					types.Add(name);

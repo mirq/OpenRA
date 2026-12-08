@@ -65,6 +65,22 @@ protected:
     bool Tick(SimWorld& w, SimActor& self);
 };
 
+// Activities/Air/FallToEarth.cs (FallsToEarth.Created queues it): a plane's husk spins (a SharedRandom +-1 drawn in
+// the constructor unless MaximumSpinSpeed is 0), flies on (Moves) and sinks by Velocity; on the ground its Explosion
+// weapon hits and it kills itself.
+class FallToEarthActivity : public Activity
+{
+public:
+    FallToEarthActivity(SimWorld& w, const SimActor& self);
+    const char* Name() const { return "FallToEarth"; }
+
+protected:
+    bool Tick(SimWorld& w, SimActor& self);
+
+private:
+    int acceleration_, spin_;
+};
+
 // Fly(self, Target.FromPos(pos)) / Fly(self, target, minRange, maxRange): terrain targets only.
 class FlyActivity : public Activity
 {

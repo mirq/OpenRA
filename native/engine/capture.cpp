@@ -244,27 +244,24 @@ private:
     WPos targetStartPos_;
 };
 
-// ------------------------------------------------------------------ CaptureActor (Enter)
+// ------------------------------------------------------------------ Enter
 
-class CaptureActorActivity : public Activity
+// Activities/Enter.cs: approach (MoveAdjacentTo), TryStartEnter, move into the target, OnEnterComplete, return
+// to the cell. CaptureActor and Demolish override the hooks.
+class EnterActivity : public Activity
 {
 public:
-    CaptureActorActivity(const SimTarget& target)
-        : target_(target), lastVisibleTarget_(SimTarget::Invalid()), useLastVisibleTarget_(false), lastState_(APPROACHING),
-          cooldown_(true), enterActor_(-1)
+    explicit EnterActivity(const SimTarget& target)
+        : target_(target), useLastVisibleTarget_(false), lastVisibleTarget_(SimTarget::Invalid()), lastState_(APPROACHING),
+          cooldown_(true)
     {
         childHasPriority_ = false;
     }
-    const char* Name() const { return "CaptureActor"; }
-
-    void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false)
-    {
-        w.CancelCapture(self, enterActor_);
-        Activity::Cancel(w, self, keepQueue);
-    }
 
 protected:
-    void OnLastRun(SimWorld& w, SimActor& self) { w.CancelCapture(self, enterActor_); }
+    virtual void TickInner(SimWorld& w, SimActor& self) { (void)w; (void)self; }
+    virtual bool TryStartEnter(SimWorld& w, SimActor& self, int targetActor) = 0;
+    virtual void OnEnterComplete(SimWorld& w, SimActor& self, int targetActor) = 0;
 
     bool Tick(SimWorld& w, SimActor& self)
     {
@@ -348,6 +345,9 @@ protected:
         return true;
     }
 
+    SimTarget target_;
+    bool useLastVisibleTarget_;
+
 private:
     enum { APPROACHING, ENTERING, EXITING, FINISHED };
 
@@ -365,6 +365,28 @@ private:
                 return true;
         return false;
     }
+
+    SimTarget lastVisibleTarget_;
+    int lastState_;
+    MoveCooldown cooldown_;
+};
+
+// ------------------------------------------------------------------ CaptureActor (Enter)
+
+class CaptureActorActivity : public EnterActivity
+{
+public:
+    explicit CaptureActorActivity(const SimTarget& target) : EnterActivity(target), enterActor_(-1) {}
+    const char* Name() const { return "CaptureActor"; }
+
+    void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false)
+    {
+        w.CancelCapture(self, enterActor_);
+        Activity::Cancel(w, self, keepQueue);
+    }
+
+protected:
+    void OnLastRun(SimWorld& w, SimActor& self) { w.CancelCapture(self, enterActor_); }
 
     // CaptureActor.TickInner
     void TickInner(SimWorld& w, SimActor& self)
@@ -415,13 +437,75 @@ private:
         w.DoCapture(self, enterActor_, captures);
     }
 
-    SimTarget target_;
-    SimTarget lastVisibleTarget_;
-    bool useLastVisibleTarget_;
-    int lastState_;
-    MoveCooldown cooldown_;
+private:
     int enterActor_; // CaptureActor.enterActor (its CaptureManager: the UNT3 record)
 };
+
+// ------------------------------------------------------------------ Demolish (Enter)
+
+// Activities/Demolish.cs: enter the target, then (frame end) Demolishable.Demolish on it and the EnterBehaviour.
+class DemolishActivity : public EnterActivity
+{
+public:
+    explicit DemolishActivity(const SimTarget& target) : EnterActivity(target) {}
+    const char* Name() const { return "Demolish"; }
+
+protected:
+    // Demolish.TryStartEnter: Demolishable.IsValidTarget (!IsTraitDisabled: always, when present)
+    bool TryStartEnter(SimWorld& w, SimActor& self, int targetActor)
+    {
+        if (!w.Demolishable(w.ActorAt(targetActor)))
+        {
+            Cancel(w, self, true);
+            return false;
+        }
+        return true;
+    }
+
+    void OnEnterComplete(SimWorld& w, SimActor& self, int targetActor) { w.QueueDemolish(self.index, targetActor); }
+};
+
+bool SimWorld::IssueDemolish(int index, int target, bool queued)
+{
+    Actor& a = actors_[size_t(index)];
+    if (!CombatOf(a).demolition || target < 0)
+        return false;
+    QueueActivity(a, queued, Own(a, new DemolishActivity(ActorTarget(target))));
+    return true;
+}
+
+// Demolish.OnEnterComplete's frame end task: FlashTarget (cosmetic), INotifyDemolition.Demolishing (Cloak: Uncloak),
+// Demolishable.Demolish (a "being-demolished" token, the DemolishAction), then the EnterBehaviour.
+void SimWorld::DemolishTask(int saboteur, int target)
+{
+    Actor& s = actors_[size_t(saboteur)];
+    Actor& t = actors_[size_t(target)];
+    if (!Demolishable(t))
+        return;
+    const CombatInfo& c = CombatOf(s);
+    if (c.cloak)
+        CloakUncloak(s, 32); // UncloakType.Demolish
+    Actor::Demolition d;
+    d.saboteur = saboteur;
+    d.delay = c.demoDelay;
+    d.damageTypes = c.demoDamageTypes;
+    t.demolitions.push_back(d);
+    if (t.demolishPausesMobile && t.demolitions.size() == 1)
+        MobilePauseChanged(t);
+    if (c.demoEnter == 2)
+        DisposeActor(s);
+    else if (c.demoEnter == 1)
+        InflictDamage(s, saboteur, c.maxHp, 0, true); // self.Kill(self)
+}
+
+// Demolishable.Tick: each action's Delay; at its end self.Kill(saboteur, DamageTypes) (the damage modifiers of d2k --
+// veterancy, handicap -- never multiply to 0, so the "revoke instead" branch cannot happen).
+void SimWorld::DemolishableTick(Actor& a)
+{
+    for (size_t k = 0; k < a.demolitions.size(); ++k)
+        if (a.demolitions[k].delay-- <= 0)
+            InflictDamage(a, a.demolitions[k].saboteur, CombatOf(a).maxHp, a.demolitions[k].damageTypes, true);
+}
 
 // ------------------------------------------------------------------ CaptureManager
 

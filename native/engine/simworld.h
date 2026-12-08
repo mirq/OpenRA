@@ -235,6 +235,11 @@ struct SimActor
     int capturedPermanent = 0;
     int cloakRemaining = 0;   // Cloak.remainingTime (InitialDelay at creation)
     int strike = -1;          // the airstrike (airstrikes_) an AttackBomber flies for
+    // Demolishable: the pending demolitions (DemolishAction: saboteur, Delay, DamageTypes); each holds a
+    // "being-demolished" token (the death traits' truth tables, Sellable, the devastator's Mobile pause)
+    struct Demolition { int saboteur, delay; uint32_t damageTypes; };
+    std::vector<Demolition> demolitions;
+    bool demolishPausesMobile = false;
     WPos bomberTarget;        // AttackBomber.target (SetTarget)
     bool inAttackRange = false; // AttackBomber.inAttackRange
     // Harvester / DockClientManager / the body animation (WithSpriteBody.DefaultAnimation)
@@ -396,7 +401,15 @@ public:
     // Sellable.Sell (the "Sell" order, the script's actor.Sell): a building plays its make animation backwards (owner's
     // cash refunded and the building gone a tick after it ends). CanSell: Sellable and not build-incomplete (a building
     // still playing its make animation or already being sold). Selling a refinery / repair pad / starport aborts.
-    bool CanSell(const Actor& a) const { return a.inWorld && !a.isDead && !a.disposing && a.eco >= 0 && EcoOf(a).sellable && !a.buildIncomplete; }
+    bool Demolishable(const Actor& a) const { return a.eco >= 0 && (CombatOf(a).demolishFlags & 1) != 0; } // [IDemolishable]
+    bool HasDemolition(const Actor& a) const { return CombatOf(a).demolition; }   // [Demolition]
+    bool IssueDemolish(int index, int target, bool queued);    // [DemolitionProperties.Demolish] false: no Demolition
+    void QueueDemolish(int saboteur, int target) { QueueFrameTask(FT_DEMOLISH, saboteur, target); }
+    bool CanSell(const Actor& a) const
+    {
+        return a.inWorld && !a.isDead && !a.disposing && a.eco >= 0 && EcoOf(a).sellable && !a.buildIncomplete &&
+            !((CombatOf(a).demolishFlags & 4) && !a.demolitions.empty()); // Sellable: !being-demolished
+    }
     void Sell(int index);
     // Repairable.ResolveOrder "Repair" (Resupply at a repair pad: the unit drives onto the pad, is repaired step by step
     // for its owner's cash, then leaves by the pad's rally point). CanRepairAt: a damaged unit that lists the host type.
@@ -604,6 +617,8 @@ public:
     WAngle AircraftTurnSpeed(const Actor& a) const { return WAngle::Make(EcoOf(a).airTurnSpeed); } // [GetTurnSpeed(false)]
     int LandAltitude(const Actor& a) const;                     // [Aircraft.LandAltitude]
     void SetAirPosition(Actor& a, WPos pos);                    // [Aircraft.SetPosition]
+    int FallToEarthAcceleration(const Actor& a);                // [FallToEarth] its constructor's draw
+    bool FallToEarthTick(Actor& self, int acceleration, int* spin); // [FallToEarth.Tick] true: landed and killed
     bool CanLand(const Actor& a, CPos cell, bool blockedByMobile, int dockingActor = -1) const; // [Aircraft.CanLand]
     // Atreides 05 (engine/carryall.cpp): AutoCarryall / Carryall / AutoCarryable / Carryable
     bool ValidAutoCarryDistance(const Actor& self, CPos destination) const;
@@ -628,7 +643,10 @@ public:
     void CarryableReleased(Actor& cargo);
     bool HasBuildingAt(CPos cell) const { return InMap(cell) && !buildingInfluence_[CellIndex(cell)].empty(); }
     void MobilePauseChanged(Actor& a);
-    static bool MobilePaused(const Actor& a) { return a.mobilePaused || a.notMobile > 0; } // Mobile.IsTraitPaused
+    static bool MobilePaused(const Actor& a) // Mobile.IsTraitPaused ("notmobile"; the devastator: "|| being-demolished")
+    {
+        return a.mobilePaused || a.notMobile > 0 || (a.demolishPausesMobile && !a.demolitions.empty());
+    }
     bool FindLandingLocation(const Actor& a, CPos cell, int range, CPos* out) const;
     void AddLandingInfluence(Actor& a, CPos cell);              // [Aircraft.AddInfluence]
     void RemoveLandingInfluence(Actor& a);                      // [Aircraft.RemoveInfluence]
@@ -745,7 +763,8 @@ public:
         FT_CHANGE_OWNER = 34,  // Actor.ChangeOwner's task: ChangeOwnerSync (actor, arg = new owner)
         FT_NUKE_CAMERA = 35,   // NukePower.Activate's RevealShroudEffect (actor = the palace, pos = the target)
         FT_AIRSTRIKE_ADD = 36, // SendAirstrike's task: w.Add + the Fly / Fly / RemoveSelf of each aircraft (arg = strike)
-        FT_AIRSTRIKE_CAMERA = 37 // OnEnterRange's task: the CameraActor at the target (arg = strike)
+        FT_AIRSTRIKE_CAMERA = 37, // OnEnterRange's task: the CameraActor at the target (arg = strike)
+        FT_DEMOLISH = 38          // Demolish.OnEnterComplete's task (actor = saboteur, arg = target)
     };
     void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
     void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
@@ -796,7 +815,9 @@ private:
     };
     struct Warhead
     {
-        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource, 4 DamagesConcrete (damage), 5 ChangeOwner, 6 GrantExternalCondition, 7 FireCluster
+        int kind; // 1 SpreadDamage, 2 none, 3 CreateResource, 4 DamagesConcrete (damage), 5 ChangeOwner, 6 GrantExternalCondition, 7 FireCluster,
+                  // 8 CreateEffect with an Inaccuracy (its SharedRandom draw), 9 DestroyResource
+        int inaccuracy, airThreshold; bool impactActors; // CreateEffect
         int clusterWeapon, clusterCount, clusterW, clusterH; // FireCluster (+ resource: the footprint)
         int ownerRange, duration; // ChangeOwner / GrantExternalCondition (+ resource: the condition)
         int sizeOuter, sizeInner;   // CreateResource
@@ -939,6 +960,14 @@ private:
         uint32_t capturedTargetTypes, freeTargetTypes;
         // CMB10: Cloak (initial / uncloak delays, UncloakOn flags, damage states pausing it), DetectCloaked
         bool cloak, detects, detectGated;
+        // CMB12: FallsToEarth (an aircraft husk): Explosion weapon (-1: none), MaximumSpinSpeed (-1: no limit), Moves, Velocity
+        bool falls, fallsMoves;
+        int fallsExplosion, fallsMaxSpin, fallsVelocity;
+        // CMB12: Demolishable flags (1 present, 8 grants "being-demolished", 2 that pauses Mobile, 4 disables Sellable)
+        int demolishFlags;
+        bool demolition;
+        int demoDelay, demoEnter, demoRelationships; // DetonationDelay, EnterBehaviour (0 Exit, 1 Suicide, 2 Dispose)
+        uint32_t demoDamageTypes;
         int cloakInitialDelay, cloakDelay, cloakUncloakOn, cloakPauseStates, detectRange;
         bool hasTakeCover;
         int tcDuration, tcSpeedModifier;
@@ -1016,6 +1045,10 @@ private:
     bool ArmCanFire(const Actor& a, int k, const SimTarget& t) const;    // [Armament.CanFire]
     WVec MuzzleOffset(const Actor& a, int k, const WVec& barrel) const;
     void TickInstantHit(InstantHit& p);
+    void DemolishTask(int saboteur, int target);                // [Demolish.OnEnterComplete] the frame end task
+    void DemolishableTick(Actor& a);                            // [Demolishable.Tick]
+    int HitShapeDistance(const Actor& victim, WPos pos);       // [HitShape.DistanceFromEdge] the closest shape
+    void CreateEffectImpact(const Warhead& wh, WPos pos, int firedBy); // [CreateEffectWarhead.DoImpact] Inaccuracy draw
     void SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int firedBy, const std::vector<int>& modifiers);
     void InflictDamage(Actor& victim, int attacker, int damage, uint32_t damageTypes, bool ignoreModifiers = false);
     bool TargetTypesValid(uint32_t types, uint32_t valid, uint32_t invalid) const

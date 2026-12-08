@@ -215,6 +215,8 @@ int ActorHasProperty(lua_State* L)
         has = true;
     if (strcmp(name, "Guard") == 0 && f != 0 && m->world_.HasGuard(a))
         has = true;
+    if (strcmp(name, "Demolish") == 0 && f != 0 && m->world_.HasDemolition(a)) // DemolitionProperties
+        has = true;
     if (strcmp(name, "Produce") == 0 && (f & MissionScript::F_PRODUCTION))
         has = true;
     lua_pushboolean(L, has);
@@ -446,6 +448,14 @@ int ActorGuard(lua_State* L)
     return 0;
 }
 
+// DemolitionProperties.Demolish(target): Self.QueueActivity(GetDemolishActivity(Target.FromActor(target))) (queued)
+int ActorDemolish(lua_State* L)
+{
+    MissionScript* m = Self(L);
+    m->world_.IssueDemolish(Up2(L), ActorArg(L, 1), true);
+    return 0;
+}
+
 // TransformProperties.Deploy: Transforms.DeployTransform(queued: true)
 int ActorDeploy(lua_State* L)
 {
@@ -553,6 +563,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorStartBuildingRepairs, idx);
     else if (strcmp(k, "Deploy") == 0 && a.eco >= 0 && m->world_.EcoOf(a).hasTransform && !Destroyed(a))
         Closure(L, m, ActorDeploy, idx);
+    else if (strcmp(k, "Demolish") == 0 && m->world_.HasDemolition(a) && !Destroyed(a))
+        Closure(L, m, ActorDemolish, idx);
     else if (strcmp(k, "Guard") == 0 && m->world_.HasGuard(a) && !Destroyed(a))
         Closure(L, m, ActorGuard, idx);
     else if (strcmp(k, "Produce") == 0 && (m->Flags(idx) & MissionScript::F_PRODUCTION) && !Destroyed(a))

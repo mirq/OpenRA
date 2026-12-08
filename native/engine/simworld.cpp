@@ -185,7 +185,7 @@ bool SimWorld::LoadPathing(const PackFile& pack, char* err, size_t errLen)
 bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
 {
     std::vector<uint8_t> buf;
-    if (!ReadEntry(pack, "combat", PACK_TYPE_CMBB, &buf))
+    if (!ReadEntry(pack, "combat", PACK_TYPE_CMBC, &buf))
     {
         snprintf(err, errLen, "combat entry missing (rebuild the mission pack)");
         return false;
@@ -303,6 +303,26 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             wh.kind = r.U8();
             if (wh.kind == 2)
                 continue;
+            if (wh.kind == 8)
+            {
+                // CreateEffect with an Inaccuracy: the checks before its SharedRandom draw
+                wh.inaccuracy = r.S32();
+                wh.impactActors = r.U8() != 0;
+                wh.validTargets = uint32_t(r.S32());
+                wh.invalidTargets = uint32_t(r.S32());
+                wh.validRelationships = r.U8();
+                wh.affectsParent = r.U8() != 0;
+                wh.airThreshold = r.S32();
+                continue;
+            }
+            if (wh.kind == 9)
+            {
+                // DestroyResource: Size outer, inner, AirThreshold
+                wh.sizeOuter = r.S32();
+                wh.sizeInner = r.S32();
+                wh.airThreshold = r.S32();
+                continue;
+            }
             if (wh.kind == 4)
             {
                 wh.damage = r.S32(); // DamagesConcrete
@@ -767,6 +787,33 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             c.detectRange = r.S32();
             c.detectGated = r.U8() != 0;
         }
+        c.falls = r.U8() != 0;
+        c.fallsMoves = false;
+        c.fallsExplosion = c.fallsMaxSpin = -1;
+        c.fallsVelocity = 0;
+        if (c.falls)
+        {
+            const int ex = r.U8();
+            c.fallsExplosion = ex == 255 ? -1 : ex;
+            c.fallsMaxSpin = r.S32();
+            c.fallsMoves = r.U8() != 0;
+            c.fallsVelocity = r.S32();
+            if (c.fallsExplosion >= int(weapons_.size()))
+                r.ok = false;
+        }
+        c.demolishFlags = r.U8();
+        c.demolition = r.U8() != 0;
+        c.demoDelay = c.demoEnter = c.demoRelationships = 0;
+        c.demoDamageTypes = 0;
+        if (c.demolition)
+        {
+            c.demoDelay = r.S32();
+            c.demoEnter = r.U8();
+            c.demoDamageTypes = uint32_t(r.S32());
+            c.demoRelationships = r.U8();
+            if (c.demoEnter > 2)
+                r.ok = false;
+        }
     }
     if (!r.ok || r.p != r.end)
     {
@@ -778,6 +825,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
         actors_[i].hp = combat_[i].initHp;
         actors_[i].stance = combat_[i].initStance;
         actors_[i].cloakRemaining = combat_[i].cloakInitialDelay; // Cloak's constructor
+        actors_[i].demolishPausesMobile = (combat_[i].demolishFlags & 2) != 0;
         InitArms(actors_[i]);
     }
 
@@ -2116,9 +2164,98 @@ void SimWorld::TickInstantHit(InstantHit& p)
     for (size_t i = 0; i < w.warheads.size(); ++i)
         if (w.warheads[i].kind == 1)
             SpreadDamage(w, w.warheads[i], pos, p.firedBy, modifiers);
+        else if (w.warheads[i].kind == 8)
+            CreateEffectImpact(w.warheads[i], pos, p.firedBy);
         else if (w.warheads[i].kind == 4)
             HitTile(pos, w.warheads[i].damage); // DamagesConcreteWarhead
     p.removed = true; // world.AddFrameEndTask(w => w.Remove(this))
+}
+
+// HitShape.DistanceFromEdge of the closest of the actor's HitShapes (all enabled in d2k): SpreadDamage
+// (DamageCalculationType HitShape), CreateEffect's ActorTypeAtImpact.
+int SimWorld::HitShapeDistance(const Actor& victim, WPos pos)
+{
+    const CombatInfo& vc = CombatOf(victim);
+    // HitShape: the closest of the actor's HitShapes (all enabled in d2k), DistanceFromEdge(pos, origin,
+    // orientation): above VerticalTopOffset / below VerticalBottomOffset measured from that edge's plane
+    if (vc.shapes.empty())
+    {
+        LogLine("simworld: HitShape damage without the shapes (not ported)");
+        SimAbort();
+    }
+    int closest = 0x7FFFFFFF;
+    for (size_t k = 0; k < vc.shapes.size(); ++k)
+    {
+        const Shape& h = vc.shapes[k];
+        int dz = 0;
+        if (pos.z > victim.pos.z + h.top)
+            dz = pos.z - (victim.pos.z + h.top);
+        else if (pos.z < victim.pos.z + h.bottom)
+            dz = pos.z - (victim.pos.z + h.bottom);
+        const WVec d = WVec::Make(pos.x - victim.pos.x, pos.y - victim.pos.y, dz);
+        int dist;
+        if (h.type == 1)
+            dist = d.Length() - h.radius > 0 ? d.Length() - h.radius : 0; // Circle
+        else
+        {
+            // Rectangle (LocalYaw 0, PackBuilder): rotated by -Orientation (none without a facing)
+            if (victim.facing > 0)
+            {
+                LogLine("simworld: rectangle HitShape damage on a rotated actor (not ported)");
+                SimAbort();
+            }
+            const int ex = (d.x - h.cx < 0 ? h.cx - d.x : d.x - h.cx) - h.qx;
+            const int ey = (d.y - h.cy < 0 ? h.cy - d.y : d.y - h.cy) - h.qy;
+            dist = WVec::Make(ex > 0 ? ex : 0, ey > 0 ? ey : 0, 0).HorizontalLength();
+        }
+        if (dist < closest)
+            closest = dist;
+    }
+    return closest;
+}
+
+// CreateEffectWarhead.DoImpact with an Inaccuracy: the explosion's position draws WVec.FromPDF(SharedRandom, 2)
+// when the impact counts -- a valid actor whose HitShape holds the position (ImpactActors), else no invalid one and
+// valid terrain (AirThreshold: "Air", else the cell's "Ground" in the map).
+void SimWorld::CreateEffectImpact(const Warhead& wh, WPos pos, int firedBy)
+{
+    const int owner = SourceOwner(firedBy);
+    int atImpact = 0; // ImpactActorType: 0 None, 1 Valid, 2 Invalid
+    if (wh.impactActors)
+    {
+        std::vector<int> found;
+        FindActorsInCircle(pos, largestActorRadius_, &found); // FindActorsOnCircle(pos, WDist.Zero)
+        for (size_t n = 0; n < found.size() && atImpact != 1; ++n)
+        {
+            const Actor& v = actors_[size_t(found[n])];
+            if (!wh.affectsParent && found[n] == firedBy)
+                continue;
+            if (CombatOf(v).shapes.empty() || CombatOf(v).hitShape == 0 || HitShapeDistance(v, pos) > 0)
+                continue;
+            if ((wh.validRelationships & Relationship(owner, v.ownerIndex)) != 0 &&
+                TargetTypesValid(CombatOf(v).targetTypes, wh.validTargets, wh.invalidTargets))
+                atImpact = 1;
+            else
+                atImpact = 2;
+        }
+    }
+    if (atImpact == 2)
+        return;
+    if (atImpact == 0)
+    {
+        const CPos cell = CellContaining(pos);
+        if (!CanStayInCell(cell)) // Map.Contains
+            return;
+        const char* type = pos.z > wh.airThreshold ? "Air" : "Ground";
+        uint32_t mask = 0;
+        for (size_t i = 0; i < combatNames_.size(); ++i)
+            if (combatNames_[i] == type)
+                mask = uint32_t(1) << i;
+        if (!TargetTypesValid(mask, wh.validTargets, wh.invalidTargets))
+            return;
+    }
+    for (int k = 0; k < 4; ++k)
+        sharedRandom_.Next(-1024, 1024); // WDist.FromPDF(r, 2) for X, then Y: only the (cosmetic) position
 }
 
 // SpreadDamageWarhead.DoImpact(pos, firedBy, args)
@@ -2152,42 +2289,7 @@ void SimWorld::SpreadDamage(const Weapon& w, const Warhead& wh, WPos pos, int fi
         int falloffDistance = 0;
         if (wh.calcType == 0)
         {
-            // HitShape: the closest of the actor's HitShapes (all enabled in d2k), DistanceFromEdge(pos, origin,
-            // orientation): above VerticalTopOffset / below VerticalBottomOffset measured from that edge's plane
-            if (vc.shapes.empty())
-            {
-                LogLine("simworld: HitShape damage without the shapes (not ported)");
-                SimAbort();
-            }
-            int closest = 0x7FFFFFFF;
-            for (size_t k = 0; k < vc.shapes.size(); ++k)
-            {
-                const Shape& h = vc.shapes[k];
-                int dz = 0;
-                if (pos.z > victim.pos.z + h.top)
-                    dz = pos.z - (victim.pos.z + h.top);
-                else if (pos.z < victim.pos.z + h.bottom)
-                    dz = pos.z - (victim.pos.z + h.bottom);
-                const WVec d = WVec::Make(pos.x - victim.pos.x, pos.y - victim.pos.y, dz);
-                int dist;
-                if (h.type == 1)
-                    dist = d.Length() - h.radius > 0 ? d.Length() - h.radius : 0; // Circle
-                else
-                {
-                    // Rectangle (LocalYaw 0, PackBuilder): rotated by -Orientation (none without a facing)
-                    if (victim.facing > 0)
-                    {
-                        LogLine("simworld: rectangle HitShape damage on a rotated actor (not ported)");
-                        SimAbort();
-                    }
-                    const int ex = (d.x - h.cx < 0 ? h.cx - d.x : d.x - h.cx) - h.qx;
-                    const int ey = (d.y - h.cy < 0 ? h.cy - d.y : d.y - h.cy) - h.qy;
-                    dist = WVec::Make(ex > 0 ? ex : 0, ey > 0 ? ey : 0, 0).HorizontalLength();
-                }
-                if (dist < closest)
-                    closest = dist;
-            }
-            falloffDistance = closest;
+            falloffDistance = HitShapeDistance(victim, pos);
         }
         else if (wh.calcType == 1)
         {
@@ -2619,6 +2721,8 @@ void SimWorld::TraitTicks(Actor& a)
         OverlaysAnimTick(a); // RenderSprites (the overlays' animations)
     if (e.d2k)
         BuildingTick(a);
+    if (!a.demolitions.empty())
+        DemolishableTick(a); // after D2kBuilding / Mobile, before TemporaryOwnerManager and Health (PACKBUILDER_TRAITS)
     if (c.tempOwner || !a.capturedExpiries.empty())
         DeviatorTraitsTick(a);
     if (c.cloak)
@@ -3215,7 +3319,7 @@ void SimWorld::RunFrameTask(FrameTask t)
         // SpawnActorOnDeath's World.CreateActor (LocationInit, CenterPositionInit, FacingInit, owner). Crate and
         // Immobile (frigate.debris' crates and debris) ignore CenterPositionInit: they sit at their cell's centre.
         const EcoInfo& te = ecoInfo_[size_t(templateEcoBase_ + t.arg)];
-        const bool centerInit = te.locomotor >= 0 || unitInfo_[size_t(templateEcoBase_ + t.arg)].husk;
+        const bool centerInit = te.locomotor >= 0 || te.aircraft || unitInfo_[size_t(templateEcoBase_ + t.arg)].husk;
         const int idx = CreateActor(t.arg, t.owner, t.cell, true, centerInit ? t.pos : CenterOfCell(t.cell), t.facing);
         // DragAndCrush's constructor queues a Drag to the cell's centre first (HuskSpeedInit > 0)
         Actor& h = actors_[size_t(idx)];
@@ -3230,6 +3334,9 @@ void SimWorld::RunFrameTask(FrameTask t)
         AddToWorld(idx);
         break;
     }
+    case FT_DEMOLISH:
+        DemolishTask(t.actor, t.arg);
+        break;
     case FT_SPAWN:
     {
         const int owner = actors_[size_t(t.actor)].ownerIndex;

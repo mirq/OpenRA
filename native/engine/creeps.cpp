@@ -297,6 +297,22 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
             GrantConditionImpact(wh, pos, firedBy);
         else if (wh.kind == 4)
             HitTile(pos, wh.damage); // DamagesConcreteWarhead
+        else if (wh.kind == 8)
+            CreateEffectImpact(wh, pos, firedBy);
+        else if (wh.kind == 9)
+        {
+            // DestroyResourceWarhead.DoImpact: ResourceLayer.ClearResources in FindTilesInAnnulus(cell, inner, outer)
+            if (pos.z > wh.airThreshold)
+                continue;
+            std::vector<CPos> cells;
+            FindTilesInAnnulus(CellContaining(pos), wh.sizeInner, wh.sizeOuter, &cells);
+            for (size_t k = 0; k < cells.size(); ++k)
+                if (InMap(cells[k]) && resources_[CellIndex(cells[k])] != 0)
+                {
+                    resources_[CellIndex(cells[k])] = 0;
+                    SetCustomTerrain(cells[k], 255);
+                }
+        }
         else if (wh.kind == 3)
         {
             // CreateResourceWarhead.DoImpact (DistanceAboveTerrain is pos.Z on the flat map)
@@ -1115,12 +1131,6 @@ void SimWorld::OverlaysAnimTick(Actor& a)
 // FireProjectilesOnDeath before FireWarheadsOnDeath): FireProjectilesOnDeath, FireWarheadsOnDeath.
 void SimWorld::OnKilled(Actor& victim, int attacker, int damage)
 {
-    if (CombatOf(victim).bomber)
-    {
-        // shortcut: the ornithopter's husk (FallsToEarth, its Debris weapons) is not ported; port it when a fixture shoots one down
-        LogLine("simworld: an airstrike aircraft was killed (FallsToEarth not ported)");
-        SimAbort();
-    }
     const CombatInfo& c = CombatOf(victim);
     // UpdatesPlayerStatistics, GivesExperience, ScriptTriggers: the INotifyKilled order of every unit (^ExistsInWorld)
     if (script_)

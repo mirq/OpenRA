@@ -1,0 +1,4 @@
+# ordos-08 easy on the ornithopter fixture map (native/tests/world/maps/ordos-08-orni: ornithopter HP 1000; gate 40,
+# run WITH Lua): no orders. A missile tank shoots an airstrike plane down at 19162: FallsToEarth (the husk spins, flies
+# on and sinks), ExplosionAircraft (CreateEffect Inaccuracy draw), the husk's debris.
+lobby difficulty easy

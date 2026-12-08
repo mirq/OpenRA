@@ -69,6 +69,15 @@ for m in ordos-01a ordos-01b ordos-02a ordos-02b ordos-03a ordos-03b ordos-04 or
 		"$d/mission.pack" "$d/mission.render" mission "$HOME/d2k-support" > "$d/pack.log" 2>&1 \
 		|| die "pack $m failed, see $d/pack.log"
 done
+# parity fixture maps (native/tests/world/maps: campaign maps with a test-only change), packs under their names
+for f in native/tests/world/maps/*/; do
+	m=$(basename "$f"); d="$D2K_OUT/$m"
+	mkdir -p "$d" && cp "$D2K_OUT/mission.palette" "$D2K_OUT/mission.palette.map" "$d/" || die "missing $D2K_OUT/mission.palette"
+	echo "pack fixture $m ..."
+	dotnet bin/OpenRA.PackBuilder.dll d2kmap "$f" "$HOME/d2k-content/base" \
+		"$d/mission.pack" "$d/mission.render" mission "$HOME/d2k-support" > "$d/pack.log" 2>&1 \
+		|| die "pack $m failed, see $d/pack.log"
+done
 dotnet bin/OpenRA.PackBuilder.dll d2kui "$D2K_OUT/mission.palette" "$D2K_OUT/ui.pack" > "$D2K_OUT/ui.log" 2>&1 \
 	|| die "ui.pack failed, see $D2K_OUT/ui.log"
 

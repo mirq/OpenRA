@@ -42,6 +42,50 @@ bool RemoveSelfActivity::Tick(SimWorld& w, SimActor& self)
     return true;
 }
 
+// ------------------------------------------------------------------ FallToEarth
+
+FallToEarthActivity::FallToEarthActivity(SimWorld& w, const SimActor& self) : acceleration_(w.FallToEarthAcceleration(self)), spin_(0)
+{
+    isInterruptible_ = false;
+}
+
+bool FallToEarthActivity::Tick(SimWorld& w, SimActor& self)
+{
+    if (!w.FallToEarthTick(self, acceleration_, &spin_))
+        return false;
+    Cancel(w, self);
+    return true;
+}
+
+// FallToEarth's constructor: SharedRandom.Next(2) * 2 - 1 unless MaximumSpinSpeed is 0.
+int SimWorld::FallToEarthAcceleration(const Actor& a)
+{
+    return CombatOf(a).fallsMaxSpin != 0 ? sharedRandom_.Next(2) * 2 - 1 : 0;
+}
+
+// FallToEarth.Tick; true: it hit the ground (the Explosion, then self.Kill(self)).
+bool SimWorld::FallToEarthTick(Actor& self, int acceleration, int* spin)
+{
+    const CombatInfo& c = CombatOf(self);
+    if (self.pos.z <= 0) // Map.DistanceAboveTerrain on the flat map
+    {
+        if (c.fallsExplosion >= 0)
+            WeaponImpact(c.fallsExplosion, self.pos, self.index); // Impact(Target.FromPos(CenterPosition), self)
+        InflictDamage(self, self.index, c.maxHp, 0, true);       // Health.Kill: MaxHP, ignoring modifiers
+        return true;
+    }
+    if (acceleration != 0)
+    {
+        if (c.fallsMaxSpin < 0 || AbsI(*spin) < c.fallsMaxSpin)
+            *spin += 4 * acceleration;
+        self.facing = (self.facing + *spin) & 1023; // Aircraft.Facing (a WAngle)
+    }
+    WVec move = c.fallsMoves ? FlyStep(self, WAngle::Make(self.facing)) : WVec::Make(0, 0, 0);
+    move.z -= c.fallsVelocity;
+    SetAirPosition(self, WPos::Add(self.pos, move));
+    return false;
+}
+
 // ------------------------------------------------------------------ Aircraft
 
 // Aircraft.FlyStep(MovementSpeed, facing): no speed modifiers on the carryall (PackBuilder).

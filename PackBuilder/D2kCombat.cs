@@ -7,7 +7,7 @@
 // Anything the native sim does not model is a hard error here (unsupported projectile, warhead,
 // shape, modifier that is not 100%, ...), so a pack never silently describes a different game.
 //
-// "combat" CMB11 (CMB11: AttackBomber (attack 4), GravityBomb (projectile 5: i32 Velocity x y z, Acceleration x y z), AirstrikePower per actor; CMB10: Cloak, DetectCloaked; CMB9: TemporaryOwnerManager, ExternalConditions, the target types under the Targetable-switching one; CMB8: NukePower per actor, the FireCluster warhead; CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
+// "combat" CMB12 (CMB12: FallsToEarth per actor (aircraft husks), CreateEffect with an Inaccuracy (warhead 8); CMB11: AttackBomber (attack 4), GravityBomb (projectile 5: i32 Velocity x y z, Acceleration x y z), AirstrikePower per actor; CMB10: Cloak, DetectCloaked; CMB9: TemporaryOwnerManager, ExternalConditions, the target types under the Targetable-switching one; CMB8: NukePower per actor, the FireCluster warhead; CMB7: TargetFrozenActors / ForceFireIgnoresActors flags, a Turreted under an AttackFrontal, the turret pause by low power -- Atreides 06; CMB6: AttackTurreted + Turreted, several armaments, Recoil, Bullet.Blockable, BlocksProjectiles,
 // Guard / Guardable, ActorMap.LargestBlockingActorRadius -- Atreides 04; CMB5: + the crate actions at the end of each record; CMB2 + projectiles, CreateResource, AttackSwallow, death effects: plan P9; CMB4: DamagesConcrete,
 // conditional death effects, SpawnActorOnDeath moved to "units"), big-endian; str = u8 length + ASCII; mask = u32 bit set over the name table:
 //   u8 subCellCount; per offset i32 x, y, z; u8 Grid.DefaultSubCell
@@ -81,7 +81,7 @@ namespace OpenRA.PackBuilder
 	static class D2kCombat
 	{
 		public const uint TypeCMB10 = 0x434D4241;
-		public const uint TypeCMB11 = 0x434D4242; // CMB11: AttackBomber, GravityBomb, AirstrikePower
+		public const uint TypeCMB12 = 0x434D4243; // CMB12: FallsToEarth, CreateEffect Inaccuracy; CMB11: AttackBomber, GravityBomb, AirstrikePower
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -212,6 +212,9 @@ namespace OpenRA.PackBuilder
 			return i;
 		}
 
+		// The ruleset's Armor types (Export sets them before the weapons are written).
+		static HashSet<string> armorTypes = [];
+
 		static void WriteWeapon(Stream s, string name, WeaponInfo w, Names names, Func<WeaponInfo, int> weaponIndexOf)
 		{
 			Str(s, name);
@@ -306,7 +309,8 @@ namespace OpenRA.PackBuilder
 			foreach (var wh in w.Warheads)
 			{
 				dynamic d = wh;
-				if (wh.Delay != 0)
+				// a delay only on cosmetic warheads (DelayedImpact effects without a simulation effect: PlasmaExplosion's smudges)
+				if (wh.Delay != 0 && wh.GetType().Name is not "LeaveSmudgeWarhead")
 					throw new InvalidDataException($"weapon {name}: delayed warheads not supported");
 				switch (wh.GetType().Name)
 				{
@@ -328,7 +332,10 @@ namespace OpenRA.PackBuilder
 						Be32(s, names.Mask((IEnumerable)d.ValidTargets)); Be32(s, names.Mask((IEnumerable)d.InvalidTargets));
 						s.WriteByte((byte)(int)d.ValidRelationships);
 						s.WriteByte((byte)((bool)d.AffectsParent ? 1 : 0));
-						var versus = ((IEnumerable<KeyValuePair<string, int>>)d.Versus).OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
+						// Versus keys are matched to Armor types case-sensitively: a key no armor type has never applies
+						// (PlasmaExplosion's "None", "Wood", ...) and is left out
+						var versus = ((IEnumerable<KeyValuePair<string, int>>)d.Versus).Where(kv => armorTypes.Contains(kv.Key))
+							.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
 						s.WriteByte((byte)versus.Count);
 						foreach (var kv in versus)
 						{
@@ -340,11 +347,36 @@ namespace OpenRA.PackBuilder
 					}
 
 					case "CreateEffectWarhead":
-						// Explosions and sounds only (LocalRandom); SharedRandom only with an Inaccuracy.
-						if (((WDist)d.Inaccuracy).Length != 0)
-							throw new InvalidDataException($"weapon {name}: CreateEffect Inaccuracy draws SharedRandom (not modelled)");
-						s.WriteByte(2);
+						// Explosions and sounds only (LocalRandom); SharedRandom only with an Inaccuracy (and an explosion to place).
+						if (((WDist)d.Inaccuracy).Length == 0 || d.Image == null || !((IEnumerable)d.Explosions).Cast<object>().Any())
+						{
+							s.WriteByte(2);
+							break;
+						}
+
+						// CMB12 kind 8: i32 Inaccuracy, u8 ImpactActors, i32 ValidTargets, InvalidTargets, u8 ValidRelationships,
+						// u8 AffectsParent, i32 AirThreshold (the impact checks before the draw)
+						s.WriteByte(8);
+						Be32(s, ((WDist)d.Inaccuracy).Length);
+						s.WriteByte((byte)((bool)d.ImpactActors ? 1 : 0));
+						Be32(s, names.Mask((IEnumerable)d.ValidTargets)); Be32(s, names.Mask((IEnumerable)d.InvalidTargets));
+						s.WriteByte((byte)(int)d.ValidRelationships);
+						s.WriteByte((byte)((bool)d.AffectsParent ? 1 : 0));
+						Be32(s, ((WDist)d.AirThreshold).Length);
 						break;
+					case "DestroyResourceWarhead":
+					{
+						// CMB12 kind 9: i32 Size outer, inner, AirThreshold (every resource type, all of it: d2k's PlasmaExplosion)
+						var size = ((IEnumerable)d.Size).Cast<int>().ToList();
+						if ((int)(byte)d.ResourceAmount != 0 || ((IEnumerable)d.ResourceTypes).Cast<object>().Any())
+							throw new InvalidDataException($"weapon {name}: DestroyResource ResourceAmount / ResourceTypes not modelled");
+						s.WriteByte(9);
+						Be32(s, size[0]);
+						Be32(s, size.Count > 1 && size[1] > 0 ? size[1] : 0);
+						Be32(s, ((WDist)d.AirThreshold).Length);
+						break;
+					}
+
 					case "CreateResourceWarhead":
 					{
 						var size = ((IEnumerable)d.Size).Cast<int>().ToList();
@@ -422,6 +454,7 @@ namespace OpenRA.PackBuilder
 		// native world may create; their records follow the world's actors.
 		public static byte[] Export(World world, List<Actor> actors, List<Actor> templates, int randomDraws)
 		{
+			armorTypes = world.Map.Rules.Actors.Values.SelectMany(i => i.TraitInfos<ArmorInfo>()).Select(i => i.Type).Where(t => t != null).ToHashSet();
 			var names = new Names();
 			var weapons = new List<WeaponInfo>();
 			var weaponNames = new List<string>();
@@ -633,7 +666,8 @@ namespace OpenRA.PackBuilder
 					}
 				}
 
-				if (takeCover == null)
+				// the saboteur's TakeCover needs "triggered" (its deploy / the script's ExternalCondition: not modelled natively)
+				if (takeCover == null || ((bool)takeCover.IsTraitDisabled && ((dynamic)takeCover.Info).RequiresCondition?.Expression == "triggered"))
 					body.WriteByte(0);
 				else
 				{
@@ -1006,6 +1040,48 @@ namespace OpenRA.PackBuilder
 				{
 					Be32(body, detects[0].Info.Range.Length);
 					body.WriteByte((byte)(detects[0].Info.RequiresCondition != null ? 1 : 0));
+				}
+
+				// CMB12: FallsToEarth: u8 present; if 1: u8 Explosion weapon (255: none), i32 MaximumSpinSpeed (-1: no limit),
+				// u8 Moves, i32 Velocity
+				var fte = a.Info.TraitInfoOrDefault<FallsToEarthInfo>();
+				body.WriteByte((byte)(fte != null ? 1 : 0));
+				if (fte != null)
+				{
+					body.WriteByte((byte)(fte.ExplosionWeapon == null ? 255 : Weapon(fte.ExplosionWeapon, fte.Explosion.ToLowerInvariant())));
+					Be32(body, fte.MaximumSpinSpeed?.Angle ?? -1);
+					body.WriteByte((byte)(fte.Moves ? 1 : 0));
+					Be32(body, fte.Velocity.Length);
+				}
+
+				// CMB12: Demolishable: u8 flags (0: none; 1 present, 8 its Condition is "being-demolished" (none: the sietch), 2 that
+				// pauses Mobile, 4 it disables Sellable); Demolition: u8 present; if 1: i32 DetonationDelay, u8 EnterBehaviour (0 Exit, 1 Suicide,
+				// 2 Dispose), i32 DamageTypes, u8 TargetRelationships
+				var demolishable = a.TraitsImplementing<Demolishable>().ToList();
+				if (demolishable.Count > 1 || demolishable.Any(d => d.IsTraitDisabled || d.Info.RequiresCondition != null || (d.Info.Condition != null && d.Info.Condition != "being-demolished")))
+					throw new InvalidDataException($"{a.Info.Name}: Demolishable settings not modelled");
+				var demoFlags = demolishable.Count;
+				if (demoFlags != 0 && demolishable[0].Info.Condition != null)
+					demoFlags |= 8;
+				if ((demoFlags & 8) != 0 && a.Info.TraitInfoOrDefault<MobileInfo>()?.PauseOnCondition?.Variables.Contains("being-demolished") == true)
+					demoFlags |= 2;
+				if ((demoFlags & 8) != 0 && a.Info.TraitInfoOrDefault<SellableInfo>()?.RequiresCondition?.Variables.Contains("being-demolished") == true)
+					demoFlags |= 4;
+				body.WriteByte((byte)demoFlags);
+				// Demolition is internal: read through reflection
+				var demolition = Traits(a, "Demolition").ToList();
+				object DemoInfo(object t) => Field<object>(t, "Info");
+				if (demolition.Count > 1 || demolition.Any(d => (bool)d.GetType().GetProperty("IsTraitDisabled").GetValue(d) ||
+					Field<BooleanExpression>(DemoInfo(d), "RequiresCondition") != null))
+					throw new InvalidDataException($"{a.Info.Name}: Demolition settings not modelled");
+				body.WriteByte((byte)demolition.Count);
+				if (demolition.Count == 1)
+				{
+					var di = DemoInfo(demolition[0]);
+					Be32(body, Field<int>(di, "DetonationDelay"));
+					body.WriteByte((byte)Convert.ToInt32(Field<object>(di, "EnterBehaviour")));
+					Be32(body, names.Mask((IEnumerable)Field<object>(di, "DamageTypes")));
+					body.WriteByte((byte)Convert.ToInt32(Field<object>(di, "TargetRelationships")));
 				}
 
 				var killedOrder = Implementing(a, "INotifyKilled").Select(t => t.GetType().Name).ToList();

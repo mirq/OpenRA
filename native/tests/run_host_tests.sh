@@ -421,8 +421,8 @@ fi
 
 # Atreides 08 with Lua against OpenRA: the sonic tank's SonicBlast (SpreadDamage on a hit shape's vertical offsets),
 # smugglers changing owner (ChangeOwnerSync with AutoTarget), Utils.Concat, Player.GetActors, Actor.Attack, a paused
-# Mobile (carryall pickup lock) as an immovable blocker of the hierarchical path finder. Not ported yet: the saboteur
-# (Cloak, Demolition) and the deviator's ChangeOwner warhead (both abort; not reached in these runs).
+# Mobile (carryall pickup lock) as an immovable blocker of the hierarchical path finder (the saboteur: gate 40's
+# atreides-08-sab fixture).
 step "38 08 with Lua (3 runs) identical to OpenRA"
 if [ -f "$D2K_OUT/08/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
@@ -466,8 +466,9 @@ fi
 # The Ordos and Harkonnen campaigns with Lua against OpenRA (no orders): each map's pack in $D2K_OUT/<map> (run_all_tests).
 # ordos-08 / 09a / 09b run past their first AirstrikePower (tick 8000); harkonnen-06b / 09a, ordos-08 / 09b to 20000
 # (cell triggers with dead actors, cloak in Target.IsValidFor, MoveOnto generation, airborne TargetTypes). Every
-# mission was checked to 20000 with these orders (docs/porting-agent-log.md). Not ported yet: a shot-down ornithopter
-# (FallsToEarth: the native world aborts), the saboteur's Demolition.
+# mission was checked to 20000 with these orders (docs/porting-agent-log.md).
+# Fixture maps (tests/world/maps): ordos-08-orni shoots an ornithopter down (FallsToEarth), atreides-08-sab sends the
+# saboteur early (Demolition / Demolishable).
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
 if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
@@ -476,9 +477,11 @@ if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -
 		harkonnen-01a:hard:4500 harkonnen-01b:hard:4400 harkonnen-02a:hard:4500 harkonnen-02b:hard:3800 harkonnen-03a:hard:4100 \
 		harkonnen-05:hard:7400 ordos-07:hard:10000 ordos-07:easy:8000 harkonnen-03b:hard:7000 \
 		harkonnen-04:hard:6300 harkonnen-06a:hard:9800 harkonnen-06b:hard:20000 harkonnen-07:hard:9400 harkonnen-08:hard:8500 \
-		harkonnen-09b:hard:16000 harkonnen-09a:hard:20000 ordos-08:easy:20000 ordos-09a:easy:10000 ordos-09b:hard:20000; do
+		harkonnen-09b:hard:16000 harkonnen-09a:hard:20000 ordos-08:easy:20000 ordos-09a:easy:10000 ordos-09b:hard:20000 \
+		ordos-08-orni:easy:19800 atreides-08-sab:hard:6000; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/$m40 \
+		map40=mods/d2k/maps/$m40; [ -d tests/world/maps/$m40 ] && map40=native/tests/world/maps/$m40 # parity fixture maps
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" $map40 \
 			native/tests/world/orders-$m40-$d40.txt $n40 /tmp/opencode/m40-cs.trace >/tmp/opencode/m40-cs.log 2>&1 )
 		( cd build/linux && timeout 1800 ./openra_native --simworld --lua --pack "$D2K_OUT/$m40/mission.pack" \
 			--orders ../../tests/world/orders-$m40-$d40.txt --ticks $n40 --trace /tmp/opencode/m40-n.trace >/tmp/opencode/m40-n.log 2>&1 )

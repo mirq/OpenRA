@@ -484,10 +484,11 @@ void SimWorld::SpawnOnKilled(Actor& victim, int attacker, size_t fpod)
     }
 }
 
-// The death traits' conditions (truth table over harvester-empty, cruising).
+// The death traits' conditions (truth table over harvester-empty, cruising, being-demolished).
 bool SimWorld::DeathTraitEnabled(const Actor& a, int table) const
 {
-    const int bit = (a.eco >= 0 && EcoOf(a).harvester && HarvIsEmpty(a) ? 1 : 0) + (a.cruising ? 2 : 0);
+    const int bit = (a.eco >= 0 && EcoOf(a).harvester && HarvIsEmpty(a) ? 1 : 0) + (a.cruising ? 2 : 0) +
+        (a.demolitions.empty() || (CombatOf(a).demolishFlags & 8) == 0 ? 0 : 4);
     return (table & (1 << bit)) != 0;
 }
 

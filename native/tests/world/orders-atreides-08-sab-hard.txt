@@ -1,0 +1,5 @@
+# Atreides 08 hard on the saboteur fixture map (EarlyGameStage 1000; gate 40, run WITH Lua): the mcv moves to open rock and
+# deploys, so the Ordos script's BuildSaboteur (tick 700) finds a sellable target: Demolition / Demolishable.
+lobby difficulty hard
+5 #24 Move 91 8
+300 #24 DeployTransform
