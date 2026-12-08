@@ -1600,3 +1600,14 @@ byte-identical**, harkonnen-05 (7400) identical except one zeroed 16-bit word (t
 differences). Covered: Atreides 05, 06a, 06b, 07, 08, 09a (normal, hard), 09b; Harkonnen 01a-09b (14); Ordos 01a-09b
 (16, easy/hard variants). With the five fixtures: WarpOS parity PASS for every cached mission trace (windows, not every
 tick; the write fault is still open). Scratch files on the Pi share and here deleted; `RAM:oc` left on the Amiga.
+
+### 2026-12-08 — board game run: Atreides 01a win and loss replays (P9 replay sign-off)
+
+Full game (not --simworld) on the A4000, WarpOS build of `b697533b78` sources, data in `RAM:og/` (atreides-01a.pack/.render,
+ui.pack from `~/d2k-agent07/out`), started through **a314sh** (`Stack 2000000`, `Run >NIL: ... --data RAM:og/ --mission
+atreides-01a --replay ... --ticks N`). An agent-started run of the same command failed at once with a Software Failure
+"#8000000B" (Suspend clicked; matches the known agent-start trap).
+- `--replay orders-01a-win.txt --ticks 11000`: "Accomplished" screen at 2950/2500 harvested, speech Win; 11000 frames
+  (10 late), 5508 sim ticks, **0 late sim ticks**, work ~11-12.6 ms, present 2-6 ms per frame.
+- `--replay orders-01a-lose.txt --ticks 3200`: "Failed" screen, speech Lose; 3200 frames (2 late), 1602 sim ticks, 0 late.
+Screenshots sent to the user. Not done: a hand-played session (needs a person at the board).
