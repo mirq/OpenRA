@@ -636,6 +636,8 @@ void Game::SimTick()
             world_->SupportPowerOrder(localIndex_, o.type.c_str(), o.target == 1, o.cell); // SupportPowerManager
         else if (o.kind == ORDER_PLACE)
             world_->PlaceBuilding(localIndex_, o.type.c_str(), o.cell);
+        else if (o.kind == ORDER_REPAIR)
+            world_->IssueRepairAt(o.actor, o.target); // Repairable "Repair"
         else if (o.target >= 0)
             world_->IssueAttackAt(o.actor, o.target, false);
         else
@@ -1437,6 +1439,18 @@ void Game::OrderMove(const InputState& in)
                 o.kind = ORDER_RALLY;
                 orders_.push_back(o);
             }
+            continue;
+        }
+        // Repairable's EnterAlliedActorTargeter "Repair": a damaged unit onto one of its RepairActors (the repair pad)
+        if (hover >= 0 && !enemy && world_->CanRepairAt(actors[i], actors[size_t(hover)]))
+        {
+            PendingOrder o;
+            o.tick = SimWorld::OrderTick(simTick_);
+            o.actor = int(i);
+            o.target = hover;
+            o.cell = CPos::Make(cx, cy, 0);
+            o.kind = ORDER_REPAIR;
+            orders_.push_back(o);
             continue;
         }
         // Units that cannot attack ignore an attack click, as OpenRA's targeters offer them none.

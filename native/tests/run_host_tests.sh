@@ -469,7 +469,8 @@ fi
 # mission was checked to 20000 with these orders (docs/porting-agent-log.md).
 # Fixture maps (tests/world/maps): ordos-08-orni shoots an ornithopter down (FallsToEarth), atreides-08-sab sends the
 # saboteur early (Demolition / Demolishable), atreides-08-port gives the player a starport (BulkProductionQueue,
-# PurchaseOrder, the frigate's DeliverBulkOrder) and a palace (the Fremen ProduceActorPower), harkonnen-08-nuke fires
+# PurchaseOrder, the frigate's DeliverBulkOrder), a palace (the Fremen ProduceActorPower) and a repair pad built in the game
+# (Resupply), harkonnen-08-nuke fires
 # the player's Death Hand (NukePower) at the Ordos palace (then the script hands the Atreides base over: player actors
 # change owner, harvesters dock with a refinery of another owner, the Ordos bot builds a high tech factory).
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"

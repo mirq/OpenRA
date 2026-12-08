@@ -1,9 +1,15 @@
 # Atreides 08 hard on the starport fixture map (native/tests/world/maps/atreides-08-port: a player starport at 91,8 and a
 # palace at 87,8 (its Fremen ProduceActorPower, charged at 2250);
 # gate 40, run WITH Lua): BulkProductionQueue (paid up front), PurchaseOrder, the frigate's DeliverBulkOrder (lands,
-# unloads through the starport's exits), FlyOffMap.
+# unloads through the starport's exits), FlyOffMap. A construction yard and a heavy factory on the map let the player
+# build a repair pad (placed at 504: actor 260); a combat tank damaged by force fire is repaired on it (Resupply).
 lobby difficulty hard
 10 @Atreides StartProduction trike.starport 2
 10 @Atreides StartProduction quad.starport 1
+20 @Atreides StartProduction repair_pad 1
 60 @Atreides PurchaseOrder Starport
+500 @Atreides PlaceBuilding repair_pad 89 14
+600 Actor9 ForceAttack Actor15
+700 Actor9 Move 90 3
+720 Actor15 Repair #260
 2300 @Atreides SupportPower ProduceActorPower.Fremen

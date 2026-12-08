@@ -697,6 +697,12 @@ Actors:
 	WindTrapFixture4: wind_trap
 		Location: 81,11
 		Owner: Atreides
+	ConyardFixture: construction_yard
+		Location: 81,14
+		Owner: Atreides
+	HeavyFactoryFixture: heavy_factory
+		Location: 85,15
+		Owner: Atreides
 
 Rules: d2k|rules/campaign-rules.yaml, d2k|rules/campaign-tooltips.yaml, d2k|rules/campaign-palettes.yaml, rules.yaml
 

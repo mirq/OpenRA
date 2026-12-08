@@ -1504,3 +1504,13 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   local copy of OpenRA.Mods.Common (Move / MoveAdjacentTo / MoveToDock), reverted with git checkout and rebuilt.
 - PackBuilder: an AirstrikePower's UnitType / CameraActor join the templates (MoreTemplates) -- a buildable high tech
   factory carries the ornithopter strike (atreides-05, ordos-05, ordos-06a refused the pack without them).
+- repair_pad exported (buildable): Resupply, transit-only cells and the Repair order already worked for map pads; a pad
+  built in the game gets its transit cells at creation. UI: right click with damaged units on an own repair pad issues
+  Repair (ORDER_REPAIR -> IssueRepairAt). Fixture atreides-08-port: a construction yard and a heavy factory added; the
+  player builds a repair pad (placed at 504, actor 260), a combat tank damaged by force fire is repaired on it -- identical
+  to 2600.
+- Not ported (decided): the saboteur's own deploy (GrantConditionOnDeploy "triggered": Mobile paused, cloak off, TakeCover
+  on, KillsSelf after 45 ticks granting "kamikadze" for FireWarheadsOnDeath@Selfkill). Only a human player issues it (no
+  campaign script or bot does); it needs a "kamikadze" bit in the death-trait truth tables and conditional KillsSelf /
+  TakeCover / WithInfantryBody records (units, economy and combat pack versions). The UI offers no deploy for it; its
+  Demolish (enter a building) works.

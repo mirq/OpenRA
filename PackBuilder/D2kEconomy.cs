@@ -765,12 +765,12 @@ namespace OpenRA.PackBuilder
 		// (fixed point); items never reachable are left out. Building items first (the ECO1 order).
 		// Producible types the native world does not model (their records would be refused): left out of the
 		// templates and the queues' items, listed in the ECO5 entry so that ordering one aborts the native run.
-		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
+		// repair_pad: exported (transit-only cells and Resupply also for one built in the game); the mcv is exported (its Deploy aborts);
 		// high_tech_factory: exported (harkonnen-08's Ordos bot builds one); its ProductionFromMapEdge is not (its Aircraft are
 		// edge-only, hence unexported; for an Upgrade it finds no spawn cell and the next producer builds it).
 		// thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported; carryall.starport: an aircraft flies in under
 		// its own power from a starport delivery (the carryall is not exported either)
-		static readonly string[] Unexported = ["repair_pad", "thumper", "carryall.starport"];
+		static readonly string[] Unexported = ["thumper", "carryall.starport"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
