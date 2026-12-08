@@ -1487,3 +1487,20 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   it -- a carryall picking up a harvester when the script hands both to another player climbs away).
 - Open: harkonnen-08-nuke after 8105 -- harvester 38, dropped by its carryall at (12,19) beside a refinery that changed
   owner, ends its Move "blocked" in OpenRA (Mobile.CanStayInCell false there?) but not natively; not yet understood.
+- Resolved (harkonnen-08-nuke after 8105): the actor map kept a unit's owner from its creation, so after the script's
+  hand-over a harvester of the new (hostile) owner still counted as an ally that moves aside (Locomotor.IsBlockedBy,
+  BlockedByActor.Immovable). ChangeOwnerSync now updates the actor map entry's owner (ActorMap::SetOwner).
+- Player actors change owner: Player.GetActors lists the player actor first (OpenRA's player actors are in the world),
+  so the campaign scripts' ChangeOwner hands it over with the units. Native: EcoPlayer.actorOwner, the Lua Owner setter on
+  a player actor handle (frame end task FT_PLAYER_ACTOR_OWNER: ProductionQueue.OnOwnerChanged clears the queues, refunded
+  to the old owner), IsInWorld true, HasProperty (General group only), triggers on it accepted (never fire). Effects
+  modelled: ClassicProductionQueue.Enabled counts the owner's producers; AIUtils.FindQueuesByCategory gives a bot the
+  queues of every player actor its player owns (ActorID order) -- the bot of the player that lost its player actor sees
+  none, the new owner's bot ticks both sets (draws from the shared bot stream); the player actor's ProvidesPrerequisites
+  leave the old player. Not modelled (aborts): production in a handed-over queue.
+- high_tech_factory exported (harkonnen-08's Ordos bot builds one at 8583); its ProductionFromMapEdge stays out (the
+  Aircraft it produces are edge-only and unexported; an Upgrade finds no spawn cell there and the next producer builds it).
+- harkonnen-08-nuke identical to 12000 (gate 40 runs 12000). Debugging aids used and removed again: temporary prints in a
+  local copy of OpenRA.Mods.Common (Move / MoveAdjacentTo / MoveToDock), reverted with git checkout and rebuilt.
+- PackBuilder: an AirstrikePower's UnitType / CameraActor join the templates (MoreTemplates) -- a buildable high tech
+  factory carries the ornithopter strike (atreides-05, ordos-05, ordos-06a refused the pack without them).

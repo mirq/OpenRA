@@ -191,13 +191,19 @@ int ActorHasProperty(lua_State* L)
     MissionScript* m = Self(L);
     const int idx = Up2(L);
     const char* name = luaL_checkstring(L, 1);
-    const SimActor& a = m->world_.Actors()[size_t(idx)];
     static const char* const kGeneral[] = { "Type", "Owner", "IsDead", "IsInWorld", "Location", "CenterPosition",
                                              "HasProperty", "IsIdle", "Stop", "CallFunc", "Wait", NULL };
     bool has = false;
     for (int i = 0; kGeneral[i]; ++i)
         if (strcmp(name, kGeneral[i]) == 0)
             has = true;
+    if (idx < -1)
+    {
+        // a player actor: the General group; of the other groups the campaign scripts ask for (Sell, Health, ...) none
+        lua_pushboolean(L, has);
+        return 1;
+    }
+    const SimActor& a = m->world_.Actors()[size_t(idx)];
     const int f = Destroyed(a) ? 0 : m->Flags(idx);
     if ((strcmp(name, "Hunt") == 0 || strcmp(name, "AttackMove") == 0 || strcmp(name, "Patrol") == 0) && (f & MissionScript::F_COMBAT))
         has = true;
@@ -325,6 +331,13 @@ int ActorNewIndex(lua_State* L)
     MissionScript* m = Self(L);
     const int idx = ActorArg(L, 1);
     const char* k = luaL_checkstring(L, 2);
+    if (strcmp(k, "Owner") == 0 && idx < -1)
+    {
+        const int owner = PlayerArg(L, 3);
+        if (m->world_.PlayerActorOwner(-2 - idx) != owner)
+            m->world_.ChangePlayerActorOwner(-2 - idx, owner);
+        return 0;
+    }
     if (strcmp(k, "Owner") == 0)
     {
         const int owner = PlayerArg(L, 3);
@@ -500,14 +513,18 @@ int ActorIndex(lua_State* L)
     const char* k = luaL_checkstring(L, 2);
     if (idx < -1)
     {
-        // a player actor (the Death Hand's SourceActor, passed as a trigger's attacker / killer): it is never in the
-        // world; Owner and Type are what the campaign scripts read
+        // a player actor (the Death Hand's SourceActor, passed as a trigger's attacker / killer; Player.GetActors lists
+        // it): Owner, Type, IsDead, IsInWorld and HasProperty are what the campaign scripts read
         if (strcmp(k, "Owner") == 0)
-            m->PushPlayer(L, -2 - idx);
+            m->PushPlayer(L, m->world_.PlayerActorOwner(-2 - idx));
         else if (strcmp(k, "Type") == 0)
             lua_pushstring(L, "player");
-        else if (strcmp(k, "IsDead") == 0 || strcmp(k, "IsInWorld") == 0)
+        else if (strcmp(k, "IsDead") == 0)
             lua_pushboolean(L, 0);
+        else if (strcmp(k, "IsInWorld") == 0)
+            lua_pushboolean(L, 1); // World.CreateActor("Player", ...) adds it to the world
+        else if (strcmp(k, "HasProperty") == 0)
+            Closure(L, m, ActorHasProperty, idx);
         else
             return luaL_error(L, "a player actor's '%s' is not ported", k);
         return 1;
@@ -682,6 +699,13 @@ int PlayerActors(lua_State* L)
     const std::vector<SimActor>& actors = m->world_.Actors();
     lua_newtable(L);
     int n = 0;
+    // the player actors come first (created in World.Players order before the map's actors)
+    for (int q = 0; q < m->world_.PlayerCount(); ++q)
+        if (m->world_.PlayerActorOwner(q) == p)
+        {
+            m->PushActor(L, -2 - q);
+            lua_rawseti(L, -2, ++n);
+        }
     for (size_t i = 0; i < actors.size(); ++i)
         if (actors[i].ownerIndex == p && !IsDead(actors[i]) && actors[i].inWorld)
         {
@@ -1197,6 +1221,8 @@ int RegisterActorTrigger(lua_State* L, int kind)
     MissionScript* m = Self(L);
     const int idx = ActorArg(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
+    if (idx < -1)
+        return 0; // a player actor (ScriptTriggers): never damaged, killed or idle here
     if (!(m->Flags(idx) & MissionScript::F_TRIGGERS))
         return luaL_error(L, "Actor '%s' requires the ScriptTriggers trait before attaching a trigger",
                           m->world_.Actors()[size_t(idx)].type.c_str());

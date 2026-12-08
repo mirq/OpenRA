@@ -693,6 +693,26 @@ void SimWorld::CaptureTask(int captor, int target, int oldOwner, int captures)
         DisposeActor(self);
 }
 
+// Actor.ChangeOwnerSync of a player actor (a script handing over Player.GetActors' first entry): its ProductionQueues'
+// OnOwnerChanged (ClearQueue, refunded to the old owner's resources; then the new owner's resources, power and tech tree;
+// IsValidFaction: Factions is empty for every queue here) -- what else the player actor's traits do with their
+// owner (bot conditions: one bot type, "campaign"; Shroud, FrozenActorLayer, ... keep their player) changes nothing.
+void SimWorld::PlayerActorOwnerSync(int player, int newOwner)
+{
+    EcoPlayer& pl = players_[size_t(player)];
+    const int oldOwner = pl.actorOwner;
+    if (oldOwner == newOwner)
+        return;
+    for (size_t q = 0; q < pl.queues.size(); ++q)
+    {
+        EcoQueue& eq = pl.queues[q];
+        for (size_t i = 0; i < eq.queue.size(); ++i)
+            RefundItem(oldOwner, eq.queue[i]);
+        eq.queue.clear();
+    }
+    pl.actorOwner = newOwner;
+}
+
 // Actor.ChangeOwnerSync: World.Remove, Owner = newOwner, Generation++, INotifyOwnerChanged (the actor's traits,
 // then the world actor's: none modelled), World.Add.
 void SimWorld::ChangeOwnerSync(int index, int newOwner)
@@ -708,6 +728,8 @@ void SimWorld::ChangeOwnerSync(int index, int newOwner)
         RemoveFromWorld(index, true);
     a.ownerIndex = newOwner;
     a.owner = PlayerName(newOwner);
+    if (a.mapSlot != 0)
+        map_.SetOwner(a.mapSlot, newOwner); // the blocking relationships (Locomotor.IsBlockedBy) follow the new owner
     a.generation++;
     // TemporaryOwnerManager.OnOwnerChanged: its own change ends; any other one is the new original owner
     if (a.tempChanging >= 0 && a.tempChanging == newOwner)

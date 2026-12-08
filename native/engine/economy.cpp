@@ -587,6 +587,7 @@ bool SimWorld::LoadEconomy(const PackFile& pack, char* err, size_t errLen)
     for (int p = 0; p < playerCount && r.ok; ++p)
     {
         EcoPlayer& pl = players_[size_t(p)];
+        pl.actorOwner = p;
         pl.cash = r.S32();
         pl.resources = r.S32();
         pl.capacity = r.S32();
@@ -899,7 +900,9 @@ int SimWorld::QueueIndex(int player, const char* type) const
 // TechTree.GatherOwnedPrerequisites contains `token`: the player actor's own, or an owned actor's.
 bool SimWorld::HasPrerequisite(int player, const std::string& token) const
 {
-    if (Has(players_[size_t(player)].prerequisites, token))
+    // the player actor's ProvidesPrerequisites go with it when it is handed over (to an owner of the same faction here:
+    // they duplicate the new owner's own; shortcut: a hand-over between factions would add the new owner's set again)
+    if (players_[size_t(player)].actorOwner == player && Has(players_[size_t(player)].prerequisites, token))
         return true;
     for (size_t i = 0; i < actors_.size(); ++i)
     {
@@ -1073,7 +1076,15 @@ void SimWorld::QueueTick(int player, int queue)
         BulkQueueTick(player, queue); // the starport (starport.cpp)
         return;
     }
-    const bool enabled = ProducerCount(player, p.type.c_str()) > 0; // no Production trait is ever paused here
+    // ClassicProductionQueue.Tick: Production traits of self.Owner (the player actor's owner); no Production trait is
+    // ever paused here
+    const int owner = players_[size_t(player)].actorOwner;
+    const bool enabled = ProducerCount(owner, p.type.c_str()) > 0;
+    if (owner != player && !p.queue.empty())
+    {
+        LogLine("simworld: a handed-over player actor's queue %s produces (not modelled)", p.type.c_str());
+        SimAbort();
+    }
     p.enabled = enabled;
     if (!enabled)
     {

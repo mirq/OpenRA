@@ -204,6 +204,9 @@ struct EcoQueue
 
 struct EcoPlayer
 {
+    // The player actor's owner (Actor.Owner of Player.PlayerActor): the player itself until a script hands the player
+    // actor over (GetActors lists it; "unit.Owner = p"): its production queues then work for the new owner.
+    int actorOwner;
     // PlayerResources
     int cash, resources, capacity;
     // PowerManager

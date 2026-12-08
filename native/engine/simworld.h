@@ -783,7 +783,8 @@ public:
         FT_AIRSTRIKE_CAMERA = 37, // OnEnterRange's task: the CameraActor at the target (arg = strike)
         FT_DEMOLISH = 38,         // Demolish.OnEnterComplete's task (actor = saboteur, arg = target)
         FT_BULK_DELIVER = 39,     // ProductionBulkAirdrop.DeliverOrder's task (actor = producer, arg = queue, owner = player)
-        FT_BULK_UNLOAD = 40       // DeliverBulkOrder's DoProduction (actor = producer, arg = queue, owner = player, facing = exit, speed = owner)
+        FT_BULK_UNLOAD = 40,      // DeliverBulkOrder's DoProduction (actor = producer, arg = queue, owner = player, facing = exit, speed = owner)
+        FT_PLAYER_ACTOR_OWNER = 41 // a player actor's Actor.ChangeOwner task (actor = its player, arg = new owner)
     };
     void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
     void QueueSellSpawn(Actor& self, int tmpl, CPos loc);
@@ -805,6 +806,10 @@ public:
     void CaptureTask(int captor, int target, int oldOwner, int captures);
     void ChangeOwnerSync(int index, int newOwner);                                    // [Actor.ChangeOwnerSync]
     void ChangeOwner(int index, int newOwner) { QueueFrameTask(FT_CHANGE_OWNER, index, newOwner); } // [Actor.ChangeOwner]
+    // A player actor (Player.PlayerActor of `player`): its owner, and Actor.ChangeOwner on it (the Lua Owner setter)
+    int PlayerActorOwner(int player) const { return players_[size_t(player)].actorOwner; }
+    void ChangePlayerActorOwner(int player, int newOwner) { QueueFrameTask(FT_PLAYER_ACTOR_OWNER, player, newOwner); }
+    void PlayerActorOwnerSync(int player, int newOwner);
     bool FrozenValid(const SimTarget& t) const { return FrozenAt(t).owner >= 0; }     // [FrozenActor.IsValid]
 
 private:
@@ -1615,7 +1620,7 @@ private:
     void BotTick(int player);                         // ModularBot.Tick
     void BaseBuilderTick(int player);                 // BaseBuilderBotModule.BotTick
     void BuilderTick(int player, int builder);        // BaseBuilderQueueManager.Tick
-    bool BuilderTickQueue(int player, int builder, int queue, const std::vector<int>& buildings, bool* queuedThisTick);
+    bool BuilderTickQueue(int player, int builder, int queueOwner, int queue, const std::vector<int>& buildings, bool* queuedThisTick);
     int ChooseBuildingToBuild(int player, int builder, int queue, const std::vector<int>& buildings, int minExcessPower);
     bool ChooseBuildLocation(int player, int builder, int tmpl, bool refinery, CPos* out);
     bool BotFindPos(int player, int tmpl, CPos center, CPos target, int minRange, int maxRange, CPos* out);

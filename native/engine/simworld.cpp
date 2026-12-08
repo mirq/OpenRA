@@ -3075,6 +3075,9 @@ void SimWorld::RunFrameTask(FrameTask t)
     case FT_CHANGE_OWNER:
         ChangeOwnerSync(t.actor, t.arg);
         break;
+    case FT_PLAYER_ACTOR_OWNER:
+        PlayerActorOwnerSync(t.actor, t.arg);
+        break;
     case FT_CAPTURED_RESET:
         actors_[size_t(t.actor)].beingCaptured = false;
         break;

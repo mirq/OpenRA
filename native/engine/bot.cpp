@@ -583,14 +583,16 @@ void SimWorld::BaseBuilderTick(int player)
             bi = 0;
         --b.builders[bi].waitTicks;
         bool any = false;
-        for (size_t q = 0; q < pl.queues.size(); ++q)
+        for (size_t qo = 0; qo < players_.size(); ++qo)
+        for (size_t q = 0; q < players_[qo].queues.size() && players_[qo].actorOwner == player; ++q)
         {
-            if (pl.queues[q].type != m.categories[bi] || !pl.queues[q].enabled)
+            const EcoQueue& eq = players_[qo].queues[q];
+            if (eq.type != m.categories[bi] || !eq.enabled)
                 continue;
             any = true;
-            if (pl.cash + pl.resources < m.minCash || pl.queues[q].queue.empty())
+            if (pl.cash + pl.resources < m.minCash || eq.queue.empty())
                 continue;
-            const int item = pl.queues[q].queue[0].tmpl;
+            const int item = eq.queue[0].tmpl;
             bool found = false;
             for (size_t k = 0; k < b.beingProduced.size() && !found; ++k)
                 if (b.beingProduced[k].first == item)
@@ -637,24 +639,32 @@ void SimWorld::BuilderTick(int player, int builder)
     minExcess = minExcess < m.minExcessPower ? m.minExcessPower : minExcess > m.maxExcessPower ? m.maxExcessPower : minExcess;
 
     bool queuedThisTick = false, active = false;
-    const EcoPlayer& pl = players_[size_t(player)];
-    for (size_t q = 0; q < pl.queues.size(); ++q)
-        if (pl.queues[q].type == m.categories[size_t(builder)] && pl.queues[q].enabled &&
-            BuilderTickQueue(player, builder, int(q), buildings, &queuedThisTick))
-            active = true;
+    // AIUtils.FindQueuesByCategory: the queues of the player actors this player owns, in ActorID (player) order
+    for (size_t qo = 0; qo < players_.size(); ++qo)
+    {
+        const EcoPlayer& pl = players_[qo];
+        if (pl.actorOwner != player)
+            continue;
+        for (size_t q = 0; q < pl.queues.size(); ++q)
+            if (pl.queues[q].type == m.categories[size_t(builder)] && pl.queues[q].enabled &&
+                BuilderTickQueue(player, builder, int(qo), int(q), buildings, &queuedThisTick))
+                active = true;
+    }
     (void)minExcess;
     const int randomFactor = botRandom_.Next(0, m.randomBonusDelay);
     u.waitTicks = (active ? m.activeDelay : m.inactiveDelay) + randomFactor;
 }
 
 // BaseBuilderQueueManager.TickQueue
-bool SimWorld::BuilderTickQueue(int player, int builder, int queue, const std::vector<int>& buildings, bool* queuedThisTick)
+// queueOwner: the player whose player actor holds the queue (the bot's own, or one handed over to it: its BuildableItems
+// are then the bot player's, as for its own queue of that type).
+bool SimWorld::BuilderTickQueue(int player, int builder, int queueOwner, int queue, const std::vector<int>& buildings, bool* queuedThisTick)
 {
     BotState& b = bots_[BotSlot(player)];
     BotBuilder& u = b.builders[size_t(builder)];
     const BotModuleInfo& m = botModules_[size_t(botCur_)];
     const EcoPlayer& pl = players_[size_t(player)];
-    const EcoQueue& q = pl.queues[size_t(queue)];
+    const EcoQueue& q = players_[size_t(queueOwner)].queues[size_t(queue)];
     const ProductionItem* current = q.queue.empty() ? NULL : &q.queue[0];
 
     if (!current && u.failCount < m.maxFailed)
@@ -667,6 +677,11 @@ bool SimWorld::BuilderTickQueue(int player, int builder, int queue, const std::v
         const int item = ChooseBuildingToBuild(player, builder, queue, buildings, minExcess);
         if (item < 0)
             return false;
+        if (queueOwner != player)
+        {
+            LogLine("simworld: a bot orders %s in a handed-over player actor's queue (not modelled)", templateNames_[size_t(item)].c_str());
+            SimAbort();
+        }
         BotQueue(player, BOT_START, -1, item, CPos::Make(0, 0, 0));
         *queuedThisTick = true;
     }

@@ -766,11 +766,11 @@ namespace OpenRA.PackBuilder
 		// Producible types the native world does not model (their records would be refused): left out of the
 		// templates and the queues' items, listed in the ECO5 entry so that ordering one aborts the native run.
 		// repair_pad: transit-only footprint cells + RepairsUnits (a runtime one: not modelled); the mcv is exported (its Deploy aborts);
-		// missile_tank, high_tech_factory, research_centre (Atreides 05: the Harkonnen tech tree; neither the script nor
-		// the campaign bot builds them).
+		// high_tech_factory: exported (harkonnen-08's Ordos bot builds one); its ProductionFromMapEdge is not (its Aircraft are
+		// edge-only, hence unexported; for an Upgrade it finds no spawn cell and the next producer builds it).
 		// thumper: its deploy (GrantConditionOnDeploy, WithMakeAnimation) not ported; carryall.starport: an aircraft flies in under
 		// its own power from a starport delivery (the carryall is not exported either)
-		static readonly string[] Unexported = ["repair_pad", "high_tech_factory", "thumper", "carryall.starport"];
+		static readonly string[] Unexported = ["repair_pad", "thumper", "carryall.starport"];
 		static List<string> unexported = [];
 		public static bool IsUnexported(string name) => Unexported.Contains(name);
 
@@ -893,6 +893,13 @@ namespace OpenRA.PackBuilder
 					all.Add(pba.ActorType.ToLowerInvariant());
 				foreach (var pap in world.Map.Rules.Actors[name].TraitInfos<ProduceActorPowerInfo>())
 					all.AddRange(pap.Actors.Select(n => n.ToLowerInvariant()));
+				// ... and an AirstrikePower's aircraft and camera (a buildable high tech factory's ornithopter strike)
+				foreach (var ap in world.Map.Rules.Actors[name].TraitInfos<AirstrikePowerInfo>())
+				{
+					all.Add(ap.UnitType.ToLowerInvariant());
+					if (ap.CameraActor != null)
+						all.Add(ap.CameraActor.ToLowerInvariant());
+				}
 			}
 
 			return all.Distinct().ToList();
