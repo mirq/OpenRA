@@ -1543,3 +1543,14 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   pany-hard to 20000 ticks run through natively (scratch ~/d2k-agent07/nsmoke.sh), except ordos-01a hard, which ends with
   the map script's own Lua error at 3026 (MarkCompletedObjective(nil), as in OpenRA). Not a parity check: the C# sweep
   to 20000 is left to the fast PC's run_all_tests (gate 40 lengths).
+
+### 2026-12-08 — board run: atreides-06a-win fixture identical on the A4000
+
+- After the power cycle (by the user) the WarpOS build of `108575e979` ran the 06a win fixture on the
+  board: `oraw --simworld --lua --pack w06.pack --orders w06.txt --ticks 1200 --trace t.txt` from `RAM:oc`,
+  started through the agent (`C:InitPPC`, then `Run >RAM:oc/log.txt ...`, stack 2000000). It finished in under 2 minutes.
+  `compare_world.py` against `tr/fx-w06a.1200.gz` (C#): **1200 ticks identical**. C# PASS / Linux PASS / WarpOS PASS.
+- Transfer: Amiga `wget` of the 8 MB pack stalled at 1.6 MB and A314shd lost its connection (it stays busy on that
+  wget). Worked instead: `scp` to `mirek@a314.local:/home/mirek/a314shared/ob/`, then on the Amiga `Copy PI0:ob/#? RAM:oc/`;
+  the trace came back the same way. `PI0:ob` deleted afterwards; `RAM:ob` (partial files, held by the stuck wget) and
+  `RAM:oc` are left on the Amiga until the next reboot. A314shd needs a reboot to reconnect.
