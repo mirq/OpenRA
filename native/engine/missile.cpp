@@ -247,7 +247,7 @@ bool SimWorld::TickMissile(CreepEffect& m, WPos* impact)
     }
 
     // Check if target position should be updated (actor visible & locked on)
-    const bool guidedValid = TargetValidFor(m.guided);
+    const bool guidedValid = TargetValidFor(m.guided, m.firedBy);
     WPos newTarPos = m.targetPosition;
     if (guidedValid && m.lockOn)
         newTarPos = ClosestTargetPosition(m.guided, m.source); // + AirburstAltitude (0)

@@ -150,9 +150,9 @@ protected:
         }
 
         // `Target` still reads the previous tick's useLastVisibleTarget here.
-        const bool targetIsValid = w.TargetValidFor(CheckTarget());
+        const bool targetIsValid = w.TargetValidFor(CheckTarget(), self.index);
         useLastVisibleTarget_ = targetIsHiddenActor || !targetIsValid;
-        const bool noTarget = useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_);
+        const bool noTarget = useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_, self.index);
 
         if (noTarget) // ShouldStop: false
             Cancel(w, self, true);
@@ -274,7 +274,7 @@ protected:
         if (!targetIsHiddenActor && target_.type == SimTarget::ACTOR && w.TargetValid(target_))
             lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target_)); // Target.FromTargetPositions
 
-        useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_);
+        useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_, self.index);
 
         // Cancel immediately if the target died while we were entering it
         if (!IsCanceling() && useLastVisibleTarget_ && lastState_ == ENTERING)

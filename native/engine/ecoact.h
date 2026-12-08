@@ -271,6 +271,7 @@ private:
     bool MoveOntoTick(SimWorld& w, SimActor& self);
 
     int host_;
+    int hostGen_; // Target.FromActor(host): the generation it was taken at (an owner change invalidates it)
     WVec offset_;
     WAngle facing_;
     bool hasFacing_;

@@ -537,6 +537,9 @@ namespace OpenRA.PackBuilder
 						throw new InvalidDataException($"{a.Info.Name}: IOverrideAutoTarget not supported");
 				}
 
+				// The native engine reads IgnoresCloak (Targetable.TargetableBy) off AttackSwallow: d2k's sandworm has both
+				if (Traits(a, "IgnoresCloak").Any() != Traits(a, "AttackSwallow").Any())
+					throw new InvalidDataException($"{a.Info.Name}: IgnoresCloak without AttackSwallow (or the reverse) not supported");
 				var attacks = Traits(a, "AttackFrontal").Concat(Traits(a, "AttackSwallow")).Concat(Traits(a, "AttackTurreted")).Concat(Traits(a, "AttackBomber")).Cast<dynamic>().ToList();
 				if (Implementing(a, "IIssueOrder").Any(t => t.GetType().Name.StartsWith("Attack", StringComparison.Ordinal) && t.GetType().Name is not "AttackFrontal" and not "AttackSwallow" and not "AttackTurreted" and not "AttackBomber" and not "AttackMove"))
 					throw new InvalidDataException($"{a.Info.Name}: attack traits other than AttackFrontal not supported");

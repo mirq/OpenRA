@@ -195,6 +195,11 @@ bool SimWorld::LoadUnits(const PackFile& pack, char* err, size_t errLen)
         else
             concreteStrength_[CellIndex(CPos::Make(x, y, 0))] = v;
     }
+    // BuildableTerrainLayer.AddTile set Map.CustomTerrain under the map buildings' concrete even where the tile is
+    // concrete already (LoadEconomy only saw terrain that differs): D2kBuilding skips such cells when re-added
+    for (size_t c = 0; c < concreteStrength_.size(); ++c)
+        if (concreteStrength_[c] > 0 && customTerrain_[c] == 255)
+            customTerrain_[c] = terrain_[c];
     tracedConcrete_.assign(concreteStrength_.size(), 0);
     const int names = r.U8();
     for (int i = 0; i < names; ++i)

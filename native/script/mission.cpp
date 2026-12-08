@@ -3219,7 +3219,7 @@ int SimWorld::HuntTarget(Actor& self)
         const Actor& a = actors_[i];
         if (int(i) == self.index || !a.inWorld || a.isDead || !(script_->Flags(int(i)) & MissionScript::F_HUNTABLE))
             continue;
-        if (Relationship(a.ownerIndex, self.ownerIndex) != 1 || CombatOf(a).targetTypes == 0)
+        if (Relationship(a.ownerIndex, self.ownerIndex) != 1 || !TargetValidFor(ActorTarget(int(i)), self.index)) // IsTargetableBy (cloak)
             continue;
         if (!HasAnyValidWeapons(self, ActorTarget(int(i)), false))
             continue;

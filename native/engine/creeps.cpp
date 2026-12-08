@@ -936,7 +936,7 @@ bool SimWorld::AnyValidTargetsInRadius(WPos pos, int radius, int firedBy, int re
     {
         const size_t i = size_t(found[n]);
         const Actor& v = actors_[i];
-        if (!TargetValidFor(ActorTarget(int(i))))
+        if (!TargetValidFor(ActorTarget(int(i)), firedBy))
             continue;
         if ((relationships & Relationship(owner, v.ownerIndex)) == 0)
             continue;
@@ -1316,7 +1316,7 @@ void SimWorld::RescanForTargets(Actor& a)
             continue;
         // AttackBase.AttackTarget(target, AutoTarget, queued: false, allowMove: true)
         const SimTarget target = ActorTarget(int(i));
-        if (!TargetValidFor(target))
+        if (!TargetValidFor(target, a.index))
             return;
         QueueActivity(a, false, Own(a, new AttackActivity(*this, a, target, true, false)));
         return;
@@ -1389,7 +1389,7 @@ void SimWorld::RescanForTargets(Actor& a)
 void SimWorld::SwallowDoAttack(Actor& self, const SimTarget& t)
 {
     // AttackFrontal.CanAttack: AttackBase.CanAttack + TargetInFiringArc
-    bool can = t.type == SimTarget::ACTOR && self.inWorld && TargetValidFor(t);
+    bool can = t.type == SimTarget::ACTOR && self.inWorld && TargetValidFor(t, self.index);
     if (can)
         can = AttackHasAnyValidWeapons(self, t.actor, true) && TargetInFiringArc(self, t);
     if (!can)

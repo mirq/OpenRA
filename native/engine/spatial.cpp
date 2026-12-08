@@ -169,7 +169,7 @@ void SimWorld::CellTriggersDirty()
 }
 
 // CellTrigger.Tick: currentActors = Footprint.SelectMany(ActorMap.GetActorsAt) (HashSet, insertion order; each
-// cell's influence list newest first, disposed actors skipped), then onActorEntered for the new ones.
+// cell's influence list newest first), then onActorEntered for the new ones.
 void SimWorld::CellTriggerTick()
 {
     for (size_t i = 0; i < cellTriggers_.size(); ++i)
@@ -186,9 +186,7 @@ void SimWorld::CellTriggerTick()
             map_.GetInfluenceAt(cellTriggers_[i].footprint[f], &ids, &subs);
             for (size_t k = 0; k < ids.size(); ++k)
             {
-                const int a = int(ids[k]) - 1;
-                if (Disposed(actors_[size_t(a)]))
-                    continue;
+                const int a = int(ids[k]) - 1; // dead actors count until their removal from the world (GetActorsAt)
                 bool dup = false;
                 for (size_t j = 0; j < now.size() && !dup; ++j)
                     dup = now[j] == a;

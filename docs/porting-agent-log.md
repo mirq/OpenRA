@@ -1414,3 +1414,23 @@ New machine (`/home/maria`): toolchain ppc-amigaos-gcc 11.5 (`/opt/ppc-amigaos`)
   rectangles, Rectangle.DistanceFromEdge; a rectangle on a facing actor aborts) -- harkonnen-09b stopped at 12511 on a
   building's rectangle; identical to 16000 now (gate 40). ordos-07 / harkonnen-07 / 08 / 09a / 09b launch no airstrike
   before 16000 with the probe orders.
+- 20000-tick sweep (every Ordos / Harkonnen mission, probe orders; script `~/d2k-agent07/sweep.sh`, C# streamed
+  through gzip, traces kept only on a divergence): 24 of 28 identical. harkonnen-06b (9093): CellTrigger.Tick counts
+  every actor in the cells' influence -- dead ones too until World.Remove -- native skipped them, so an exit fired a
+  tick early, before the script's HasNoRequiredUnits saw the actor gone (the footprint trigger then stayed); fixed,
+  06b identical to 20000.
+- harkonnen-09a: Target.IsValidFor(targeter) now asks Targetable.TargetableBy -- a cloaked actor is valid only for a
+  viewer whose owner sees it (Cloak.IsVisible), unless the viewer IgnoresCloak (only the sandworm; PackBuilder
+  asserts IgnoresCloak <=> AttackSwallow and native reads the swallow flag); null targeter (firedBy < 0) -> invalid.
+  `TargetValidFor` takes the targeter at all 24 call sites (the missile's guidance stopped on a cloaking fremen).
+  Mobile.AddInfluence / RemoveInfluence only while IsInWorld (SetPosition of an unloaded passenger before World.Add
+  put it twice into the cell: two crush warnings, two draws); OccupiedCells still follow the location.
+- ordos-09b: MoveOnto's host target carries its generation (an owner change of the refinery invalidates it: the last
+  visible terrain target makes ShouldStop cancel it, MoveToDock re-reserves and queues a new MoveOntoAndTurn).
+  Map.CustomTerrain under the map buildings' concrete also where the tile is concrete already (D2kBuilding skips
+  those cells when re-added -- an owner change reset a damaged cell to full strength).
+- ordos-08: PackBuilder's airborne TargetTypes include unconditional Targetables (the ornithopter's Air: it was
+  untargetable once airborne); Hunt's targets use IsTargetableBy (cloak). Pack contents change, format unchanged;
+  every pack rebuilt.
+- All four sweep divergences identical to 20000 now. Harness debug aids (env, not compared): WORLDHARNESS_MISSILES
+  (Missile state per tick), WORLDHARNESS_WATCH=ID:FROM-TO (activity tree, MoveResult, Move / MoveOnto internals).

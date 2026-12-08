@@ -1152,7 +1152,7 @@ bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
         SimAbort();
     }
     const SimTarget t = ActorTarget(target);
-    if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t))
+    if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t, index))
         AttackTarget(a, t, false, true, forceAttack); // AttackBase.ResolveOrder
     return true;
 }
@@ -1234,6 +1234,8 @@ void SimWorld::AddInfluence(Actor& a)
         a.occupied.push_back(a.toCell);
         a.occupiedSubCell.push_back(a.toSub);
     }
+    if (!a.inWorld)
+        return; // Mobile.AddInfluence: only while IsInWorld (OccupiedCells still follow the location)
     for (size_t c = 0; c < a.occupied.size(); ++c)
         if (a.occupied[c].X() >= 0 && a.occupied[c].Y() >= 0 && a.occupied[c].X() < mapW_ && a.occupied[c].Y() < mapH_)
         {
@@ -1264,7 +1266,8 @@ void SimWorld::SetLocation(Actor& a, CPos from, int fromSub, CPos to, int toSub)
 {
     if (a.fromCell.bits == from.bits && a.toCell.bits == to.bits && a.fromSub == fromSub && a.toSub == toSub)
         return;
-    RemoveInfluence(a);
+    if (a.inWorld) // Mobile.RemoveInfluence / AddInfluence: only while IsInWorld (AddToWorld adds it)
+        RemoveInfluence(a);
     a.fromCell = from;
     a.toCell = to;
     a.fromSub = fromSub;
@@ -1637,12 +1640,20 @@ bool SimWorld::TargetValid(const SimTarget& t) const
 }
 
 // Target.IsValidFor: an actor is targetable while it has an enabled Targetable (target types).
-bool SimWorld::TargetValidFor(const SimTarget& t) const
+// Target.IsValidFor(targeter): an actor target also needs Targetable.TargetableBy -- a cloaked actor only for a viewer
+// whose owner sees it, unless the viewer IgnoresCloak (the sandworm: PackBuilder ties it to AttackSwallow).
+bool SimWorld::TargetValidFor(const SimTarget& t, int viewer) const
 {
-    if (!TargetValid(t))
+    if (viewer < 0 || !TargetValid(t)) // targeter == null
         return false;
     if (t.type == SimTarget::ACTOR)
-        return CombatOf(actors_[size_t(t.actor)]).targetTypes != 0;
+    {
+        const Actor& a = actors_[size_t(t.actor)];
+        if (CombatOf(a).targetTypes == 0)
+            return false;
+        const Actor& v = actors_[size_t(viewer)];
+        return (!v.isDead && CombatOf(v).swallow) || CloakVisible(a, v.ownerIndex);
+    }
     if (t.type == SimTarget::FROZEN)
         return FrozenAt(t).owner >= 0 && FrozenAt(t).visible; // IsValid && Visible && !Hidden
     return true;
@@ -2469,7 +2480,7 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
 // AutoTarget.Attack -> AttackBase.AttackTarget(target, AutoTarget, queued: false, allowMove)
 void SimWorld::AutoTargetAttack(Actor& a, const SimTarget& t, bool allowMove)
 {
-    if (!HasAttack(a) || !TargetValidFor(t))
+    if (!HasAttack(a) || !TargetValidFor(t, a.index))
         return;
     AttackTarget(a, t, false, allowMove, false); // AttackSource.AutoTarget, not queued
 }

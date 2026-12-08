@@ -218,7 +218,7 @@ void SimWorld::AttackFollowDoAttack(Actor& a, const SimTarget& t)
         return;
     if (!FaceTarget(a, t))
         return;
-    if (!a.inWorld || !TargetValidFor(t) || !HasAnyValidWeapons(a, t, true))
+    if (!a.inWorld || !TargetValidFor(t, a.index) || !HasAnyValidWeapons(a, t, true))
         return;
     CheckFire(a, t, false, false);
 }
@@ -241,7 +241,7 @@ void SimWorld::AttackFollowTick(Actor& a)
     }
 
     // Mobile.CanInteractWithGroundLayer: always (no custom movement layers)
-    if (TargetValidFor(a.requestedTarget))
+    if (TargetValidFor(a.requestedTarget, a.index))
     {
         a.isAiming = CanAimAtTarget(a, a.requestedTarget, a.requestedForce);
         if (a.isAiming)
@@ -250,7 +250,7 @@ void SimWorld::AttackFollowTick(Actor& a)
     else
     {
         a.isAiming = false;
-        if (TargetValidFor(a.opportunityTarget))
+        if (TargetValidFor(a.opportunityTarget, a.index))
             a.isAiming = CanAimAtTarget(a, a.opportunityTarget, a.opportunityForce);
 
         if (!a.isAiming && c.opportunityFire && c.hasAutoTarget && a.stance >= 2) // UnitStance.Defend
@@ -258,7 +258,7 @@ void SimWorld::AttackFollowTick(Actor& a)
             a.opportunityTarget = ScanForTarget(a, false, false);
             a.opportunityForce = false;
             a.opportunityPersistent = false;
-            if (TargetValidFor(a.opportunityTarget))
+            if (TargetValidFor(a.opportunityTarget, a.index))
                 a.isAiming = CanAimAtTarget(a, a.opportunityTarget, a.opportunityForce);
         }
 
@@ -283,7 +283,7 @@ Activity* SimWorld::NewAttackActivity(Actor& a, const SimTarget& t, bool allowMo
 // AttackBase.AttackTarget + AttackFollow.OnResolveAttackOrder
 void SimWorld::AttackTarget(Actor& a, const SimTarget& t, bool queued, bool allowMove, bool forceAttack)
 {
-    if (!TargetValidFor(t))
+    if (!TargetValidFor(t, a.index))
         return;
     Activity* act = NewAttackActivity(a, t, allowMove, forceAttack);
     QueueActivity(a, queued, act);
@@ -367,7 +367,7 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
             lastVisibleMaximumRange_ = v;
         }
     }
-    else if (target_.type == SimTarget::FROZEN && !w.TargetValidFor(lastVisibleTarget_))
+    else if (target_.type == SimTarget::FROZEN && !w.TargetValidFor(lastVisibleTarget_, self.index))
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target_));
         w.TargetPositionList(target_, &lastVisiblePositions_);
@@ -376,7 +376,7 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
 
     int maxRange = lastVisibleMaximumRange_;
     const int minRange = lastVisibleMinimumRange_;
-    useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_);
+    useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_, self.index);
 
     // Most actors want to be able to see their target before shooting
     if (target_.type == SimTarget::FROZEN && !w.TargetsFrozenActors(self) && !forceAttack_)
@@ -416,7 +416,7 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
     }
 
     // Target is hidden or dead, and we don't have a fallback position to move towards
-    if (useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_))
+    if (useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_, self.index))
         return true;
 
     const WPos pos = self.pos;
@@ -467,7 +467,7 @@ bool FollowActivity::Tick(SimWorld& w, SimActor& self)
         w.TargetPositionList(target_, &lastVisiblePositions_);
     }
 
-    const bool useLastVisibleTarget = targetIsHiddenActor || !w.TargetValidFor(target_);
+    const bool useLastVisibleTarget = targetIsHiddenActor || !w.TargetValidFor(target_, self.index);
 
     // MoveCooldownHelper.Tick (RetryIfDestinationBlocked)
     if (wasMoving_)
@@ -499,7 +499,7 @@ bool FollowActivity::Tick(SimWorld& w, SimActor& self)
     }
 
     // Target is hidden or dead, and we don't have a fallback position to move towards
-    if (useLastVisibleTarget && !w.TargetValidFor(lastVisibleTarget_))
+    if (useLastVisibleTarget && !w.TargetValidFor(lastVisibleTarget_, self.index))
         return true;
 
     const WPos pos = self.pos;

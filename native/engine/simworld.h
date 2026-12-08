@@ -587,7 +587,7 @@ public:
     // Targets
     bool TargetValid(const SimTarget& t) const;              // [Target.Type != Invalid]
     SimTarget ActorTarget(int i) const { SimTarget t = SimTarget::FromActor(i); t.gen = actors_[size_t(i)].generation; return t; } // [Target.FromActor]
-    bool TargetValidFor(const SimTarget& t) const;           // [Target.IsValidFor]
+    bool TargetValidFor(const SimTarget& t, int viewer) const; // [Target.IsValidFor(targeter)] viewer: actor index
     WPos TargetCenter(const SimTarget& t) const;             // [Target.CenterPosition]
     // [TargetExtensions.Recalculate(viewer, out targetIsHiddenActor)] (engine/shroud.cpp)
     SimTarget RecalculateTarget(const SimTarget& t, int viewer, bool* targetIsHiddenActor) const;

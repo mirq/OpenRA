@@ -626,7 +626,7 @@ bool GenericDockSequenceActivity::Tick(SimWorld& w, SimActor& self)
 // ------------------------------------------------------------------ MoveOnto(AndTurn)
 
 MoveOntoAndTurnActivity::MoveOntoAndTurnActivity(SimWorld& w, int host, const WVec& offset, WAngle facing, bool hasFacing)
-    : host_(host), offset_(offset), facing_(facing), hasFacing_(hasFacing)
+    : host_(host), hostGen_(w.ActorAt(host).generation), offset_(offset), facing_(facing), hasFacing_(hasFacing)
 {
     childHasPriority_ = false;
     location_ = CellContaining(WPos::Add(w.ActorAt(host).pos, offset)); // SetVisibleTargetLocation
@@ -652,11 +652,11 @@ bool MoveOntoAndTurnActivity::CalculatePath(SimWorld& w, SimActor& self, Blocked
 bool MoveOntoAndTurnActivity::MoveOntoTick(SimWorld& w, SimActor& self)
 {
     SimActor& host = w.ActorAt(host_);
-    if (host.inWorld && !host.isDead)
+    const bool targetIsValid = host.inWorld && !host.isDead && host.generation == hostGen_; // Target.Type != Invalid
+    if (targetIsValid)
         location_ = CellContaining(WPos::Add(host.pos, offset_));
-    const bool targetIsValid = host.inWorld && !host.isDead;
-    if (!targetIsValid)
-        Cancel(w, self, true); // noTarget: the last visible position is a terrain target, still valid... (host never dies here)
+    else
+        Cancel(w, self, true); // the last visible target (terrain) takes over: ShouldStop (Target.Type == Terrain)
     if (!TickChild(w, self))
         return false;
     if (self.moveResult == SimWorld::MOVE_REACHED)

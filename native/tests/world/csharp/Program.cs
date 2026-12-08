@@ -246,6 +246,65 @@ namespace OpenRA.WorldHarness
 		static void Write(StreamWriter t, World world, int tick, Dictionary<CPos, (string Type, int Density)> resources)
 		{
 			t.WriteLine($"T {tick} {world.SyncHash()} {world.SharedRandom.TotalCount}");
+
+			// Debug aid: WORLDHARNESS_MISSILES=FROM-TO writes every Missile's state to stderr in those ticks (not compared):
+			// "MS <tick> <source actor> <ticks> <pos> <hFacing> <vFacing> <speed> <state> <targetPosition> <offset> <lockOn>".
+			// Debug aid: WORLDHARNESS_WATCH=ID:FROM-TO writes one actor's activity tree, Mobile.MoveResult and IsBlocking
+			// to stderr in those ticks ("WA <tick> <tree> <MoveResult> <IsBlocking>", not compared).
+			var watch = Environment.GetEnvironmentVariable("WORLDHARNESS_WATCH");
+			if (watch != null)
+			{
+				var wr = watch.Split(':', '-');
+				var wa = world.GetActorById(uint.Parse(wr[0]));
+				if (wa != null && tick >= int.Parse(wr[1]) && tick <= int.Parse(wr[2]))
+				{
+					static string WTree(Activities.Activity act)
+					{
+						var s = "";
+						for (; act != null; act = act.NextActivity)
+						{
+							var child = (Activities.Activity)typeof(Activities.Activity).GetProperty("ChildActivity", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(act);
+							s += (s.Length > 0 ? ">" : "") + act.GetType().Name + (child != null ? "(" + WTree(child) + ")" : "");
+						}
+
+						return s;
+					}
+
+					var mob = wa.TraitsImplementing<object>().FirstOrDefault(t => t.GetType().Name == "Mobile");
+					object P(string n) => mob?.GetType().GetProperty(n).GetValue(mob);
+					var mv = "";
+					for (var act = wa.CurrentActivity; act != null;)
+					{
+						if (act.GetType().Name == "MoveOntoAndTurn")
+						{
+							var adjacent = act.GetType().BaseType.BaseType; // MoveAdjacentTo
+							mv += $" lvtl={adjacent.GetField("lastVisibleTargetLocation", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(act)}" +
+								$" target={adjacent.GetProperty("Target", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(act)}";
+						}
+
+						if (act.GetType().Name == "Move")
+						{
+							object MF(string n) => act.GetType().GetField(n, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(act);
+							var path = (System.Collections.IList)MF("path");
+							mv += $" move#{act.GetHashCode()} hasWaited={MF("hasWaited")} wait={MF("waitTicksRemaining")} path={path?.Count} next={(path != null && path.Count > 0 ? path[path.Count - 1] : null)} dest={MF("destination")}";
+							break;
+						}
+
+						act = (Activities.Activity)typeof(Activities.Activity).GetProperty("ChildActivity", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(act);
+					}
+
+					Console.Error.WriteLine($"WA {tick} {WTree(wa.CurrentActivity)} {P("MoveResult")} {P("IsBlocking")} from={P("FromCell")} to={P("ToCell")}{mv}");
+				}
+			}
+
+			var ms = Environment.GetEnvironmentVariable("WORLDHARNESS_MISSILES");
+			if (ms != null && tick >= int.Parse(ms.Split('-')[0]) && tick <= int.Parse(ms.Split('-')[1]))
+				foreach (var e in world.Effects.Where(e => e.GetType().Name == "Missile"))
+				{
+					object F(string n) => e.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public).GetValue(e);
+					var args = (OpenRA.GameRules.ProjectileArgs)F("args");
+					Console.Error.WriteLine($"MS {tick} {args.SourceActor.ActorID} {F("ticks")} {F("pos")} {F("hFacing")} {F("vFacing")} {F("speed")} {F("state")} {F("targetPosition")} {F("offset")} {F("lockOn")}");
+				}
 			foreach (var a in world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).OrderBy(a => a.ActorID))
 			{
 				var p = a.CenterPosition;

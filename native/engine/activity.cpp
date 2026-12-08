@@ -632,9 +632,9 @@ bool MoveWithinRangeActivity::Tick(SimWorld& w, SimActor& self)
     }
 
     // `Target` still reads the previous tick's useLastVisibleTarget here.
-    const bool targetIsValid = w.TargetValidFor(CheckTarget());
+    const bool targetIsValid = w.TargetValidFor(CheckTarget(), self.index);
     useLastVisibleTarget_ = targetIsHiddenActor || !targetIsValid;
-    const bool noTarget = useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_);
+    const bool noTarget = useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_, self.index);
 
     if (ShouldStop(w, self) || noTarget)
         Cancel(w, self, true);
@@ -742,13 +742,13 @@ bool AttackActivity::Tick(SimWorld& w, SimActor& self)
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target_);
     }
 
-    useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_);
+    useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_, self.index);
 
     bool result;
     if (MoveCooldownTick(w, self, targetIsHiddenActor, &result))
         return result;
 
-    if (useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_))
+    if (useLastVisibleTarget_ && !w.TargetValidFor(lastVisibleTarget_, self.index))
         return true;
 
     const WPos pos = self.pos;
@@ -781,7 +781,7 @@ void AttackActivity::OnLastRun(SimWorld& w, SimActor& self)
 
 int AttackActivity::TickAttack(SimWorld& w, SimActor& self)
 {
-    if (!w.TargetValidFor(target_))
+    if (!w.TargetValidFor(target_, self.index))
         return UNABLE;
 
     // AttackRequiresEnteringCell (AttackSwallow)

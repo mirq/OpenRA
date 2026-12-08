@@ -458,9 +458,10 @@ namespace OpenRA.PackBuilder
 				TerrainSet(s, map, ai.LandableTerrainTypes);
 				Be32(s, carryall?.Info.BeforeUnloadDelay ?? 0);
 				Vec(s, carryall?.Info.LocalOffset ?? WVec.Zero);
-				// The Targetable enabled by exactly the airborne condition (the record's are the landed ones).
+				// The Targetables enabled while airborne: unconditional ones and those requiring exactly the airborne condition
+				// (the record's are the landed ones).
 				var air = a.Info.TraitInfos<TargetableInfo>()
-					.Where(t => t.RequiresCondition != null && t.RequiresCondition.Expression == ai.AirborneCondition)
+					.Where(t => t.RequiresCondition == null || (ai.AirborneCondition != null && t.RequiresCondition.Expression == ai.AirborneCondition))
 					.SelectMany(t => t.TargetTypes).Distinct().OrderBy(x => x, StringComparer.Ordinal);
 				Strs(s, air);
 				s.WriteByte((byte)(ai.CanHover ? 1 : 0));
