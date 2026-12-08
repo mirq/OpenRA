@@ -1590,3 +1590,13 @@ the same build (identical to C# per `rebuild-fx.sh`). Board results (WarpOS buil
   came out clean twice. They hit only trace data being written during a long PPC run, at random places per run
   (so not the deterministic sim). Open: WarpOS / newlib Write path or hardware. `getenv` of an ENV: variable
   (`OPENRA_WAKER=0`) showed no effect on the board (unconfirmed whether it is read at all).
+
+### 2026-12-08 — board: all 38 regression missions at parity on the A4000
+
+One AmigaDOS script (`Execute`, generated from `~/d2k-agent07/tr/cs-*.gz` names) ran every regression mission on the board
+(WarpOS build of `b697533b78`) to its full tick count with `--trace-from N-300`; each window was compared on the TF Pi
+with the Linux native window of the same build (Linux = the cached C# traces, `regress.sh`). Result: **37 of 38
+byte-identical**, harkonnen-05 (7400) identical except one zeroed 16-bit word (the known trace write fault, 0 non-zero
+differences). Covered: Atreides 05, 06a, 06b, 07, 08, 09a (normal, hard), 09b; Harkonnen 01a-09b (14); Ordos 01a-09b
+(16, easy/hard variants). With the five fixtures: WarpOS parity PASS for every cached mission trace (windows, not every
+tick; the write fault is still open). Scratch files on the Pi share and here deleted; `RAM:oc` left on the Amiga.
