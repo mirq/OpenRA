@@ -1627,3 +1627,5 @@ clean boot (power cycles by phonecam, user-approved):
   packet"; another start crashed at once (#80000008). Together with the zeroed 16-bit words in board traces and the
   startup crashes #8000000B/#80000006: something corrupts memory shared by the PPC and the 68k side at random times
   (not our deterministic sim; the corrupted mirror-task packet points at WarpOS/the PPC-68k path or hardware). Open.
+- 05 re-run after a power cycle (a314sh): Win speech; 21300 frames (255 late), 10802 sim ticks, **0 late**.
+  Atreides 01a, 02a, 02b, 03a, 03b, 05 now won in the full game on the board; 04 needs a new win order file.
