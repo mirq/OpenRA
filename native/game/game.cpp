@@ -664,6 +664,12 @@ void Game::SimTick()
         }
     const size_t before = world_->Actors().size();
     world_->Tick();
+    {
+        // Debug aid: the --simworld trace of the game's own world (compare_world.py against a --simworld run).
+        static FILE* gameTrace = getenv("OPENRA_GAMETRACE") ? fopen(getenv("OPENRA_GAMETRACE"), "w") : NULL;
+        if (gameTrace)
+            world_->WriteTrace(gameTrace, int(simTick_));
+    }
     ++simTick_;
     for (size_t i = before; i < world_->Actors().size(); ++i)
         for (size_t k = 0; k < producing.size(); ++k)

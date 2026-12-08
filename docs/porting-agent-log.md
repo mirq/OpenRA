@@ -1611,3 +1611,19 @@ atreides-01a --replay ... --ticks N`). An agent-started run of the same command 
   (10 late), 5508 sim ticks, **0 late sim ticks**, work ~11-12.6 ms, present 2-6 ms per frame.
 - `--replay orders-01a-lose.txt --ticks 3200`: "Failed" screen, speech Lose; 3200 frames (2 late), 1602 sim ticks, 0 late.
 Screenshots sent to the user. Not done: a hand-played session (needs a person at the board).
+
+### 2026-12-09 — board: full-game win replays of the Atreides campaign; random board crashes
+
+Full game on the A4000 (packs from `~/d2k-agent07/out`, `RAM:oh/`), recorded win orders, started through a314sh after a
+clean boot (power cycles by phonecam, user-approved):
+- 02a: Win speech + "Accomplished" screen; 12659 sim ticks, 1 late. 02b: Win; 11655 ticks, 0 late. 03a: Win; 7658, 0 late.
+- 03b: first run crashed at frame ~6000 (#80000008), the re-run after a power cycle won (6653 ticks, 0 late): not
+  deterministic.
+- 04: the recorded `orders-04-win.txt` does **not** win any more, in the game, in --simworld, and in C# (OpenRA harness:
+  objective 0 "Incomplete" at 15500, RNG count 184737 = native): the order file is outdated, parity holds. The game's
+  9 "no map actor" lines are orders after tick 15500. New `OPENRA_GAMETRACE=FILE` (game.cpp): the game writes the
+  --simworld trace of its own world; the 04 game trace was identical to --simworld for all 15500 ticks.
+- 05: first run stopped at frame ~2750 with the powerpc.library requester "68K mirror task received illegal command
+  packet"; another start crashed at once (#80000008). Together with the zeroed 16-bit words in board traces and the
+  startup crashes #8000000B/#80000006: something corrupts memory shared by the PPC and the 68k side at random times
+  (not our deterministic sim; the corrupted mirror-task packet points at WarpOS/the PPC-68k path or hardware). Open.
