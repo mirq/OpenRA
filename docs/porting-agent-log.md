@@ -1664,3 +1664,9 @@ clean boot (power cycles by phonecam, user-approved):
   harkonnen-01b crashed three times with #80000003 (once at frame 7750 from Work:, twice at startup, once of those from
   RAM:), all first runs after a power cycle -> the "first run after boot is clean" pattern does not hold; the fourth
   run **won** (Win at 189 s, 0 late sim ticks to frame 10250) and the machine hung at program exit.
+- The `oraw` used for the board runs above reported `build 0b17bf30b9-dirty`: built while the reverted waker/stack
+  experiments were in `platform_wos.cpp` (a rebuild recompiled `platform_wos.o`). Rebuilt from `bdaaac7e2f`
+  (`. ~/amiga/env.sh; make -f Makefile.wos`). With the clean build: ordos-01a **Win** (5163 sim ticks, 0 late, clean
+  exit), ordos-01b **Win** (6164 sim ticks, 0 late, clean exit). All four Harkonnen/Ordos 01 missions won in the full game.
+- harkonnen-02a win orders (scratch controller genbase.py: base by trial, 10 infantry + 10 trikes, every 200 ticks all
+  units attack the nearest enemy actor): C# vs native 10700 ticks identical, C# "W Harkonnen Won". Gate 40 entry.
