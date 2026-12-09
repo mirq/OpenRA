@@ -1643,3 +1643,10 @@ clean boot (power cycles by phonecam, user-approved):
 - Atreides 04 win orders: with the current build the Atreides base is gone by 15500 and they lose at 19722 (native and
   C# agree to 15500); sending the 5 remaining tanks at the last Harkonnen units fails. A new win needs a new controller.
 - Workaround for board tests until fixed: power-cycle before each long run (phonecam, allowed by the user).
+- Clean boot, `Execute` script via a314sh (`Stack 2000000`, 5x `--writetest` + `Delete`): runs 1-4 rc 0, run 5
+  crashed at start (#80000008). Reproduces with the trivial program after a clean boot.
+- Clean boot, 10x `--writetest` started by the agent (`amiga_start mode=exec catch_crashes`): all rc 0, no crash
+  caught. Not reproduced that way; open whether the shell/a314sh path, the Execute script or chance makes the
+  difference. Suspects still open: the runtime start/exit path (elf2warpos stub, startupwos, wos_malloc exit),
+  WarpOS, or memory writes from the TF Pi side (a314sh / tfdbgd / PI0: traffic all go through A314).
+  `RAM:ow` and `PI0:ow` removed.
