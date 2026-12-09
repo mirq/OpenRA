@@ -1,0 +1,846 @@
+# Ordos win (genbase2.py): buildings wind_trap,refinery,barracks,wind_trap,light_factory,refinery,wind_trap,outpost,heavy_factory,wind_trap placed by trial around the construction yard; units light_inf,trooper,raider,quad,combat_tank_o,siege_tank
+# queued every 200 ticks; waves of 32 go for the enemy actor nearest to them.
+10 @Ordos StartProduction wind_trap 1
+710 @Ordos PlaceBuilding wind_trap 21 7
+720 @Ordos StartProduction refinery 1
+1420 @Ordos PlaceBuilding refinery 23 5
+1430 @Ordos StartProduction barracks 1
+2130 @Ordos PlaceBuilding barracks 18 3
+2140 @Ordos StartProduction wind_trap 1
+2840 @Ordos PlaceBuilding wind_trap 21 10
+2850 @Ordos StartProduction light_factory 1
+3550 @Ordos PlaceBuilding light_factory 23 2
+3560 @Ordos StartProduction refinery 1
+4260 @Ordos PlaceBuilding refinery 23 9
+4270 @Ordos StartProduction wind_trap 1
+4970 @Ordos PlaceBuilding wind_trap 19 9
+6400 @Ordos StartProduction wind_trap 1
+7100 @Ordos PlaceBuilding wind_trap 26 8
+7110 @Ordos StartProduction light_inf 2
+7110 @Ordos StartProduction trooper 2
+7110 @Ordos StartProduction raider 2
+7110 @Ordos StartProduction quad 2
+7110 @Ordos StartProduction combat_tank_o 2
+7110 @Ordos StartProduction siege_tank 2
+7111 #6 AttackMove 24 8
+7111 #9 AttackMove 24 8
+7111 #12 AttackMove 24 8
+7310 @Ordos StartProduction light_inf 2
+7310 @Ordos StartProduction trooper 2
+7310 @Ordos StartProduction raider 2
+7310 @Ordos StartProduction quad 2
+7310 @Ordos StartProduction combat_tank_o 2
+7310 @Ordos StartProduction siege_tank 2
+7510 @Ordos StartProduction light_inf 2
+7510 @Ordos StartProduction trooper 2
+7510 @Ordos StartProduction raider 2
+7510 @Ordos StartProduction quad 2
+7510 @Ordos StartProduction combat_tank_o 2
+7510 @Ordos StartProduction siege_tank 2
+7710 @Ordos StartProduction light_inf 2
+7710 @Ordos StartProduction trooper 2
+7710 @Ordos StartProduction raider 2
+7710 @Ordos StartProduction quad 2
+7710 @Ordos StartProduction combat_tank_o 2
+7710 @Ordos StartProduction siege_tank 2
+7910 @Ordos StartProduction light_inf 2
+7910 @Ordos StartProduction trooper 2
+7910 @Ordos StartProduction raider 2
+7910 @Ordos StartProduction quad 2
+7910 @Ordos StartProduction combat_tank_o 2
+7910 @Ordos StartProduction siege_tank 2
+8110 @Ordos StartProduction light_inf 2
+8110 @Ordos StartProduction trooper 2
+8110 @Ordos StartProduction raider 2
+8110 @Ordos StartProduction quad 2
+8110 @Ordos StartProduction combat_tank_o 2
+8110 @Ordos StartProduction siege_tank 2
+8310 @Ordos StartProduction light_inf 2
+8310 @Ordos StartProduction trooper 2
+8310 @Ordos StartProduction raider 2
+8310 @Ordos StartProduction quad 2
+8310 @Ordos StartProduction combat_tank_o 2
+8310 @Ordos StartProduction siege_tank 2
+8510 @Ordos StartProduction light_inf 2
+8510 @Ordos StartProduction trooper 2
+8510 @Ordos StartProduction raider 2
+8510 @Ordos StartProduction quad 2
+8510 @Ordos StartProduction combat_tank_o 2
+8510 @Ordos StartProduction siege_tank 2
+8710 @Ordos StartProduction light_inf 2
+8710 @Ordos StartProduction trooper 2
+8710 @Ordos StartProduction raider 2
+8710 @Ordos StartProduction quad 2
+8710 @Ordos StartProduction combat_tank_o 2
+8710 @Ordos StartProduction siege_tank 2
+8910 @Ordos StartProduction light_inf 2
+8910 @Ordos StartProduction trooper 2
+8910 @Ordos StartProduction raider 2
+8910 @Ordos StartProduction quad 2
+8910 @Ordos StartProduction combat_tank_o 2
+8910 @Ordos StartProduction siege_tank 2
+9110 @Ordos StartProduction light_inf 2
+9110 @Ordos StartProduction trooper 2
+9110 @Ordos StartProduction raider 2
+9110 @Ordos StartProduction quad 2
+9110 @Ordos StartProduction combat_tank_o 2
+9110 @Ordos StartProduction siege_tank 2
+9111 #6 AttackMove 14 4
+9111 #9 AttackMove 14 4
+9111 #11 Attack #74
+9111 #12 AttackMove 14 4
+9111 #13 AttackMove 14 4
+9111 #68 AttackMove 14 4
+9111 #69 Attack #74
+9111 #70 AttackMove 14 4
+9111 #71 Attack #74
+9111 #72 AttackMove 14 4
+9111 #76 Attack #74
+9111 #77 AttackMove 14 4
+9111 #78 Attack #74
+9111 #79 Attack #74
+9111 #80 Attack #74
+9111 #81 AttackMove 14 4
+9111 #82 Attack #74
+9111 #83 AttackMove 14 4
+9111 #86 AttackMove 14 4
+9111 #87 AttackMove 14 4
+9111 #88 Attack #74
+9111 #89 AttackMove 14 4
+9111 #90 AttackMove 14 4
+9111 #91 AttackMove 14 4
+9111 #92 AttackMove 14 4
+9111 #93 Attack #74
+9111 #94 AttackMove 14 4
+9111 #95 AttackMove 14 4
+9111 #96 AttackMove 14 4
+9111 #99 Attack #74
+9111 #100 AttackMove 14 4
+9111 #101 Attack #74
+9310 @Ordos StartProduction light_inf 2
+9310 @Ordos StartProduction trooper 2
+9310 @Ordos StartProduction raider 2
+9310 @Ordos StartProduction quad 2
+9310 @Ordos StartProduction combat_tank_o 2
+9310 @Ordos StartProduction siege_tank 2
+9311 #6 AttackMove 36 10
+9311 #9 AttackMove 36 10
+9311 #11 AttackMove 36 10
+9311 #12 AttackMove 36 10
+9311 #13 AttackMove 36 10
+9311 #68 AttackMove 36 10
+9311 #69 AttackMove 36 10
+9311 #70 AttackMove 36 10
+9311 #71 AttackMove 36 10
+9311 #72 AttackMove 36 10
+9311 #76 AttackMove 36 10
+9311 #77 AttackMove 36 10
+9311 #78 AttackMove 36 10
+9311 #80 AttackMove 36 10
+9311 #81 AttackMove 36 10
+9311 #82 AttackMove 36 10
+9311 #83 AttackMove 36 10
+9311 #86 AttackMove 36 10
+9311 #87 AttackMove 36 10
+9311 #89 AttackMove 36 10
+9311 #90 AttackMove 36 10
+9311 #91 AttackMove 36 10
+9311 #92 AttackMove 36 10
+9311 #93 AttackMove 36 10
+9311 #94 AttackMove 36 10
+9311 #95 AttackMove 36 10
+9311 #96 AttackMove 36 10
+9311 #99 AttackMove 36 10
+9311 #100 AttackMove 36 10
+9311 #101 AttackMove 36 10
+9311 #102 AttackMove 36 10
+9311 #103 AttackMove 36 10
+9311 #104 AttackMove 36 10
+9510 @Ordos StartProduction light_inf 2
+9510 @Ordos StartProduction trooper 2
+9510 @Ordos StartProduction raider 2
+9510 @Ordos StartProduction quad 2
+9510 @Ordos StartProduction combat_tank_o 2
+9510 @Ordos StartProduction siege_tank 2
+9511 #6 AttackMove 5 19
+9511 #9 AttackMove 5 19
+9511 #11 AttackMove 5 19
+9511 #12 AttackMove 5 19
+9511 #13 AttackMove 5 19
+9511 #68 AttackMove 5 19
+9511 #69 AttackMove 5 19
+9511 #70 AttackMove 5 19
+9511 #71 AttackMove 5 19
+9511 #72 AttackMove 5 19
+9511 #76 AttackMove 5 19
+9511 #77 AttackMove 5 19
+9511 #78 AttackMove 5 19
+9511 #80 AttackMove 5 19
+9511 #81 AttackMove 5 19
+9511 #82 AttackMove 5 19
+9511 #83 AttackMove 5 19
+9511 #86 AttackMove 5 19
+9511 #87 AttackMove 5 19
+9511 #89 AttackMove 5 19
+9511 #90 AttackMove 5 19
+9511 #91 AttackMove 5 19
+9511 #92 AttackMove 5 19
+9511 #93 AttackMove 5 19
+9511 #94 AttackMove 5 19
+9511 #95 AttackMove 5 19
+9511 #96 AttackMove 5 19
+9511 #99 AttackMove 5 19
+9511 #100 AttackMove 5 19
+9511 #101 AttackMove 5 19
+9511 #102 AttackMove 5 19
+9511 #103 AttackMove 5 19
+9511 #104 AttackMove 5 19
+9710 @Ordos StartProduction light_inf 2
+9710 @Ordos StartProduction trooper 2
+9710 @Ordos StartProduction raider 2
+9710 @Ordos StartProduction quad 2
+9710 @Ordos StartProduction combat_tank_o 2
+9710 @Ordos StartProduction siege_tank 2
+9711 #6 AttackMove 10 42
+9711 #9 AttackMove 10 42
+9711 #11 AttackMove 10 42
+9711 #12 AttackMove 10 42
+9711 #13 AttackMove 10 42
+9711 #68 AttackMove 10 42
+9711 #69 AttackMove 10 42
+9711 #70 AttackMove 10 42
+9711 #71 AttackMove 10 42
+9711 #72 AttackMove 10 42
+9711 #76 AttackMove 10 42
+9711 #77 AttackMove 10 42
+9711 #78 AttackMove 10 42
+9711 #80 AttackMove 10 42
+9711 #81 AttackMove 10 42
+9711 #82 AttackMove 10 42
+9711 #83 AttackMove 10 42
+9711 #86 AttackMove 10 42
+9711 #87 AttackMove 10 42
+9711 #89 AttackMove 10 42
+9711 #90 AttackMove 10 42
+9711 #91 AttackMove 10 42
+9711 #92 AttackMove 10 42
+9711 #93 AttackMove 10 42
+9711 #94 AttackMove 10 42
+9711 #95 AttackMove 10 42
+9711 #96 AttackMove 10 42
+9711 #99 AttackMove 10 42
+9711 #100 AttackMove 10 42
+9711 #101 AttackMove 10 42
+9711 #102 AttackMove 10 42
+9711 #103 AttackMove 10 42
+9711 #104 AttackMove 10 42
+9910 @Ordos StartProduction light_inf 2
+9910 @Ordos StartProduction trooper 2
+9910 @Ordos StartProduction raider 2
+9910 @Ordos StartProduction quad 2
+9910 @Ordos StartProduction combat_tank_o 2
+9910 @Ordos StartProduction siege_tank 2
+9911 #6 AttackMove 10 42
+9911 #9 AttackMove 10 42
+9911 #11 AttackMove 10 42
+9911 #12 AttackMove 10 42
+9911 #13 AttackMove 10 42
+9911 #68 AttackMove 10 42
+9911 #69 AttackMove 10 42
+9911 #70 AttackMove 10 42
+9911 #71 AttackMove 10 42
+9911 #72 AttackMove 10 42
+9911 #76 AttackMove 10 42
+9911 #77 AttackMove 10 42
+9911 #78 AttackMove 10 42
+9911 #80 AttackMove 10 42
+9911 #81 AttackMove 10 42
+9911 #82 AttackMove 10 42
+9911 #83 AttackMove 10 42
+9911 #86 AttackMove 10 42
+9911 #87 AttackMove 10 42
+9911 #89 AttackMove 10 42
+9911 #90 AttackMove 10 42
+9911 #91 AttackMove 10 42
+9911 #92 AttackMove 10 42
+9911 #93 AttackMove 10 42
+9911 #94 AttackMove 10 42
+9911 #95 AttackMove 10 42
+9911 #96 AttackMove 10 42
+9911 #99 AttackMove 10 42
+9911 #100 AttackMove 10 42
+9911 #101 AttackMove 10 42
+9911 #102 AttackMove 10 42
+9911 #103 AttackMove 10 42
+9911 #104 AttackMove 10 42
+10110 @Ordos StartProduction light_inf 2
+10110 @Ordos StartProduction trooper 2
+10110 @Ordos StartProduction raider 2
+10110 @Ordos StartProduction quad 2
+10110 @Ordos StartProduction combat_tank_o 2
+10110 @Ordos StartProduction siege_tank 2
+10111 #6 AttackMove 42 33
+10111 #9 AttackMove 42 33
+10111 #11 AttackMove 42 33
+10111 #12 AttackMove 42 33
+10111 #13 AttackMove 42 33
+10111 #68 AttackMove 42 33
+10111 #69 AttackMove 42 33
+10111 #70 AttackMove 42 33
+10111 #71 AttackMove 42 33
+10111 #72 AttackMove 42 33
+10111 #76 AttackMove 42 33
+10111 #77 AttackMove 42 33
+10111 #78 AttackMove 42 33
+10111 #80 AttackMove 42 33
+10111 #81 AttackMove 42 33
+10111 #82 AttackMove 42 33
+10111 #83 AttackMove 42 33
+10111 #86 AttackMove 42 33
+10111 #87 AttackMove 42 33
+10111 #89 AttackMove 42 33
+10111 #90 AttackMove 42 33
+10111 #91 AttackMove 42 33
+10111 #92 AttackMove 42 33
+10111 #93 AttackMove 42 33
+10111 #94 AttackMove 42 33
+10111 #95 AttackMove 42 33
+10111 #96 AttackMove 42 33
+10111 #99 AttackMove 42 33
+10111 #100 AttackMove 42 33
+10111 #101 AttackMove 42 33
+10111 #102 AttackMove 42 33
+10111 #103 AttackMove 42 33
+10111 #104 AttackMove 42 33
+10310 @Ordos StartProduction light_inf 2
+10310 @Ordos StartProduction trooper 2
+10310 @Ordos StartProduction raider 2
+10310 @Ordos StartProduction quad 2
+10310 @Ordos StartProduction combat_tank_o 2
+10310 @Ordos StartProduction siege_tank 2
+10311 #6 AttackMove 42 33
+10311 #9 AttackMove 42 33
+10311 #11 AttackMove 42 33
+10311 #12 AttackMove 42 33
+10311 #13 AttackMove 42 33
+10311 #68 AttackMove 42 33
+10311 #69 AttackMove 42 33
+10311 #70 AttackMove 42 33
+10311 #71 AttackMove 42 33
+10311 #72 AttackMove 42 33
+10311 #76 AttackMove 42 33
+10311 #77 AttackMove 42 33
+10311 #78 AttackMove 42 33
+10311 #80 AttackMove 42 33
+10311 #81 AttackMove 42 33
+10311 #82 AttackMove 42 33
+10311 #83 AttackMove 42 33
+10311 #86 AttackMove 42 33
+10311 #87 AttackMove 42 33
+10311 #89 AttackMove 42 33
+10311 #90 AttackMove 42 33
+10311 #91 AttackMove 42 33
+10311 #92 AttackMove 42 33
+10311 #93 AttackMove 42 33
+10311 #94 AttackMove 42 33
+10311 #95 AttackMove 42 33
+10311 #96 AttackMove 42 33
+10311 #99 AttackMove 42 33
+10311 #100 AttackMove 42 33
+10311 #101 AttackMove 42 33
+10311 #102 AttackMove 42 33
+10311 #103 AttackMove 42 33
+10311 #104 AttackMove 42 33
+10510 @Ordos StartProduction light_inf 2
+10510 @Ordos StartProduction trooper 2
+10510 @Ordos StartProduction raider 2
+10510 @Ordos StartProduction quad 2
+10510 @Ordos StartProduction combat_tank_o 2
+10510 @Ordos StartProduction siege_tank 2
+10511 #6 AttackMove 39 37
+10511 #9 AttackMove 39 37
+10511 #11 AttackMove 39 37
+10511 #12 Attack #20
+10511 #13 Attack #20
+10511 #68 AttackMove 39 37
+10511 #69 AttackMove 39 37
+10511 #70 Attack #20
+10511 #71 AttackMove 39 37
+10511 #72 AttackMove 39 37
+10511 #76 AttackMove 39 37
+10511 #77 Attack #20
+10511 #78 AttackMove 39 37
+10511 #80 AttackMove 39 37
+10511 #81 Attack #20
+10511 #82 AttackMove 39 37
+10511 #83 AttackMove 39 37
+10511 #86 Attack #20
+10511 #87 AttackMove 39 37
+10511 #89 AttackMove 39 37
+10511 #90 Attack #20
+10511 #91 AttackMove 39 37
+10511 #92 AttackMove 39 37
+10511 #93 AttackMove 39 37
+10511 #94 Attack #20
+10511 #95 AttackMove 39 37
+10511 #96 AttackMove 39 37
+10511 #99 AttackMove 39 37
+10511 #100 Attack #20
+10511 #101 AttackMove 39 37
+10511 #102 AttackMove 39 37
+10511 #103 AttackMove 39 37
+10511 #104 AttackMove 39 37
+10710 @Ordos StartProduction light_inf 2
+10710 @Ordos StartProduction trooper 2
+10710 @Ordos StartProduction raider 2
+10710 @Ordos StartProduction quad 2
+10710 @Ordos StartProduction combat_tank_o 2
+10710 @Ordos StartProduction siege_tank 2
+10711 #6 AttackMove 41 37
+10711 #9 AttackMove 41 37
+10711 #11 AttackMove 41 37
+10711 #12 Attack #21
+10711 #13 Attack #21
+10711 #68 AttackMove 41 37
+10711 #69 AttackMove 41 37
+10711 #70 Attack #21
+10711 #71 AttackMove 41 37
+10711 #72 AttackMove 41 37
+10711 #76 AttackMove 41 37
+10711 #77 Attack #21
+10711 #78 AttackMove 41 37
+10711 #80 AttackMove 41 37
+10711 #81 AttackMove 41 37
+10711 #82 AttackMove 41 37
+10711 #83 AttackMove 41 37
+10711 #86 Attack #21
+10711 #87 AttackMove 41 37
+10711 #89 AttackMove 41 37
+10711 #90 Attack #21
+10711 #91 AttackMove 41 37
+10711 #92 AttackMove 41 37
+10711 #93 AttackMove 41 37
+10711 #95 AttackMove 41 37
+10711 #96 AttackMove 41 37
+10711 #99 AttackMove 41 37
+10711 #100 Attack #21
+10711 #101 AttackMove 41 37
+10711 #102 AttackMove 41 37
+10711 #103 AttackMove 41 37
+10711 #104 Attack #21
+10711 #108 AttackMove 41 37
+10711 #109 AttackMove 41 37
+10711 #111 AttackMove 41 37
+10711 #112 AttackMove 41 37
+10910 @Ordos StartProduction light_inf 2
+10910 @Ordos StartProduction trooper 2
+10910 @Ordos StartProduction raider 2
+10910 @Ordos StartProduction quad 2
+10910 @Ordos StartProduction combat_tank_o 2
+10910 @Ordos StartProduction siege_tank 2
+10911 #6 AttackMove 39 37
+10911 #9 AttackMove 39 37
+10911 #11 AttackMove 39 37
+10911 #12 Attack #107
+10911 #68 AttackMove 39 37
+10911 #69 AttackMove 39 37
+10911 #70 Attack #107
+10911 #71 AttackMove 39 37
+10911 #72 AttackMove 39 37
+10911 #76 AttackMove 39 37
+10911 #78 AttackMove 39 37
+10911 #80 AttackMove 39 37
+10911 #81 Attack #107
+10911 #82 AttackMove 39 37
+10911 #83 AttackMove 39 37
+10911 #86 Attack #107
+10911 #87 AttackMove 39 37
+10911 #89 AttackMove 39 37
+10911 #90 Attack #107
+10911 #91 AttackMove 39 37
+10911 #92 AttackMove 39 37
+10911 #93 AttackMove 39 37
+10911 #95 AttackMove 39 37
+10911 #96 AttackMove 39 37
+10911 #99 AttackMove 39 37
+10911 #100 Attack #107
+10911 #101 AttackMove 39 37
+10911 #102 AttackMove 39 37
+10911 #103 AttackMove 39 37
+10911 #108 AttackMove 39 37
+10911 #109 AttackMove 39 37
+10911 #111 AttackMove 39 37
+10911 #112 AttackMove 39 37
+10911 #113 AttackMove 39 37
+10911 #114 AttackMove 39 37
+11110 @Ordos StartProduction light_inf 2
+11110 @Ordos StartProduction trooper 2
+11110 @Ordos StartProduction raider 2
+11110 @Ordos StartProduction quad 2
+11110 @Ordos StartProduction combat_tank_o 2
+11110 @Ordos StartProduction siege_tank 2
+11111 #6 Attack #21
+11111 #9 AttackMove 41 37
+11111 #11 Attack #21
+11111 #68 Attack #21
+11111 #69 Attack #21
+11111 #70 Attack #21
+11111 #72 Attack #21
+11111 #76 AttackMove 41 37
+11111 #78 Attack #21
+11111 #80 AttackMove 41 37
+11111 #82 AttackMove 41 37
+11111 #83 AttackMove 41 37
+11111 #86 Attack #21
+11111 #87 AttackMove 41 37
+11111 #89 AttackMove 41 37
+11111 #90 Attack #21
+11111 #91 Attack #21
+11111 #92 Attack #21
+11111 #93 AttackMove 41 37
+11111 #95 Attack #21
+11111 #96 Attack #21
+11111 #99 AttackMove 41 37
+11111 #101 AttackMove 41 37
+11111 #102 Attack #21
+11111 #103 Attack #21
+11111 #108 AttackMove 41 37
+11111 #109 AttackMove 41 37
+11111 #111 AttackMove 41 37
+11111 #112 AttackMove 41 37
+11111 #113 AttackMove 41 37
+11111 #114 AttackMove 41 37
+11310 @Ordos StartProduction light_inf 2
+11310 @Ordos StartProduction trooper 2
+11310 @Ordos StartProduction raider 2
+11310 @Ordos StartProduction quad 2
+11310 @Ordos StartProduction combat_tank_o 2
+11310 @Ordos StartProduction siege_tank 2
+11311 #6 AttackMove 40 43
+11311 #9 Attack #27
+11311 #11 AttackMove 40 43
+11311 #68 Attack #27
+11311 #69 AttackMove 40 43
+11311 #70 AttackMove 40 43
+11311 #72 AttackMove 40 43
+11311 #76 Attack #27
+11311 #78 Attack #27
+11311 #80 Attack #27
+11311 #82 Attack #27
+11311 #83 Attack #27
+11311 #86 AttackMove 40 43
+11311 #87 Attack #27
+11311 #89 Attack #27
+11311 #90 AttackMove 40 43
+11311 #91 AttackMove 40 43
+11311 #92 AttackMove 40 43
+11311 #93 Attack #27
+11311 #95 AttackMove 40 43
+11311 #96 Attack #27
+11311 #99 Attack #27
+11311 #101 Attack #27
+11311 #102 AttackMove 40 43
+11311 #103 AttackMove 40 43
+11311 #108 AttackMove 40 43
+11311 #109 AttackMove 40 43
+11311 #111 AttackMove 40 43
+11311 #112 AttackMove 40 43
+11311 #113 AttackMove 40 43
+11311 #114 AttackMove 40 43
+11510 @Ordos StartProduction light_inf 2
+11510 @Ordos StartProduction trooper 2
+11510 @Ordos StartProduction raider 2
+11510 @Ordos StartProduction quad 2
+11510 @Ordos StartProduction combat_tank_o 2
+11510 @Ordos StartProduction siege_tank 2
+11511 #6 Attack #27
+11511 #9 Attack #27
+11511 #11 Attack #27
+11511 #68 Attack #27
+11511 #69 Attack #27
+11511 #70 AttackMove 40 43
+11511 #72 Attack #27
+11511 #76 Attack #27
+11511 #78 Attack #27
+11511 #80 Attack #27
+11511 #82 Attack #27
+11511 #83 Attack #27
+11511 #86 AttackMove 40 43
+11511 #87 Attack #27
+11511 #89 Attack #27
+11511 #90 Attack #27
+11511 #92 Attack #27
+11511 #93 Attack #27
+11511 #95 Attack #27
+11511 #96 Attack #27
+11511 #99 Attack #27
+11511 #101 Attack #27
+11511 #102 Attack #27
+11511 #103 Attack #27
+11511 #108 AttackMove 40 43
+11511 #109 AttackMove 40 43
+11511 #111 AttackMove 40 43
+11511 #112 Attack #27
+11511 #113 AttackMove 40 43
+11511 #114 AttackMove 40 43
+11710 @Ordos StartProduction light_inf 2
+11710 @Ordos StartProduction trooper 2
+11710 @Ordos StartProduction raider 2
+11710 @Ordos StartProduction quad 2
+11710 @Ordos StartProduction combat_tank_o 2
+11710 @Ordos StartProduction siege_tank 2
+11711 #6 Attack #29
+11711 #9 AttackMove 38 46
+11711 #11 AttackMove 38 46
+11711 #68 Attack #29
+11711 #72 AttackMove 38 46
+11711 #76 AttackMove 38 46
+11711 #78 AttackMove 38 46
+11711 #80 AttackMove 38 46
+11711 #82 AttackMove 38 46
+11711 #83 AttackMove 38 46
+11711 #86 Attack #29
+11711 #87 AttackMove 38 46
+11711 #89 AttackMove 38 46
+11711 #90 AttackMove 38 46
+11711 #92 AttackMove 38 46
+11711 #93 AttackMove 38 46
+11711 #95 Attack #29
+11711 #96 Attack #29
+11711 #99 AttackMove 38 46
+11711 #101 AttackMove 38 46
+11711 #102 Attack #29
+11711 #108 AttackMove 38 46
+11711 #109 AttackMove 38 46
+11711 #111 AttackMove 38 46
+11711 #112 Attack #29
+11711 #113 AttackMove 38 46
+11711 #114 AttackMove 38 46
+11910 @Ordos StartProduction light_inf 2
+11910 @Ordos StartProduction trooper 2
+11910 @Ordos StartProduction raider 2
+11910 @Ordos StartProduction quad 2
+11910 @Ordos StartProduction combat_tank_o 2
+11910 @Ordos StartProduction siege_tank 2
+11911 #6 AttackMove 46 44
+11911 #9 AttackMove 46 44
+11911 #11 AttackMove 46 44
+11911 #68 AttackMove 46 44
+11911 #72 AttackMove 46 44
+11911 #76 AttackMove 46 44
+11911 #78 AttackMove 46 44
+11911 #80 AttackMove 46 44
+11911 #82 AttackMove 46 44
+11911 #83 AttackMove 46 44
+11911 #86 Attack #28
+11911 #87 AttackMove 46 44
+11911 #89 AttackMove 46 44
+11911 #90 AttackMove 46 44
+11911 #92 AttackMove 46 44
+11911 #93 AttackMove 46 44
+11911 #95 AttackMove 46 44
+11911 #96 AttackMove 46 44
+11911 #99 AttackMove 46 44
+11911 #101 AttackMove 46 44
+11911 #102 AttackMove 46 44
+11911 #108 AttackMove 46 44
+11911 #109 AttackMove 46 44
+11911 #111 AttackMove 46 44
+11911 #112 AttackMove 46 44
+11911 #113 AttackMove 46 44
+11911 #114 AttackMove 46 44
+12110 @Ordos StartProduction light_inf 2
+12110 @Ordos StartProduction trooper 2
+12110 @Ordos StartProduction raider 2
+12110 @Ordos StartProduction quad 2
+12110 @Ordos StartProduction combat_tank_o 2
+12110 @Ordos StartProduction siege_tank 2
+12111 #6 Attack #28
+12111 #9 Attack #28
+12111 #11 AttackMove 46 44
+12111 #68 Attack #28
+12111 #72 Attack #28
+12111 #76 Attack #28
+12111 #78 Attack #28
+12111 #80 Attack #28
+12111 #82 Attack #28
+12111 #83 Attack #28
+12111 #86 Attack #28
+12111 #87 Attack #28
+12111 #89 Attack #28
+12111 #90 Attack #28
+12111 #92 Attack #28
+12111 #93 Attack #28
+12111 #95 Attack #28
+12111 #96 Attack #28
+12111 #99 Attack #28
+12111 #101 Attack #28
+12111 #102 Attack #28
+12111 #108 Attack #28
+12111 #109 Attack #28
+12111 #111 Attack #28
+12111 #112 Attack #28
+12111 #113 AttackMove 46 44
+12111 #114 AttackMove 46 44
+12111 #117 AttackMove 46 44
+12310 @Ordos StartProduction light_inf 2
+12310 @Ordos StartProduction trooper 2
+12310 @Ordos StartProduction raider 2
+12310 @Ordos StartProduction quad 2
+12310 @Ordos StartProduction combat_tank_o 2
+12310 @Ordos StartProduction siege_tank 2
+12311 #6 AttackMove 46 38
+12311 #9 AttackMove 46 38
+12311 #11 AttackMove 46 38
+12311 #68 AttackMove 46 38
+12311 #72 AttackMove 46 38
+12311 #76 AttackMove 46 38
+12311 #78 AttackMove 46 38
+12311 #80 AttackMove 46 38
+12311 #82 AttackMove 46 38
+12311 #83 AttackMove 46 38
+12311 #86 AttackMove 46 38
+12311 #87 AttackMove 46 38
+12311 #89 AttackMove 46 38
+12311 #90 AttackMove 46 38
+12311 #92 AttackMove 46 38
+12311 #93 AttackMove 46 38
+12311 #95 AttackMove 46 38
+12311 #96 AttackMove 46 38
+12311 #99 AttackMove 46 38
+12311 #101 AttackMove 46 38
+12311 #102 AttackMove 46 38
+12311 #108 AttackMove 46 38
+12311 #109 AttackMove 46 38
+12311 #111 AttackMove 46 38
+12311 #112 AttackMove 46 38
+12311 #113 AttackMove 46 38
+12311 #114 AttackMove 46 38
+12311 #117 AttackMove 46 38
+12311 #118 AttackMove 46 38
+12311 #119 AttackMove 46 38
+12311 #120 AttackMove 46 38
+12311 #121 AttackMove 46 38
+12510 @Ordos StartProduction light_inf 2
+12510 @Ordos StartProduction trooper 2
+12510 @Ordos StartProduction raider 2
+12510 @Ordos StartProduction quad 2
+12510 @Ordos StartProduction combat_tank_o 2
+12510 @Ordos StartProduction siege_tank 2
+12511 #9 Attack #22
+12511 #11 Attack #22
+12511 #68 Attack #22
+12511 #72 Attack #22
+12511 #76 Attack #22
+12511 #78 Attack #22
+12511 #80 Attack #22
+12511 #82 Attack #22
+12511 #83 Attack #22
+12511 #86 Attack #22
+12511 #87 Attack #22
+12511 #89 Attack #22
+12511 #90 Attack #22
+12511 #92 Attack #22
+12511 #93 Attack #22
+12511 #95 Attack #22
+12511 #96 Attack #22
+12511 #99 Attack #22
+12511 #101 Attack #22
+12511 #102 Attack #22
+12511 #108 Attack #22
+12511 #109 Attack #22
+12511 #111 Attack #22
+12511 #112 Attack #22
+12511 #113 Attack #22
+12511 #114 Attack #22
+12511 #117 AttackMove 46 38
+12511 #118 AttackMove 46 38
+12511 #119 AttackMove 46 38
+12511 #120 AttackMove 46 38
+12511 #121 AttackMove 46 38
+12511 #122 AttackMove 46 38
+12511 #123 AttackMove 46 38
+12710 @Ordos StartProduction light_inf 2
+12710 @Ordos StartProduction trooper 2
+12710 @Ordos StartProduction raider 2
+12710 @Ordos StartProduction quad 2
+12710 @Ordos StartProduction combat_tank_o 2
+12710 @Ordos StartProduction siege_tank 2
+12711 #9 AttackMove 48 36
+12711 #11 AttackMove 48 36
+12711 #68 AttackMove 48 36
+12711 #72 AttackMove 48 36
+12711 #76 AttackMove 48 36
+12711 #78 Attack #19
+12711 #80 Attack #19
+12711 #82 AttackMove 48 36
+12711 #83 AttackMove 48 36
+12711 #86 Attack #19
+12711 #87 AttackMove 48 36
+12711 #89 AttackMove 48 36
+12711 #90 Attack #19
+12711 #92 AttackMove 48 36
+12711 #93 AttackMove 48 36
+12711 #95 AttackMove 48 36
+12711 #96 AttackMove 48 36
+12711 #99 AttackMove 48 36
+12711 #101 Attack #19
+12711 #102 AttackMove 48 36
+12711 #108 AttackMove 48 36
+12711 #109 AttackMove 48 36
+12711 #111 AttackMove 48 36
+12711 #112 Attack #19
+12711 #113 Attack #19
+12711 #114 AttackMove 48 36
+12711 #117 AttackMove 48 36
+12711 #118 AttackMove 48 36
+12711 #119 AttackMove 48 36
+12711 #120 AttackMove 48 36
+12711 #121 AttackMove 48 36
+12711 #122 AttackMove 48 36
+12711 #123 AttackMove 48 36
+12910 @Ordos StartProduction light_inf 2
+12910 @Ordos StartProduction trooper 2
+12910 @Ordos StartProduction raider 2
+12910 @Ordos StartProduction quad 2
+12910 @Ordos StartProduction combat_tank_o 2
+12910 @Ordos StartProduction siege_tank 2
+12911 #9 Attack #16
+12911 #11 Attack #16
+12911 #68 Attack #16
+12911 #72 Attack #16
+12911 #76 Attack #16
+12911 #78 Attack #16
+12911 #80 Attack #16
+12911 #82 Attack #16
+12911 #83 Attack #16
+12911 #86 Attack #16
+12911 #87 Attack #16
+12911 #89 Attack #16
+12911 #90 AttackMove 45 35
+12911 #92 Attack #16
+12911 #93 Attack #16
+12911 #95 Attack #16
+12911 #96 Attack #16
+12911 #99 Attack #16
+12911 #101 Attack #16
+12911 #102 Attack #16
+12911 #108 Attack #16
+12911 #109 Attack #16
+12911 #111 Attack #16
+12911 #112 Attack #16
+12911 #113 Attack #16
+12911 #114 Attack #16
+12911 #117 AttackMove 45 35
+12911 #118 AttackMove 45 35
+12911 #119 Attack #16
+12911 #120 AttackMove 45 35
+12911 #121 AttackMove 45 35
+12911 #122 AttackMove 45 35
+12911 #123 AttackMove 45 35
+13110 @Ordos StartProduction light_inf 2
+13110 @Ordos StartProduction trooper 2
+13110 @Ordos StartProduction raider 2
+13110 @Ordos StartProduction quad 2
+13110 @Ordos StartProduction combat_tank_o 2
+13110 @Ordos StartProduction siege_tank 2

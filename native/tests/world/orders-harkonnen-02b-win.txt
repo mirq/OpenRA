@@ -1,0 +1,1645 @@
+# Harkonnen win (genbase2.py): buildings wind_trap,refinery,barracks,wind_trap,light_factory,refinery,wind_trap,outpost,heavy_factory,wind_trap placed by trial around the construction yard; units light_inf,trooper,trike,quad,combat_tank_h,siege_tank
+# queued every 200 ticks; waves of 32 go for the enemy actor nearest to them.
+10 @Harkonnen StartProduction wind_trap 1
+710 @Harkonnen PlaceBuilding wind_trap 4 6
+720 @Harkonnen StartProduction refinery 1
+1420 @Harkonnen PlaceBuilding refinery 6 4
+1430 @Harkonnen StartProduction barracks 1
+2130 @Harkonnen PlaceBuilding barracks 3 9
+2140 @Harkonnen StartProduction wind_trap 1
+2840 @Harkonnen PlaceBuilding wind_trap 6 8
+2850 @Harkonnen StartProduction light_factory 1
+3550 @Harkonnen PlaceBuilding light_factory 10 5
+3560 @Harkonnen StartProduction refinery 1
+4260 @Harkonnen PlaceBuilding refinery 9 6
+4270 @Harkonnen StartProduction wind_trap 1
+4970 @Harkonnen PlaceBuilding wind_trap 9 3
+4980 @Harkonnen StartProduction outpost 1
+5680 @Harkonnen PlaceBuilding outpost 4 12
+6400 @Harkonnen StartProduction wind_trap 1
+7100 @Harkonnen PlaceBuilding wind_trap 11 3
+7110 @Harkonnen StartProduction light_inf 2
+7110 @Harkonnen StartProduction trooper 2
+7110 @Harkonnen StartProduction trike 2
+7110 @Harkonnen StartProduction quad 2
+7110 @Harkonnen StartProduction combat_tank_h 2
+7110 @Harkonnen StartProduction siege_tank 2
+7310 @Harkonnen StartProduction light_inf 2
+7310 @Harkonnen StartProduction trooper 2
+7310 @Harkonnen StartProduction trike 2
+7310 @Harkonnen StartProduction quad 2
+7310 @Harkonnen StartProduction combat_tank_h 2
+7310 @Harkonnen StartProduction siege_tank 2
+7510 @Harkonnen StartProduction light_inf 2
+7510 @Harkonnen StartProduction trooper 2
+7510 @Harkonnen StartProduction trike 2
+7510 @Harkonnen StartProduction quad 2
+7510 @Harkonnen StartProduction combat_tank_h 2
+7510 @Harkonnen StartProduction siege_tank 2
+7710 @Harkonnen StartProduction light_inf 2
+7710 @Harkonnen StartProduction trooper 2
+7710 @Harkonnen StartProduction trike 2
+7710 @Harkonnen StartProduction quad 2
+7710 @Harkonnen StartProduction combat_tank_h 2
+7710 @Harkonnen StartProduction siege_tank 2
+7910 @Harkonnen StartProduction light_inf 2
+7910 @Harkonnen StartProduction trooper 2
+7910 @Harkonnen StartProduction trike 2
+7910 @Harkonnen StartProduction quad 2
+7910 @Harkonnen StartProduction combat_tank_h 2
+7910 @Harkonnen StartProduction siege_tank 2
+8110 @Harkonnen StartProduction light_inf 2
+8110 @Harkonnen StartProduction trooper 2
+8110 @Harkonnen StartProduction trike 2
+8110 @Harkonnen StartProduction quad 2
+8110 @Harkonnen StartProduction combat_tank_h 2
+8110 @Harkonnen StartProduction siege_tank 2
+8310 @Harkonnen StartProduction light_inf 2
+8310 @Harkonnen StartProduction trooper 2
+8310 @Harkonnen StartProduction trike 2
+8310 @Harkonnen StartProduction quad 2
+8310 @Harkonnen StartProduction combat_tank_h 2
+8310 @Harkonnen StartProduction siege_tank 2
+8510 @Harkonnen StartProduction light_inf 2
+8510 @Harkonnen StartProduction trooper 2
+8510 @Harkonnen StartProduction trike 2
+8510 @Harkonnen StartProduction quad 2
+8510 @Harkonnen StartProduction combat_tank_h 2
+8510 @Harkonnen StartProduction siege_tank 2
+8710 @Harkonnen StartProduction light_inf 2
+8710 @Harkonnen StartProduction trooper 2
+8710 @Harkonnen StartProduction trike 2
+8710 @Harkonnen StartProduction quad 2
+8710 @Harkonnen StartProduction combat_tank_h 2
+8710 @Harkonnen StartProduction siege_tank 2
+8910 @Harkonnen StartProduction light_inf 2
+8910 @Harkonnen StartProduction trooper 2
+8910 @Harkonnen StartProduction trike 2
+8910 @Harkonnen StartProduction quad 2
+8910 @Harkonnen StartProduction combat_tank_h 2
+8910 @Harkonnen StartProduction siege_tank 2
+9110 @Harkonnen StartProduction light_inf 2
+9110 @Harkonnen StartProduction trooper 2
+9110 @Harkonnen StartProduction trike 2
+9110 @Harkonnen StartProduction quad 2
+9110 @Harkonnen StartProduction combat_tank_h 2
+9110 @Harkonnen StartProduction siege_tank 2
+9310 @Harkonnen StartProduction light_inf 2
+9310 @Harkonnen StartProduction trooper 2
+9310 @Harkonnen StartProduction trike 2
+9310 @Harkonnen StartProduction quad 2
+9310 @Harkonnen StartProduction combat_tank_h 2
+9310 @Harkonnen StartProduction siege_tank 2
+9510 @Harkonnen StartProduction light_inf 2
+9510 @Harkonnen StartProduction trooper 2
+9510 @Harkonnen StartProduction trike 2
+9510 @Harkonnen StartProduction quad 2
+9510 @Harkonnen StartProduction combat_tank_h 2
+9510 @Harkonnen StartProduction siege_tank 2
+9710 @Harkonnen StartProduction light_inf 2
+9710 @Harkonnen StartProduction trooper 2
+9710 @Harkonnen StartProduction trike 2
+9710 @Harkonnen StartProduction quad 2
+9710 @Harkonnen StartProduction combat_tank_h 2
+9710 @Harkonnen StartProduction siege_tank 2
+9711 #7 AttackMove 12 10
+9711 #9 AttackMove 12 10
+9711 #10 AttackMove 12 10
+9711 #11 AttackMove 12 10
+9711 #12 AttackMove 12 10
+9711 #14 AttackMove 12 10
+9711 #74 AttackMove 12 10
+9711 #75 AttackMove 12 10
+9711 #76 AttackMove 12 10
+9711 #77 AttackMove 12 10
+9711 #81 AttackMove 12 10
+9711 #82 AttackMove 12 10
+9711 #83 AttackMove 12 10
+9711 #84 AttackMove 12 10
+9711 #85 AttackMove 12 10
+9711 #86 AttackMove 12 10
+9711 #87 AttackMove 12 10
+9711 #88 AttackMove 12 10
+9711 #89 AttackMove 12 10
+9711 #90 AttackMove 12 10
+9711 #92 AttackMove 12 10
+9711 #93 AttackMove 12 10
+9711 #94 AttackMove 12 10
+9711 #95 AttackMove 12 10
+9711 #96 AttackMove 12 10
+9711 #97 AttackMove 12 10
+9711 #98 AttackMove 12 10
+9711 #99 AttackMove 12 10
+9711 #100 AttackMove 12 10
+9711 #101 AttackMove 12 10
+9711 #102 AttackMove 12 10
+9711 #103 AttackMove 12 10
+9910 @Harkonnen StartProduction light_inf 2
+9910 @Harkonnen StartProduction trooper 2
+9910 @Harkonnen StartProduction trike 2
+9910 @Harkonnen StartProduction quad 2
+9910 @Harkonnen StartProduction combat_tank_h 2
+9910 @Harkonnen StartProduction siege_tank 2
+9911 #7 AttackMove 44 35
+9911 #9 AttackMove 44 35
+9911 #10 AttackMove 44 35
+9911 #11 AttackMove 44 35
+9911 #12 AttackMove 44 35
+9911 #14 AttackMove 44 35
+9911 #74 AttackMove 44 35
+9911 #75 AttackMove 44 35
+9911 #76 AttackMove 44 35
+9911 #77 AttackMove 44 35
+9911 #81 AttackMove 44 35
+9911 #82 AttackMove 44 35
+9911 #83 AttackMove 44 35
+9911 #84 AttackMove 44 35
+9911 #85 AttackMove 44 35
+9911 #86 AttackMove 44 35
+9911 #87 AttackMove 44 35
+9911 #88 AttackMove 44 35
+9911 #89 AttackMove 44 35
+9911 #90 AttackMove 44 35
+9911 #92 AttackMove 44 35
+9911 #93 AttackMove 44 35
+9911 #94 AttackMove 44 35
+9911 #95 AttackMove 44 35
+9911 #96 AttackMove 44 35
+9911 #97 AttackMove 44 35
+9911 #98 AttackMove 44 35
+9911 #99 AttackMove 44 35
+9911 #100 AttackMove 44 35
+9911 #101 AttackMove 44 35
+9911 #102 AttackMove 44 35
+9911 #103 AttackMove 44 35
+9911 #104 AttackMove 44 35
+9911 #105 AttackMove 44 35
+10110 @Harkonnen StartProduction light_inf 2
+10110 @Harkonnen StartProduction trooper 2
+10110 @Harkonnen StartProduction trike 2
+10110 @Harkonnen StartProduction quad 2
+10110 @Harkonnen StartProduction combat_tank_h 2
+10110 @Harkonnen StartProduction siege_tank 2
+10111 #7 AttackMove 44 35
+10111 #9 AttackMove 44 35
+10111 #10 AttackMove 44 35
+10111 #11 AttackMove 44 35
+10111 #12 AttackMove 44 35
+10111 #14 AttackMove 44 35
+10111 #74 AttackMove 44 35
+10111 #75 AttackMove 44 35
+10111 #76 AttackMove 44 35
+10111 #77 AttackMove 44 35
+10111 #81 AttackMove 44 35
+10111 #82 AttackMove 44 35
+10111 #83 AttackMove 44 35
+10111 #84 AttackMove 44 35
+10111 #85 AttackMove 44 35
+10111 #86 AttackMove 44 35
+10111 #87 AttackMove 44 35
+10111 #88 AttackMove 44 35
+10111 #89 AttackMove 44 35
+10111 #90 AttackMove 44 35
+10111 #92 AttackMove 44 35
+10111 #93 AttackMove 44 35
+10111 #94 AttackMove 44 35
+10111 #95 AttackMove 44 35
+10111 #96 AttackMove 44 35
+10111 #97 AttackMove 44 35
+10111 #98 AttackMove 44 35
+10111 #99 AttackMove 44 35
+10111 #100 AttackMove 44 35
+10111 #101 AttackMove 44 35
+10111 #102 AttackMove 44 35
+10111 #103 AttackMove 44 35
+10111 #104 AttackMove 44 35
+10111 #105 AttackMove 44 35
+10111 #106 AttackMove 44 35
+10111 #107 AttackMove 44 35
+10310 @Harkonnen StartProduction light_inf 2
+10310 @Harkonnen StartProduction trooper 2
+10310 @Harkonnen StartProduction trike 2
+10310 @Harkonnen StartProduction quad 2
+10310 @Harkonnen StartProduction combat_tank_h 2
+10310 @Harkonnen StartProduction siege_tank 2
+10311 #7 AttackMove 37 31
+10311 #9 Attack #62
+10311 #10 AttackMove 37 31
+10311 #11 AttackMove 37 31
+10311 #12 Attack #62
+10311 #14 AttackMove 37 31
+10311 #74 AttackMove 37 31
+10311 #75 AttackMove 37 31
+10311 #76 AttackMove 37 31
+10311 #77 AttackMove 37 31
+10311 #81 AttackMove 37 31
+10311 #82 AttackMove 37 31
+10311 #83 AttackMove 37 31
+10311 #84 AttackMove 37 31
+10311 #85 AttackMove 37 31
+10311 #86 AttackMove 37 31
+10311 #87 AttackMove 37 31
+10311 #88 AttackMove 37 31
+10311 #89 AttackMove 37 31
+10311 #90 AttackMove 37 31
+10311 #92 AttackMove 37 31
+10311 #93 AttackMove 37 31
+10311 #94 AttackMove 37 31
+10311 #95 AttackMove 37 31
+10311 #96 AttackMove 37 31
+10311 #97 AttackMove 37 31
+10311 #98 AttackMove 37 31
+10311 #99 AttackMove 37 31
+10311 #100 AttackMove 37 31
+10311 #101 AttackMove 37 31
+10311 #102 AttackMove 37 31
+10311 #103 AttackMove 37 31
+10311 #104 AttackMove 37 31
+10311 #105 AttackMove 37 31
+10311 #106 AttackMove 37 31
+10311 #107 AttackMove 37 31
+10311 #109 AttackMove 37 31
+10311 #110 AttackMove 37 31
+10510 @Harkonnen StartProduction light_inf 2
+10510 @Harkonnen StartProduction trooper 2
+10510 @Harkonnen StartProduction trike 2
+10510 @Harkonnen StartProduction quad 2
+10510 @Harkonnen StartProduction combat_tank_h 2
+10510 @Harkonnen StartProduction siege_tank 2
+10511 #7 AttackMove 36 28
+10511 #10 AttackMove 36 28
+10511 #11 AttackMove 36 28
+10511 #14 AttackMove 36 28
+10511 #74 AttackMove 36 28
+10511 #75 AttackMove 36 28
+10511 #76 AttackMove 36 28
+10511 #77 AttackMove 36 28
+10511 #81 AttackMove 36 28
+10511 #82 AttackMove 36 28
+10511 #83 AttackMove 36 28
+10511 #84 AttackMove 36 28
+10511 #85 AttackMove 36 28
+10511 #86 AttackMove 36 28
+10511 #87 AttackMove 36 28
+10511 #88 AttackMove 36 28
+10511 #89 AttackMove 36 28
+10511 #90 AttackMove 36 28
+10511 #92 AttackMove 36 28
+10511 #93 AttackMove 36 28
+10511 #94 AttackMove 36 28
+10511 #95 AttackMove 36 28
+10511 #96 AttackMove 36 28
+10511 #97 AttackMove 36 28
+10511 #98 AttackMove 36 28
+10511 #99 AttackMove 36 28
+10511 #100 AttackMove 36 28
+10511 #101 AttackMove 36 28
+10511 #102 AttackMove 36 28
+10511 #103 AttackMove 36 28
+10511 #104 AttackMove 36 28
+10511 #105 AttackMove 36 28
+10511 #106 AttackMove 36 28
+10511 #107 AttackMove 36 28
+10511 #109 AttackMove 36 28
+10511 #110 AttackMove 36 28
+10511 #112 AttackMove 36 28
+10511 #113 AttackMove 36 28
+10710 @Harkonnen StartProduction light_inf 2
+10710 @Harkonnen StartProduction trooper 2
+10710 @Harkonnen StartProduction trike 2
+10710 @Harkonnen StartProduction quad 2
+10710 @Harkonnen StartProduction combat_tank_h 2
+10710 @Harkonnen StartProduction siege_tank 2
+10711 #7 Attack #47
+10711 #10 Attack #47
+10711 #11 Attack #47
+10711 #14 Attack #47
+10711 #74 Attack #47
+10711 #75 AttackMove 37 23
+10711 #76 Attack #47
+10711 #77 Attack #47
+10711 #81 AttackMove 37 23
+10711 #82 Attack #47
+10711 #83 Attack #47
+10711 #84 Attack #47
+10711 #85 Attack #47
+10711 #88 Attack #47
+10711 #89 Attack #47
+10711 #90 AttackMove 37 23
+10711 #92 Attack #47
+10711 #93 Attack #47
+10711 #94 Attack #47
+10711 #95 Attack #47
+10711 #96 Attack #47
+10711 #97 AttackMove 37 23
+10711 #98 Attack #47
+10711 #99 AttackMove 37 23
+10711 #100 AttackMove 37 23
+10711 #102 AttackMove 37 23
+10711 #103 AttackMove 37 23
+10711 #104 AttackMove 37 23
+10711 #105 AttackMove 37 23
+10711 #106 AttackMove 37 23
+10711 #107 AttackMove 37 23
+10711 #109 AttackMove 37 23
+10711 #110 AttackMove 37 23
+10711 #112 AttackMove 37 23
+10711 #113 AttackMove 37 23
+10711 #114 AttackMove 37 23
+10711 #115 AttackMove 37 23
+10910 @Harkonnen StartProduction light_inf 2
+10910 @Harkonnen StartProduction trooper 2
+10910 @Harkonnen StartProduction trike 2
+10910 @Harkonnen StartProduction quad 2
+10910 @Harkonnen StartProduction combat_tank_h 2
+10910 @Harkonnen StartProduction siege_tank 2
+10911 #7 AttackMove 44 35
+10911 #10 AttackMove 44 35
+10911 #11 AttackMove 44 35
+10911 #74 AttackMove 44 35
+10911 #75 AttackMove 44 35
+10911 #77 AttackMove 44 35
+10911 #81 AttackMove 44 35
+10911 #82 AttackMove 44 35
+10911 #83 AttackMove 44 35
+10911 #84 AttackMove 44 35
+10911 #85 AttackMove 44 35
+10911 #88 AttackMove 44 35
+10911 #89 AttackMove 44 35
+10911 #90 AttackMove 44 35
+10911 #92 AttackMove 44 35
+10911 #95 AttackMove 44 35
+10911 #96 AttackMove 44 35
+10911 #97 AttackMove 44 35
+10911 #98 AttackMove 44 35
+10911 #99 AttackMove 44 35
+10911 #100 AttackMove 44 35
+10911 #102 AttackMove 44 35
+10911 #103 AttackMove 44 35
+10911 #104 AttackMove 44 35
+10911 #105 AttackMove 44 35
+10911 #106 AttackMove 44 35
+10911 #107 AttackMove 44 35
+10911 #109 AttackMove 44 35
+10911 #110 AttackMove 44 35
+10911 #112 AttackMove 44 35
+10911 #113 AttackMove 44 35
+10911 #114 AttackMove 44 35
+10911 #115 AttackMove 44 35
+10911 #116 AttackMove 44 35
+10911 #117 AttackMove 44 35
+11110 @Harkonnen StartProduction light_inf 2
+11110 @Harkonnen StartProduction trooper 2
+11110 @Harkonnen StartProduction trike 2
+11110 @Harkonnen StartProduction quad 2
+11110 @Harkonnen StartProduction combat_tank_h 2
+11110 @Harkonnen StartProduction siege_tank 2
+11111 #7 AttackMove 44 35
+11111 #10 AttackMove 44 35
+11111 #11 AttackMove 44 35
+11111 #74 AttackMove 44 35
+11111 #75 AttackMove 44 35
+11111 #77 AttackMove 44 35
+11111 #81 AttackMove 44 35
+11111 #82 AttackMove 44 35
+11111 #83 AttackMove 44 35
+11111 #84 AttackMove 44 35
+11111 #85 AttackMove 44 35
+11111 #88 AttackMove 44 35
+11111 #89 AttackMove 44 35
+11111 #90 AttackMove 44 35
+11111 #92 AttackMove 44 35
+11111 #95 AttackMove 44 35
+11111 #96 AttackMove 44 35
+11111 #97 AttackMove 44 35
+11111 #98 AttackMove 44 35
+11111 #99 AttackMove 44 35
+11111 #100 AttackMove 44 35
+11111 #102 AttackMove 44 35
+11111 #103 AttackMove 44 35
+11111 #104 AttackMove 44 35
+11111 #105 AttackMove 44 35
+11111 #106 AttackMove 44 35
+11111 #107 AttackMove 44 35
+11111 #109 AttackMove 44 35
+11111 #110 AttackMove 44 35
+11111 #112 AttackMove 44 35
+11111 #113 AttackMove 44 35
+11111 #114 AttackMove 44 35
+11111 #115 AttackMove 44 35
+11111 #116 AttackMove 44 35
+11111 #117 AttackMove 44 35
+11111 #118 AttackMove 44 35
+11111 #119 AttackMove 44 35
+11310 @Harkonnen StartProduction light_inf 2
+11310 @Harkonnen StartProduction trooper 2
+11310 @Harkonnen StartProduction trike 2
+11310 @Harkonnen StartProduction quad 2
+11310 @Harkonnen StartProduction combat_tank_h 2
+11310 @Harkonnen StartProduction siege_tank 2
+11311 #7 AttackMove 39 40
+11311 #10 AttackMove 39 40
+11311 #11 AttackMove 39 40
+11311 #74 AttackMove 39 40
+11311 #75 AttackMove 39 40
+11311 #77 AttackMove 39 40
+11311 #81 AttackMove 39 40
+11311 #82 AttackMove 39 40
+11311 #83 AttackMove 39 40
+11311 #84 AttackMove 39 40
+11311 #85 AttackMove 39 40
+11311 #88 AttackMove 39 40
+11311 #89 AttackMove 39 40
+11311 #90 AttackMove 39 40
+11311 #92 AttackMove 39 40
+11311 #95 AttackMove 39 40
+11311 #96 AttackMove 39 40
+11311 #97 AttackMove 39 40
+11311 #98 AttackMove 39 40
+11311 #99 AttackMove 39 40
+11311 #100 AttackMove 39 40
+11311 #102 AttackMove 39 40
+11311 #103 AttackMove 39 40
+11311 #104 AttackMove 39 40
+11311 #105 AttackMove 39 40
+11311 #106 AttackMove 39 40
+11311 #107 AttackMove 39 40
+11311 #109 AttackMove 39 40
+11311 #110 AttackMove 39 40
+11311 #112 AttackMove 39 40
+11311 #113 AttackMove 39 40
+11311 #114 AttackMove 39 40
+11311 #115 AttackMove 39 40
+11311 #116 AttackMove 39 40
+11311 #117 AttackMove 39 40
+11311 #118 AttackMove 39 40
+11311 #119 AttackMove 39 40
+11311 #121 AttackMove 39 40
+11311 #123 AttackMove 39 40
+11510 @Harkonnen StartProduction light_inf 2
+11510 @Harkonnen StartProduction trooper 2
+11510 @Harkonnen StartProduction trike 2
+11510 @Harkonnen StartProduction quad 2
+11510 @Harkonnen StartProduction combat_tank_h 2
+11510 @Harkonnen StartProduction siege_tank 2
+11511 #7 Attack #22
+11511 #10 Attack #22
+11511 #74 Attack #22
+11511 #75 Attack #22
+11511 #77 Attack #22
+11511 #81 Attack #22
+11511 #83 Attack #22
+11511 #84 Attack #22
+11511 #85 Attack #22
+11511 #88 Attack #22
+11511 #89 Attack #22
+11511 #90 Attack #22
+11511 #92 Attack #22
+11511 #95 Attack #22
+11511 #96 Attack #22
+11511 #98 Attack #22
+11511 #99 AttackMove 39 40
+11511 #100 Attack #22
+11511 #102 Attack #22
+11511 #103 AttackMove 39 40
+11511 #105 AttackMove 39 40
+11511 #106 Attack #22
+11511 #107 Attack #22
+11511 #109 AttackMove 39 40
+11511 #110 Attack #22
+11511 #112 AttackMove 39 40
+11511 #113 AttackMove 39 40
+11511 #114 AttackMove 39 40
+11511 #115 AttackMove 39 40
+11511 #116 AttackMove 39 40
+11511 #117 AttackMove 39 40
+11511 #118 AttackMove 39 40
+11511 #119 AttackMove 39 40
+11511 #121 AttackMove 39 40
+11511 #123 AttackMove 39 40
+11511 #125 AttackMove 39 40
+11511 #126 AttackMove 39 40
+11710 @Harkonnen StartProduction light_inf 2
+11710 @Harkonnen StartProduction trooper 2
+11710 @Harkonnen StartProduction trike 2
+11710 @Harkonnen StartProduction quad 2
+11710 @Harkonnen StartProduction combat_tank_h 2
+11710 @Harkonnen StartProduction siege_tank 2
+11711 #7 AttackMove 43 37
+11711 #10 Attack #20
+11711 #74 Attack #20
+11711 #75 AttackMove 43 37
+11711 #77 Attack #20
+11711 #85 Attack #20
+11711 #89 Attack #20
+11711 #92 Attack #20
+11711 #95 AttackMove 43 37
+11711 #96 Attack #20
+11711 #98 Attack #20
+11711 #100 Attack #20
+11711 #103 Attack #20
+11711 #106 Attack #20
+11711 #107 Attack #20
+11711 #109 AttackMove 43 37
+11711 #110 AttackMove 43 37
+11711 #112 AttackMove 43 37
+11711 #113 AttackMove 43 37
+11711 #114 AttackMove 43 37
+11711 #115 AttackMove 43 37
+11711 #116 AttackMove 43 37
+11711 #117 AttackMove 43 37
+11711 #118 AttackMove 43 37
+11711 #119 AttackMove 43 37
+11711 #121 AttackMove 43 37
+11711 #123 AttackMove 43 37
+11711 #125 AttackMove 43 37
+11711 #126 AttackMove 43 37
+11711 #128 AttackMove 43 37
+11711 #130 AttackMove 43 37
+11910 @Harkonnen StartProduction light_inf 2
+11910 @Harkonnen StartProduction trooper 2
+11910 @Harkonnen StartProduction trike 2
+11910 @Harkonnen StartProduction quad 2
+11910 @Harkonnen StartProduction combat_tank_h 2
+11910 @Harkonnen StartProduction siege_tank 2
+11911 #10 Attack #44
+11911 #89 Attack #44
+11911 #100 AttackMove 38 40
+11911 #107 AttackMove 38 40
+11911 #109 AttackMove 38 40
+11911 #110 Attack #44
+11911 #112 AttackMove 38 40
+11911 #113 AttackMove 38 40
+11911 #114 AttackMove 38 40
+11911 #115 AttackMove 38 40
+11911 #116 AttackMove 38 40
+11911 #117 AttackMove 38 40
+11911 #118 AttackMove 38 40
+11911 #119 AttackMove 38 40
+11911 #121 AttackMove 38 40
+11911 #123 AttackMove 38 40
+11911 #125 AttackMove 38 40
+11911 #126 AttackMove 38 40
+11911 #128 AttackMove 38 40
+11911 #130 AttackMove 38 40
+11911 #133 AttackMove 38 40
+11911 #134 AttackMove 38 40
+12110 @Harkonnen StartProduction light_inf 2
+12110 @Harkonnen StartProduction trooper 2
+12110 @Harkonnen StartProduction trike 2
+12110 @Harkonnen StartProduction quad 2
+12110 @Harkonnen StartProduction combat_tank_h 2
+12110 @Harkonnen StartProduction siege_tank 2
+12111 #116 Attack #122
+12111 #117 Attack #122
+12111 #118 AttackMove 38 39
+12111 #119 AttackMove 38 39
+12111 #121 AttackMove 38 39
+12111 #123 AttackMove 38 39
+12111 #125 AttackMove 38 39
+12111 #126 AttackMove 38 39
+12111 #128 AttackMove 38 39
+12111 #130 AttackMove 38 39
+12111 #133 AttackMove 38 39
+12111 #134 AttackMove 38 39
+12111 #136 AttackMove 38 39
+12111 #137 AttackMove 38 39
+12310 @Harkonnen StartProduction light_inf 2
+12310 @Harkonnen StartProduction trooper 2
+12310 @Harkonnen StartProduction trike 2
+12310 @Harkonnen StartProduction quad 2
+12310 @Harkonnen StartProduction combat_tank_h 2
+12310 @Harkonnen StartProduction siege_tank 2
+12311 #121 AttackMove 36 34
+12311 #123 AttackMove 36 34
+12311 #125 AttackMove 36 34
+12311 #126 AttackMove 36 34
+12311 #128 AttackMove 36 34
+12311 #130 AttackMove 36 34
+12311 #133 AttackMove 36 34
+12311 #134 AttackMove 36 34
+12311 #136 AttackMove 36 34
+12311 #137 AttackMove 36 34
+12311 #142 AttackMove 36 34
+12311 #143 AttackMove 36 34
+12510 @Harkonnen StartProduction light_inf 2
+12510 @Harkonnen StartProduction trooper 2
+12510 @Harkonnen StartProduction trike 2
+12510 @Harkonnen StartProduction quad 2
+12510 @Harkonnen StartProduction combat_tank_h 2
+12510 @Harkonnen StartProduction siege_tank 2
+12511 #121 AttackMove 35 21
+12511 #125 Attack #56
+12511 #126 Attack #56
+12511 #128 AttackMove 35 21
+12511 #130 AttackMove 35 21
+12511 #133 AttackMove 35 21
+12511 #134 AttackMove 35 21
+12511 #136 AttackMove 35 21
+12511 #137 AttackMove 35 21
+12511 #142 AttackMove 35 21
+12511 #143 AttackMove 35 21
+12511 #145 AttackMove 35 21
+12511 #146 AttackMove 35 21
+12710 @Harkonnen StartProduction light_inf 2
+12710 @Harkonnen StartProduction trooper 2
+12710 @Harkonnen StartProduction trike 2
+12710 @Harkonnen StartProduction quad 2
+12710 @Harkonnen StartProduction combat_tank_h 2
+12710 @Harkonnen StartProduction siege_tank 2
+12711 #128 Attack #56
+12711 #133 AttackMove 35 21
+12711 #134 AttackMove 35 21
+12711 #136 AttackMove 35 21
+12711 #137 AttackMove 35 21
+12711 #142 AttackMove 35 21
+12711 #143 AttackMove 35 21
+12711 #145 AttackMove 35 21
+12711 #146 AttackMove 35 21
+12711 #148 AttackMove 35 21
+12711 #149 AttackMove 35 21
+12910 @Harkonnen StartProduction light_inf 2
+12910 @Harkonnen StartProduction trooper 2
+12910 @Harkonnen StartProduction trike 2
+12910 @Harkonnen StartProduction quad 2
+12910 @Harkonnen StartProduction combat_tank_h 2
+12910 @Harkonnen StartProduction siege_tank 2
+12911 #133 Attack #54
+12911 #134 Attack #54
+12911 #136 AttackMove 32 19
+12911 #137 AttackMove 32 19
+12911 #142 AttackMove 32 19
+12911 #143 AttackMove 32 19
+12911 #145 AttackMove 32 19
+12911 #146 AttackMove 32 19
+12911 #148 AttackMove 32 19
+12911 #149 AttackMove 32 19
+12911 #151 AttackMove 32 19
+12911 #152 AttackMove 32 19
+13110 @Harkonnen StartProduction light_inf 2
+13110 @Harkonnen StartProduction trooper 2
+13110 @Harkonnen StartProduction trike 2
+13110 @Harkonnen StartProduction quad 2
+13110 @Harkonnen StartProduction combat_tank_h 2
+13110 @Harkonnen StartProduction siege_tank 2
+13111 #142 Attack #122
+13111 #143 Attack #122
+13111 #145 AttackMove 31 16
+13111 #146 AttackMove 31 16
+13111 #148 AttackMove 31 16
+13111 #149 AttackMove 31 16
+13111 #151 AttackMove 31 16
+13111 #152 AttackMove 31 16
+13111 #155 AttackMove 31 16
+13111 #156 AttackMove 31 16
+13310 @Harkonnen StartProduction light_inf 2
+13310 @Harkonnen StartProduction trooper 2
+13310 @Harkonnen StartProduction trike 2
+13310 @Harkonnen StartProduction quad 2
+13310 @Harkonnen StartProduction combat_tank_h 2
+13310 @Harkonnen StartProduction siege_tank 2
+13311 #145 Attack #44
+13311 #146 Attack #44
+13311 #148 Attack #44
+13311 #149 Attack #44
+13311 #151 AttackMove 26 14
+13311 #152 AttackMove 26 14
+13311 #155 AttackMove 26 14
+13311 #156 AttackMove 26 14
+13311 #157 AttackMove 26 14
+13311 #158 AttackMove 26 14
+13510 @Harkonnen StartProduction light_inf 2
+13510 @Harkonnen StartProduction trooper 2
+13510 @Harkonnen StartProduction trike 2
+13510 @Harkonnen StartProduction quad 2
+13510 @Harkonnen StartProduction combat_tank_h 2
+13510 @Harkonnen StartProduction siege_tank 2
+13511 #145 AttackMove 37 32
+13511 #146 AttackMove 37 32
+13511 #149 AttackMove 37 32
+13511 #151 AttackMove 37 32
+13511 #152 AttackMove 37 32
+13511 #155 AttackMove 37 32
+13511 #156 AttackMove 37 32
+13511 #157 AttackMove 37 32
+13511 #158 AttackMove 37 32
+13511 #159 AttackMove 37 32
+13511 #160 AttackMove 37 32
+13710 @Harkonnen StartProduction light_inf 2
+13710 @Harkonnen StartProduction trooper 2
+13710 @Harkonnen StartProduction trike 2
+13710 @Harkonnen StartProduction quad 2
+13710 @Harkonnen StartProduction combat_tank_h 2
+13710 @Harkonnen StartProduction siege_tank 2
+13711 #145 AttackMove 37 32
+13711 #146 AttackMove 37 32
+13711 #149 AttackMove 37 32
+13711 #151 AttackMove 37 32
+13711 #152 AttackMove 37 32
+13711 #155 AttackMove 37 32
+13711 #156 AttackMove 37 32
+13711 #157 AttackMove 37 32
+13711 #158 AttackMove 37 32
+13711 #159 AttackMove 37 32
+13711 #160 AttackMove 37 32
+13711 #161 AttackMove 37 32
+13711 #162 AttackMove 37 32
+13910 @Harkonnen StartProduction light_inf 2
+13910 @Harkonnen StartProduction trooper 2
+13910 @Harkonnen StartProduction trike 2
+13910 @Harkonnen StartProduction quad 2
+13910 @Harkonnen StartProduction combat_tank_h 2
+13910 @Harkonnen StartProduction siege_tank 2
+13911 #145 AttackMove 35 35
+13911 #146 AttackMove 35 35
+13911 #149 AttackMove 35 35
+13911 #151 AttackMove 35 35
+13911 #152 AttackMove 35 35
+13911 #155 AttackMove 35 35
+13911 #156 AttackMove 35 35
+13911 #157 AttackMove 35 35
+13911 #158 AttackMove 35 35
+13911 #159 AttackMove 35 35
+13911 #160 AttackMove 35 35
+13911 #161 AttackMove 35 35
+13911 #162 AttackMove 35 35
+13911 #163 AttackMove 35 35
+13911 #164 AttackMove 35 35
+14110 @Harkonnen StartProduction light_inf 2
+14110 @Harkonnen StartProduction trooper 2
+14110 @Harkonnen StartProduction trike 2
+14110 @Harkonnen StartProduction quad 2
+14110 @Harkonnen StartProduction combat_tank_h 2
+14110 @Harkonnen StartProduction siege_tank 2
+14111 #145 Attack #48
+14111 #146 Attack #48
+14111 #149 Attack #48
+14111 #151 Attack #48
+14111 #152 Attack #48
+14111 #155 AttackMove 35 34
+14111 #156 AttackMove 35 34
+14111 #157 AttackMove 35 34
+14111 #158 AttackMove 35 34
+14111 #159 AttackMove 35 34
+14111 #160 AttackMove 35 34
+14111 #161 AttackMove 35 34
+14111 #162 AttackMove 35 34
+14111 #163 AttackMove 35 34
+14111 #164 AttackMove 35 34
+14111 #165 AttackMove 35 34
+14111 #166 AttackMove 35 34
+14310 @Harkonnen StartProduction light_inf 2
+14310 @Harkonnen StartProduction trooper 2
+14310 @Harkonnen StartProduction trike 2
+14310 @Harkonnen StartProduction quad 2
+14310 @Harkonnen StartProduction combat_tank_h 2
+14310 @Harkonnen StartProduction siege_tank 2
+14311 #145 AttackMove 39 43
+14311 #146 AttackMove 39 43
+14311 #149 AttackMove 39 43
+14311 #151 AttackMove 39 43
+14311 #152 AttackMove 39 43
+14311 #155 AttackMove 39 43
+14311 #156 AttackMove 39 43
+14311 #157 AttackMove 39 43
+14311 #158 AttackMove 39 43
+14311 #159 AttackMove 39 43
+14311 #160 AttackMove 39 43
+14311 #161 AttackMove 39 43
+14311 #162 AttackMove 39 43
+14311 #163 AttackMove 39 43
+14311 #164 AttackMove 39 43
+14311 #165 AttackMove 39 43
+14311 #166 AttackMove 39 43
+14311 #167 AttackMove 39 43
+14311 #168 AttackMove 39 43
+14510 @Harkonnen StartProduction light_inf 2
+14510 @Harkonnen StartProduction trooper 2
+14510 @Harkonnen StartProduction trike 2
+14510 @Harkonnen StartProduction quad 2
+14510 @Harkonnen StartProduction combat_tank_h 2
+14510 @Harkonnen StartProduction siege_tank 2
+14511 #145 Attack #24
+14511 #149 Attack #24
+14511 #151 Attack #24
+14511 #152 Attack #24
+14511 #155 Attack #24
+14511 #156 Attack #24
+14511 #157 AttackMove 39 43
+14511 #158 AttackMove 39 43
+14511 #159 AttackMove 39 43
+14511 #160 AttackMove 39 43
+14511 #161 AttackMove 39 43
+14511 #162 AttackMove 39 43
+14511 #163 AttackMove 39 43
+14511 #164 AttackMove 39 43
+14511 #165 AttackMove 39 43
+14511 #166 AttackMove 39 43
+14511 #167 AttackMove 39 43
+14511 #168 AttackMove 39 43
+14511 #169 AttackMove 39 43
+14511 #170 AttackMove 39 43
+14710 @Harkonnen StartProduction light_inf 2
+14710 @Harkonnen StartProduction trooper 2
+14710 @Harkonnen StartProduction trike 2
+14710 @Harkonnen StartProduction quad 2
+14710 @Harkonnen StartProduction combat_tank_h 2
+14710 @Harkonnen StartProduction siege_tank 2
+14711 #145 Attack #131
+14711 #149 Attack #131
+14711 #159 AttackMove 37 43
+14711 #160 AttackMove 37 43
+14711 #161 AttackMove 37 43
+14711 #162 AttackMove 37 43
+14711 #163 AttackMove 37 43
+14711 #164 AttackMove 37 43
+14711 #165 AttackMove 37 43
+14711 #166 AttackMove 37 43
+14711 #167 AttackMove 37 43
+14711 #168 AttackMove 37 43
+14711 #169 AttackMove 37 43
+14711 #170 AttackMove 37 43
+14711 #171 AttackMove 37 43
+14711 #172 AttackMove 37 43
+14910 @Harkonnen StartProduction light_inf 2
+14910 @Harkonnen StartProduction trooper 2
+14910 @Harkonnen StartProduction trike 2
+14910 @Harkonnen StartProduction quad 2
+14910 @Harkonnen StartProduction combat_tank_h 2
+14910 @Harkonnen StartProduction siege_tank 2
+14911 #161 Attack #131
+14911 #162 Attack #131
+14911 #163 AttackMove 39 39
+14911 #164 AttackMove 39 39
+14911 #165 AttackMove 39 39
+14911 #166 AttackMove 39 39
+14911 #167 AttackMove 39 39
+14911 #168 AttackMove 39 39
+14911 #169 AttackMove 39 39
+14911 #170 AttackMove 39 39
+14911 #171 AttackMove 39 39
+14911 #172 AttackMove 39 39
+14911 #173 AttackMove 39 39
+14911 #174 AttackMove 39 39
+15110 @Harkonnen StartProduction light_inf 2
+15110 @Harkonnen StartProduction trooper 2
+15110 @Harkonnen StartProduction trike 2
+15110 @Harkonnen StartProduction quad 2
+15110 @Harkonnen StartProduction combat_tank_h 2
+15110 @Harkonnen StartProduction siege_tank 2
+15111 #163 AttackMove 21 31
+15111 #164 AttackMove 21 31
+15111 #165 AttackMove 21 31
+15111 #166 AttackMove 21 31
+15111 #167 AttackMove 21 31
+15111 #168 AttackMove 21 31
+15111 #169 AttackMove 21 31
+15111 #170 AttackMove 21 31
+15111 #171 AttackMove 21 31
+15111 #172 AttackMove 21 31
+15111 #173 AttackMove 21 31
+15111 #174 AttackMove 21 31
+15111 #175 AttackMove 21 31
+15111 #179 AttackMove 21 31
+15310 @Harkonnen StartProduction light_inf 2
+15310 @Harkonnen StartProduction trooper 2
+15310 @Harkonnen StartProduction trike 2
+15310 @Harkonnen StartProduction quad 2
+15310 @Harkonnen StartProduction combat_tank_h 2
+15310 @Harkonnen StartProduction siege_tank 2
+15311 #165 AttackMove 23 17
+15311 #166 AttackMove 23 17
+15311 #167 AttackMove 23 17
+15311 #168 AttackMove 23 17
+15311 #169 AttackMove 23 17
+15311 #170 AttackMove 23 17
+15311 #171 AttackMove 23 17
+15311 #172 AttackMove 23 17
+15311 #173 AttackMove 23 17
+15311 #174 AttackMove 23 17
+15311 #175 AttackMove 23 17
+15311 #179 AttackMove 23 17
+15311 #180 AttackMove 23 17
+15311 #181 AttackMove 23 17
+15510 @Harkonnen StartProduction light_inf 2
+15510 @Harkonnen StartProduction trooper 2
+15510 @Harkonnen StartProduction trike 2
+15510 @Harkonnen StartProduction quad 2
+15510 @Harkonnen StartProduction combat_tank_h 2
+15510 @Harkonnen StartProduction siege_tank 2
+15511 #165 AttackMove 20 16
+15511 #166 AttackMove 20 16
+15511 #167 Attack #178
+15511 #168 Attack #178
+15511 #169 Attack #178
+15511 #170 Attack #178
+15511 #171 Attack #178
+15511 #172 Attack #178
+15511 #173 Attack #178
+15511 #174 Attack #178
+15511 #175 Attack #178
+15511 #179 Attack #178
+15511 #180 AttackMove 20 16
+15511 #181 AttackMove 20 16
+15511 #182 AttackMove 20 16
+15511 #183 AttackMove 20 16
+15710 @Harkonnen StartProduction light_inf 2
+15710 @Harkonnen StartProduction trooper 2
+15710 @Harkonnen StartProduction trike 2
+15710 @Harkonnen StartProduction quad 2
+15710 @Harkonnen StartProduction combat_tank_h 2
+15710 @Harkonnen StartProduction siege_tank 2
+15711 #168 Attack #138
+15711 #169 Attack #138
+15711 #170 Attack #138
+15711 #171 Attack #138
+15711 #172 Attack #138
+15711 #173 Attack #138
+15711 #174 AttackMove 23 19
+15711 #175 AttackMove 23 19
+15711 #179 AttackMove 23 19
+15711 #180 Attack #138
+15711 #181 AttackMove 23 19
+15711 #182 AttackMove 23 19
+15711 #183 AttackMove 23 19
+15711 #184 AttackMove 23 19
+15711 #185 AttackMove 23 19
+15910 @Harkonnen StartProduction light_inf 2
+15910 @Harkonnen StartProduction trooper 2
+15910 @Harkonnen StartProduction trike 2
+15910 @Harkonnen StartProduction quad 2
+15910 @Harkonnen StartProduction combat_tank_h 2
+15910 @Harkonnen StartProduction siege_tank 2
+15911 #169 Attack #153
+15911 #171 Attack #153
+15911 #172 Attack #153
+15911 #173 Attack #153
+15911 #175 Attack #153
+15911 #179 Attack #153
+15911 #180 Attack #153
+15911 #181 Attack #153
+15911 #182 AttackMove 25 17
+15911 #183 AttackMove 25 17
+15911 #184 AttackMove 25 17
+15911 #185 AttackMove 25 17
+15911 #186 AttackMove 25 17
+15911 #187 AttackMove 25 17
+16110 @Harkonnen StartProduction light_inf 2
+16110 @Harkonnen StartProduction trooper 2
+16110 @Harkonnen StartProduction trike 2
+16110 @Harkonnen StartProduction quad 2
+16110 @Harkonnen StartProduction combat_tank_h 2
+16110 @Harkonnen StartProduction siege_tank 2
+16111 #169 AttackMove 37 42
+16111 #171 AttackMove 37 42
+16111 #173 AttackMove 37 42
+16111 #179 AttackMove 37 42
+16111 #180 AttackMove 37 42
+16111 #181 AttackMove 37 42
+16111 #182 AttackMove 37 42
+16111 #183 AttackMove 37 42
+16111 #184 AttackMove 37 42
+16111 #185 AttackMove 37 42
+16111 #186 AttackMove 37 42
+16111 #187 AttackMove 37 42
+16111 #188 AttackMove 37 42
+16111 #189 AttackMove 37 42
+16310 @Harkonnen StartProduction light_inf 2
+16310 @Harkonnen StartProduction trooper 2
+16310 @Harkonnen StartProduction trike 2
+16310 @Harkonnen StartProduction quad 2
+16310 @Harkonnen StartProduction combat_tank_h 2
+16310 @Harkonnen StartProduction siege_tank 2
+16311 #169 AttackMove 37 42
+16311 #171 AttackMove 37 42
+16311 #173 AttackMove 37 42
+16311 #179 AttackMove 37 42
+16311 #180 AttackMove 37 42
+16311 #181 AttackMove 37 42
+16311 #182 AttackMove 37 42
+16311 #183 AttackMove 37 42
+16311 #184 AttackMove 37 42
+16311 #185 AttackMove 37 42
+16311 #186 AttackMove 37 42
+16311 #187 AttackMove 37 42
+16311 #188 AttackMove 37 42
+16311 #189 AttackMove 37 42
+16311 #190 AttackMove 37 42
+16311 #191 AttackMove 37 42
+16510 @Harkonnen StartProduction light_inf 2
+16510 @Harkonnen StartProduction trooper 2
+16510 @Harkonnen StartProduction trike 2
+16510 @Harkonnen StartProduction quad 2
+16510 @Harkonnen StartProduction combat_tank_h 2
+16510 @Harkonnen StartProduction siege_tank 2
+16511 #169 AttackMove 37 42
+16511 #171 AttackMove 37 42
+16511 #173 AttackMove 37 42
+16511 #179 AttackMove 37 42
+16511 #180 AttackMove 37 42
+16511 #181 AttackMove 37 42
+16511 #182 AttackMove 37 42
+16511 #183 AttackMove 37 42
+16511 #184 AttackMove 37 42
+16511 #185 AttackMove 37 42
+16511 #186 AttackMove 37 42
+16511 #187 AttackMove 37 42
+16511 #188 AttackMove 37 42
+16511 #189 AttackMove 37 42
+16511 #190 AttackMove 37 42
+16511 #191 AttackMove 37 42
+16511 #192 AttackMove 37 42
+16511 #193 AttackMove 37 42
+16710 @Harkonnen StartProduction light_inf 2
+16710 @Harkonnen StartProduction trooper 2
+16710 @Harkonnen StartProduction trike 2
+16710 @Harkonnen StartProduction quad 2
+16710 @Harkonnen StartProduction combat_tank_h 2
+16710 @Harkonnen StartProduction siege_tank 2
+16711 #169 AttackMove 37 42
+16711 #171 AttackMove 37 42
+16711 #173 AttackMove 37 42
+16711 #179 AttackMove 37 42
+16711 #180 AttackMove 37 42
+16711 #181 AttackMove 37 42
+16711 #182 AttackMove 37 42
+16711 #183 AttackMove 37 42
+16711 #184 AttackMove 37 42
+16711 #185 AttackMove 37 42
+16711 #186 AttackMove 37 42
+16711 #187 AttackMove 37 42
+16711 #188 AttackMove 37 42
+16711 #189 AttackMove 37 42
+16711 #190 AttackMove 37 42
+16711 #191 AttackMove 37 42
+16711 #192 AttackMove 37 42
+16711 #193 AttackMove 37 42
+16711 #194 AttackMove 37 42
+16711 #195 AttackMove 37 42
+16910 @Harkonnen StartProduction light_inf 2
+16910 @Harkonnen StartProduction trooper 2
+16910 @Harkonnen StartProduction trike 2
+16910 @Harkonnen StartProduction quad 2
+16910 @Harkonnen StartProduction combat_tank_h 2
+16910 @Harkonnen StartProduction siege_tank 2
+16911 #169 AttackMove 37 42
+16911 #171 AttackMove 37 42
+16911 #173 AttackMove 37 42
+16911 #179 Attack #150
+16911 #180 AttackMove 37 42
+16911 #181 AttackMove 37 42
+16911 #182 Attack #150
+16911 #183 AttackMove 37 42
+16911 #184 AttackMove 37 42
+16911 #185 AttackMove 37 42
+16911 #186 AttackMove 37 42
+16911 #187 AttackMove 37 42
+16911 #188 AttackMove 37 42
+16911 #189 AttackMove 37 42
+16911 #190 AttackMove 37 42
+16911 #191 AttackMove 37 42
+16911 #192 AttackMove 37 42
+16911 #193 AttackMove 37 42
+16911 #194 AttackMove 37 42
+16911 #195 AttackMove 37 42
+16911 #198 AttackMove 37 42
+16911 #199 AttackMove 37 42
+17110 @Harkonnen StartProduction light_inf 2
+17110 @Harkonnen StartProduction trooper 2
+17110 @Harkonnen StartProduction trike 2
+17110 @Harkonnen StartProduction quad 2
+17110 @Harkonnen StartProduction combat_tank_h 2
+17110 @Harkonnen StartProduction siege_tank 2
+17111 #169 Attack #141
+17111 #171 Attack #141
+17111 #173 Attack #141
+17111 #180 Attack #141
+17111 #181 Attack #141
+17111 #183 Attack #141
+17111 #184 Attack #141
+17111 #185 Attack #141
+17111 #186 AttackMove 37 42
+17111 #187 AttackMove 37 42
+17111 #188 AttackMove 37 42
+17111 #189 AttackMove 37 42
+17111 #190 AttackMove 37 42
+17111 #191 AttackMove 37 42
+17111 #192 AttackMove 37 42
+17111 #193 AttackMove 37 42
+17111 #194 AttackMove 37 42
+17111 #195 AttackMove 37 42
+17111 #198 AttackMove 37 42
+17111 #199 AttackMove 37 42
+17111 #200 AttackMove 37 42
+17111 #201 AttackMove 37 42
+17310 @Harkonnen StartProduction light_inf 2
+17310 @Harkonnen StartProduction trooper 2
+17310 @Harkonnen StartProduction trike 2
+17310 @Harkonnen StartProduction quad 2
+17310 @Harkonnen StartProduction combat_tank_h 2
+17310 @Harkonnen StartProduction siege_tank 2
+17311 #169 Attack #24
+17311 #171 Attack #24
+17311 #173 Attack #24
+17311 #180 Attack #24
+17311 #181 Attack #24
+17311 #183 Attack #24
+17311 #184 Attack #24
+17311 #185 Attack #24
+17311 #186 AttackMove 39 43
+17311 #187 AttackMove 39 43
+17311 #188 AttackMove 39 43
+17311 #189 AttackMove 39 43
+17311 #190 AttackMove 39 43
+17311 #191 AttackMove 39 43
+17311 #192 AttackMove 39 43
+17311 #193 AttackMove 39 43
+17311 #194 AttackMove 39 43
+17311 #195 AttackMove 39 43
+17311 #198 AttackMove 39 43
+17311 #199 AttackMove 39 43
+17311 #200 AttackMove 39 43
+17311 #201 AttackMove 39 43
+17311 #202 AttackMove 39 43
+17311 #203 AttackMove 39 43
+17510 @Harkonnen StartProduction light_inf 2
+17510 @Harkonnen StartProduction trooper 2
+17510 @Harkonnen StartProduction trike 2
+17510 @Harkonnen StartProduction quad 2
+17510 @Harkonnen StartProduction combat_tank_h 2
+17510 @Harkonnen StartProduction siege_tank 2
+17511 #169 Attack #135
+17511 #171 Attack #135
+17511 #173 Attack #135
+17511 #180 Attack #135
+17511 #181 Attack #135
+17511 #183 Attack #135
+17511 #184 Attack #135
+17511 #186 Attack #135
+17511 #187 Attack #135
+17511 #188 AttackMove 37 42
+17511 #189 Attack #135
+17511 #190 AttackMove 37 42
+17511 #191 AttackMove 37 42
+17511 #192 AttackMove 37 42
+17511 #193 AttackMove 37 42
+17511 #194 AttackMove 37 42
+17511 #195 AttackMove 37 42
+17511 #198 AttackMove 37 42
+17511 #199 AttackMove 37 42
+17511 #200 AttackMove 37 42
+17511 #201 AttackMove 37 42
+17511 #202 AttackMove 37 42
+17511 #203 AttackMove 37 42
+17511 #204 AttackMove 37 42
+17511 #205 AttackMove 37 42
+17710 @Harkonnen StartProduction light_inf 2
+17710 @Harkonnen StartProduction trooper 2
+17710 @Harkonnen StartProduction trike 2
+17710 @Harkonnen StartProduction quad 2
+17710 @Harkonnen StartProduction combat_tank_h 2
+17710 @Harkonnen StartProduction siege_tank 2
+17711 #169 Attack #24
+17711 #171 Attack #24
+17711 #173 Attack #24
+17711 #181 Attack #24
+17711 #183 Attack #24
+17711 #184 Attack #24
+17711 #188 Attack #24
+17711 #190 Attack #24
+17711 #191 Attack #24
+17711 #192 AttackMove 39 43
+17711 #193 AttackMove 39 43
+17711 #194 AttackMove 39 43
+17711 #195 AttackMove 39 43
+17711 #198 AttackMove 39 43
+17711 #199 AttackMove 39 43
+17711 #200 AttackMove 39 43
+17711 #201 AttackMove 39 43
+17711 #202 AttackMove 39 43
+17711 #203 AttackMove 39 43
+17711 #204 AttackMove 39 43
+17711 #205 AttackMove 39 43
+17711 #206 AttackMove 39 43
+17711 #207 AttackMove 39 43
+17910 @Harkonnen StartProduction light_inf 2
+17910 @Harkonnen StartProduction trooper 2
+17910 @Harkonnen StartProduction trike 2
+17910 @Harkonnen StartProduction quad 2
+17910 @Harkonnen StartProduction combat_tank_h 2
+17910 @Harkonnen StartProduction siege_tank 2
+17911 #169 AttackMove 39 47
+17911 #171 AttackMove 39 47
+17911 #173 AttackMove 39 47
+17911 #181 AttackMove 39 47
+17911 #183 AttackMove 39 47
+17911 #184 AttackMove 39 47
+17911 #188 AttackMove 39 47
+17911 #190 AttackMove 39 47
+17911 #191 AttackMove 39 47
+17911 #192 AttackMove 39 47
+17911 #193 AttackMove 39 47
+17911 #194 AttackMove 39 47
+17911 #195 AttackMove 39 47
+17911 #198 AttackMove 39 47
+17911 #199 AttackMove 39 47
+17911 #200 AttackMove 39 47
+17911 #201 AttackMove 39 47
+17911 #202 AttackMove 39 47
+17911 #203 AttackMove 39 47
+17911 #204 AttackMove 39 47
+17911 #205 AttackMove 39 47
+17911 #206 AttackMove 39 47
+17911 #207 AttackMove 39 47
+17911 #208 AttackMove 39 47
+17911 #209 AttackMove 39 47
+18110 @Harkonnen StartProduction light_inf 2
+18110 @Harkonnen StartProduction trooper 2
+18110 @Harkonnen StartProduction trike 2
+18110 @Harkonnen StartProduction quad 2
+18110 @Harkonnen StartProduction combat_tank_h 2
+18110 @Harkonnen StartProduction siege_tank 2
+18111 #169 Attack #29
+18111 #173 Attack #29
+18111 #181 Attack #29
+18111 #183 Attack #29
+18111 #184 Attack #29
+18111 #188 Attack #29
+18111 #190 Attack #29
+18111 #191 Attack #29
+18111 #194 Attack #29
+18111 #195 Attack #29
+18111 #198 AttackMove 39 47
+18111 #199 AttackMove 39 47
+18111 #200 AttackMove 39 47
+18111 #201 AttackMove 39 47
+18111 #202 AttackMove 39 47
+18111 #203 AttackMove 39 47
+18111 #204 AttackMove 39 47
+18111 #205 AttackMove 39 47
+18111 #206 AttackMove 39 47
+18111 #207 AttackMove 39 47
+18111 #208 AttackMove 39 47
+18111 #209 AttackMove 39 47
+18111 #210 AttackMove 39 47
+18111 #211 AttackMove 39 47
+18310 @Harkonnen StartProduction light_inf 2
+18310 @Harkonnen StartProduction trooper 2
+18310 @Harkonnen StartProduction trike 2
+18310 @Harkonnen StartProduction quad 2
+18310 @Harkonnen StartProduction combat_tank_h 2
+18310 @Harkonnen StartProduction siege_tank 2
+18311 #169 Attack #29
+18311 #173 Attack #29
+18311 #181 Attack #29
+18311 #183 Attack #29
+18311 #184 Attack #29
+18311 #190 Attack #29
+18311 #191 Attack #29
+18311 #194 Attack #29
+18311 #195 Attack #29
+18311 #198 AttackMove 39 47
+18311 #199 AttackMove 39 47
+18311 #200 AttackMove 39 47
+18311 #201 AttackMove 39 47
+18311 #202 AttackMove 39 47
+18311 #203 AttackMove 39 47
+18311 #204 AttackMove 39 47
+18311 #205 AttackMove 39 47
+18311 #206 AttackMove 39 47
+18311 #207 AttackMove 39 47
+18311 #208 AttackMove 39 47
+18311 #209 AttackMove 39 47
+18311 #210 AttackMove 39 47
+18311 #211 AttackMove 39 47
+18311 #212 AttackMove 39 47
+18311 #213 AttackMove 39 47
+18510 @Harkonnen StartProduction light_inf 2
+18510 @Harkonnen StartProduction trooper 2
+18510 @Harkonnen StartProduction trike 2
+18510 @Harkonnen StartProduction quad 2
+18510 @Harkonnen StartProduction combat_tank_h 2
+18510 @Harkonnen StartProduction siege_tank 2
+18511 #173 Attack #26
+18511 #181 Attack #26
+18511 #194 Attack #26
+18511 #195 Attack #26
+18511 #200 Attack #26
+18511 #201 Attack #26
+18511 #202 AttackMove 43 43
+18511 #203 AttackMove 43 43
+18511 #204 AttackMove 43 43
+18511 #205 AttackMove 43 43
+18511 #206 AttackMove 43 43
+18511 #207 AttackMove 43 43
+18511 #208 AttackMove 43 43
+18511 #209 AttackMove 43 43
+18511 #210 AttackMove 43 43
+18511 #211 AttackMove 43 43
+18511 #212 AttackMove 43 43
+18511 #213 AttackMove 43 43
+18511 #214 AttackMove 43 43
+18511 #215 AttackMove 43 43
+18710 @Harkonnen StartProduction light_inf 2
+18710 @Harkonnen StartProduction trooper 2
+18710 @Harkonnen StartProduction trike 2
+18710 @Harkonnen StartProduction quad 2
+18710 @Harkonnen StartProduction combat_tank_h 2
+18710 @Harkonnen StartProduction siege_tank 2
+18711 #194 Attack #27
+18711 #195 Attack #27
+18711 #200 Attack #27
+18711 #202 AttackMove 45 43
+18711 #203 Attack #27
+18711 #204 AttackMove 45 43
+18711 #205 AttackMove 45 43
+18711 #206 AttackMove 45 43
+18711 #207 AttackMove 45 43
+18711 #208 AttackMove 45 43
+18711 #209 AttackMove 45 43
+18711 #210 AttackMove 45 43
+18711 #211 AttackMove 45 43
+18711 #212 AttackMove 45 43
+18711 #213 AttackMove 45 43
+18711 #214 AttackMove 45 43
+18711 #215 AttackMove 45 43
+18711 #216 AttackMove 45 43
+18711 #217 AttackMove 45 43
+18910 @Harkonnen StartProduction light_inf 2
+18910 @Harkonnen StartProduction trooper 2
+18910 @Harkonnen StartProduction trike 2
+18910 @Harkonnen StartProduction quad 2
+18910 @Harkonnen StartProduction combat_tank_h 2
+18910 @Harkonnen StartProduction siege_tank 2
+18911 #194 Attack #32
+18911 #195 Attack #32
+18911 #200 AttackMove 40 48
+18911 #202 AttackMove 40 48
+18911 #203 AttackMove 40 48
+18911 #204 AttackMove 40 48
+18911 #205 AttackMove 40 48
+18911 #206 AttackMove 40 48
+18911 #207 AttackMove 40 48
+18911 #208 AttackMove 40 48
+18911 #209 AttackMove 40 48
+18911 #210 AttackMove 40 48
+18911 #211 AttackMove 40 48
+18911 #212 AttackMove 40 48
+18911 #213 AttackMove 40 48
+18911 #214 AttackMove 40 48
+18911 #215 AttackMove 40 48
+18911 #216 AttackMove 40 48
+18911 #217 AttackMove 40 48
+18911 #218 AttackMove 40 48
+18911 #219 AttackMove 40 48
+19110 @Harkonnen StartProduction light_inf 2
+19110 @Harkonnen StartProduction trooper 2
+19110 @Harkonnen StartProduction trike 2
+19110 @Harkonnen StartProduction quad 2
+19110 @Harkonnen StartProduction combat_tank_h 2
+19110 @Harkonnen StartProduction siege_tank 2
+19111 #194 AttackMove 48 43
+19111 #195 AttackMove 48 43
+19111 #200 AttackMove 48 43
+19111 #202 AttackMove 48 43
+19111 #203 AttackMove 48 43
+19111 #204 AttackMove 48 43
+19111 #205 AttackMove 48 43
+19111 #206 AttackMove 48 43
+19111 #207 AttackMove 48 43
+19111 #208 AttackMove 48 43
+19111 #209 AttackMove 48 43
+19111 #210 AttackMove 48 43
+19111 #211 AttackMove 48 43
+19111 #212 AttackMove 48 43
+19111 #213 AttackMove 48 43
+19111 #214 AttackMove 48 43
+19111 #215 AttackMove 48 43
+19111 #216 AttackMove 48 43
+19111 #217 AttackMove 48 43
+19111 #218 AttackMove 48 43
+19111 #219 AttackMove 48 43
+19111 #220 AttackMove 48 43
+19111 #221 AttackMove 48 43
+19310 @Harkonnen StartProduction light_inf 2
+19310 @Harkonnen StartProduction trooper 2
+19310 @Harkonnen StartProduction trike 2
+19310 @Harkonnen StartProduction quad 2
+19310 @Harkonnen StartProduction combat_tank_h 2
+19310 @Harkonnen StartProduction siege_tank 2
+19311 #194 Attack #25
+19311 #195 Attack #25
+19311 #200 Attack #25
+19311 #202 Attack #25
+19311 #203 Attack #25
+19311 #204 Attack #25
+19311 #205 Attack #25
+19311 #206 Attack #25
+19311 #207 Attack #25
+19311 #208 AttackMove 48 43
+19311 #209 AttackMove 48 43
+19311 #210 AttackMove 48 43
+19311 #211 AttackMove 48 43
+19311 #212 AttackMove 48 43
+19311 #213 AttackMove 48 43
+19311 #214 AttackMove 48 43
+19311 #215 AttackMove 48 43
+19311 #216 AttackMove 48 43
+19311 #217 AttackMove 48 43
+19311 #218 AttackMove 48 43
+19311 #219 AttackMove 48 43
+19311 #220 AttackMove 48 43
+19311 #221 AttackMove 48 43
+19311 #222 AttackMove 48 43
+19311 #223 AttackMove 48 43
+19510 @Harkonnen StartProduction light_inf 2
+19510 @Harkonnen StartProduction trooper 2
+19510 @Harkonnen StartProduction trike 2
+19510 @Harkonnen StartProduction quad 2
+19510 @Harkonnen StartProduction combat_tank_h 2
+19510 @Harkonnen StartProduction siege_tank 2
+19511 #194 Attack #25
+19511 #195 Attack #25
+19511 #200 Attack #25
+19511 #202 Attack #25
+19511 #203 Attack #25
+19511 #204 Attack #25
+19511 #205 Attack #25
+19511 #206 Attack #25
+19511 #207 Attack #25
+19511 #208 Attack #25
+19511 #209 Attack #25
+19511 #210 AttackMove 48 43
+19511 #211 Attack #25
+19511 #212 AttackMove 48 43
+19511 #213 AttackMove 48 43
+19511 #214 AttackMove 48 43
+19511 #215 AttackMove 48 43
+19511 #216 AttackMove 48 43
+19511 #217 AttackMove 48 43
+19511 #218 AttackMove 48 43
+19511 #219 AttackMove 48 43
+19511 #220 AttackMove 48 43
+19511 #221 AttackMove 48 43
+19511 #222 AttackMove 48 43
+19511 #223 AttackMove 48 43
+19511 #224 AttackMove 48 43
+19511 #225 AttackMove 48 43
+19710 @Harkonnen StartProduction light_inf 2
+19710 @Harkonnen StartProduction trooper 2
+19710 @Harkonnen StartProduction trike 2
+19710 @Harkonnen StartProduction quad 2
+19710 @Harkonnen StartProduction combat_tank_h 2
+19710 @Harkonnen StartProduction siege_tank 2
+19711 #194 AttackMove 44 47
+19711 #195 AttackMove 44 47
+19711 #200 Attack #30
+19711 #202 Attack #30
+19711 #203 AttackMove 44 47
+19711 #204 Attack #30
+19711 #205 AttackMove 44 47
+19711 #206 AttackMove 44 47
+19711 #207 AttackMove 44 47
+19711 #208 Attack #30
+19711 #209 AttackMove 44 47
+19711 #210 Attack #30
+19711 #211 AttackMove 44 47
+19711 #212 AttackMove 44 47
+19711 #213 AttackMove 44 47
+19711 #214 AttackMove 44 47
+19711 #215 AttackMove 44 47
+19711 #216 AttackMove 44 47
+19711 #217 AttackMove 44 47
+19711 #218 AttackMove 44 47
+19711 #219 AttackMove 44 47
+19711 #220 AttackMove 44 47
+19711 #221 AttackMove 44 47
+19711 #222 AttackMove 44 47
+19711 #223 AttackMove 44 47
+19711 #224 AttackMove 44 47
+19711 #225 AttackMove 44 47
+19711 #226 AttackMove 44 47
+19711 #227 AttackMove 44 47
+19910 @Harkonnen StartProduction light_inf 2
+19910 @Harkonnen StartProduction trooper 2
+19910 @Harkonnen StartProduction trike 2
+19910 @Harkonnen StartProduction quad 2
+19910 @Harkonnen StartProduction combat_tank_h 2
+19910 @Harkonnen StartProduction siege_tank 2
+19911 #194 Attack #30
+19911 #195 Attack #30
+19911 #200 Attack #30
+19911 #202 Attack #30
+19911 #203 Attack #30
+19911 #204 Attack #30
+19911 #205 Attack #30
+19911 #206 Attack #30
+19911 #207 Attack #30
+19911 #208 Attack #30
+19911 #209 Attack #30
+19911 #210 Attack #30
+19911 #211 Attack #30
+19911 #212 Attack #30
+19911 #213 Attack #30
+19911 #214 AttackMove 44 47
+19911 #215 AttackMove 44 47
+19911 #216 AttackMove 44 47
+19911 #217 AttackMove 44 47
+19911 #218 AttackMove 44 47
+19911 #219 AttackMove 44 47
+19911 #220 AttackMove 44 47
+19911 #221 AttackMove 44 47
+19911 #222 AttackMove 44 47
+19911 #223 AttackMove 44 47
+19911 #224 AttackMove 44 47
+19911 #225 AttackMove 44 47
+19911 #226 AttackMove 44 47
+19911 #227 AttackMove 44 47
+19911 #228 AttackMove 44 47
+19911 #229 AttackMove 44 47
+20110 @Harkonnen StartProduction light_inf 2
+20110 @Harkonnen StartProduction trooper 2
+20110 @Harkonnen StartProduction trike 2
+20110 @Harkonnen StartProduction quad 2
+20110 @Harkonnen StartProduction combat_tank_h 2
+20110 @Harkonnen StartProduction siege_tank 2
+20111 #194 Attack #31
+20111 #195 Attack #31
+20111 #200 Attack #31
+20111 #202 Attack #31
+20111 #203 Attack #31
+20111 #204 Attack #31
+20111 #205 Attack #31
+20111 #206 Attack #31
+20111 #207 Attack #31
+20111 #208 Attack #31
+20111 #209 Attack #31
+20111 #210 Attack #31
+20111 #211 Attack #31
+20111 #212 Attack #31
+20111 #213 Attack #31
+20111 #214 Attack #31
+20111 #215 Attack #31
+20111 #216 AttackMove 47 47
+20111 #217 AttackMove 47 47
+20111 #218 AttackMove 47 47
+20111 #219 AttackMove 47 47
+20111 #220 AttackMove 47 47
+20111 #221 AttackMove 47 47
+20111 #222 AttackMove 47 47
+20111 #223 AttackMove 47 47
+20111 #224 AttackMove 47 47
+20111 #225 AttackMove 47 47
+20111 #226 AttackMove 47 47
+20111 #227 AttackMove 47 47
+20111 #228 AttackMove 47 47
+20111 #229 AttackMove 47 47
+20111 #230 AttackMove 47 47
+20111 #231 AttackMove 47 47
+20310 @Harkonnen StartProduction light_inf 2
+20310 @Harkonnen StartProduction trooper 2
+20310 @Harkonnen StartProduction trike 2
+20310 @Harkonnen StartProduction quad 2
+20310 @Harkonnen StartProduction combat_tank_h 2
+20310 @Harkonnen StartProduction siege_tank 2
+20311 #194 Attack #31
+20311 #195 Attack #31
+20311 #200 Attack #31
+20311 #202 Attack #31
+20311 #203 Attack #31
+20311 #204 Attack #31
+20311 #205 Attack #31
+20311 #206 Attack #31
+20311 #207 Attack #31
+20311 #208 Attack #31
+20311 #209 Attack #31
+20311 #210 Attack #31
+20311 #211 Attack #31
+20311 #212 Attack #31
+20311 #213 Attack #31
+20311 #214 Attack #31
+20311 #215 Attack #31
+20311 #216 Attack #31
+20311 #217 Attack #31
+20311 #218 AttackMove 47 47
+20311 #219 AttackMove 47 47
+20311 #220 AttackMove 47 47
+20311 #221 AttackMove 47 47
+20311 #222 AttackMove 47 47
+20311 #223 AttackMove 47 47
+20311 #224 AttackMove 47 47
+20311 #225 AttackMove 47 47
+20311 #226 AttackMove 47 47
+20311 #227 AttackMove 47 47
+20311 #228 AttackMove 47 47
+20311 #229 AttackMove 47 47
+20311 #230 AttackMove 47 47
+20311 #231 AttackMove 47 47
+20311 #232 AttackMove 47 47
+20311 #233 AttackMove 47 47
+20510 @Harkonnen StartProduction light_inf 2
+20510 @Harkonnen StartProduction trooper 2
+20510 @Harkonnen StartProduction trike 2
+20510 @Harkonnen StartProduction quad 2
+20510 @Harkonnen StartProduction combat_tank_h 2
+20510 @Harkonnen StartProduction siege_tank 2

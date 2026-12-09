@@ -477,6 +477,7 @@ fi
 # <map>-win (harkonnen / ordos 01a / 01b): wind trap, refinery, silo built, the harvest goal reached: the player wins.
 # harkonnen-02a-win: a base built by trial (genbase.py), light infantry and trikes, then every 200 ticks all units attack
 # the nearest Atreides actor until the Atreides fall.
+# harkonnen-02b / ordos-02b / ordos-03b-win (genbase2.py): base by trial, production every 200 ticks, waves of 32 units.
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
 if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
@@ -489,7 +490,7 @@ if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -
 		ordos-08-orni:easy:19800 atreides-08-sab:hard:6000 atreides-08-port:hard:2600 \
 		harkonnen-08-nuke:hard:12000 atreides-06a-win:easy:1200 \
 		harkonnen-01a:win:6000 harkonnen-01b:win:5000 ordos-01a:win:5000 ordos-01b:win:6000 \
-		harkonnen-02a:win:10700; do
+		harkonnen-02a:win:10700 harkonnen-02b:win:20510 ordos-02b:win:13110 ordos-03b:win:18310; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
 		map40=mods/d2k/maps/$m40; [ -d tests/world/maps/$m40 ] && map40=native/tests/world/maps/$m40 # parity fixture maps
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" $map40 \
