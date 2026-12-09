@@ -1,0 +1,8 @@
+# Ordos 01a-style win (gen01.py): wind trap, refinery, silo next to the construction yard; the
+# harvester fills the storage until the harvest goal.
+10 @Ordos StartProduction wind_trap 1
+710 @Ordos PlaceBuilding wind_trap 10 16
+720 @Ordos StartProduction refinery 1
+1420 @Ordos PlaceBuilding refinery 12 16
+1430 @Ordos StartProduction silo 1
+2130 @Ordos PlaceBuilding silo 8 14

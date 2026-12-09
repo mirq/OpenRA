@@ -474,6 +474,7 @@ fi
 # the player's Death Hand (NukePower) at the Ordos palace (then the script hands the Atreides base over: player actors
 # change owner, harvesters dock with a refinery of another owner, the Ordos bot builds a high tech factory),
 # atreides-06a-win wins Atreides 06a (weakened Ordos bases; two Ordos reinforcement carryalls shot down: their husks' debris).
+# <map>-win (harkonnen / ordos 01a / 01b): wind trap, refinery, silo built, the harvest goal reached: the player wins.
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
 if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
@@ -484,7 +485,8 @@ if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -
 		harkonnen-04:hard:6300 harkonnen-06a:hard:9800 harkonnen-06b:hard:20000 harkonnen-07:hard:9400 harkonnen-08:hard:8500 \
 		harkonnen-09b:hard:16000 harkonnen-09a:hard:20000 ordos-08:easy:20000 ordos-09a:easy:10000 ordos-09b:hard:20000 \
 		ordos-08-orni:easy:19800 atreides-08-sab:hard:6000 atreides-08-port:hard:2600 \
-		harkonnen-08-nuke:hard:12000 atreides-06a-win:easy:1200; do
+		harkonnen-08-nuke:hard:12000 atreides-06a-win:easy:1200 \
+		harkonnen-01a:win:6000 harkonnen-01b:win:5000 ordos-01a:win:5000 ordos-01b:win:6000; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
 		map40=mods/d2k/maps/$m40; [ -d tests/world/maps/$m40 ] && map40=native/tests/world/maps/$m40 # parity fixture maps
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" $map40 \

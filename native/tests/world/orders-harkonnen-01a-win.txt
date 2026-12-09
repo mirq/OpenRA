@@ -1,0 +1,8 @@
+# Harkonnen 01a-style win (gen01.py): wind trap, refinery, silo next to the construction yard; the
+# harvester fills the storage until the harvest goal.
+10 @Harkonnen StartProduction wind_trap 1
+710 @Harkonnen PlaceBuilding wind_trap 10 15
+720 @Harkonnen StartProduction refinery 1
+1420 @Harkonnen PlaceBuilding refinery 4 13
+1430 @Harkonnen StartProduction silo 1
+2130 @Harkonnen PlaceBuilding silo 8 13
