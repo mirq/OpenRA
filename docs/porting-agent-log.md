@@ -1629,3 +1629,17 @@ clean boot (power cycles by phonecam, user-approved):
   (not our deterministic sim; the corrupted mirror-task packet points at WarpOS/the PPC-68k path or hardware). Open.
 - 05 re-run after a power cycle (a314sh): Win speech; 21300 frames (255 late), 10802 sim ticks, **0 late**.
   Atreides 01a, 02a, 02b, 03a, 03b, 05 now won in the full game on the board; 04 needs a new win order file.
+
+### 2026-12-09 — board crashes: not in the game code; pattern "first run after boot is clean"
+
+- `--writetest` (only fopen/fprintf/fclose, no sim, no audio, no waker) run three times in one script: run 1 clean
+  (122 MB, 0 bad lines), run 2 **crashed at start with #80000008**. So the random crashes / zeroed words do not need any
+  game or sim code.
+- Every run that was the first PPC program after a power cycle was clean (06a fixture, 02a, 03b re-run, 04 under the
+  agent, 05 re-run, writetest); the corruptions and crashes all came in runs after an earlier run of the binary. Suspects:
+  something a finished run leaves behind (waker task exit, WarpOS mirror task state, runtime exit), or WarpOS itself.
+  Audio shutdown checked: effect cancelled, playback stopped, AHI freed before FreeVec (looks right). Not yet debugged
+  live (wosdbg on the board).
+- Atreides 04 win orders: with the current build the Atreides base is gone by 15500 and they lose at 19722 (native and
+  C# agree to 15500); sending the 5 remaining tanks at the last Harkonnen units fails. A new win needs a new controller.
+- Workaround for board tests until fixed: power-cycle before each long run (phonecam, allowed by the user).
