@@ -1357,6 +1357,12 @@ int main(int argc, char** argv)
     }
 
     // The game: menus and missions from --data DIR. Settings beside the log (PROGDIR: on WarpOS).
+    // --fast [N] (replays on the board): N sim ticks back to back per drawn frame, no frame pacing, no audio;
+    // --ticks then counts sim ticks. Same sim code path as the paced game, only faster than real time.
+    uint32_t fastTicks = 0;
+    for (int i = 1; i < argc; ++i)
+        if (strcmp(argv[i], "--fast") == 0)
+            fastTicks = i + 1 < argc && atoi(argv[i + 1]) > 0 ? uint32_t(atoi(argv[i + 1])) : 25;
     static Game game;
     bool gameOn = false;
     if (dataDir != NULL)
@@ -1380,7 +1386,8 @@ int main(int argc, char** argv)
                 game.SetReplay(argv[i + 1]);
         uint32_t rate = 22050;
         const GameSettings& gs = game.Settings();
-        game.SetAudio(gs.sound && platform->OpenAudio(&rate, gs.ahiMode, &Sounds::Render) ? rate : 0);
+        // --fast: no audio device (speech is still logged); the sim is not paced by the clock
+        game.SetAudio(!fastTicks && gs.sound && platform->OpenAudio(&rate, gs.ahiMode, &Sounds::Render) ? rate : 0);
         for (int i = 1; i + 1 < argc; ++i)
             if (strcmp(argv[i], "--mission") == 0)
                 game.StartMissionByDir(argv[i + 1], fb);
@@ -1461,7 +1468,7 @@ int main(int argc, char** argv)
     for (;;)
     {
         SetWosProbeFrame(frame);
-        if (tickLimit > 0 && frame >= (uint32_t)tickLimit)
+        if (tickLimit > 0 && (fastTicks ? simTicks : frame) >= (uint32_t)tickLimit)
         {
             LogLine("auto: tick limit %ld reached", tickLimit);
             break;
@@ -1482,7 +1489,10 @@ int main(int argc, char** argv)
         const uint64_t now = platform->NowUs();
         inputUs += now - frameStart;
         int run = 0;
-        while (now >= nextSimUs && run < 2)
+        if (fastTicks)
+            nextSimUs = now; // every iteration is due
+        while (fastTicks ? run < int(fastTicks) && (tickLimit <= 0 || simTicks < (uint32_t)tickLimit)
+                         : now >= nextSimUs && run < 2)
         {
             if (gameOn)
                 game.SimTick();
@@ -1492,7 +1502,7 @@ int main(int argc, char** argv)
             ++run;
             nextSimUs += kSimTickPeriodUs;
         }
-        if (now >= nextSimUs + kSimTickPeriodUs)
+        if (!fastTicks && now >= nextSimUs + kSimTickPeriodUs)
         {
             // More than a whole tick behind (a long stall): resync and count
             // the drop, never spiral into catch-up (plan §3).
@@ -1543,14 +1553,14 @@ int main(int argc, char** argv)
         // Frame pacing (manual §Timing): spin for short waits, resync when a
         // full frame late.
         const uint64_t waitStart = platform->NowUs();
-        const int64_t waitUs = (int64_t)nextFrameUs - (int64_t)waitStart;
+        const int64_t waitUs = fastTicks ? 0 : (int64_t)nextFrameUs - (int64_t)waitStart;
         if (waitUs > 0)
         {
             MarkWosFrameProbe("SleepUs enter");
             platform->SleepUs((uint32_t)waitUs);
             MarkWosFrameProbe("SleepUs return");
         }
-        else if (waitUs < -(int64_t)kFramePeriodUs)
+        else if (!fastTicks && waitUs < -(int64_t)kFramePeriodUs)
         {
             ++lateFrames;
             nextFrameUs = waitStart;
@@ -1560,10 +1570,10 @@ int main(int argc, char** argv)
         if (frame % 250 == 0)
         {
             LogLine("stats: frame %u avg us input=%lu work=%lu present=%lu wait=%lu "
-                    "slowest active=%lu late frames=%u late sim=%u",
+                    "slowest active=%lu late frames=%u late sim=%u sim ticks=%u",
                     frame, (unsigned long)(inputUs / 250), (unsigned long)(workUs / 250),
                     (unsigned long)(presentUs / 250), (unsigned long)(waitTotalUs / 250),
-                    (unsigned long)slowestUs, lateFrames - lastLate, lateSimTicks - lastSimLate);
+                    (unsigned long)slowestUs, lateFrames - lastLate, lateSimTicks - lastSimLate, simTicks);
             inputUs = workUs = presentUs = waitTotalUs = slowestUs = 0;
             lastLate = lateFrames;
             lastSimLate = lateSimTicks;

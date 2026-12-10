@@ -1670,3 +1670,15 @@ clean boot (power cycles by phonecam, user-approved):
   exit), ordos-01b **Win** (6164 sim ticks, 0 late, clean exit). All four Harkonnen/Ordos 01 missions won in the full game.
 - harkonnen-02a win orders (scratch controller genbase.py: base by trial, 10 infantry + 10 trikes, every 200 ticks all
   units attack the nearest enemy actor): C# vs native 10700 ticks identical, C# "W Harkonnen Won". Gate 40 entry.
+
+### 2026-12-10 — `--fast N`: uncapped full-game replays on the board
+
+- `native/main.cpp`: `--fast [N]` (default 25) runs N sim ticks back to back per drawn frame, no frame pacing, no
+  audio device (speech is still logged: "speech Win"); `--ticks` then counts sim ticks. Same Game::SimTick path as the
+  paced game: Linux (SDL dummy driver) OPENRA_GAMETRACE of a fast and a paced harkonnen-01a replay, 1000 ticks,
+  byte-identical. Linux: 6200 ticks in 0.46 s.
+- Board (WarpOS, `Work:o1/orafast`, build 8907199c2a + this change), Execute script `Work:o1/fastall`, logs in
+  `Work:o1/fast/`: harkonnen-01a Win 6200 ticks in 7.49 s wall (paced ~248 s), harkonnen-01b Win 5.97 s,
+  ordos-01a Win 5.80 s, ordos-01b Win 7.05 s, harkonnen-02a Win 10800 ticks in 26.29 s. harkonnen-02b: Software
+  Failure #80000004 at ~tick 13000 (the paced 02b runs: froze at ~tick 11900, crashed at startup twice) -- open.
+- Paced runs earlier: harkonnen-02a Win on the board (11099 ticks, 0 late; the first try froze at tick ~9500).
