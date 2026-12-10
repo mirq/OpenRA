@@ -29,6 +29,11 @@ NM                := $(WOS_CROSS)nm
 READELF           := $(WOS_CROSS)readelf
 
 BUILD     := build/wos
+# WOSDBG=1: a debuggable build (wosdbg agent linked in, -g) in build/wosdbg; the release build is unchanged.
+WOSDBG_DIR ?= $(HOME)/amiga/amiga-ppc-debugger/guest
+ifeq ($(WOSDBG),1)
+BUILD     := build/wosdbg
+endif
 # Host converter: the C elf2warpos (civctp2's proven implementation -- see
 # tools/elf2warpos/ and VENDORED.md). Built with the host's cc; its 68k stub
 # is kept assembled in stub.inc (make elf2warpos-stub remakes it; needs the
@@ -85,6 +90,9 @@ WOS_BASE_CFLAGS := -fsigned-char -fno-common -msdata=none -G0 \
 
 # Capability macro ONLY (manual §Structuring): portable build, never SDL.
 DEFS := -DOPENRA_PORTABLE_BUILD=1
+ifeq ($(WOSDBG),1)
+DEFS += -DOPENRA_WOSDBG=1 -I$(WOSDBG_DIR)/wosdbg -g
+endif
 
 OPT_FLAGS ?= -O2
 CXXFLAGS  ?= $(WOS_ARCH_CFLAGS) $(WOS_BASE_CFLAGS) $(OPT_FLAGS) $(DEFS) \
@@ -222,7 +230,8 @@ $(LIBSTDCXX_UNGROUPED): $(WOS_SDK_ROOT)/lib/libstdc++.a
 $(DEBUG_ELF): $(OBJS) $(LIBSTDCXX_UNGROUPED) $(WOS_ETREL_LDSCRIPT) $(WOS_STARTFILE)
 	@echo "  LD  $@"
 	@$(LD) -r -EB -d -x -T $(WOS_ETREL_LDSCRIPT) $(WOS_LIBRARY_DIRS) -o $@ \
-		$(WOS_STARTFILE) $(OBJS) $(LIBSTDCXX_UNGROUPED) $(WOS_RUNTIME_LIBS) $(WOS_ENDFILE)
+		$(WOS_STARTFILE) $(OBJS) $(if $(filter 1,$(WOSDBG)),$(WOSDBG_DIR)/build/libwosdbg.a) \
+		$(LIBSTDCXX_UNGROUPED) $(WOS_RUNTIME_LIBS) $(WOS_ENDFILE)
 
 $(WARPELF): $(DEBUG_ELF)
 	@$(OBJCOPY) --strip-debug $< $@

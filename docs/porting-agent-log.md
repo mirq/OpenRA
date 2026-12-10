@@ -1682,3 +1682,14 @@ clean boot (power cycles by phonecam, user-approved):
   ordos-01a Win 5.80 s, ordos-01b Win 7.05 s, harkonnen-02a Win 10800 ticks in 26.29 s. harkonnen-02b: Software
   Failure #80000004 at ~tick 13000 (the paced 02b runs: froze at ~tick 11900, crashed at startup twice) -- open.
 - Paced runs earlier: harkonnen-02a Win on the board (11099 ticks, 0 late; the first try froze at tick ~9500).
+- `Makefile.wos WOSDBG=1`: a debuggable build in `build/wosdbg/` (-g, `$(WOSDBG_DIR)/build/libwosdbg.a` linked,
+  `wosdbg_init(WOSDBG_MODE_AUTO)` first in main() under OPENRA_WOSDBG); the release build is unchanged. Deployed as
+  `Work:o1/oradbg`, run with `SetEnv WOSDBG log`, `SetEnv WOSDBG_LOG Work:o1/crash.txt`.
+- **All 14 verified win orders replayed in the full game with `--fast 25` on the A4000, each "speech Win", 0 late sim
+  ticks** (logs `Work:o1/fast/*.log`): harkonnen-01a 7.5 s, 01b 6.0 s, 02a 26.3 s, 02b 57.5 s (oradbg; the release
+  build crashed once #80000004 at ~tick 13000, not repeated: no crash report in the debug run), ordos-01a 5.8 s,
+  01b 7.1 s, 02b 34.1 s, 03b 98.1 s (oradbg), atreides-01a 6.6 s, 02a 26.7 s, 02b 24.4 s, 03a 20.7 s, 03b 17.4 s,
+  05 51.2 s (all oradbg). Board faults still seen in this series: one spontaneous reset (ordos-03b, release build),
+  one #80000008 Software Failure at program exit after ordos-03b's "done:" line (68k side: wosdbg cannot report
+  it). An `Execute` script started with `Run >NIL: Execute ...` did not start its first program; runs were started
+  one by one through a314sh instead.

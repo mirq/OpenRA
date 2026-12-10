@@ -38,6 +38,9 @@
 #include "script/luahost.h"
 #include "engine/hpffixture.h"
 #include "game/game.h"
+#ifdef OPENRA_WOSDBG
+#include "wosdbg.h" // WOSDBG=1 builds: crash reports / remote gdb (ENV:WOSDBG)
+#endif
 #include "engine/pack.h"
 #include "engine/render.h"
 #include "engine/sim.h"
@@ -1249,6 +1252,9 @@ int RunBlockedMoveTestMode(int argc, char** argv)
 
 int main(int argc, char** argv)
 {
+#ifdef OPENRA_WOSDBG
+    wosdbg_init(WOSDBG_MODE_AUTO);
+#endif
     // Board bring-up bisect: --smoke <stage-limit>, --dos-test.
     for (int i = 1; i < argc; ++i)
     {
