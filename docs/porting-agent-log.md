@@ -1693,3 +1693,18 @@ clean boot (power cycles by phonecam, user-approved):
   one #80000008 Software Failure at program exit after ordos-03b's "done:" line (68k side: wosdbg cannot report
   it). An `Execute` script started with `Run >NIL: Execute ...` did not start its first program; runs were started
   one by one through a314sh instead.
+
+## 2026-12-10 — user test package
+
+- Built a clean release exe from HEAD (e339fbbd01) and packed `~/amiga/pkg/OpenRA-D2k.lha`
+  (214 MB, 308 MB unpacked): `OpenRA` exe, `ui.pack`, all 42 campaign mission packs
+  (from `~/d2k-agent07/out`, Atreides 01a = top-level `mission.pack`), `Start` script
+  (`Stack 2000000`, `C:InitPPC`, `OpenRA --data PROGDIR:`) and `ReadMe.txt`.
+  Not in the repo (packs are generated data). Revert: `rm -r ~/amiga/pkg`.
+- Copied the .lha to the TF Pi share (`a314shared/OpenRA-D2k.lha`) and unpacked it on the
+  A4000 to `Work:OpenRA-D2k/`. Revert: delete both.
+- Trap: the first unpack failed (lha I/O error in ordos-08.pack) because the power cycle right
+  after the scp cut the TF Pi's power before the archive reached its SD card (md5 differed).
+  Re-sent, `sync` on the Pi, md5 matched, the missing files extracted. Board check:
+  `Execute Start` in `Work:OpenRA-D2k` → main menu, "42 campaign missions", AHI open,
+  0 late sim; Esc quit, rc 0.
