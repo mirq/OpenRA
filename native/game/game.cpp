@@ -49,7 +49,6 @@ int IntSetting(const std::map<std::string, std::string>& s, const char* key, int
     return v < lo || v > hi ? fallback : v;
 }
 
-const char* const kSpeedNames[3] = { "Slow", "Normal", "Fast" };
 const char* const kDifficultyKeys[3] = { "options-difficulty.easy", "options-difficulty.normal",
                                          "options-difficulty.hard" };
 const char* const kDifficultyNames[3] = { "Easy", "Normal", "Hard" };
@@ -148,6 +147,7 @@ bool Game::Init(const char* dataDir, const char* settingsPath, FrameBuffer& fb, 
     snprintf(dataDir_, sizeof(dataDir_), "%s", dataDir);
     snprintf(settingsPath_, sizeof(settingsPath_), "%s", settingsPath);
     settings_.Load(settingsPath_);
+    AudioPrefsLoad(); // music+settings
 
     char path[192];
     snprintf(path, sizeof(path), "%sui.pack", dataDir_);
@@ -373,6 +373,7 @@ bool Game::Frame(InputState& in, FrameBuffer& fb, uint32_t frame)
     // A key or click acts on the screen shown when the frame began: one Esc must not both
     // open and close the pause menu.
     const Screen shown = screen_;
+    MusicFrame(shown == PLAYING || shown == PAUSE); // music+settings
     if (shown == PLAYING || shown == PAUSE)
         Playing(in, fb, frame);
     else if (shown != MISSIONS)
@@ -503,26 +504,7 @@ void Game::MissionBrowser(InputState& in, FrameBuffer& fb)
         ui_.Text(fb, FONT_SMALL, status_, lx, y + h - 20, COLOUR_YELLOW);
 }
 
-void Game::SettingsMenu(InputState& in, FrameBuffer& fb)
-{
-    const int w = 380, h = 240, x = (kW - w) / 2, y = (kH - h) / 2;
-    ui_.Panel(fb, "dialog", x, y, w, h);
-    ui_.Text(fb, FONT_BOLD, ui_.Str("button-settings-title", "Settings"), x, y + 15, COLOUR_WHITE, ALIGN_CENTER, w);
-    ui_.Text(fb, FONT_BOLD, ui_.Str("label-input-section-header", "Input"), x + 25, y + 45, COLOUR_YELLOW);
-    ui_.Checkbox(fb, in, ui_.Str("checkbox-edgescroll-container", "Screen Edge Panning"), x + 25, y + 70, 300, 20,
-                 &settings_.edgeScroll);
-    ui_.Checkbox(fb, in, "Right-Drag Panning", x + 25, y + 100, 300, 20, &settings_.dragScroll);
-    ui_.Text(fb, FONT_REGULAR, "Scroll Speed:", x + 25, y + 136, COLOUR_WHITE);
-    if (ui_.Button(fb, in, kSpeedNames[settings_.scrollSpeed], x + 150, y + 130, 110, 28))
-        settings_.scrollSpeed = (settings_.scrollSpeed + 1) % 3;
-    if (ui_.Button(fb, in, ui_.Str("button-back", "Back"), x + (w - 140) / 2, y + h - 50, 140, 30) ||
-        in.keyPressed[KEY_ESCAPE])
-    {
-        if (!settings_.Save(settingsPath_))
-            LogLine("game: could not save %s", settingsPath_);
-        screen_ = MAIN;
-    }
-}
+// Game::SettingsMenu: game/settings_menu.cpp (music+settings)
 
 void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
 {
@@ -645,6 +627,7 @@ void Game::SetAudio(uint32_t rate)
         return;
     sounds_.SetOutputRate(rate);
     g_sounds = &sounds_;
+    MusicAttach(); // music+settings
 }
 
 void Game::SimTick()
@@ -1044,7 +1027,10 @@ void Game::DrawScriptUi(InputState& in, FrameBuffer& fb)
     if (localIndex_ < 0 || script->WinState(localIndex_) == MissionScript::WIN_UNDEFINED)
         return;
     if (resultTick_ < 0)
+    {
         resultTick_ = simTick_;
+        music_.GameOver(); // music+settings: MusicPlaylist.GameOver, the score track
+    }
     if (simTick_ - resultTick_ < 38) // shortcut: GameOverDelay 1500 ms as 38 ticks
         return;
     const bool won = script->WinState(localIndex_) == MissionScript::WIN_WON;

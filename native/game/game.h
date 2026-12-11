@@ -14,6 +14,7 @@
 #include "../engine/simworld.h"
 #include "../script/mission.h"
 #include "../engine/orderfile.h"
+#include "../audio/music.h"   // music+settings
 #include "../audio/sounds.h"
 #include "../platform/input.h"
 #include "../platform/platform_frame.h"
@@ -360,6 +361,30 @@ private:
     char dataDir_[128];
     char settingsPath_[128];
     char status_[96];
+
+    // music+settings: audio/music.*, game/settings_menu.cpp (the Settings screen, the audio prefs in openra.ini)
+    struct AudioPrefs
+    {
+        int soundVolume = 50;       // OpenRA SoundSettings.SoundVolume 0.5: effects, voices and speech, percent
+        int musicVolume = 50;       // MusicVolume
+        bool mute = false;          // Mute
+        bool musicOn = true;        // audio.music: music on / off
+        bool muteMenuMusic = false; // MuteBackgroundMusic (the menu music)
+        bool shuffle = false;       // Shuffle
+        bool repeat = false;        // Repeat
+    };
+    void AudioPrefsLoad();          // after settings_.Load
+    bool AudioPrefsSave() const;
+    void AudioApply();              // prefs -> the mixer's volumes and the music player
+    void MusicAttach();             // SetAudio: open music.pack beside ui.pack, play in the sound mixer
+    void MusicFrame(bool inGame);   // every frame: menu <-> mission music, the stream refill
+    void SettingsTabAudio(InputState& in, FrameBuffer& fb, int x, int y, int w);
+    bool Slider(FrameBuffer& fb, InputState& in, int id, int x, int y, int w, int* percent);
+    AudioPrefs audio_;
+    Music music_;
+    int settingsTab_ = 0;
+    int dragSlider_ = -1;
+    int musicContext_ = -1;         // -1 none yet, 0 menus, 1 a mission
 };
 
 } // namespace openra_port

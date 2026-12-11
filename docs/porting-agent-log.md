@@ -2102,3 +2102,70 @@ left (04 needed this).
 Reproduce: `export D2K_OUT=/home/mirek/OpenRA/gamedata/d2k-out-harkonnen`; `python3 native/tests/world/controllers/harkonnen/04.py`
 (writes the order file), `native/tests/world/controllers/harkonnen/verify.sh 04 48800`.
 WarpOS: NOT RUN for any of these. Disk: traces were piped through gzip; no multi-GB traces kept.
+
+## 2026-12-11 — mid agent (worktree music-settings): music streaming + settings menu
+
+- References (cited in the code): `OpenRA.Mods.Common/Traits/World/MusicPlaylist.cs` (playlist = non-hidden tracks in music.yaml order,
+  first song = first of a shuffled copy, next = Shuffle ? shuffled order : playlist order, wrapping; background track loops; GameOver
+  plays VictoryMusic / DefeatMusic = `score`), `OpenRA.Game/Sound/Sound.cs` (PlayMusicThen / Tick: onMusicComplete; `Repeat` loops
+  the track), `mods/d2k/maps/shellmap/rules.yaml` (`BackgroundMusic: options`, `AllowMuteBackgroundMusic: true`),
+  `mods/d2k/audio/music.yaml`, `OpenRA.Game/Settings.cs` SoundSettings and `Settings/AudioSettingsLogic.cs` (SoundVolume /
+  MusicVolume / Mute / MuteBackgroundMusic; speech and unit voices use SoundVolume: OpenRA has no separate voice volume; VideoVolume
+  has no use here), `OpenRA.Mods.Cnc/FileFormats/AudReader.cs` + `Common/FileFormats/ImaAdpcmReader.cs`.
+- **Pack format (PackBuilder `D2kMusic.cs`, `d2kmusic MUSICDIR OUT.pack SUPPORTDIR [music.yaml]`).** The real tracks are not in
+  d2k-support (changing it would change the C# cache key): the command takes the Music dir as an argument and skips a track whose file
+  is missing with a note ("no track found" -> no pack, exit 1). Entries: `playlist` (`MPL1`: u8 n, per track str id, str title, u8
+  flags bit0 = Hidden; only tracks found) and `mus.<id>` (`MUS1`: u32 rate, u8 channels, u8 bits, u8 codec 0 PCM / 1 IMA ADPCM, u8 0,
+  u32 frames, data; header big-endian). All 17 real tracks are 22050 Hz, 16 bit, mono, IMA ADPCM. **Decision: keep ADPCM in the pack.**
+  Decoded PCM is 44 KB/s: 179 MB (178.7 MiB, summed from the AUD headers' output sizes; the first builder run that stored PCM by mistake wrote 145 MB for 14 of the tracks); the ADPCM pack is **45.7 MB** (45744 KB: 2.3-3.8 MB per track, options 0.57 MB, score 1.4 MB) and 11 KB/s of disk
+  I/O instead of 44 KB/s. The decode is integer-only (an index + sample step table, ~20 ops/sample, 22050 samples/s: far below 1 %
+  of a 604e). The builder proves each track: its decoder (OpenRA's `ImaAdpcmReader.DecodeImaAdpcmSample` on the AUD chunk payloads
+  joined into one stream: OpenRA's `ImaAdpcmAudStream` carries index and sample across chunks) must equal, sample for sample, the PCM
+  that `ModData.SoundLoaders` (OpenRA's own AudLoader) produces; otherwise the build fails. Tracks of another format (Westwood
+  compressed, 8 bit, stereo) are stored as the loader's PCM (codec 0; the engine reads them, not exercised by the real tracks).
+  Trap: the loader's output is `2 * bytes` (or one sample less when the last byte is half used), not `outputSize / 2`.
+- **Engine (`audio/music.{h,cpp}`).** `Music::LoadPack` (not `Open`: an AmigaDOS macro) reads the directory and playlist and keeps
+  one FILE with a 4 KB stdio buffer; `Attach` takes `Sounds::MixerPtr()` (new accessor); the track plays as a `MixStream`
+  (mixer.cpp unchanged) at 22050 Hz mono into a 16384-frame ring (0.74 s, 64 KB allocated, 32 KB used by mono tracks) that holds the
+  samples already scaled by the music volume. `Update()` runs once per frame from `Game::Frame` (no thread): it decodes up to 2048
+  frames and does at most ONE 4 KB `fread` (= one dos Read) per call, when its block is used up. Volume / mute changes rescale the
+  queued ring content in place (heard at once); from gain 0 the queue is dropped.
+- **OS calls and memory (derived, and counted by the engine; a board run is NOT RUN).** Per frame: 0 OS calls in 17 of 18 frames,
+  one 4 KB Read in the 18th (11025 B/s / 4096 = 2.69 reads/s = 0.054 per frame). Measured on Linux over the 52.9 s OPTIONS track:
+  142 reads, 565 KB, 0 underruns (`music: options ended (142 disk reads, ...)` in the log). Track start: one fseek + one 12 byte
+  header read. Nothing else (no seek per frame, no per-frame fopen, no OS call in the decode). Memory: ring 64 KB + block 4 KB + stdio
+  buffer 4 KB + directory/playlist (~3 KB) = ~75 KB total, fixed; no allocation per frame. Decode cost per frame: 441 samples on
+  average (cap 2048). Not measured on the 604e; the board's stats line shows `work`, compare with/without music.pack.
+- **Playlist behaviour.** Menus (MAIN/SINGLEPLAYER/MISSIONS/SETTINGS): `options` loops (hidden track; "Mute Menu Music" = OpenRA's
+  MuteBackgroundMusic, which only the shellmap allows). Starting a mission: a random track (cosmetic LCG seeded with `time()`), the
+  next in playlist order when it ends (or shuffled order with Shuffle; Repeat loops the track), wrapping. Game decided (win or lose,
+  the hook is where `resultTick_` is set): `score` loops. Back in the menus: `options` again. Pause keeps the music (OpenRA's
+  single-player pause does). A missing music.pack or track: no music, one log line. `--fast` runs and `audio.enabled = 0` have no
+  audio device and so no music.
+- **Settings menu (`game/settings_menu.cpp`; `Game::SettingsMenu` moved there out of game.cpp).** Four tabs. Audio: Sound Volume and
+  Music Volume sliders (0..100 %, step 5, default 50 % as OpenRA's SoundSettings; sound effects, unit voices and speech share the
+  sound volume), Mute Sound, Music on/off, Mute Menu Music, Shuffle, Repeat, and a music player (title, played / length, Previous,
+  Stop / Play, Next). Input: Screen Edge Panning, Right-Drag Panning, Scroll Speed (existing). Game: default Difficulty (existing).
+  Display: information only (640x480, 8 bit RTG, 50 Hz): nothing about this target is configurable. Saved when Back / Esc is pressed:
+  `[audio] soundvolume, musicvolume, mute, music, mutemenumusic, shuffle, repeat` next to the existing keys (line-preserving rewrite;
+  a comment in the ini survived the test). **Behaviour change:** the sound effects used to play at full scale; the default is now 50 %
+  (-6 dB) as in OpenRA. The slider restores 100 %.
+- Hooks in `game.cpp` (all marked `music+settings`): `AudioPrefsLoad()` after `settings_.Load`, `MusicFrame()` in `Frame`,
+  `MusicAttach()` in `SetAudio`, `music_.GameOver()` where `resultTick_` is set, `SettingsMenu` body removed. `game.h`: one
+  `// music+settings` block at the end of class Game (+ the music.h include); `engine/pack.h`: `EntryOffset()`; `audio/sounds.h`:
+  `MixerPtr()`. Makefiles: a new `SRC_PORTABLE += audio/music.cpp game/settings_menu.cpp` line each. PackBuilder: new `D2kMusic.cs`
+  and a `d2kmusic` case in `Program.cs`.
+- Linux checks (SDL dummy / disk audio driver; scratch data dir with symlinks, nothing committed): the stream's output (SDL disk
+  audio file) against an independent Python ADPCM decode of OPTIONS.AUD x 0.5: mean absolute difference 0.75 LSB over 100000 samples
+  (rounding / declick), through 6 ring wraps and the refills, L == R. Menu run of 66 s: `options` ends after 52.9 s and plays again,
+  0 underruns. A fake pack of five short tracks (speech `.AUD` renamed ARAKATAK / ENTORDOS / FREMEN / options / SCORE, 12 others
+  missing and skipped): a mission starts on a random track (fremen), goes arakatak -> entordos -> fremen -> ... in music.yaml order;
+  `--replay orders-01a-lose.txt` ends the game and `score` loops. The mute-menu-music pref and the volume persisted over two runs
+  (volume 20 %, menu music silent in the second run). Screenshots: `--input` scripted clicks + `--shot`: audio tab (slider dragged to
+  80 %), input, game, display tabs.
+- Outside the repo: `gamedata/d2k-out-music/music.pack` (45.7 MB; revert: `rm -r gamedata/d2k-out-music`); `bin/` of this worktree got
+  OpenRA.Mods.Cnc.dll and the harness built (git-ignored); scratch data and runs in the agent scratchpad. Nothing installed.
+- Gates (`run_host_tests.sh`, shared `gamedata/d2k-out` packs, fixed `csref.sh` copied from commit d4fcb262d0 into this branch): gates 1-38
+  PASS (32 PASS lines, Linux build 0 warnings, WarpOS build + ET_REL, audio mixer test, world gates 27-38 identical to C#), 0 FAIL;
+  the run hit my 3000 s tool timeout inside gate 39 (09a / 09b), gate 40 NOT RUN; the sim is untouched by this change. The WarpOS build
+  has 0 compiler warnings (the linker's libstdc++ r3/r4 note is old). WarpOS emulated / board run: NOT RUN.

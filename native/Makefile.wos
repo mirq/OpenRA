@@ -116,6 +116,7 @@ SRC_PORTABLE := engine/log.cpp engine/random.cpp engine/trace.cpp engine/sim.cpp
 SRC_PORTABLE += game/render_buildings.cpp engine/renderq.cpp
 SRC_PORTABLE += game/render_units.cpp
 SRC_PORTABLE += game/ui_chrome.cpp game/controls.cpp
+SRC_PORTABLE += audio/music.cpp game/settings_menu.cpp
 SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
 SRC_WOS      := platform/platform_wos.cpp platform/input_wos.cpp
 SRC_MAIN     := main.cpp

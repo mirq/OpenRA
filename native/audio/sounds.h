@@ -48,6 +48,9 @@ public:
     // One log line of the counters (fired / impact / death played, dropped by the instance limit or too far).
     void LogWorldStats() const;
 
+    // The mixer the output renders (the music stream plays in it; audio/music.h). music+settings
+    Mixer* MixerPtr() { return &mixer_; }
+
     // Platform::AudioRender
     static void Render(int16_t* stereo, uint32_t frames);
 
