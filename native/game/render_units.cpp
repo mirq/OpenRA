@@ -156,6 +156,7 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
         none.harvestStart = -1;
         none.wormWas = false;
         none.wormStart = -1;
+        none.bodyStart = -1;
         unitView_.resize(actors.size(), none);
     }
     const SimWorld::Actor& a = actors[index];
@@ -227,26 +228,30 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
         long frame = a.body.frame < 0 ? 0 : a.body.frame >= an.length ? an.length - 1 : a.body.frame;
         if (a.bodyAfterKind == BODY_UNDOCK_KIND)
             frame = an.length - 1 - frame;
-        sprite = an.sprites[size_t(frame)];
+        sprite = an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length + size_t(frame)];
     }
     else if (art.role[R_DOCK_LOOP] >= 0 && a.reservedHost >= 0 && a.reservedHost < int(actors.size()) &&
              actors[size_t(a.reservedHost)].dockedClient == int(index))
     {
         // the dock-loop while the refinery unloads (the client is the dock host's dockedClient)
         const UnitAnimArt& an = art.anims[size_t(art.role[R_DOCK_LOOP])];
-        sprite = an.sprites[size_t((simTick_ * 40 / an.tickMs) % an.length)];
+        sprite = an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length + size_t((simTick_ * 40 / an.tickMs) % an.length)];
     }
     else if (a.mobilePaused && art.role[R_OVERLAY_A] >= 0 && (art.flags & F_INFANTRY) == 0 && a.body.frame >= 0)
     {
         // WithMakeAnimation of sandworm.script: the "mouth" sequence while its Mobile is paused (Actor::body)
         const UnitAnimArt& an = art.anims[size_t(art.role[R_OVERLAY_A])];
-        sprite = an.sprites[size_t(a.body.frame >= an.length ? an.length - 1 : a.body.frame)];
+        sprite = an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length +
+                            size_t(a.body.frame >= an.length ? an.length - 1 : a.body.frame)];
     }
     else if (art.role[R_BODY] >= 0)
     {
         // WithFacingSpriteBody: PlayRepeating(idle) of a multi-frame sequence (the ornithopter's rotor)
         const UnitAnimArt& an = art.anims[size_t(art.role[R_BODY])];
-        sprite = an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length + size_t((simTick_ * 40 / an.tickMs) % an.length)];
+        if (v.bodyStart < 0)
+            v.bodyStart = simTick_; // first seen: the actor's own animation phase
+        sprite = an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length +
+                            size_t(((simTick_ - v.bodyStart) * 40 / an.tickMs) % an.length)];
     }
     const SpriteFrame& body = sprite >= 0 ? frames[sprite] : stand;
 
@@ -272,7 +277,8 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
     // ---- WithHarvestOverlay: one play of "harvest" per load harvested (an increase of the contents)
     if (art.role[R_HARVEST] >= 0)
     {
-        if (v.contents >= 0 && a.harvContents > v.contents)
+        // WithHarvestOverlay.Harvested: ignored while the puff still plays ("if (visible) return")
+        if (v.contents >= 0 && a.harvContents > v.contents && v.harvestStart < 0)
             v.harvestStart = simTick_;
         v.contents = a.harvContents;
         const UnitAnimArt& an = art.anims[size_t(art.role[R_HARVEST])];
@@ -307,7 +313,7 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
                 if (frame >= an.length)
                     continue;
                 any = true;
-                const SpriteFrame& o = frames[an.sprites[size_t(frame)]];
+                const SpriteFrame& o = frames[an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length + size_t(frame)]];
                 BlitMasked(fb, o, ax + o.ox, ay + o.oy, lut, r == R_OVERLAY_B); // sand: Alpha 0.5
             }
             if (!any)

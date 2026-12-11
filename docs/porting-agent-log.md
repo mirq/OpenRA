@@ -1973,3 +1973,7 @@ clean boot (power cycles by phonecam, user-approved):
   rebuilt there too); scratch data dirs and screenshots in the session scratchpad. Revert: `rm -r /home/mirek/OpenRA/gamedata/d2k-out-ui-units`.
   Trap: a 0-byte `mission.palette` in a pack dir (left by an interrupted batch) makes `d2kmap` die with an unhandled
   IndexOutOfRange at the start of `RunBanks`; recopy the palette.
+- Package C review (amiga-code-reviewer): no blockers. Fixed on amiga by the lead: the harvest puff re-armed on every bale
+  (C# WithHarvestOverlay.Harvested ignores the event while it plays), ornithopter rotors ran on one global phase (now per
+  actor from its first draw), dock / dock-loop / worm overlay sprites ignored the facing stride (no-op for d2k's 1-facing
+  sequences). Not done: shadow of the carried unit, constants shared with harvest.cpp, a rendering smoke test in the rig.

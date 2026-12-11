@@ -241,7 +241,7 @@ private:
     // that makes cosmetic phases (run cycle, harvest puff, worm mouth) start where OpenRA's Animation starts them.
     struct UnitAnimArt { int tickMs, facings, length; std::vector<int> sprites; };
     struct UnitArtInfo { std::string type; int flags; std::vector<UnitAnimArt> anims; int role[24]; };
-    struct UnitView { int art, state; long stateStart; int contents; long harvestStart; bool wormWas; long wormStart; };
+    struct UnitView { int art, state; long stateStart; int contents; long harvestStart; bool wormWas; long wormStart; long bodyStart; };
     bool LoadUnitArt(const PackFile& pack);
     // The actor's body at (x, y) = ActorRect's top-left of its stand sprite `stand`: frame by animation state,
     // WithShadow, cloak translucency, then the harvest / attack overlays. A plain BlitSprite for actors without art.
