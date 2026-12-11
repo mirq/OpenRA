@@ -1,0 +1,61 @@
+# Atreides 01b easy win (genbase.py): concrete, wind trap, refinery, silo placed by trial around the construction yard;
+# the initial infantry and trikes (and the reinforcements) attack-move on the nearest Harkonnen actor every 200 ticks;
+# the harvester fills the storage until the harvest goal (2500) is reached.
+lobby difficulty easy
+10 @Atreides StartProduction concretea 1
+77 @Atreides PlaceBuilding concretea 13 10
+86 @Atreides StartProduction wind_trap 1
+298 @Atreides PlaceBuilding wind_trap 9 7
+307 @Atreides StartProduction refinery 1
+937 @Atreides PlaceBuilding refinery 15 9
+946 @Atreides StartProduction silo 1
+1107 @Atreides PlaceBuilding silo 13 10
+1112 #10 AttackMove 14 6
+1112 #13 AttackMove 2 6
+1112 #14 AttackMove 15 7
+1112 #15 AttackMove 15 7
+1112 #16 AttackMove 2 6
+1112 #17 AttackMove 15 7
+1112 #29 AttackMove 15 7
+1112 #30 AttackMove 15 7
+1112 #31 AttackMove 15 7
+1112 #32 AttackMove 15 7
+1312 #10 AttackMove 21 2
+1312 #13 AttackMove 2 2
+1312 #14 AttackMove 21 2
+1312 #15 AttackMove 21 2
+1312 #16 AttackMove 2 2
+1312 #17 AttackMove 21 2
+1312 #29 AttackMove 21 2
+1312 #30 AttackMove 21 2
+1312 #31 AttackMove 21 2
+1312 #32 AttackMove 21 2
+1512 #10 AttackMove 29 8
+1512 #13 AttackMove 29 8
+1512 #14 AttackMove 29 8
+1512 #15 AttackMove 29 8
+1512 #16 AttackMove 29 8
+1512 #17 AttackMove 29 8
+1512 #29 AttackMove 29 8
+1512 #30 AttackMove 29 8
+1512 #31 AttackMove 29 8
+1512 #32 AttackMove 29 8
+1712 #10 AttackMove 29 8
+1712 #13 AttackMove 29 8
+1712 #14 AttackMove 29 8
+1712 #15 AttackMove 29 8
+1712 #16 AttackMove 29 8
+1712 #17 AttackMove 29 8
+1712 #29 AttackMove 29 8
+1712 #30 AttackMove 29 8
+1712 #31 AttackMove 29 8
+1712 #32 AttackMove 29 8
+1912 #10 AttackMove 28 20
+1912 #13 AttackMove 28 20
+1912 #14 AttackMove 28 20
+1912 #15 AttackMove 28 20
+1912 #16 AttackMove 28 20
+1912 #17 AttackMove 28 20
+1912 #30 AttackMove 28 20
+1912 #31 AttackMove 28 20
+1912 #32 AttackMove 28 20

@@ -1,0 +1,32 @@
+# Atreides 06b easy win (genbase.py): wind traps, refinery, barracks, light and heavy factory placed by trial around the
+# construction yard; combat tanks; the army stages at the base, defends it (policy()), then attack-moves on the enemy
+# actor nearest to its centre until every Ordos actor (and the starport) is gone.
+lobby difficulty easy
+5 #13 Move 70 36
+5 #14 Move 70 36
+5 #15 Move 70 36
+5 #16 Move 70 36
+5 #29 Move 70 36
+5 #30 Move 70 36
+5 #31 Move 70 36
+5 #34 Move 70 36
+5 #35 Move 70 36
+5 #37 Move 70 36
+10 @Atreides StartProduction wind_trap 1
+223 @Atreides PlaceBuilding wind_trap 71 27
+232 @Atreides StartProduction refinery 1
+862 @Atreides PlaceBuilding refinery 73 23
+871 @Atreides StartProduction wind_trap 1
+1084 @Atreides PlaceBuilding wind_trap 71 24
+1093 @Atreides StartProduction barracks 1
+1388 @Atreides PlaceBuilding barracks 69 28
+1397 @Atreides StartProduction light_factory 1
+1761 @Atreides PlaceBuilding light_factory 68 25
+1770 @Atreides StartProduction wind_trap 1
+1800 @Atreides StartProduction trooper 10
+1981 @Atreides PlaceBuilding wind_trap 67 28
+1990 @Atreides StartProduction heavy_factory 1
+2745 @Atreides PlaceBuilding heavy_factory 75 19
+2754 @Atreides StartProduction wind_trap 1
+3700 @Atreides StartProduction upgrade.heavy 1
+3710 @Atreides StartProduction combat_tank_a 40
