@@ -22,6 +22,8 @@ class OrderFile
 public:
     // Reads `path`; map actor names are resolved against `world` (loaded). False if unreadable.
     bool Load(const char* path, const SimWorld& world);
+    // Adds one order line to the list (interactive controllers: --simworld --interactive); false if not an order.
+    bool AddLine(const char* line, const SimWorld& world);
     // Issues the orders that take effect at tick `t` (call right before SimWorld::Tick), the bot's included.
     void Apply(SimWorld& world, long t) const;
     // "lobby <option id> <value>" lines (e.g. "lobby difficulty hard"): SimWorld::SetLobbyOption for each.
