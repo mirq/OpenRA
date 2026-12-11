@@ -1842,3 +1842,6 @@ clean boot (power cycles by phonecam, user-approved):
   to C#); 39 / 40 lost runs to Tracebacks in compare_world.py because `/tmp/opencode/m39-*.trace` / `m40-*.trace` are shared by every
   agent's gate run (clobbered traces): the remaining runs of 39 / 40 were rerun with private trace files (see the report). Trap: the
   shared trace paths of gates 39 / 40 collide when several agents run them at once. WarpOS parity / board run: NOT RUN.
+  Rerun results (private traces): 09a-hard / 09a-normal / 09a-easy / 09b-hard identical to C#; 09b-normal / 09b-easy and the gate-40 runs
+  from ordos-07-hard on (the first 17 gate-40 runs, ordos-01a .. ordos-06b-easy and harkonnen-01a .. 03a, were "ok" in the main run) were
+  NOT rerun: stopped at a machine load average of 25-30 (seven agents), not because of a failure. The sim is untouched (read-only queries).
