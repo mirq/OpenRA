@@ -9,17 +9,17 @@ trace says "W <player> Won".  Orders refused by the world are removed, so the fi
 Library module: the per-mission scripts (ordos-02a.py ...) call run_mission().  Needs OPENRA_BIN / D2K_OUT in env or
 the defaults below.
 """
-import os, subprocess, sys
+import collections, os, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 BIN = os.environ.get('OPENRA_BIN', os.path.join(ROOT, 'native', 'build', 'linux', 'openra_native'))
-D2K_OUT = os.environ.get('D2K_OUT', os.path.expanduser('~/d2k-out-ordos'))
+D2K_OUT = os.environ.get('D2K_OUT', os.path.expanduser(os.environ.get('D2K_DATA', '/home/mirek/OpenRA/gamedata') + '/d2k-out-ordos'))
 TMP = os.environ.get('CTL_TMP', '/tmp/opencode/ordos-ctl')
 os.makedirs(TMP, exist_ok=True)
 
 NOT_ENEMY = ('Neutral', 'Creeps', 'Everyone')
 IGNORE_TYPES = ('wall', 'barb', 'cyard', 'waypoint', 'spicebloom', 'wormspawner', 'crate', 'husk', 'mpspawn', 'smudge')
-NOT_ARMY = ('harvester', 'mcv', 'carryall', 'frigate', 'upgrade', 'sandworm')
+NOT_ARMY = ('harvester', 'mcv', 'carryall', 'frigate', 'upgrade', 'sandworm', 'carryall.reinforce')
 
 
 class State(object):
@@ -54,6 +54,9 @@ def parse(path):
 
 
 class Ctl(object):
+    """One native process (--simworld --interactive): orders go in as they are decided, the state comes back as a trace of
+    the last tick.  self.orders is the order file being built (refused orders are not kept)."""
+
     def __init__(self, mapname, player='Ordos', difficulty='easy', header=''):
         self.map = mapname
         self.player = player
@@ -61,9 +64,35 @@ class Ctl(object):
         self.header = header
         self.difficulty = difficulty
         self.orders = []  # (tick, text)
-        self.file = os.path.join(TMP, mapname + '.txt')
-        self.trace = os.path.join(TMP, mapname + '.trace')
+        tag = os.environ.get('CTL_TAG', '')
+        self.file = os.path.join(TMP, mapname + tag + '.txt')
+        self.trace = os.path.join(TMP, mapname + tag + '.trace')
+        self.errpath = os.path.join(TMP, mapname + tag + '.err')
+        self.lobby = os.path.join(TMP, mapname + tag + '.lobby')
+        with open(self.lobby, 'w') as f:
+            f.write('lobby difficulty %s\n' % difficulty)
+        self.err = open(self.errpath, 'w')
+        self.errpos = 0
+        self.proc = subprocess.Popen([BIN, '--simworld', '--interactive', '--lua', '--pack', self.pack, '--orders', self.lobby,
+                                      '--trace', self.trace], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err,
+                                     universal_newlines=True, cwd=TMP)
         self.nruns = 0
+        self.tick = 0
+
+    def cmd(self, line):
+        self.proc.stdin.write(line + '\n')
+        self.proc.stdin.flush()
+        out = []
+        while True:
+            l = self.proc.stdout.readline()
+            if l == '':
+                raise RuntimeError('native process ended (see %s)' % self.errpath)
+            if l.strip() == 'ok':
+                return out
+            out.append(l.strip())
+
+    def can_place(self, item, x, y):
+        return self.cmd('canplace %s %s %d %d' % (self.player, item, x, y))[0] == '1'
 
     def write(self, extra=()):
         with open(self.file, 'w') as f:
@@ -72,27 +101,24 @@ class Ctl(object):
             for t, txt in sorted(self.orders + list(extra), key=lambda o: o[0]):  # stable: file order within a tick
                 f.write('%d %s\n' % (t, txt))
 
-    def run(self, ticks, extra=()):
-        """Runs `ticks` ticks; returns (state after the last tick, refusal lines)."""
-        self.write(extra)
-        self.nruns += 1
-        cmd = [BIN, '--simworld', '--lua', '--pack', self.pack, '--orders', self.file, '--ticks', str(ticks),
-               '--trace-from', str(ticks - 1), '--trace', self.trace]
-        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, cwd=TMP)
-        ref = [l for l in p.stderr.splitlines() if l.startswith('orders:')]
-        return parse(self.trace), ref, p.stderr
-
-    def add(self, tick, text, cand=False):
-        self.orders.append((tick, text))
-
     def settle(self, ticks, new):
-        """Appends the orders `new` [(tick, text)] given at the last decision, runs, strips the refused ones.
+        """Gives the orders `new` [(tick, text)] to the world, runs to `ticks`, strips the refused ones.
         Returns the state after `ticks` ticks and the accepted orders."""
-        st, ref, err = self.run(ticks, new)
-        # refusals come in file order within a tick; match them to the new orders
-        refd = list(ref)
+        new = sorted(new, key=lambda o: o[0])
+        for t, txt in new:
+            assert t >= self.tick, (t, self.tick, txt)
+            self.cmd('order %d %s' % (t, txt))
+        self.cmd('run %d' % ticks)
+        self.tick = ticks
+        self.nruns += 1
+        self.err.flush()
+        with open(self.errpath) as f:
+            f.seek(self.errpos)
+            ref = [l.rstrip('\n') for l in f.readlines() if l.startswith('orders:')]
+            self.errpos = f.tell()
         keep = []
-        for t, txt in sorted(new, key=lambda o: o[0]):
+        refd = list(ref)
+        for t, txt in new:
             parts = txt.split()
             if parts[0].startswith('@'):
                 pat = 'orders: %s %s %s refused' % (parts[0], parts[1], parts[2])
@@ -105,34 +131,23 @@ class Ctl(object):
         if refd:
             sys.stderr.write('warning: unmatched refusals %s\n' % refd[:3])
         self.orders += keep
-        if len(keep) != len(new):
-            self.write()
-        return st, keep
+        return parse(self.trace), keep
 
-    def save(self, path, ticks):
-        self.write()
-        with open(path, 'w') as f:
-            f.write(open(self.file).read())
+    def close(self):
+        try:
+            self.proc.stdin.write('quit\n')
+            self.proc.stdin.flush()
+            self.proc.wait(timeout=10)
+        except Exception:
+            self.proc.kill()
+        self.err.close()
 
 
-def place(c, st, t, me, item, cands, pending):
-    """Finds the first candidate cell the world accepts for `item` at tick t. PlaceBuilding is checked at the frame end
-    without a log line, so: all candidates at once, look at the building that appears, then confirm single candidates."""
-    ids = set(st.actors)
-    allc = [(t, '@%s PlaceBuilding %s %d %d' % (me, item, x, y)) for x, y in cands]
-    s1, _, _ = c.run(t + 12, list(pending) + allc)
-    nb = [a for a in s1.actors.values() if a['owner'] == me and a['id'] not in ids and a['type'] == item]
-    if not nb:
-        return None
-    b = nb[0]
-    bx, by = b['x'] // 1024, b['y'] // 1024
+def place(c, st, t, me, item, cands):
+    """First candidate cell the world accepts for `item` (CanPlaceBuilding), as a PlaceBuilding order at tick t."""
     for x, y in cands:
-        if 0 <= bx - x <= 3 and 0 <= by - y <= 3:
-            o = (t, '@%s PlaceBuilding %s %d %d' % (me, item, x, y))
-            s2, _, _ = c.run(t + 12, list(pending) + [o])
-            nb2 = [a for a in s2.actors.values() if a['owner'] == me and a['id'] not in ids and a['type'] == item]
-            if nb2 and (nb2[0]['x'], nb2[0]['y']) == (b['x'], b['y']):
-                return o
+        if c.can_place(item, x, y):
+            return (t, '@%s PlaceBuilding %s %d %d' % (me, item, x, y))
     return None
 
 
@@ -151,7 +166,7 @@ def enemies(st, me):
     return out
 
 
-def candidates(cx, cy, radius=16):
+def candidates(cx, cy, radius=28):
     """Cells around (cx, cy): lattice (spacing 3) first, nearest first, then all other cells."""
     lat, rest = [], []
     for dy in range(-radius, radius + 1):
@@ -163,19 +178,25 @@ def candidates(cx, cy, radius=16):
     return [(x, y) for d, x, y in lat + rest if x >= 1 and y >= 1]
 
 
-def run_mission(mapname, buildings, units, out, maxtick=30000, step=40, player='Ordos', difficulty='easy',
-                unit_start=0, unit_every=200, wave=12, attack_every=200, unit_count=2, header='', verbose=True,
-                extra_hook=None, ncand=420, stop_after_win=60, army_filter=None, attack_start=0, attack_verb='Attack', near=7):
+def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=100, player='Ordos', difficulty='easy',
+                unit_every=200, wave=16, reinforce=6, attack_every=200, unit_gate={'barracks': 1}, header='',
+                verbose=True, stop_after_win=60, attack_start=0, near=7, cap_near=9, upgrades=(), spare=(), capture=None,
+                capture_types=('engineer',), capture_clear=True, ncand=4000, power_margin=40, home_radius=24,
+                extra_hook=None, army_extra=(), defense_dist=7, late_units=(), status_every=1000, backlog=3, breach=True, prefer=()):
+    """wanted: [(building type, count)] in priority order; units: [(type, per batch, cap)]; upgrades: [(building, item)]."""
     c = Ctl(mapname, player, difficulty, header)
     me = player
-    pending = None       # building item waiting to be placed
-    bi = 0               # next index in buildings
     t = step
     new = []
-    last_unit = -10 ** 9
-    last_att = -10 ** 9
+    last_unit = last_att = last_cap = -10 ** 9
+    up_seen, up_last = set(), {}
+    started = None        # (item, owned count before, tick) of the last StartProduction on the building queue
+    cooldown = {}
+    sent = set()
     won_at = None
-    rejected = {}
+    status_last = -10 ** 9
+    army_names = set(u[0] for u in units) | set(army_extra) | ARMY_TYPES
+    army_names -= set(capture_types) | set(NOT_ARMY)
     while t <= maxtick:
         st, kept = c.settle(t, new)
         new = []
@@ -189,51 +210,134 @@ def run_mission(mapname, buildings, units, out, maxtick=30000, step=40, player='
         if st.won.get(me) == 'Lost':
             print('LOST at', t)
             break
+        pl = st.players[me]
         mine = [a for a in st.actors.values() if a['owner'] == me]
+        cnt = collections.Counter(a['type'] for a in mine)
         cy = [a for a in mine if a['type'] == 'construction_yard']
+        if verbose and t - status_last >= status_every:
+            status_last = t
+            print('  [%d] cash=%d res=%d pw=%s/%s own=%s' % (t, pl['cash'], pl['res'], pl['pp'], pl['pd'],
+                  dict(sorted((k, v) for k, v in cnt.items() if k not in ('wall',)))))
         # --- base building
         bq = [q for q in st.queues if q['owner'] == me and q['qtype'] in ('Building', 'Defense')]
+        if started and not bq and cnt[started[0]] <= started[1] and t - started[2] > 5:
+            cooldown[started[0]] = t + 600          # refused (prerequisites): try again later
+            if verbose:
+                print('t=%d %s refused' % (t, started[0]))
+            started = None
+        if bq:
+            started = None
         if cy and bq and bq[0]['done']:
-            item = bq[0]['item'].split('.')[0]
             ccx, ccy = cell(cy[0])
-            # prefer to build around a random existing own building? the construction yard is the centre
-            cands = candidates(ccx, ccy)[:ncand]
-            o = place(c, st, t, me, bq[0]['item'], cands, new)
+            if bq[0]['item'] in DEFENSE:
+                # turrets go towards the nearest enemy building
+                eb = [e for e in enemies(st, me) if e['type'] not in ARMY_TYPES and e['type'] != 'harvester']
+                if eb:
+                    e0 = min(eb, key=lambda e: (e['x'] - cy[0]['x']) ** 2 + (e['y'] - cy[0]['y']) ** 2)
+                    dx, dy = e0['x'] - cy[0]['x'], e0['y'] - cy[0]['y']
+                    dd = max(1.0, (dx * dx + dy * dy) ** 0.5)
+                    ccx, ccy = int(ccx + defense_dist * dx / dd), int(ccy + defense_dist * dy / dd)
+            o = place(c, st, t, me, bq[0]['item'], candidates(ccx, ccy)[:ncand])
             if o:
                 new.append(o)
                 if verbose:
-                    print('t=%d place %s %s' % (t, bq[0]['item'], o))
+                    print('t=%d place %s' % (t, o[1]))
             elif verbose:
                 print('t=%d place %s: no cell' % (t, bq[0]['item']))
-        elif cy and not bq and bi < len(buildings):
-            nb = buildings[bi]
-            new.append((t, '@%s StartProduction %s 1' % (me, nb)))
-            bi += 1
-            if verbose:
-                print('t=%d start %s cash=%d' % (t, nb, st.players[me]['cash']))
+        elif cy and not bq:
+            pick = None
+            lowpower = pl['pp'] >= 0 and pl['pp'] - pl['pd'] < power_margin and cnt['barracks'] > 0
+            if lowpower and cooldown.get('wind_trap', 0) <= t:
+                pick = 'wind_trap'
+            else:
+                for b, n in wanted:
+                    if cnt[b] < n and cooldown.get(b, 0) <= t:
+                        pick = b
+                        break
+            if pick:
+                new.append((t, '@%s StartProduction %s 1' % (me, pick)))
+                started = (pick, cnt[pick], t)
+                if verbose:
+                    print('t=%d start %s cash=%d power=%s/%s' % (t, pick, pl['cash'], pl['pp'], pl['pd']))
+        # --- upgrades
+        uq = [q['item'] for q in st.queues if q['owner'] == me and q['qtype'] == 'Upgrade']
+        for req, item in upgrades:
+            if item in uq:
+                up_seen.add(item)
+            elif item not in up_seen and cnt[req] > 0 and t - up_last.get(item, -10 ** 9) >= 80:
+                up_last[item] = t
+                new.append((t, '@%s StartProduction %s 1' % (me, item)))
         # --- unit production
-        if t >= unit_start and t - last_unit >= unit_every and bi >= len(buildings) - 0:
+        if t - last_unit >= unit_every and all(cnt[b] >= n for b, n in unit_gate.items()):
             last_unit = t
-            for u in units:
-                new.append((t, '@%s StartProduction %s %d' % (me, u, unit_count)))
-        # --- attack
-        army = [a for a in mine if a['hp'] > 0 and a['type'] not in NOT_ARMY and a['type'] in army_types(units, st, me)]
-        if t >= attack_start and t - last_att >= attack_every and len(army) >= wave:
+            qcount = collections.Counter(q['item'] for q in st.queues if q['owner'] == me)
+            for u, n, cap in units:
+                if cap is not None and cnt[u] + qcount[u] >= cap:
+                    continue
+                if qcount[u] >= backlog:
+                    continue
+                if u in late_units and not sent:
+                    continue
+                new.append((t, '@%s StartProduction %s %d' % (me, u, n)))
+        # --- attack: units at home gather; the group goes when `wave` are ready, later arrivals follow in groups of `reinforce`
+        army = [a for a in mine if a['type'] in army_names]
+        bld = [a for a in mine if a['type'] not in ARMY_TYPES and a['type'] not in NOT_ARMY and a['type'] not in capture_types]
+        if bld:
+            hx, hy = sum(a['x'] for a in bld) // len(bld), sum(a['y'] for a in bld) // len(bld)
+        elif cy:
+            hx, hy = cy[0]['x'], cy[0]['y']
+        else:
+            hx, hy = (army[0]['x'], army[0]['y']) if army else (0, 0)
+        sent &= set(a['id'] for a in army)
+        home = [a for a in army if a['id'] not in sent and (a['x'] - hx) ** 2 + (a['y'] - hy) ** 2 < (home_radius * 1024) ** 2]
+        launch = (len(sent) == 0 and len(home) >= wave) or (len(sent) > 0 and len(home) >= reinforce)
+        if t >= attack_start and launch:
+            sent |= set(a['id'] for a in home)
+        go = [a for a in army if a['id'] in sent]
+        if go and t - last_att >= attack_every:
             last_att = t
-            en = enemies(st, me)
+            en = [e for e in enemies(st, me) if (e['owner'], e['type']) not in spare]
+            if prefer:
+                en = [e for e in en if e['owner'] in prefer] or en
+            if capture:
+                tgs = [a for a in st.actors.values() if (a['owner'], a['type']) == capture]
+                others = [e for e in en if e['owner'] == capture[0]]
+                if tgs and not others and breach:
+                    # only the capture target is left: walls within 4 cells of it are shot down so the engineers can enter
+                    en = [a for a in st.actors.values() if a['owner'] == capture[0] and a['type'] == 'wall' and
+                          abs(a['x'] - tgs[0]['x']) < 4096 and abs(a['y'] - tgs[0]['y']) < 4096] or en
             if en:
-                for a in army:
+                # focus fire: the whole group goes for the enemy nearest to its centre
+                gx = sum(a['x'] for a in go) // len(go)
+                gy = sum(a['y'] for a in go) // len(go)
+                tgt = min(en, key=lambda e: (e['x'] - gx) ** 2 + (e['y'] - gy) ** 2)
+                for a in go:
                     ax, ay = a['x'], a['y']
-                    tgt = min(en, key=lambda e: (e['x'] - ax) ** 2 + (e['y'] - ay) ** 2)
-                    if attack_verb == 'Attack' and (tgt['x'] - ax) ** 2 + (tgt['y'] - ay) ** 2 < (near * 1024) ** 2:
+                    if (tgt['x'] - ax) ** 2 + (tgt['y'] - ay) ** 2 < (near * 1024) ** 2:
                         new.append((t + 1, '#%d Attack #%d' % (a['id'], tgt['id'])))
                     else:
                         tx, ty = cell(tgt)
                         new.append((t + 1, '#%d AttackMove %d %d' % (a['id'], tx, ty)))
+        if capture and go:
+            tg = [a for a in st.actors.values() if (a['owner'], a['type']) == capture]
+            others = [e for e in enemies(st, me) if e['owner'] == capture[0] and (e['owner'], e['type']) != capture]
+            eng = [a for a in mine if a['type'] in capture_types]
+            if tg and eng and (not capture_clear or not others) and t - last_cap >= 100:
+                last_cap = t
+                tx, ty = tg[0]['x'], tg[0]['y']
+                lead = min(go, key=lambda a: (a['x'] - tx) ** 2 + (a['y'] - ty) ** 2)
+                ld = ((lead['x'] - tx) ** 2 + (lead['y'] - ty) ** 2) ** 0.5 / 1024
+                for a in eng:
+                    if ld < cap_near:
+                        new.append((t + 1, '#%d CaptureActor #%d' % (a['id'], tg[0]['id'])))
+                    else:
+                        new.append((t + 1, '#%d Move %d %d' % (a['id'], lead['x'] // 1024, lead['y'] // 1024)))
         if extra_hook:
             new += extra_hook(c, st, t) or []
-        t += step
+        busy = bq or any(cnt[b] < n and cooldown.get(b, 0) <= t for b, n in wanted)
+        t += step if busy else late_step
     st, _ = c.settle(t, new)
+    c.close()
     c.write()
     with open(out, 'w') as f:
         f.write(open(c.file).read())
@@ -241,15 +345,6 @@ def run_mission(mapname, buildings, units, out, maxtick=30000, step=40, player='
     return c, st, won_at
 
 
-_army_cache = {}
-
-
-def army_types(units, st, me):
-    key = tuple(units)
-    s = set(u for u in units)
-    # starting units: every mobile own non-support type seen
-    for a in st.actors.values():
-        if a['owner'] == me and a['type'] not in NOT_ARMY and a['x'] >= 0 and (a['type'] in ('light_inf', 'trooper', 'engineer') or
-                                                                  a['type'] in ('raider', 'trike', 'quad', 'combat_tank_o', 'siege_tank', 'missile_tank', 'deviator', 'ornithopter', 'devastator', 'sardaukar', 'fremen')):
-            s.add(a['type'])
-    return s
+DEFENSE = ('medium_gun_turret', 'large_gun_turret', 'gun_turret', 'rocket_turret')
+ARMY_TYPES = set(['light_inf', 'trooper', 'raider', 'trike', 'quad', 'combat_tank_o', 'siege_tank', 'missile_tank',
+                  'deviator', 'ornithopter', 'devastator', 'sardaukar', 'fremen', 'combat_tank_h', 'combat_tank_a'])

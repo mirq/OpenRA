@@ -1,18 +1,27 @@
 #!/bin/sh
 # verify.sh MAP ORDERS-FILE TICKS: C# WorldHarness vs native --simworld (+Lua) as gate 40 does; needs D2K_OUT, DOTNET_ROOT.
-# Prints "identical" and the C# win line, or the first differences.
+# Both traces are streamed through gzip (a long C# trace is several GB) and deleted afterwards.
+# Prints compare_world's verdict, the winner lines of the C# trace, and the refused-order count of the native run.
 set -u
 M=$1; F=$2; N=$3
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
-D2K_OUT=${D2K_OUT:-$HOME/d2k-out-ordos}
+D2K_DATA=${D2K_DATA:-/home/mirek/OpenRA/gamedata}
+D2K_OUT=${D2K_OUT:-$D2K_DATA/d2k-out-ordos}
 T=/tmp/opencode/ordos-v-$M
 mkdir -p /tmp/opencode
 cd "$ROOT" || exit 2
 export DOTNET_ROOT=${DOTNET_ROOT:-$HOME/.dotnet10} PATH=$HOME/.dotnet10:$PATH
-dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/$M "$F" "$N" $T-cs.trace >$T-cs.log 2>&1
+rm -f $T-cs.fifo $T-n.fifo $T-cs.trace.gz $T-n.trace.gz
+mkfifo $T-cs.fifo $T-n.fifo
+gzip -1 < $T-cs.fifo > $T-cs.trace.gz &
+G1=$!
+gzip -1 < $T-n.fifo > $T-n.trace.gz &
+G2=$!
+dotnet bin/OpenRA.WorldHarness.dll "${D2K_SUPPORT:-$D2K_DATA/d2k-support-ordos}" mods/d2k/maps/$M "$F" "$N" $T-cs.fifo >$T-cs.log 2>&1
 ( cd native/build/linux && ./openra_native --simworld --lua --pack "$D2K_OUT/$M/mission.pack" --orders "$ROOT/$F" --ticks "$N" \
-	--trace $T-n.trace >$T-n.log 2>&1 )
-python3 native/tests/world/compare_world.py $T-cs.trace $T-n.trace 2>&1 | head -5
-grep -h "^W " $T-cs.trace | sort | uniq -c | head -4
+	--trace $T-n.fifo >$T-n.log 2>&1 )
+wait $G1 $G2
+python3 native/tests/world/compare_world.py $T-cs.trace.gz $T-n.trace.gz 2>&1 | tail -5
+zcat $T-cs.trace.gz | grep "^W " | sort | uniq -c | grep -v Undefined | head -4
 echo "refused/no-actor lines in native log: $(grep -c "refused\|no map actor" $T-n.log)"
-rm -f $T-cs.trace $T-n.trace
+rm -f $T-cs.fifo $T-n.fifo $T-cs.trace.gz $T-n.trace.gz

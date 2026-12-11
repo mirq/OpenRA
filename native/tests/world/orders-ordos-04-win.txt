@@ -1,0 +1,3269 @@
+# Ordos 04 win (controllers/ctl.py): the Smugglers outpost captured by engineers
+lobby difficulty easy
+40 @Ordos StartProduction wind_trap 1
+280 @Ordos PlaceBuilding wind_trap 58 63
+320 @Ordos StartProduction refinery 1
+960 @Ordos PlaceBuilding refinery 54 63
+1000 @Ordos StartProduction barracks 1
+1320 @Ordos PlaceBuilding barracks 54 60
+1360 @Ordos StartProduction wind_trap 1
+1360 @Ordos StartProduction upgrade.barracks 1
+1360 @Ordos StartProduction light_inf 2
+1360 @Ordos StartProduction trooper 1
+1360 @Ordos StartProduction quad 1
+1360 @Ordos StartProduction raider 1
+1360 @Ordos StartProduction harvester 1
+1360 @Ordos StartProduction combat_tank_o 1
+1560 @Ordos StartProduction light_inf 2
+1560 @Ordos StartProduction trooper 1
+1560 @Ordos StartProduction quad 1
+1560 @Ordos StartProduction raider 1
+1560 @Ordos StartProduction harvester 1
+1560 @Ordos StartProduction combat_tank_o 1
+1600 @Ordos PlaceBuilding wind_trap 51 63
+1640 @Ordos StartProduction refinery 1
+1760 @Ordos StartProduction light_inf 2
+1760 @Ordos StartProduction trooper 1
+1760 @Ordos StartProduction quad 1
+1760 @Ordos StartProduction raider 1
+1760 @Ordos StartProduction harvester 1
+1760 @Ordos StartProduction combat_tank_o 1
+1960 @Ordos StartProduction light_inf 2
+1960 @Ordos StartProduction trooper 1
+1960 @Ordos StartProduction quad 1
+1960 @Ordos StartProduction raider 1
+1960 @Ordos StartProduction harvester 1
+1960 @Ordos StartProduction combat_tank_o 1
+2160 @Ordos StartProduction light_inf 2
+2160 @Ordos StartProduction trooper 1
+2160 @Ordos StartProduction quad 1
+2160 @Ordos StartProduction raider 1
+2160 @Ordos StartProduction harvester 1
+2160 @Ordos StartProduction combat_tank_o 1
+2280 @Ordos PlaceBuilding refinery 51 60
+2320 @Ordos StartProduction wind_trap 1
+2360 @Ordos StartProduction light_inf 2
+2360 @Ordos StartProduction trooper 1
+2360 @Ordos StartProduction quad 1
+2360 @Ordos StartProduction raider 1
+2360 @Ordos StartProduction harvester 1
+2360 @Ordos StartProduction combat_tank_o 1
+2560 @Ordos PlaceBuilding wind_trap 48 63
+2560 @Ordos StartProduction light_inf 2
+2560 @Ordos StartProduction trooper 1
+2560 @Ordos StartProduction quad 1
+2560 @Ordos StartProduction raider 1
+2560 @Ordos StartProduction harvester 1
+2560 @Ordos StartProduction combat_tank_o 1
+2600 @Ordos StartProduction light_factory 1
+2760 @Ordos StartProduction light_inf 2
+2760 @Ordos StartProduction trooper 1
+2760 @Ordos StartProduction quad 1
+2760 @Ordos StartProduction raider 1
+2760 @Ordos StartProduction harvester 1
+2760 @Ordos StartProduction combat_tank_o 1
+2960 @Ordos StartProduction light_inf 2
+2960 @Ordos StartProduction trooper 1
+2960 @Ordos StartProduction quad 1
+2960 @Ordos StartProduction raider 1
+2960 @Ordos StartProduction harvester 1
+2960 @Ordos StartProduction combat_tank_o 1
+3040 @Ordos PlaceBuilding light_factory 48 60
+3080 @Ordos StartProduction outpost 1
+3080 @Ordos StartProduction upgrade.light 1
+3160 @Ordos StartProduction light_inf 2
+3160 @Ordos StartProduction trooper 1
+3160 @Ordos StartProduction quad 1
+3160 @Ordos StartProduction raider 1
+3160 @Ordos StartProduction harvester 1
+3160 @Ordos StartProduction combat_tank_o 1
+3360 @Ordos StartProduction trooper 1
+3360 @Ordos StartProduction quad 1
+3360 @Ordos StartProduction raider 1
+3360 @Ordos StartProduction harvester 1
+3360 @Ordos StartProduction combat_tank_o 1
+3560 @Ordos StartProduction quad 1
+3560 @Ordos StartProduction raider 1
+3560 @Ordos StartProduction harvester 1
+3560 @Ordos StartProduction combat_tank_o 1
+3760 @Ordos StartProduction quad 1
+3760 @Ordos StartProduction harvester 1
+3760 @Ordos StartProduction combat_tank_o 1
+3960 @Ordos StartProduction quad 1
+3960 @Ordos StartProduction harvester 1
+3960 @Ordos StartProduction combat_tank_o 1
+4080 @Ordos PlaceBuilding outpost 45 63
+4120 @Ordos StartProduction wind_trap 1
+4160 @Ordos StartProduction light_inf 2
+4160 @Ordos StartProduction quad 1
+4160 @Ordos StartProduction raider 1
+4160 @Ordos StartProduction harvester 1
+4160 @Ordos StartProduction combat_tank_o 1
+4360 @Ordos StartProduction trooper 1
+4360 @Ordos StartProduction quad 1
+4360 @Ordos StartProduction harvester 1
+4360 @Ordos StartProduction combat_tank_o 1
+4560 @Ordos StartProduction quad 1
+4560 @Ordos StartProduction harvester 1
+4560 @Ordos StartProduction combat_tank_o 1
+4760 @Ordos StartProduction quad 1
+4760 @Ordos StartProduction harvester 1
+4760 @Ordos StartProduction combat_tank_o 1
+4960 @Ordos StartProduction light_inf 2
+4960 @Ordos StartProduction quad 1
+4960 @Ordos StartProduction harvester 1
+4960 @Ordos StartProduction combat_tank_o 1
+5000 @Ordos PlaceBuilding wind_trap 45 60
+5040 @Ordos StartProduction heavy_factory 1
+5160 @Ordos StartProduction trooper 1
+5160 @Ordos StartProduction quad 1
+5160 @Ordos StartProduction raider 1
+5160 @Ordos StartProduction harvester 1
+5160 @Ordos StartProduction combat_tank_o 1
+5360 @Ordos StartProduction trooper 1
+5360 @Ordos StartProduction quad 1
+5360 @Ordos StartProduction harvester 1
+5360 @Ordos StartProduction combat_tank_o 1
+5560 @Ordos StartProduction harvester 1
+5560 @Ordos StartProduction combat_tank_o 1
+5760 @Ordos StartProduction light_inf 2
+5760 @Ordos StartProduction raider 1
+5760 @Ordos StartProduction harvester 1
+5760 @Ordos StartProduction combat_tank_o 1
+5960 @Ordos StartProduction harvester 1
+5960 @Ordos StartProduction combat_tank_o 1
+6160 @Ordos StartProduction trooper 1
+6160 @Ordos StartProduction harvester 1
+6160 @Ordos StartProduction combat_tank_o 1
+6360 @Ordos StartProduction light_inf 2
+6360 @Ordos StartProduction raider 1
+6360 @Ordos StartProduction harvester 1
+6360 @Ordos StartProduction combat_tank_o 1
+6560 @Ordos StartProduction harvester 1
+6560 @Ordos StartProduction combat_tank_o 1
+6760 @Ordos StartProduction harvester 1
+6760 @Ordos StartProduction combat_tank_o 1
+6960 @Ordos StartProduction trooper 1
+6960 @Ordos StartProduction harvester 1
+6960 @Ordos StartProduction combat_tank_o 1
+7080 @Ordos PlaceBuilding heavy_factory 43 62
+7120 @Ordos StartProduction wind_trap 1
+7160 @Ordos StartProduction harvester 1
+7160 @Ordos StartProduction combat_tank_o 1
+7360 @Ordos StartProduction trooper 1
+7360 @Ordos StartProduction quad 1
+7360 @Ordos StartProduction raider 1
+7360 @Ordos StartProduction harvester 1
+7360 @Ordos StartProduction combat_tank_o 1
+7560 @Ordos StartProduction quad 1
+7560 @Ordos StartProduction raider 1
+7560 @Ordos StartProduction combat_tank_o 1
+7760 @Ordos StartProduction light_inf 2
+7760 @Ordos StartProduction quad 1
+7760 @Ordos StartProduction raider 1
+7760 @Ordos StartProduction harvester 1
+7760 @Ordos StartProduction combat_tank_o 1
+7960 @Ordos StartProduction quad 1
+7960 @Ordos StartProduction raider 1
+7960 @Ordos StartProduction harvester 1
+7960 @Ordos StartProduction combat_tank_o 1
+8040 @Ordos PlaceBuilding wind_trap 48 63
+8080 @Ordos StartProduction light_factory 1
+8160 @Ordos StartProduction trooper 1
+8160 @Ordos StartProduction quad 1
+8160 @Ordos StartProduction raider 1
+8160 @Ordos StartProduction harvester 1
+8160 @Ordos StartProduction combat_tank_o 1
+8360 @Ordos StartProduction light_inf 2
+8360 @Ordos StartProduction trooper 1
+8360 @Ordos StartProduction quad 1
+8360 @Ordos StartProduction raider 1
+8360 @Ordos StartProduction harvester 1
+8360 @Ordos StartProduction combat_tank_o 1
+8560 @Ordos StartProduction quad 1
+8560 @Ordos StartProduction raider 1
+8560 @Ordos StartProduction harvester 1
+8560 @Ordos StartProduction combat_tank_o 1
+8640 @Ordos PlaceBuilding light_factory 45 63
+8680 @Ordos StartProduction wind_trap 1
+8760 @Ordos StartProduction light_inf 2
+8760 @Ordos StartProduction trooper 1
+8760 @Ordos StartProduction quad 1
+8760 @Ordos StartProduction raider 1
+8760 @Ordos StartProduction harvester 1
+8760 @Ordos StartProduction combat_tank_o 1
+8960 @Ordos StartProduction quad 1
+8960 @Ordos StartProduction raider 1
+8960 @Ordos StartProduction harvester 1
+8960 @Ordos StartProduction combat_tank_o 1
+9240 @Ordos PlaceBuilding wind_trap 48 60
+9280 @Ordos StartProduction barracks 1
+9600 @Ordos PlaceBuilding barracks 45 60
+9640 @Ordos StartProduction refinery 1
+9640 @Ordos StartProduction light_inf 2
+9640 @Ordos StartProduction trooper 1
+9640 @Ordos StartProduction quad 1
+9640 @Ordos StartProduction raider 1
+9640 @Ordos StartProduction harvester 1
+9640 @Ordos StartProduction combat_tank_o 1
+9840 @Ordos StartProduction light_inf 2
+9840 @Ordos StartProduction trooper 1
+9840 @Ordos StartProduction quad 1
+9840 @Ordos StartProduction raider 1
+9840 @Ordos StartProduction harvester 1
+9840 @Ordos StartProduction combat_tank_o 1
+10040 @Ordos StartProduction light_inf 2
+10040 @Ordos StartProduction trooper 1
+10040 @Ordos StartProduction harvester 1
+10040 @Ordos StartProduction combat_tank_o 1
+10240 @Ordos StartProduction trooper 1
+10240 @Ordos StartProduction harvester 1
+10240 @Ordos StartProduction combat_tank_o 1
+10440 @Ordos StartProduction harvester 1
+10440 @Ordos StartProduction combat_tank_o 1
+10640 @Ordos StartProduction light_inf 2
+10640 @Ordos StartProduction quad 1
+10640 @Ordos StartProduction harvester 1
+10640 @Ordos StartProduction combat_tank_o 1
+10840 @Ordos StartProduction harvester 1
+10840 @Ordos StartProduction combat_tank_o 1
+11040 @Ordos StartProduction trooper 1
+11040 @Ordos StartProduction harvester 1
+11040 @Ordos StartProduction combat_tank_o 1
+11240 @Ordos StartProduction harvester 1
+11240 @Ordos StartProduction combat_tank_o 1
+11440 @Ordos PlaceBuilding refinery 42 63
+11440 @Ordos StartProduction harvester 1
+11440 @Ordos StartProduction combat_tank_o 1
+11480 @Ordos PlaceBuilding refinery 42 60
+11520 @Ordos StartProduction outpost 1
+11640 @Ordos StartProduction light_inf 2
+11640 @Ordos StartProduction trooper 1
+11640 @Ordos StartProduction raider 1
+11640 @Ordos StartProduction harvester 1
+11640 @Ordos StartProduction combat_tank_o 1
+11801 #128 AttackMove 61 22
+11801 #129 AttackMove 61 22
+11801 #130 AttackMove 61 22
+11801 #131 AttackMove 61 22
+11801 #132 AttackMove 61 22
+11801 #133 AttackMove 61 22
+11801 #135 AttackMove 61 22
+11801 #137 AttackMove 61 22
+11801 #138 AttackMove 61 22
+11801 #206 AttackMove 61 22
+11801 #207 AttackMove 61 22
+11801 #209 AttackMove 61 22
+11801 #210 AttackMove 61 22
+11801 #211 AttackMove 61 22
+11801 #212 AttackMove 61 22
+11801 #213 AttackMove 61 22
+11801 #215 AttackMove 61 22
+11801 #216 AttackMove 61 22
+11801 #220 AttackMove 61 22
+11801 #222 AttackMove 61 22
+11801 #225 AttackMove 61 22
+11801 #226 AttackMove 61 22
+11801 #227 AttackMove 61 22
+11801 #228 AttackMove 61 22
+11801 #242 AttackMove 61 22
+11801 #243 AttackMove 61 22
+11801 #245 AttackMove 61 22
+11801 #247 AttackMove 61 22
+11801 #253 AttackMove 61 22
+11801 #256 AttackMove 61 22
+11801 #261 AttackMove 61 22
+11801 #262 AttackMove 61 22
+11801 #268 AttackMove 61 22
+11801 #294 AttackMove 61 22
+11801 #306 AttackMove 61 22
+11801 #307 AttackMove 61 22
+11801 #310 AttackMove 61 22
+11801 #315 AttackMove 61 22
+11801 #319 AttackMove 61 22
+11801 #321 AttackMove 61 22
+11801 #324 AttackMove 61 22
+11801 #326 AttackMove 61 22
+11801 #327 AttackMove 61 22
+11801 #328 AttackMove 61 22
+11801 #330 AttackMove 61 22
+11801 #331 AttackMove 61 22
+11801 #335 AttackMove 61 22
+11801 #337 AttackMove 61 22
+11801 #338 AttackMove 61 22
+11801 #339 AttackMove 61 22
+11801 #341 AttackMove 61 22
+11801 #346 AttackMove 61 22
+11801 #347 AttackMove 61 22
+11801 #348 AttackMove 61 22
+11801 #351 AttackMove 61 22
+11801 #353 AttackMove 61 22
+11801 #354 AttackMove 61 22
+11801 #355 AttackMove 61 22
+11801 #359 AttackMove 61 22
+11801 #360 AttackMove 61 22
+11840 @Ordos StartProduction trooper 1
+11840 @Ordos StartProduction harvester 1
+11840 @Ordos StartProduction combat_tank_o 1
+11840 @Ordos StartProduction engineer 1
+12001 #128 AttackMove 57 20
+12001 #129 AttackMove 57 20
+12001 #130 AttackMove 57 20
+12001 #131 AttackMove 57 20
+12001 #132 AttackMove 57 20
+12001 #133 AttackMove 57 20
+12001 #135 AttackMove 57 20
+12001 #137 AttackMove 57 20
+12001 #138 AttackMove 57 20
+12001 #206 AttackMove 57 20
+12001 #207 AttackMove 57 20
+12001 #209 AttackMove 57 20
+12001 #210 AttackMove 57 20
+12001 #211 AttackMove 57 20
+12001 #212 AttackMove 57 20
+12001 #213 AttackMove 57 20
+12001 #215 AttackMove 57 20
+12001 #216 AttackMove 57 20
+12001 #220 AttackMove 57 20
+12001 #222 AttackMove 57 20
+12001 #225 AttackMove 57 20
+12001 #226 AttackMove 57 20
+12001 #227 AttackMove 57 20
+12001 #228 AttackMove 57 20
+12001 #242 AttackMove 57 20
+12001 #243 AttackMove 57 20
+12001 #245 AttackMove 57 20
+12001 #247 AttackMove 57 20
+12001 #253 AttackMove 57 20
+12001 #256 AttackMove 57 20
+12001 #261 AttackMove 57 20
+12001 #262 AttackMove 57 20
+12001 #268 AttackMove 57 20
+12001 #294 AttackMove 57 20
+12001 #306 AttackMove 57 20
+12001 #307 AttackMove 57 20
+12001 #310 AttackMove 57 20
+12001 #315 AttackMove 57 20
+12001 #319 AttackMove 57 20
+12001 #321 AttackMove 57 20
+12001 #324 AttackMove 57 20
+12001 #326 AttackMove 57 20
+12001 #327 AttackMove 57 20
+12001 #328 AttackMove 57 20
+12001 #330 AttackMove 57 20
+12001 #331 AttackMove 57 20
+12001 #335 AttackMove 57 20
+12001 #337 AttackMove 57 20
+12001 #338 AttackMove 57 20
+12001 #339 AttackMove 57 20
+12001 #341 AttackMove 57 20
+12001 #346 AttackMove 57 20
+12001 #347 AttackMove 57 20
+12001 #348 AttackMove 57 20
+12001 #351 AttackMove 57 20
+12001 #353 AttackMove 57 20
+12001 #354 AttackMove 57 20
+12001 #355 AttackMove 57 20
+12001 #359 AttackMove 57 20
+12001 #360 AttackMove 57 20
+12040 @Ordos StartProduction quad 1
+12040 @Ordos StartProduction harvester 1
+12040 @Ordos StartProduction combat_tank_o 1
+12040 @Ordos StartProduction engineer 1
+12201 #128 AttackMove 57 20
+12201 #129 AttackMove 57 20
+12201 #130 AttackMove 57 20
+12201 #131 AttackMove 57 20
+12201 #132 AttackMove 57 20
+12201 #133 AttackMove 57 20
+12201 #135 AttackMove 57 20
+12201 #137 AttackMove 57 20
+12201 #138 AttackMove 57 20
+12201 #206 AttackMove 57 20
+12201 #207 AttackMove 57 20
+12201 #209 AttackMove 57 20
+12201 #210 AttackMove 57 20
+12201 #211 AttackMove 57 20
+12201 #212 AttackMove 57 20
+12201 #213 AttackMove 57 20
+12201 #215 AttackMove 57 20
+12201 #216 AttackMove 57 20
+12201 #220 AttackMove 57 20
+12201 #222 AttackMove 57 20
+12201 #225 AttackMove 57 20
+12201 #226 AttackMove 57 20
+12201 #227 AttackMove 57 20
+12201 #228 AttackMove 57 20
+12201 #242 AttackMove 57 20
+12201 #243 AttackMove 57 20
+12201 #245 AttackMove 57 20
+12201 #247 AttackMove 57 20
+12201 #253 AttackMove 57 20
+12201 #256 AttackMove 57 20
+12201 #261 AttackMove 57 20
+12201 #262 AttackMove 57 20
+12201 #268 AttackMove 57 20
+12201 #294 AttackMove 57 20
+12201 #306 AttackMove 57 20
+12201 #307 AttackMove 57 20
+12201 #310 AttackMove 57 20
+12201 #315 AttackMove 57 20
+12201 #319 AttackMove 57 20
+12201 #321 AttackMove 57 20
+12201 #324 AttackMove 57 20
+12201 #326 AttackMove 57 20
+12201 #327 AttackMove 57 20
+12201 #328 AttackMove 57 20
+12201 #330 AttackMove 57 20
+12201 #331 AttackMove 57 20
+12201 #335 AttackMove 57 20
+12201 #337 AttackMove 57 20
+12201 #338 AttackMove 57 20
+12201 #339 AttackMove 57 20
+12201 #341 AttackMove 57 20
+12201 #346 AttackMove 57 20
+12201 #347 AttackMove 57 20
+12201 #348 AttackMove 57 20
+12201 #351 AttackMove 57 20
+12201 #353 AttackMove 57 20
+12201 #354 AttackMove 57 20
+12201 #355 AttackMove 57 20
+12201 #359 AttackMove 57 20
+12201 #360 AttackMove 57 20
+12240 @Ordos StartProduction harvester 1
+12240 @Ordos StartProduction combat_tank_o 1
+12240 @Ordos StartProduction engineer 1
+12320 @Ordos PlaceBuilding outpost 51 60
+12360 @Ordos StartProduction wind_trap 1
+12401 #128 AttackMove 34 26
+12401 #129 AttackMove 34 26
+12401 #130 AttackMove 34 26
+12401 #131 AttackMove 34 26
+12401 #132 AttackMove 34 26
+12401 #133 AttackMove 34 26
+12401 #135 AttackMove 34 26
+12401 #137 AttackMove 34 26
+12401 #138 AttackMove 34 26
+12401 #206 AttackMove 34 26
+12401 #207 AttackMove 34 26
+12401 #209 AttackMove 34 26
+12401 #210 AttackMove 34 26
+12401 #211 AttackMove 34 26
+12401 #212 AttackMove 34 26
+12401 #213 AttackMove 34 26
+12401 #215 AttackMove 34 26
+12401 #216 AttackMove 34 26
+12401 #220 AttackMove 34 26
+12401 #222 AttackMove 34 26
+12401 #225 AttackMove 34 26
+12401 #226 AttackMove 34 26
+12401 #227 AttackMove 34 26
+12401 #228 AttackMove 34 26
+12401 #242 AttackMove 34 26
+12401 #243 AttackMove 34 26
+12401 #247 AttackMove 34 26
+12401 #253 AttackMove 34 26
+12401 #256 AttackMove 34 26
+12401 #261 AttackMove 34 26
+12401 #262 AttackMove 34 26
+12401 #268 AttackMove 34 26
+12401 #294 AttackMove 34 26
+12401 #306 AttackMove 34 26
+12401 #307 AttackMove 34 26
+12401 #310 AttackMove 34 26
+12401 #315 AttackMove 34 26
+12401 #319 AttackMove 34 26
+12401 #321 AttackMove 34 26
+12401 #324 AttackMove 34 26
+12401 #326 AttackMove 34 26
+12401 #327 AttackMove 34 26
+12401 #328 AttackMove 34 26
+12401 #330 AttackMove 34 26
+12401 #331 AttackMove 34 26
+12401 #335 AttackMove 34 26
+12401 #337 AttackMove 34 26
+12401 #338 AttackMove 34 26
+12401 #339 AttackMove 34 26
+12401 #341 AttackMove 34 26
+12401 #346 AttackMove 34 26
+12401 #347 AttackMove 34 26
+12401 #348 AttackMove 34 26
+12401 #351 AttackMove 34 26
+12401 #353 AttackMove 34 26
+12401 #354 AttackMove 34 26
+12401 #355 AttackMove 34 26
+12401 #359 AttackMove 34 26
+12401 #360 AttackMove 34 26
+12440 @Ordos StartProduction light_inf 2
+12440 @Ordos StartProduction trooper 1
+12440 @Ordos StartProduction harvester 1
+12440 @Ordos StartProduction combat_tank_o 1
+12601 #128 AttackMove 47 34
+12601 #129 AttackMove 47 34
+12601 #130 AttackMove 47 34
+12601 #131 AttackMove 47 34
+12601 #132 AttackMove 47 34
+12601 #133 AttackMove 47 34
+12601 #135 AttackMove 47 34
+12601 #137 AttackMove 47 34
+12601 #138 AttackMove 47 34
+12601 #206 AttackMove 47 34
+12601 #207 AttackMove 47 34
+12601 #209 AttackMove 47 34
+12601 #210 AttackMove 47 34
+12601 #212 AttackMove 47 34
+12601 #213 AttackMove 47 34
+12601 #215 AttackMove 47 34
+12601 #216 AttackMove 47 34
+12601 #220 AttackMove 47 34
+12601 #222 AttackMove 47 34
+12601 #225 AttackMove 47 34
+12601 #226 AttackMove 47 34
+12601 #227 AttackMove 47 34
+12601 #228 AttackMove 47 34
+12601 #242 AttackMove 47 34
+12601 #243 AttackMove 47 34
+12601 #247 AttackMove 47 34
+12601 #253 AttackMove 47 34
+12601 #256 AttackMove 47 34
+12601 #262 AttackMove 47 34
+12601 #268 AttackMove 47 34
+12601 #294 AttackMove 47 34
+12601 #306 AttackMove 47 34
+12601 #307 AttackMove 47 34
+12601 #310 AttackMove 47 34
+12601 #315 AttackMove 47 34
+12601 #319 AttackMove 47 34
+12601 #321 AttackMove 47 34
+12601 #324 AttackMove 47 34
+12601 #326 AttackMove 47 34
+12601 #327 AttackMove 47 34
+12601 #328 AttackMove 47 34
+12601 #330 AttackMove 47 34
+12601 #331 AttackMove 47 34
+12601 #337 AttackMove 47 34
+12601 #338 AttackMove 47 34
+12601 #339 AttackMove 47 34
+12601 #341 AttackMove 47 34
+12601 #346 AttackMove 47 34
+12601 #347 AttackMove 47 34
+12601 #348 AttackMove 47 34
+12601 #351 AttackMove 47 34
+12601 #353 AttackMove 47 34
+12601 #354 AttackMove 47 34
+12601 #355 AttackMove 47 34
+12601 #359 AttackMove 47 34
+12601 #360 AttackMove 47 34
+12640 @Ordos PlaceBuilding wind_trap 60 63
+12640 @Ordos StartProduction light_inf 2
+12640 @Ordos StartProduction raider 1
+12640 @Ordos StartProduction harvester 1
+12640 @Ordos StartProduction combat_tank_o 1
+12680 @Ordos StartProduction heavy_factory 1
+12801 #128 AttackMove 43 16
+12801 #129 AttackMove 43 16
+12801 #130 AttackMove 43 16
+12801 #131 AttackMove 43 16
+12801 #132 AttackMove 43 16
+12801 #133 AttackMove 43 16
+12801 #135 AttackMove 43 16
+12801 #137 AttackMove 43 16
+12801 #138 AttackMove 43 16
+12801 #207 AttackMove 43 16
+12801 #209 AttackMove 43 16
+12801 #210 AttackMove 43 16
+12801 #212 AttackMove 43 16
+12801 #213 AttackMove 43 16
+12801 #215 AttackMove 43 16
+12801 #216 AttackMove 43 16
+12801 #222 AttackMove 43 16
+12801 #225 AttackMove 43 16
+12801 #226 AttackMove 43 16
+12801 #227 AttackMove 43 16
+12801 #228 AttackMove 43 16
+12801 #242 AttackMove 43 16
+12801 #243 AttackMove 43 16
+12801 #247 AttackMove 43 16
+12801 #256 AttackMove 43 16
+12801 #262 AttackMove 43 16
+12801 #268 AttackMove 43 16
+12801 #294 AttackMove 43 16
+12801 #306 AttackMove 43 16
+12801 #307 AttackMove 43 16
+12801 #310 AttackMove 43 16
+12801 #315 AttackMove 43 16
+12801 #319 AttackMove 43 16
+12801 #321 AttackMove 43 16
+12801 #324 AttackMove 43 16
+12801 #326 AttackMove 43 16
+12801 #327 AttackMove 43 16
+12801 #328 AttackMove 43 16
+12801 #330 AttackMove 43 16
+12801 #331 AttackMove 43 16
+12801 #337 AttackMove 43 16
+12801 #338 AttackMove 43 16
+12801 #339 AttackMove 43 16
+12801 #341 AttackMove 43 16
+12801 #346 AttackMove 43 16
+12801 #347 AttackMove 43 16
+12801 #348 AttackMove 43 16
+12801 #351 AttackMove 43 16
+12801 #353 AttackMove 43 16
+12801 #354 AttackMove 43 16
+12801 #359 AttackMove 43 16
+12801 #360 AttackMove 43 16
+12840 @Ordos StartProduction trooper 1
+12840 @Ordos StartProduction harvester 1
+12840 @Ordos StartProduction combat_tank_o 1
+13001 #128 AttackMove 51 18
+13001 #129 AttackMove 51 18
+13001 #130 AttackMove 51 18
+13001 #131 AttackMove 51 18
+13001 #132 AttackMove 51 18
+13001 #133 AttackMove 51 18
+13001 #135 AttackMove 51 18
+13001 #137 AttackMove 51 18
+13001 #138 AttackMove 51 18
+13001 #207 AttackMove 51 18
+13001 #209 AttackMove 51 18
+13001 #210 AttackMove 51 18
+13001 #212 AttackMove 51 18
+13001 #213 AttackMove 51 18
+13001 #215 AttackMove 51 18
+13001 #216 AttackMove 51 18
+13001 #222 AttackMove 51 18
+13001 #225 AttackMove 51 18
+13001 #226 AttackMove 51 18
+13001 #227 AttackMove 51 18
+13001 #228 AttackMove 51 18
+13001 #242 AttackMove 51 18
+13001 #243 AttackMove 51 18
+13001 #247 AttackMove 51 18
+13001 #256 AttackMove 51 18
+13001 #262 AttackMove 51 18
+13001 #268 AttackMove 51 18
+13001 #294 AttackMove 51 18
+13001 #306 AttackMove 51 18
+13001 #307 AttackMove 51 18
+13001 #310 AttackMove 51 18
+13001 #315 AttackMove 51 18
+13001 #319 AttackMove 51 18
+13001 #321 AttackMove 51 18
+13001 #324 AttackMove 51 18
+13001 #326 AttackMove 51 18
+13001 #327 AttackMove 51 18
+13001 #328 AttackMove 51 18
+13001 #330 AttackMove 51 18
+13001 #331 AttackMove 51 18
+13001 #337 AttackMove 51 18
+13001 #338 AttackMove 51 18
+13001 #341 AttackMove 51 18
+13001 #346 AttackMove 51 18
+13001 #347 AttackMove 51 18
+13001 #348 AttackMove 51 18
+13001 #351 AttackMove 51 18
+13001 #353 AttackMove 51 18
+13001 #354 AttackMove 51 18
+13001 #359 AttackMove 51 18
+13001 #360 AttackMove 51 18
+13040 @Ordos StartProduction trooper 1
+13040 @Ordos StartProduction quad 1
+13040 @Ordos StartProduction harvester 1
+13040 @Ordos StartProduction combat_tank_o 1
+13201 #128 AttackMove 51 18
+13201 #129 AttackMove 51 18
+13201 #130 AttackMove 51 18
+13201 #131 AttackMove 51 18
+13201 #132 AttackMove 51 18
+13201 #133 AttackMove 51 18
+13201 #135 AttackMove 51 18
+13201 #137 AttackMove 51 18
+13201 #138 AttackMove 51 18
+13201 #207 AttackMove 51 18
+13201 #209 AttackMove 51 18
+13201 #210 AttackMove 51 18
+13201 #212 AttackMove 51 18
+13201 #215 AttackMove 51 18
+13201 #216 AttackMove 51 18
+13201 #222 AttackMove 51 18
+13201 #225 AttackMove 51 18
+13201 #226 AttackMove 51 18
+13201 #227 AttackMove 51 18
+13201 #228 AttackMove 51 18
+13201 #242 AttackMove 51 18
+13201 #243 AttackMove 51 18
+13201 #247 AttackMove 51 18
+13201 #256 AttackMove 51 18
+13201 #262 AttackMove 51 18
+13201 #268 AttackMove 51 18
+13201 #294 AttackMove 51 18
+13201 #306 AttackMove 51 18
+13201 #307 AttackMove 51 18
+13201 #310 AttackMove 51 18
+13201 #315 AttackMove 51 18
+13201 #319 AttackMove 51 18
+13201 #321 AttackMove 51 18
+13201 #324 AttackMove 51 18
+13201 #327 AttackMove 51 18
+13201 #328 AttackMove 51 18
+13201 #330 AttackMove 51 18
+13201 #337 AttackMove 51 18
+13201 #338 AttackMove 51 18
+13201 #341 AttackMove 51 18
+13201 #346 AttackMove 51 18
+13201 #348 AttackMove 51 18
+13201 #351 AttackMove 51 18
+13201 #353 AttackMove 51 18
+13201 #354 AttackMove 51 18
+13201 #359 AttackMove 51 18
+13201 #360 AttackMove 51 18
+13240 @Ordos StartProduction harvester 1
+13240 @Ordos StartProduction combat_tank_o 1
+13401 #128 AttackMove 57 20
+13401 #129 AttackMove 57 20
+13401 #130 AttackMove 57 20
+13401 #131 AttackMove 57 20
+13401 #132 AttackMove 57 20
+13401 #133 AttackMove 57 20
+13401 #135 AttackMove 57 20
+13401 #137 AttackMove 57 20
+13401 #138 AttackMove 57 20
+13401 #209 AttackMove 57 20
+13401 #212 AttackMove 57 20
+13401 #215 AttackMove 57 20
+13401 #222 AttackMove 57 20
+13401 #225 AttackMove 57 20
+13401 #226 AttackMove 57 20
+13401 #228 AttackMove 57 20
+13401 #242 AttackMove 57 20
+13401 #243 AttackMove 57 20
+13401 #247 AttackMove 57 20
+13401 #256 AttackMove 57 20
+13401 #262 AttackMove 57 20
+13401 #268 AttackMove 57 20
+13401 #294 AttackMove 57 20
+13401 #306 AttackMove 57 20
+13401 #307 AttackMove 57 20
+13401 #310 AttackMove 57 20
+13401 #315 AttackMove 57 20
+13401 #319 AttackMove 57 20
+13401 #321 AttackMove 57 20
+13401 #324 AttackMove 57 20
+13401 #327 AttackMove 57 20
+13401 #328 AttackMove 57 20
+13401 #330 AttackMove 57 20
+13401 #338 AttackMove 57 20
+13401 #341 AttackMove 57 20
+13401 #346 AttackMove 57 20
+13401 #348 AttackMove 57 20
+13401 #353 AttackMove 57 20
+13401 #359 AttackMove 57 20
+13401 #360 AttackMove 57 20
+13440 @Ordos StartProduction harvester 1
+13440 @Ordos StartProduction combat_tank_o 1
+13601 #128 AttackMove 57 20
+13601 #129 AttackMove 57 20
+13601 #130 AttackMove 57 20
+13601 #131 AttackMove 57 20
+13601 #132 AttackMove 57 20
+13601 #133 AttackMove 57 20
+13601 #135 AttackMove 57 20
+13601 #137 AttackMove 57 20
+13601 #138 AttackMove 57 20
+13601 #212 AttackMove 57 20
+13601 #215 AttackMove 57 20
+13601 #222 AttackMove 57 20
+13601 #225 AttackMove 57 20
+13601 #228 AttackMove 57 20
+13601 #242 AttackMove 57 20
+13601 #247 AttackMove 57 20
+13601 #256 AttackMove 57 20
+13601 #262 AttackMove 57 20
+13601 #306 AttackMove 57 20
+13601 #307 AttackMove 57 20
+13601 #310 AttackMove 57 20
+13601 #315 AttackMove 57 20
+13601 #319 AttackMove 57 20
+13601 #321 AttackMove 57 20
+13601 #324 AttackMove 57 20
+13601 #327 AttackMove 57 20
+13601 #328 AttackMove 57 20
+13601 #338 AttackMove 57 20
+13601 #346 AttackMove 57 20
+13601 #348 AttackMove 57 20
+13601 #359 AttackMove 57 20
+13601 #360 AttackMove 57 20
+13640 @Ordos StartProduction raider 1
+13640 @Ordos StartProduction harvester 1
+13640 @Ordos StartProduction combat_tank_o 1
+13801 #128 Attack #200
+13801 #129 Attack #200
+13801 #130 Attack #200
+13801 #131 Attack #200
+13801 #132 Attack #200
+13801 #138 Attack #200
+13801 #212 Attack #200
+13801 #222 Attack #200
+13801 #225 Attack #200
+13801 #228 AttackMove 60 21
+13801 #242 AttackMove 60 21
+13801 #247 Attack #200
+13801 #262 AttackMove 60 21
+13801 #306 AttackMove 60 21
+13801 #307 Attack #200
+13801 #310 Attack #200
+13801 #315 Attack #200
+13801 #319 AttackMove 60 21
+13801 #321 Attack #200
+13801 #324 Attack #200
+13801 #327 Attack #200
+13801 #328 Attack #200
+13801 #359 Attack #200
+13801 #360 Attack #200
+13840 @Ordos StartProduction harvester 1
+13840 @Ordos StartProduction combat_tank_o 1
+14001 #128 Attack #251
+14001 #225 Attack #251
+14001 #228 Attack #251
+14001 #242 Attack #251
+14001 #247 Attack #251
+14001 #262 Attack #251
+14001 #306 Attack #251
+14001 #315 Attack #251
+14001 #319 Attack #251
+14001 #321 Attack #251
+14001 #324 Attack #251
+14001 #327 Attack #251
+14001 #328 Attack #251
+14001 #359 Attack #251
+14001 #360 Attack #251
+14040 @Ordos StartProduction harvester 1
+14040 @Ordos StartProduction combat_tank_o 1
+14201 #225 Attack #193
+14201 #228 Attack #193
+14201 #242 Attack #193
+14201 #247 Attack #193
+14201 #262 Attack #193
+14201 #315 Attack #193
+14201 #319 Attack #193
+14201 #324 Attack #193
+14201 #328 Attack #193
+14201 #359 Attack #193
+14201 #360 Attack #193
+14240 @Ordos StartProduction harvester 1
+14240 @Ordos StartProduction combat_tank_o 1
+14280 @Ordos PlaceBuilding heavy_factory 63 58
+14320 @Ordos StartProduction wind_trap 1
+14440 @Ordos StartProduction light_inf 2
+14440 @Ordos StartProduction harvester 1
+14440 @Ordos StartProduction combat_tank_o 1
+14640 @Ordos StartProduction trooper 1
+14640 @Ordos StartProduction quad 1
+14640 @Ordos StartProduction combat_tank_o 1
+14840 @Ordos StartProduction combat_tank_o 1
+14960 @Ordos PlaceBuilding wind_trap 54 60
+15000 @Ordos StartProduction refinery 1
+15040 @Ordos StartProduction light_inf 2
+15240 @Ordos StartProduction trooper 1
+15240 @Ordos StartProduction raider 1
+15440 @Ordos StartProduction trooper 1
+16040 @Ordos StartProduction light_inf 2
+16240 @Ordos StartProduction trooper 1
+16240 @Ordos StartProduction quad 1
+16640 @Ordos StartProduction light_inf 2
+16920 @Ordos PlaceBuilding refinery 39 63
+16960 @Ordos StartProduction wind_trap 1
+17160 @Ordos StartProduction trooper 1
+17160 @Ordos StartProduction raider 1
+17360 @Ordos PlaceBuilding wind_trap 42 63
+17360 @Ordos StartProduction light_inf 2
+17360 @Ordos StartProduction trooper 1
+17360 @Ordos StartProduction combat_tank_o 1
+17600 @Ordos StartProduction trooper 1
+17600 @Ordos StartProduction quad 1
+17800 @Ordos StartProduction light_inf 2
+18000 @Ordos StartProduction trooper 1
+18200 @Ordos StartProduction light_inf 2
+18200 @Ordos StartProduction raider 1
+18200 @Ordos StartProduction combat_tank_o 1
+18400 @Ordos StartProduction trooper 1
+18400 @Ordos StartProduction quad 1
+18600 @Ordos StartProduction light_inf 2
+18600 @Ordos StartProduction trooper 1
+18600 @Ordos StartProduction combat_tank_o 1
+19000 @Ordos StartProduction light_inf 2
+19000 @Ordos StartProduction trooper 1
+19000 @Ordos StartProduction raider 1
+19200 @Ordos StartProduction light_inf 2
+19200 @Ordos StartProduction trooper 1
+19200 @Ordos StartProduction combat_tank_o 1
+19400 @Ordos StartProduction refinery 1
+19400 @Ordos StartProduction trooper 1
+19400 @Ordos StartProduction quad 1
+19561 #361 AttackMove 59 25
+19561 #362 AttackMove 59 25
+19561 #363 AttackMove 59 25
+19561 #365 AttackMove 59 25
+19561 #366 AttackMove 59 25
+19561 #367 AttackMove 59 25
+19561 #368 AttackMove 59 25
+19561 #371 AttackMove 59 25
+19561 #373 AttackMove 59 25
+19561 #374 AttackMove 59 25
+19561 #384 AttackMove 59 25
+19561 #396 AttackMove 59 25
+19561 #397 AttackMove 59 25
+19561 #401 AttackMove 59 25
+19561 #403 AttackMove 59 25
+19561 #404 AttackMove 59 25
+19561 #406 AttackMove 59 25
+19561 #407 AttackMove 59 25
+19561 #408 AttackMove 59 25
+19561 #409 AttackMove 59 25
+19561 #411 AttackMove 59 25
+19561 #412 AttackMove 59 25
+19561 #415 AttackMove 59 25
+19561 #416 AttackMove 59 25
+19561 #418 AttackMove 59 25
+19561 #419 AttackMove 59 25
+19561 #420 AttackMove 59 25
+19561 #424 AttackMove 59 25
+19561 #425 AttackMove 59 25
+19561 #426 AttackMove 59 25
+19561 #427 AttackMove 59 25
+19561 #428 AttackMove 59 25
+19561 #430 AttackMove 59 25
+19561 #431 AttackMove 59 25
+19561 #432 AttackMove 59 25
+19561 #433 AttackMove 59 25
+19561 #434 AttackMove 59 25
+19561 #435 AttackMove 59 25
+19561 #436 AttackMove 59 25
+19561 #437 AttackMove 59 25
+19561 #438 AttackMove 59 25
+19561 #439 AttackMove 59 25
+19561 #440 AttackMove 59 25
+19561 #441 AttackMove 59 25
+19561 #442 AttackMove 59 25
+19561 #443 AttackMove 59 25
+19561 #444 AttackMove 59 25
+19561 #445 AttackMove 59 25
+19561 #446 AttackMove 59 25
+19561 #447 AttackMove 59 25
+19561 #448 AttackMove 59 25
+19561 #449 AttackMove 59 25
+19561 #450 AttackMove 59 25
+19561 #451 AttackMove 59 25
+19561 #452 AttackMove 59 25
+19561 #453 AttackMove 59 25
+19561 #454 AttackMove 59 25
+19561 #455 AttackMove 59 25
+19561 #456 AttackMove 59 25
+19561 #457 AttackMove 59 25
+19600 @Ordos StartProduction light_inf 2
+19600 @Ordos StartProduction raider 1
+19761 #361 AttackMove 57 20
+19761 #362 AttackMove 57 20
+19761 #363 AttackMove 57 20
+19761 #365 AttackMove 57 20
+19761 #366 AttackMove 57 20
+19761 #367 AttackMove 57 20
+19761 #368 AttackMove 57 20
+19761 #371 AttackMove 57 20
+19761 #373 AttackMove 57 20
+19761 #374 AttackMove 57 20
+19761 #384 AttackMove 57 20
+19761 #396 AttackMove 57 20
+19761 #397 AttackMove 57 20
+19761 #401 AttackMove 57 20
+19761 #403 AttackMove 57 20
+19761 #404 AttackMove 57 20
+19761 #406 AttackMove 57 20
+19761 #407 AttackMove 57 20
+19761 #408 AttackMove 57 20
+19761 #409 AttackMove 57 20
+19761 #411 AttackMove 57 20
+19761 #412 AttackMove 57 20
+19761 #415 AttackMove 57 20
+19761 #416 AttackMove 57 20
+19761 #418 AttackMove 57 20
+19761 #419 AttackMove 57 20
+19761 #420 AttackMove 57 20
+19761 #424 AttackMove 57 20
+19761 #425 AttackMove 57 20
+19761 #426 AttackMove 57 20
+19761 #427 AttackMove 57 20
+19761 #428 AttackMove 57 20
+19761 #430 AttackMove 57 20
+19761 #431 AttackMove 57 20
+19761 #432 AttackMove 57 20
+19761 #433 AttackMove 57 20
+19761 #434 AttackMove 57 20
+19761 #435 AttackMove 57 20
+19761 #436 AttackMove 57 20
+19761 #437 AttackMove 57 20
+19761 #438 AttackMove 57 20
+19761 #439 AttackMove 57 20
+19761 #440 AttackMove 57 20
+19761 #441 AttackMove 57 20
+19761 #442 AttackMove 57 20
+19761 #443 AttackMove 57 20
+19761 #444 AttackMove 57 20
+19761 #445 AttackMove 57 20
+19761 #446 AttackMove 57 20
+19761 #447 AttackMove 57 20
+19761 #448 AttackMove 57 20
+19761 #449 AttackMove 57 20
+19761 #450 AttackMove 57 20
+19761 #451 AttackMove 57 20
+19761 #452 AttackMove 57 20
+19761 #453 AttackMove 57 20
+19761 #454 AttackMove 57 20
+19761 #455 AttackMove 57 20
+19761 #456 AttackMove 57 20
+19761 #457 AttackMove 57 20
+19961 #361 AttackMove 57 20
+19961 #362 AttackMove 57 20
+19961 #363 AttackMove 57 20
+19961 #365 AttackMove 57 20
+19961 #366 AttackMove 57 20
+19961 #367 AttackMove 57 20
+19961 #368 AttackMove 57 20
+19961 #371 AttackMove 57 20
+19961 #373 AttackMove 57 20
+19961 #374 AttackMove 57 20
+19961 #384 AttackMove 57 20
+19961 #396 AttackMove 57 20
+19961 #397 AttackMove 57 20
+19961 #401 AttackMove 57 20
+19961 #403 AttackMove 57 20
+19961 #404 AttackMove 57 20
+19961 #406 AttackMove 57 20
+19961 #407 AttackMove 57 20
+19961 #408 AttackMove 57 20
+19961 #409 AttackMove 57 20
+19961 #411 AttackMove 57 20
+19961 #412 AttackMove 57 20
+19961 #415 AttackMove 57 20
+19961 #416 AttackMove 57 20
+19961 #418 AttackMove 57 20
+19961 #419 AttackMove 57 20
+19961 #420 AttackMove 57 20
+19961 #424 AttackMove 57 20
+19961 #425 AttackMove 57 20
+19961 #426 AttackMove 57 20
+19961 #427 AttackMove 57 20
+19961 #428 AttackMove 57 20
+19961 #430 AttackMove 57 20
+19961 #431 AttackMove 57 20
+19961 #432 AttackMove 57 20
+19961 #433 AttackMove 57 20
+19961 #434 AttackMove 57 20
+19961 #435 AttackMove 57 20
+19961 #436 AttackMove 57 20
+19961 #437 AttackMove 57 20
+19961 #438 AttackMove 57 20
+19961 #439 AttackMove 57 20
+19961 #440 AttackMove 57 20
+19961 #441 AttackMove 57 20
+19961 #442 AttackMove 57 20
+19961 #443 AttackMove 57 20
+19961 #444 AttackMove 57 20
+19961 #445 AttackMove 57 20
+19961 #446 AttackMove 57 20
+19961 #447 AttackMove 57 20
+19961 #448 AttackMove 57 20
+19961 #449 AttackMove 57 20
+19961 #450 AttackMove 57 20
+19961 #451 AttackMove 57 20
+19961 #452 AttackMove 57 20
+19961 #453 AttackMove 57 20
+19961 #454 AttackMove 57 20
+19961 #455 AttackMove 57 20
+19961 #456 AttackMove 57 20
+19961 #457 AttackMove 57 20
+20000 @Ordos StartProduction trooper 1
+20000 @Ordos StartProduction combat_tank_o 1
+20161 #361 AttackMove 51 18
+20161 #362 AttackMove 51 18
+20161 #363 AttackMove 51 18
+20161 #365 AttackMove 51 18
+20161 #366 AttackMove 51 18
+20161 #367 AttackMove 51 18
+20161 #368 AttackMove 51 18
+20161 #371 AttackMove 51 18
+20161 #373 AttackMove 51 18
+20161 #374 AttackMove 51 18
+20161 #384 AttackMove 51 18
+20161 #396 AttackMove 51 18
+20161 #397 AttackMove 51 18
+20161 #401 AttackMove 51 18
+20161 #403 AttackMove 51 18
+20161 #404 AttackMove 51 18
+20161 #406 AttackMove 51 18
+20161 #407 AttackMove 51 18
+20161 #408 AttackMove 51 18
+20161 #409 AttackMove 51 18
+20161 #411 AttackMove 51 18
+20161 #412 AttackMove 51 18
+20161 #415 AttackMove 51 18
+20161 #416 AttackMove 51 18
+20161 #418 AttackMove 51 18
+20161 #419 AttackMove 51 18
+20161 #420 AttackMove 51 18
+20161 #424 AttackMove 51 18
+20161 #425 AttackMove 51 18
+20161 #426 AttackMove 51 18
+20161 #427 AttackMove 51 18
+20161 #428 AttackMove 51 18
+20161 #430 AttackMove 51 18
+20161 #431 AttackMove 51 18
+20161 #432 AttackMove 51 18
+20161 #433 AttackMove 51 18
+20161 #434 AttackMove 51 18
+20161 #435 AttackMove 51 18
+20161 #436 AttackMove 51 18
+20161 #437 AttackMove 51 18
+20161 #438 AttackMove 51 18
+20161 #439 AttackMove 51 18
+20161 #440 AttackMove 51 18
+20161 #441 AttackMove 51 18
+20161 #442 AttackMove 51 18
+20161 #443 AttackMove 51 18
+20161 #444 AttackMove 51 18
+20161 #445 AttackMove 51 18
+20161 #446 AttackMove 51 18
+20161 #447 AttackMove 51 18
+20161 #448 AttackMove 51 18
+20161 #449 AttackMove 51 18
+20161 #450 AttackMove 51 18
+20161 #451 AttackMove 51 18
+20161 #452 AttackMove 51 18
+20161 #453 AttackMove 51 18
+20161 #454 AttackMove 51 18
+20161 #455 AttackMove 51 18
+20161 #456 AttackMove 51 18
+20161 #457 AttackMove 51 18
+20361 #361 AttackMove 43 16
+20361 #362 AttackMove 43 16
+20361 #363 AttackMove 43 16
+20361 #365 AttackMove 43 16
+20361 #366 AttackMove 43 16
+20361 #367 AttackMove 43 16
+20361 #371 AttackMove 43 16
+20361 #373 AttackMove 43 16
+20361 #384 AttackMove 43 16
+20361 #396 AttackMove 43 16
+20361 #397 AttackMove 43 16
+20361 #401 AttackMove 43 16
+20361 #403 AttackMove 43 16
+20361 #404 AttackMove 43 16
+20361 #406 AttackMove 43 16
+20361 #407 AttackMove 43 16
+20361 #408 AttackMove 43 16
+20361 #409 AttackMove 43 16
+20361 #411 AttackMove 43 16
+20361 #412 AttackMove 43 16
+20361 #415 AttackMove 43 16
+20361 #416 AttackMove 43 16
+20361 #418 AttackMove 43 16
+20361 #419 AttackMove 43 16
+20361 #420 AttackMove 43 16
+20361 #424 AttackMove 43 16
+20361 #425 AttackMove 43 16
+20361 #426 AttackMove 43 16
+20361 #427 AttackMove 43 16
+20361 #428 AttackMove 43 16
+20361 #430 AttackMove 43 16
+20361 #431 AttackMove 43 16
+20361 #432 AttackMove 43 16
+20361 #433 AttackMove 43 16
+20361 #434 AttackMove 43 16
+20361 #435 AttackMove 43 16
+20361 #436 AttackMove 43 16
+20361 #437 AttackMove 43 16
+20361 #438 AttackMove 43 16
+20361 #439 AttackMove 43 16
+20361 #440 AttackMove 43 16
+20361 #441 AttackMove 43 16
+20361 #442 AttackMove 43 16
+20361 #443 AttackMove 43 16
+20361 #444 AttackMove 43 16
+20361 #445 AttackMove 43 16
+20361 #446 AttackMove 43 16
+20361 #447 AttackMove 43 16
+20361 #448 AttackMove 43 16
+20361 #449 AttackMove 43 16
+20361 #450 AttackMove 43 16
+20361 #451 AttackMove 43 16
+20361 #452 AttackMove 43 16
+20361 #453 AttackMove 43 16
+20361 #454 AttackMove 43 16
+20361 #455 AttackMove 43 16
+20361 #456 AttackMove 43 16
+20361 #457 AttackMove 43 16
+20400 @Ordos StartProduction light_inf 2
+20561 #361 AttackMove 43 16
+20561 #363 AttackMove 43 16
+20561 #365 AttackMove 43 16
+20561 #366 AttackMove 43 16
+20561 #367 AttackMove 43 16
+20561 #371 AttackMove 43 16
+20561 #373 AttackMove 43 16
+20561 #396 AttackMove 43 16
+20561 #397 AttackMove 43 16
+20561 #401 AttackMove 43 16
+20561 #403 AttackMove 43 16
+20561 #404 AttackMove 43 16
+20561 #406 AttackMove 43 16
+20561 #407 AttackMove 43 16
+20561 #408 AttackMove 43 16
+20561 #409 AttackMove 43 16
+20561 #411 AttackMove 43 16
+20561 #412 AttackMove 43 16
+20561 #415 AttackMove 43 16
+20561 #416 AttackMove 43 16
+20561 #418 AttackMove 43 16
+20561 #419 AttackMove 43 16
+20561 #420 AttackMove 43 16
+20561 #424 AttackMove 43 16
+20561 #425 AttackMove 43 16
+20561 #426 AttackMove 43 16
+20561 #427 AttackMove 43 16
+20561 #428 AttackMove 43 16
+20561 #430 AttackMove 43 16
+20561 #431 AttackMove 43 16
+20561 #432 AttackMove 43 16
+20561 #433 AttackMove 43 16
+20561 #434 AttackMove 43 16
+20561 #435 AttackMove 43 16
+20561 #437 AttackMove 43 16
+20561 #438 AttackMove 43 16
+20561 #439 AttackMove 43 16
+20561 #440 AttackMove 43 16
+20561 #441 AttackMove 43 16
+20561 #442 AttackMove 43 16
+20561 #443 AttackMove 43 16
+20561 #444 AttackMove 43 16
+20561 #445 AttackMove 43 16
+20561 #446 AttackMove 43 16
+20561 #447 AttackMove 43 16
+20561 #448 AttackMove 43 16
+20561 #449 AttackMove 43 16
+20561 #450 AttackMove 43 16
+20561 #451 AttackMove 43 16
+20561 #452 AttackMove 43 16
+20561 #453 AttackMove 43 16
+20561 #454 AttackMove 43 16
+20561 #455 AttackMove 43 16
+20561 #456 AttackMove 43 16
+20600 @Ordos StartProduction trooper 1
+20761 #361 AttackMove 51 18
+20761 #365 AttackMove 51 18
+20761 #367 AttackMove 51 18
+20761 #371 AttackMove 51 18
+20761 #373 AttackMove 51 18
+20761 #396 AttackMove 51 18
+20761 #397 AttackMove 51 18
+20761 #401 AttackMove 51 18
+20761 #403 AttackMove 51 18
+20761 #404 AttackMove 51 18
+20761 #406 AttackMove 51 18
+20761 #407 AttackMove 51 18
+20761 #408 AttackMove 51 18
+20761 #409 AttackMove 51 18
+20761 #411 AttackMove 51 18
+20761 #412 AttackMove 51 18
+20761 #415 AttackMove 51 18
+20761 #416 AttackMove 51 18
+20761 #418 AttackMove 51 18
+20761 #419 AttackMove 51 18
+20761 #420 AttackMove 51 18
+20761 #424 AttackMove 51 18
+20761 #425 AttackMove 51 18
+20761 #426 AttackMove 51 18
+20761 #427 AttackMove 51 18
+20761 #428 AttackMove 51 18
+20761 #430 AttackMove 51 18
+20761 #431 AttackMove 51 18
+20761 #432 AttackMove 51 18
+20761 #433 AttackMove 51 18
+20761 #434 AttackMove 51 18
+20761 #435 AttackMove 51 18
+20761 #437 AttackMove 51 18
+20761 #438 AttackMove 51 18
+20761 #439 AttackMove 51 18
+20761 #440 AttackMove 51 18
+20761 #441 AttackMove 51 18
+20761 #442 AttackMove 51 18
+20761 #443 AttackMove 51 18
+20761 #444 AttackMove 51 18
+20761 #445 AttackMove 51 18
+20761 #447 AttackMove 51 18
+20761 #448 AttackMove 51 18
+20761 #449 AttackMove 51 18
+20761 #450 AttackMove 51 18
+20761 #451 AttackMove 51 18
+20761 #452 AttackMove 51 18
+20761 #454 AttackMove 51 18
+20761 #455 AttackMove 51 18
+20761 #456 AttackMove 51 18
+20800 @Ordos StartProduction trooper 1
+20800 @Ordos StartProduction quad 1
+20961 #361 Attack #249
+20961 #365 AttackMove 60 22
+20961 #371 AttackMove 60 22
+20961 #373 AttackMove 60 22
+20961 #396 Attack #249
+20961 #397 Attack #249
+20961 #401 AttackMove 60 22
+20961 #403 AttackMove 60 22
+20961 #404 Attack #249
+20961 #408 AttackMove 60 22
+20961 #409 AttackMove 60 22
+20961 #411 Attack #249
+20961 #412 Attack #249
+20961 #415 AttackMove 60 22
+20961 #416 AttackMove 60 22
+20961 #419 Attack #249
+20961 #420 AttackMove 60 22
+20961 #425 AttackMove 60 22
+20961 #426 Attack #249
+20961 #427 AttackMove 60 22
+20961 #430 AttackMove 60 22
+20961 #431 Attack #249
+20961 #432 Attack #249
+20961 #433 Attack #249
+20961 #434 AttackMove 60 22
+20961 #435 AttackMove 60 22
+20961 #437 Attack #249
+20961 #438 Attack #249
+20961 #439 AttackMove 60 22
+20961 #440 AttackMove 60 22
+20961 #442 Attack #249
+20961 #443 Attack #249
+20961 #444 AttackMove 60 22
+20961 #445 AttackMove 60 22
+20961 #448 Attack #249
+20961 #449 AttackMove 60 22
+20961 #450 Attack #249
+20961 #451 AttackMove 60 22
+20961 #452 Attack #249
+20961 #454 AttackMove 60 22
+20961 #455 Attack #249
+20961 #456 Attack #249
+21160 @Ordos PlaceBuilding refinery 39 63
+21161 #365 AttackMove 61 22
+21161 #371 AttackMove 61 22
+21161 #373 AttackMove 61 22
+21161 #401 AttackMove 61 22
+21161 #403 AttackMove 61 22
+21161 #408 AttackMove 61 22
+21161 #409 AttackMove 61 22
+21161 #411 Attack #302
+21161 #412 Attack #302
+21161 #416 AttackMove 61 22
+21161 #420 AttackMove 61 22
+21161 #425 AttackMove 61 22
+21161 #427 AttackMove 61 22
+21161 #430 AttackMove 61 22
+21161 #433 Attack #302
+21161 #434 AttackMove 61 22
+21161 #435 AttackMove 61 22
+21161 #437 Attack #302
+21161 #439 AttackMove 61 22
+21161 #440 AttackMove 61 22
+21161 #442 Attack #302
+21161 #443 Attack #302
+21161 #444 AttackMove 61 22
+21161 #445 AttackMove 61 22
+21161 #448 Attack #302
+21161 #450 Attack #302
+21161 #451 AttackMove 61 22
+21161 #452 Attack #302
+21161 #454 AttackMove 61 22
+21161 #456 Attack #302
+21200 @Ordos StartProduction light_inf 2
+21200 @Ordos StartProduction combat_tank_o 1
+21400 @Ordos StartProduction raider 1
+21401 #365 Attack #175
+21401 #371 Attack #175
+21401 #373 Attack #175
+21401 #403 Attack #175
+21401 #408 Attack #175
+21401 #409 Attack #175
+21401 #416 Attack #175
+21401 #420 Attack #175
+21401 #425 Attack #175
+21401 #427 AttackMove 61 23
+21401 #430 Attack #175
+21401 #434 Attack #175
+21401 #435 AttackMove 61 23
+21401 #440 Attack #175
+21401 #444 AttackMove 61 23
+21401 #445 Attack #175
+21401 #450 Attack #175
+21401 #451 AttackMove 61 23
+21401 #452 Attack #175
+21401 #456 Attack #175
+21600 @Ordos StartProduction trooper 1
+21601 #373 Attack #89
+21601 #409 Attack #89
+21601 #420 Attack #89
+21601 #425 Attack #89
+21601 #427 AttackMove 57 20
+21601 #430 Attack #89
+21601 #435 AttackMove 57 20
+21601 #444 AttackMove 57 20
+21601 #451 AttackMove 57 20
+21601 #452 Attack #89
+21800 @Ordos StartProduction light_inf 2
+21800 @Ordos StartProduction trooper 1
+21801 #427 Attack #186
+21801 #435 AttackMove 59 27
+21801 #444 Attack #186
+21801 #451 Attack #186
+22000 @Ordos StartProduction trooper 1
+22000 @Ordos StartProduction quad 1
+22000 @Ordos StartProduction combat_tank_o 1
+22001 #427 Attack #172
+22001 #435 AttackMove 57 27
+22001 #444 Attack #172
+22001 #451 Attack #172
+22001 #460 AttackMove 57 27
+22001 #461 AttackMove 57 27
+22001 #462 AttackMove 57 27
+22001 #463 AttackMove 57 27
+22001 #464 AttackMove 57 27
+22001 #465 AttackMove 57 27
+22001 #466 AttackMove 57 27
+22001 #467 AttackMove 57 27
+22001 #469 AttackMove 57 27
+22001 #470 AttackMove 57 27
+22001 #474 AttackMove 57 27
+22001 #477 AttackMove 57 27
+22001 #479 AttackMove 57 27
+22001 #480 AttackMove 57 27
+22001 #482 AttackMove 57 27
+22001 #483 AttackMove 57 27
+22001 #484 AttackMove 57 27
+22001 #486 AttackMove 57 27
+22001 #487 AttackMove 57 27
+22200 @Ordos StartProduction light_inf 2
+22200 @Ordos StartProduction raider 1
+22201 #427 AttackMove 57 20
+22201 #444 AttackMove 57 20
+22201 #451 AttackMove 57 20
+22201 #460 AttackMove 57 20
+22201 #461 AttackMove 57 20
+22201 #462 AttackMove 57 20
+22201 #463 AttackMove 57 20
+22201 #464 AttackMove 57 20
+22201 #465 AttackMove 57 20
+22201 #466 AttackMove 57 20
+22201 #467 AttackMove 57 20
+22201 #469 AttackMove 57 20
+22201 #470 AttackMove 57 20
+22201 #474 AttackMove 57 20
+22201 #477 AttackMove 57 20
+22201 #479 AttackMove 57 20
+22201 #480 AttackMove 57 20
+22201 #482 AttackMove 57 20
+22201 #483 AttackMove 57 20
+22201 #484 AttackMove 57 20
+22201 #486 AttackMove 57 20
+22201 #487 AttackMove 57 20
+22400 @Ordos StartProduction light_inf 2
+22400 @Ordos StartProduction trooper 1
+22400 @Ordos StartProduction combat_tank_o 1
+22401 #427 Attack #182
+22401 #444 Attack #182
+22401 #451 Attack #182
+22401 #460 AttackMove 61 22
+22401 #461 AttackMove 61 22
+22401 #462 AttackMove 61 22
+22401 #463 AttackMove 61 22
+22401 #464 AttackMove 61 22
+22401 #465 AttackMove 61 22
+22401 #466 AttackMove 61 22
+22401 #467 AttackMove 61 22
+22401 #469 AttackMove 61 22
+22401 #470 AttackMove 61 22
+22401 #474 AttackMove 61 22
+22401 #477 AttackMove 61 22
+22401 #479 AttackMove 61 22
+22401 #480 AttackMove 61 22
+22401 #482 AttackMove 61 22
+22401 #483 AttackMove 61 22
+22401 #484 AttackMove 61 22
+22401 #486 AttackMove 61 22
+22401 #487 AttackMove 61 22
+22600 @Ordos StartProduction trooper 1
+22600 @Ordos StartProduction quad 1
+22601 #444 AttackMove 51 18
+22601 #460 AttackMove 51 18
+22601 #461 AttackMove 51 18
+22601 #462 AttackMove 51 18
+22601 #463 AttackMove 51 18
+22601 #464 AttackMove 51 18
+22601 #465 AttackMove 51 18
+22601 #466 AttackMove 51 18
+22601 #467 AttackMove 51 18
+22601 #469 AttackMove 51 18
+22601 #470 AttackMove 51 18
+22601 #474 AttackMove 51 18
+22601 #477 AttackMove 51 18
+22601 #479 AttackMove 51 18
+22601 #480 AttackMove 51 18
+22601 #482 AttackMove 51 18
+22601 #483 AttackMove 51 18
+22601 #484 AttackMove 51 18
+22601 #486 AttackMove 51 18
+22601 #487 AttackMove 51 18
+22801 #444 AttackMove 51 18
+22801 #460 AttackMove 51 18
+22801 #461 AttackMove 51 18
+22801 #462 AttackMove 51 18
+22801 #463 AttackMove 51 18
+22801 #464 AttackMove 51 18
+22801 #465 AttackMove 51 18
+22801 #466 AttackMove 51 18
+22801 #467 AttackMove 51 18
+22801 #469 AttackMove 51 18
+22801 #470 AttackMove 51 18
+22801 #477 AttackMove 51 18
+22801 #479 AttackMove 51 18
+22801 #480 AttackMove 51 18
+22801 #482 AttackMove 51 18
+22801 #483 AttackMove 51 18
+22801 #484 AttackMove 51 18
+22801 #486 AttackMove 51 18
+22801 #487 AttackMove 51 18
+23000 @Ordos StartProduction light_inf 2
+23000 @Ordos StartProduction trooper 1
+23000 @Ordos StartProduction raider 1
+23001 #444 AttackMove 51 18
+23001 #460 AttackMove 51 18
+23001 #461 AttackMove 51 18
+23001 #462 AttackMove 51 18
+23001 #463 AttackMove 51 18
+23001 #464 AttackMove 51 18
+23001 #466 AttackMove 51 18
+23001 #467 AttackMove 51 18
+23001 #469 AttackMove 51 18
+23001 #470 AttackMove 51 18
+23001 #477 AttackMove 51 18
+23001 #479 AttackMove 51 18
+23001 #480 AttackMove 51 18
+23001 #482 AttackMove 51 18
+23001 #484 AttackMove 51 18
+23001 #486 AttackMove 51 18
+23001 #487 AttackMove 51 18
+23200 @Ordos StartProduction light_inf 2
+23200 @Ordos StartProduction trooper 1
+23200 @Ordos StartProduction combat_tank_o 1
+23201 #460 AttackMove 57 20
+23201 #461 AttackMove 57 20
+23201 #463 AttackMove 57 20
+23201 #464 AttackMove 57 20
+23201 #466 AttackMove 57 20
+23201 #467 AttackMove 57 20
+23201 #469 AttackMove 57 20
+23201 #470 AttackMove 57 20
+23201 #477 AttackMove 57 20
+23201 #479 AttackMove 57 20
+23201 #480 AttackMove 57 20
+23201 #482 AttackMove 57 20
+23201 #484 AttackMove 57 20
+23201 #486 AttackMove 57 20
+23201 #487 AttackMove 57 20
+23201 #489 AttackMove 57 20
+23201 #490 AttackMove 57 20
+23201 #496 AttackMove 57 20
+23201 #498 AttackMove 57 20
+23201 #499 AttackMove 57 20
+23201 #500 AttackMove 57 20
+23201 #503 AttackMove 57 20
+23201 #504 AttackMove 57 20
+23201 #509 AttackMove 57 20
+23201 #511 AttackMove 57 20
+23201 #513 AttackMove 57 20
+23201 #514 AttackMove 57 20
+23201 #516 AttackMove 57 20
+23201 #517 AttackMove 57 20
+23201 #518 AttackMove 57 20
+23201 #521 AttackMove 57 20
+23400 @Ordos StartProduction trooper 1
+23400 @Ordos StartProduction quad 1
+23401 #460 AttackMove 57 20
+23401 #461 AttackMove 57 20
+23401 #463 AttackMove 57 20
+23401 #464 AttackMove 57 20
+23401 #466 AttackMove 57 20
+23401 #467 AttackMove 57 20
+23401 #469 AttackMove 57 20
+23401 #477 AttackMove 57 20
+23401 #479 Attack #89
+23401 #482 AttackMove 57 20
+23401 #484 AttackMove 57 20
+23401 #486 AttackMove 57 20
+23401 #489 AttackMove 57 20
+23401 #490 AttackMove 57 20
+23401 #496 AttackMove 57 20
+23401 #498 AttackMove 57 20
+23401 #499 AttackMove 57 20
+23401 #500 AttackMove 57 20
+23401 #503 AttackMove 57 20
+23401 #504 AttackMove 57 20
+23401 #509 AttackMove 57 20
+23401 #511 AttackMove 57 20
+23401 #513 AttackMove 57 20
+23401 #514 AttackMove 57 20
+23401 #516 AttackMove 57 20
+23401 #517 AttackMove 57 20
+23401 #518 AttackMove 57 20
+23401 #521 AttackMove 57 20
+23600 @Ordos StartProduction light_inf 2
+23600 @Ordos StartProduction combat_tank_o 1
+23601 #460 AttackMove 57 20
+23601 #461 Attack #89
+23601 #463 Attack #89
+23601 #464 AttackMove 57 20
+23601 #466 AttackMove 57 20
+23601 #467 Attack #89
+23601 #469 Attack #89
+23601 #477 AttackMove 57 20
+23601 #482 AttackMove 57 20
+23601 #484 Attack #89
+23601 #486 AttackMove 57 20
+23601 #489 AttackMove 57 20
+23601 #490 AttackMove 57 20
+23601 #496 AttackMove 57 20
+23601 #498 AttackMove 57 20
+23601 #499 AttackMove 57 20
+23601 #500 AttackMove 57 20
+23601 #503 AttackMove 57 20
+23601 #504 AttackMove 57 20
+23601 #509 AttackMove 57 20
+23601 #511 AttackMove 57 20
+23601 #513 AttackMove 57 20
+23601 #514 AttackMove 57 20
+23601 #516 AttackMove 57 20
+23601 #517 AttackMove 57 20
+23601 #518 AttackMove 57 20
+23601 #521 AttackMove 57 20
+23800 @Ordos StartProduction light_inf 2
+23800 @Ordos StartProduction trooper 1
+23800 @Ordos StartProduction raider 1
+23801 #460 AttackMove 57 20
+23801 #461 Attack #89
+23801 #463 Attack #89
+23801 #464 Attack #89
+23801 #466 AttackMove 57 20
+23801 #467 Attack #89
+23801 #469 Attack #89
+23801 #477 AttackMove 57 20
+23801 #482 AttackMove 57 20
+23801 #484 Attack #89
+23801 #486 AttackMove 57 20
+23801 #489 AttackMove 57 20
+23801 #490 AttackMove 57 20
+23801 #496 AttackMove 57 20
+23801 #498 AttackMove 57 20
+23801 #499 AttackMove 57 20
+23801 #500 AttackMove 57 20
+23801 #503 AttackMove 57 20
+23801 #504 AttackMove 57 20
+23801 #509 AttackMove 57 20
+23801 #511 AttackMove 57 20
+23801 #514 AttackMove 57 20
+23801 #516 AttackMove 57 20
+23801 #517 AttackMove 57 20
+23801 #518 AttackMove 57 20
+23801 #521 AttackMove 57 20
+24001 #460 Attack #89
+24001 #461 Attack #89
+24001 #463 Attack #89
+24001 #464 Attack #89
+24001 #466 Attack #89
+24001 #469 Attack #89
+24001 #477 Attack #89
+24001 #482 Attack #89
+24001 #486 Attack #89
+24001 #489 AttackMove 57 20
+24001 #496 AttackMove 57 20
+24001 #498 AttackMove 57 20
+24001 #499 AttackMove 57 20
+24001 #500 AttackMove 57 20
+24001 #503 AttackMove 57 20
+24001 #504 AttackMove 57 20
+24001 #509 AttackMove 57 20
+24001 #511 AttackMove 57 20
+24001 #514 AttackMove 57 20
+24001 #516 AttackMove 57 20
+24001 #517 AttackMove 57 20
+24001 #518 AttackMove 57 20
+24001 #521 AttackMove 57 20
+24200 @Ordos StartProduction trooper 1
+24200 @Ordos StartProduction quad 1
+24200 @Ordos StartProduction combat_tank_o 1
+24201 #460 AttackMove 51 18
+24201 #469 Attack #154
+24201 #489 AttackMove 51 18
+24201 #498 AttackMove 51 18
+24201 #499 AttackMove 51 18
+24201 #500 AttackMove 51 18
+24201 #503 AttackMove 51 18
+24201 #504 AttackMove 51 18
+24201 #509 AttackMove 51 18
+24201 #511 AttackMove 51 18
+24201 #514 AttackMove 51 18
+24201 #516 AttackMove 51 18
+24201 #517 AttackMove 51 18
+24201 #518 AttackMove 51 18
+24201 #521 AttackMove 51 18
+24400 @Ordos StartProduction light_inf 2
+24400 @Ordos StartProduction trooper 1
+24400 @Ordos StartProduction raider 1
+24401 #469 Attack #176
+24401 #489 AttackMove 60 23
+24401 #498 AttackMove 60 23
+24401 #499 AttackMove 60 23
+24401 #500 AttackMove 60 23
+24401 #503 AttackMove 60 23
+24401 #504 AttackMove 60 23
+24401 #509 AttackMove 60 23
+24401 #511 AttackMove 60 23
+24401 #514 AttackMove 60 23
+24401 #516 AttackMove 60 23
+24401 #517 Attack #176
+24401 #518 AttackMove 60 23
+24401 #521 AttackMove 60 23
+24401 #522 AttackMove 60 23
+24401 #523 AttackMove 60 23
+24401 #524 AttackMove 60 23
+24401 #525 AttackMove 60 23
+24401 #526 AttackMove 60 23
+24401 #527 AttackMove 60 23
+24401 #529 AttackMove 60 23
+24401 #530 AttackMove 60 23
+24401 #531 AttackMove 60 23
+24401 #538 AttackMove 60 23
+24401 #539 AttackMove 60 23
+24401 #540 AttackMove 60 23
+24401 #541 AttackMove 60 23
+24401 #542 AttackMove 60 23
+24401 #543 AttackMove 60 23
+24401 #544 AttackMove 60 23
+24401 #545 AttackMove 60 23
+24600 @Ordos StartProduction light_inf 2
+24600 @Ordos StartProduction trooper 1
+24600 @Ordos StartProduction combat_tank_o 1
+24601 #489 AttackMove 60 23
+24601 #498 AttackMove 60 23
+24601 #499 AttackMove 60 23
+24601 #500 Attack #176
+24601 #503 AttackMove 60 23
+24601 #504 AttackMove 60 23
+24601 #509 AttackMove 60 23
+24601 #511 AttackMove 60 23
+24601 #514 AttackMove 60 23
+24601 #516 AttackMove 60 23
+24601 #517 Attack #176
+24601 #518 AttackMove 60 23
+24601 #521 AttackMove 60 23
+24601 #522 AttackMove 60 23
+24601 #523 AttackMove 60 23
+24601 #524 AttackMove 60 23
+24601 #525 AttackMove 60 23
+24601 #526 AttackMove 60 23
+24601 #527 AttackMove 60 23
+24601 #529 AttackMove 60 23
+24601 #530 AttackMove 60 23
+24601 #531 AttackMove 60 23
+24601 #538 AttackMove 60 23
+24601 #539 AttackMove 60 23
+24601 #540 AttackMove 60 23
+24601 #541 AttackMove 60 23
+24601 #542 AttackMove 60 23
+24601 #543 AttackMove 60 23
+24601 #544 AttackMove 60 23
+24601 #545 AttackMove 60 23
+24800 @Ordos StartProduction trooper 1
+24800 @Ordos StartProduction quad 1
+24801 #489 Attack #176
+24801 #498 Attack #176
+24801 #500 Attack #176
+24801 #503 Attack #176
+24801 #504 AttackMove 59 25
+24801 #509 AttackMove 59 25
+24801 #511 Attack #176
+24801 #514 Attack #176
+24801 #521 Attack #176
+24801 #522 AttackMove 59 25
+24801 #523 AttackMove 59 25
+24801 #524 AttackMove 59 25
+24801 #525 AttackMove 59 25
+24801 #526 AttackMove 59 25
+24801 #527 AttackMove 59 25
+24801 #529 AttackMove 59 25
+24801 #530 AttackMove 59 25
+24801 #531 AttackMove 59 25
+24801 #538 AttackMove 59 25
+24801 #539 AttackMove 59 25
+24801 #540 AttackMove 59 25
+24801 #541 AttackMove 59 25
+24801 #542 AttackMove 59 25
+24801 #543 AttackMove 59 25
+24801 #544 AttackMove 59 25
+24801 #545 AttackMove 59 25
+25000 @Ordos StartProduction light_inf 2
+25000 @Ordos StartProduction trooper 1
+25001 #500 AttackMove 51 18
+25001 #504 AttackMove 51 18
+25001 #509 AttackMove 51 18
+25001 #521 AttackMove 51 18
+25001 #522 AttackMove 51 18
+25001 #523 AttackMove 51 18
+25001 #524 AttackMove 51 18
+25001 #525 AttackMove 51 18
+25001 #526 AttackMove 51 18
+25001 #527 AttackMove 51 18
+25001 #529 AttackMove 51 18
+25001 #530 AttackMove 51 18
+25001 #531 AttackMove 51 18
+25001 #538 AttackMove 51 18
+25001 #539 AttackMove 51 18
+25001 #540 AttackMove 51 18
+25001 #541 AttackMove 51 18
+25001 #542 AttackMove 51 18
+25001 #543 AttackMove 51 18
+25001 #544 AttackMove 51 18
+25001 #545 AttackMove 51 18
+25200 @Ordos StartProduction raider 1
+25200 @Ordos StartProduction combat_tank_o 1
+25201 #500 AttackMove 51 18
+25201 #522 AttackMove 51 18
+25201 #523 AttackMove 51 18
+25201 #524 AttackMove 51 18
+25201 #525 AttackMove 51 18
+25201 #526 AttackMove 51 18
+25201 #527 AttackMove 51 18
+25201 #529 AttackMove 51 18
+25201 #530 AttackMove 51 18
+25201 #531 AttackMove 51 18
+25201 #538 AttackMove 51 18
+25201 #539 AttackMove 51 18
+25201 #540 AttackMove 51 18
+25201 #541 AttackMove 51 18
+25201 #542 AttackMove 51 18
+25201 #543 AttackMove 51 18
+25201 #544 AttackMove 51 18
+25201 #545 AttackMove 51 18
+25400 @Ordos StartProduction light_inf 2
+25401 #500 AttackMove 51 18
+25401 #522 AttackMove 51 18
+25401 #523 AttackMove 51 18
+25401 #524 AttackMove 51 18
+25401 #525 AttackMove 51 18
+25401 #526 AttackMove 51 18
+25401 #527 AttackMove 51 18
+25401 #529 AttackMove 51 18
+25401 #530 AttackMove 51 18
+25401 #531 AttackMove 51 18
+25401 #538 AttackMove 51 18
+25401 #539 AttackMove 51 18
+25401 #540 AttackMove 51 18
+25401 #541 AttackMove 51 18
+25401 #542 AttackMove 51 18
+25401 #543 AttackMove 51 18
+25401 #544 AttackMove 51 18
+25401 #545 AttackMove 51 18
+25600 @Ordos StartProduction trooper 1
+25600 @Ordos StartProduction quad 1
+25601 #500 AttackMove 58 17
+25601 #522 AttackMove 58 17
+25601 #523 AttackMove 58 17
+25601 #524 AttackMove 58 17
+25601 #525 AttackMove 58 17
+25601 #526 Attack #201
+25601 #527 Attack #201
+25601 #529 AttackMove 58 17
+25601 #530 AttackMove 58 17
+25601 #531 AttackMove 58 17
+25601 #538 AttackMove 58 17
+25601 #539 Attack #201
+25601 #540 Attack #201
+25601 #541 AttackMove 58 17
+25601 #542 AttackMove 58 17
+25601 #544 Attack #201
+25601 #545 AttackMove 58 17
+25800 @Ordos StartProduction light_inf 2
+25800 @Ordos StartProduction trooper 1
+25800 @Ordos StartProduction combat_tank_o 1
+25801 #500 Attack #154
+25801 #522 AttackMove 51 18
+25801 #523 AttackMove 51 18
+25801 #524 AttackMove 51 18
+25801 #525 AttackMove 51 18
+25801 #526 AttackMove 51 18
+25801 #527 AttackMove 51 18
+25801 #529 AttackMove 51 18
+25801 #530 AttackMove 51 18
+25801 #531 AttackMove 51 18
+25801 #538 AttackMove 51 18
+25801 #539 AttackMove 51 18
+25801 #540 AttackMove 51 18
+25801 #541 AttackMove 51 18
+25801 #542 AttackMove 51 18
+25801 #544 Attack #154
+25801 #545 AttackMove 51 18
+25801 #547 AttackMove 51 18
+25801 #548 AttackMove 51 18
+25801 #549 AttackMove 51 18
+25801 #551 AttackMove 51 18
+25801 #552 AttackMove 51 18
+25801 #553 AttackMove 51 18
+25801 #554 AttackMove 51 18
+25801 #555 AttackMove 51 18
+25801 #556 AttackMove 51 18
+25801 #557 AttackMove 51 18
+25801 #558 AttackMove 51 18
+25801 #561 AttackMove 51 18
+25801 #562 AttackMove 51 18
+25801 #563 AttackMove 51 18
+25801 #564 AttackMove 51 18
+25801 #567 AttackMove 51 18
+25801 #568 AttackMove 51 18
+25801 #569 AttackMove 51 18
+26000 @Ordos StartProduction trooper 1
+26000 @Ordos StartProduction raider 1
+26001 #500 Attack #154
+26001 #522 Attack #154
+26001 #524 AttackMove 51 18
+26001 #525 AttackMove 51 18
+26001 #526 Attack #154
+26001 #527 Attack #154
+26001 #530 AttackMove 51 18
+26001 #531 Attack #154
+26001 #538 AttackMove 51 18
+26001 #539 Attack #154
+26001 #540 Attack #154
+26001 #541 AttackMove 51 18
+26001 #542 AttackMove 51 18
+26001 #544 Attack #154
+26001 #545 AttackMove 51 18
+26001 #547 AttackMove 51 18
+26001 #548 AttackMove 51 18
+26001 #549 AttackMove 51 18
+26001 #551 AttackMove 51 18
+26001 #552 AttackMove 51 18
+26001 #553 AttackMove 51 18
+26001 #554 AttackMove 51 18
+26001 #555 AttackMove 51 18
+26001 #556 AttackMove 51 18
+26001 #557 AttackMove 51 18
+26001 #558 AttackMove 51 18
+26001 #561 AttackMove 51 18
+26001 #562 AttackMove 51 18
+26001 #563 AttackMove 51 18
+26001 #564 AttackMove 51 18
+26001 #567 AttackMove 51 18
+26001 #568 AttackMove 51 18
+26001 #569 AttackMove 51 18
+26200 @Ordos StartProduction light_inf 2
+26200 @Ordos StartProduction trooper 1
+26200 @Ordos StartProduction quad 1
+26201 #500 AttackMove 43 16
+26201 #522 AttackMove 43 16
+26201 #524 AttackMove 43 16
+26201 #525 AttackMove 43 16
+26201 #526 AttackMove 43 16
+26201 #527 AttackMove 43 16
+26201 #530 AttackMove 43 16
+26201 #538 AttackMove 43 16
+26201 #539 AttackMove 43 16
+26201 #540 AttackMove 43 16
+26201 #541 AttackMove 43 16
+26201 #542 AttackMove 43 16
+26201 #544 AttackMove 43 16
+26201 #545 AttackMove 43 16
+26201 #547 AttackMove 43 16
+26201 #548 AttackMove 43 16
+26201 #549 AttackMove 43 16
+26201 #551 AttackMove 43 16
+26201 #552 AttackMove 43 16
+26201 #553 AttackMove 43 16
+26201 #554 AttackMove 43 16
+26201 #555 AttackMove 43 16
+26201 #556 AttackMove 43 16
+26201 #557 AttackMove 43 16
+26201 #558 AttackMove 43 16
+26201 #561 AttackMove 43 16
+26201 #562 AttackMove 43 16
+26201 #563 AttackMove 43 16
+26201 #564 AttackMove 43 16
+26201 #567 AttackMove 43 16
+26201 #568 AttackMove 43 16
+26201 #569 AttackMove 43 16
+26400 @Ordos StartProduction light_inf 2
+26400 @Ordos StartProduction combat_tank_o 1
+26401 #500 AttackMove 44 16
+26401 #522 Attack #76
+26401 #524 AttackMove 44 16
+26401 #525 AttackMove 44 16
+26401 #526 Attack #76
+26401 #527 AttackMove 44 16
+26401 #530 AttackMove 44 16
+26401 #538 AttackMove 44 16
+26401 #539 AttackMove 44 16
+26401 #540 Attack #76
+26401 #541 AttackMove 44 16
+26401 #542 AttackMove 44 16
+26401 #545 AttackMove 44 16
+26401 #547 AttackMove 44 16
+26401 #548 AttackMove 44 16
+26401 #549 AttackMove 44 16
+26401 #551 AttackMove 44 16
+26401 #552 AttackMove 44 16
+26401 #553 AttackMove 44 16
+26401 #554 AttackMove 44 16
+26401 #555 AttackMove 44 16
+26401 #556 AttackMove 44 16
+26401 #557 AttackMove 44 16
+26401 #558 AttackMove 44 16
+26401 #561 AttackMove 44 16
+26401 #562 AttackMove 44 16
+26401 #563 AttackMove 44 16
+26401 #564 AttackMove 44 16
+26401 #567 AttackMove 44 16
+26401 #568 AttackMove 44 16
+26401 #569 AttackMove 44 16
+26601 #500 Attack #76
+26601 #522 Attack #76
+26601 #524 Attack #76
+26601 #525 Attack #76
+26601 #526 Attack #76
+26601 #527 Attack #76
+26601 #530 Attack #76
+26601 #538 AttackMove 44 16
+26601 #539 Attack #76
+26601 #540 AttackMove 44 16
+26601 #541 AttackMove 44 16
+26601 #542 Attack #76
+26601 #545 Attack #76
+26601 #547 AttackMove 44 16
+26601 #548 AttackMove 44 16
+26601 #549 AttackMove 44 16
+26601 #551 AttackMove 44 16
+26601 #552 AttackMove 44 16
+26601 #553 AttackMove 44 16
+26601 #554 AttackMove 44 16
+26601 #555 AttackMove 44 16
+26601 #556 AttackMove 44 16
+26601 #557 AttackMove 44 16
+26601 #558 AttackMove 44 16
+26601 #561 AttackMove 44 16
+26601 #562 AttackMove 44 16
+26601 #563 AttackMove 44 16
+26601 #564 AttackMove 44 16
+26601 #567 AttackMove 44 16
+26601 #568 AttackMove 44 16
+26601 #569 AttackMove 44 16
+26800 @Ordos StartProduction trooper 1
+26800 @Ordos StartProduction raider 1
+26801 #500 Attack #70
+26801 #524 Attack #70
+26801 #525 Attack #70
+26801 #526 Attack #70
+26801 #527 Attack #70
+26801 #530 Attack #70
+26801 #538 Attack #70
+26801 #539 Attack #70
+26801 #540 Attack #70
+26801 #541 Attack #70
+26801 #542 Attack #70
+26801 #545 Attack #70
+26801 #547 AttackMove 47 14
+26801 #548 AttackMove 47 14
+26801 #549 AttackMove 47 14
+26801 #551 AttackMove 47 14
+26801 #552 Attack #70
+26801 #553 AttackMove 47 14
+26801 #554 AttackMove 47 14
+26801 #555 AttackMove 47 14
+26801 #556 Attack #70
+26801 #557 AttackMove 47 14
+26801 #558 AttackMove 47 14
+26801 #561 AttackMove 47 14
+26801 #562 AttackMove 47 14
+26801 #563 Attack #70
+26801 #564 AttackMove 47 14
+26801 #567 AttackMove 47 14
+26801 #568 AttackMove 47 14
+26801 #569 AttackMove 47 14
+27000 @Ordos StartProduction light_inf 2
+27000 @Ordos StartProduction trooper 1
+27000 @Ordos StartProduction combat_tank_o 1
+27001 #500 Attack #586
+27001 #524 Attack #586
+27001 #526 Attack #586
+27001 #527 Attack #586
+27001 #530 Attack #586
+27001 #538 Attack #586
+27001 #539 Attack #586
+27001 #540 Attack #586
+27001 #541 Attack #586
+27001 #542 Attack #586
+27001 #545 Attack #586
+27001 #548 AttackMove 53 15
+27001 #549 Attack #586
+27001 #551 AttackMove 53 15
+27001 #552 Attack #586
+27001 #553 AttackMove 53 15
+27001 #554 AttackMove 53 15
+27001 #555 AttackMove 53 15
+27001 #556 Attack #586
+27001 #557 AttackMove 53 15
+27001 #558 AttackMove 53 15
+27001 #561 AttackMove 53 15
+27001 #562 AttackMove 53 15
+27001 #563 Attack #586
+27001 #564 AttackMove 53 15
+27001 #567 AttackMove 53 15
+27001 #569 AttackMove 53 15
+27200 @Ordos StartProduction light_inf 2
+27200 @Ordos StartProduction trooper 1
+27200 @Ordos StartProduction quad 1
+27201 #500 Attack #591
+27201 #524 Attack #591
+27201 #526 Attack #591
+27201 #527 Attack #591
+27201 #530 Attack #591
+27201 #538 Attack #591
+27201 #539 Attack #591
+27201 #540 Attack #591
+27201 #541 Attack #591
+27201 #542 Attack #591
+27201 #545 Attack #591
+27201 #548 AttackMove 53 15
+27201 #549 Attack #591
+27201 #551 AttackMove 53 15
+27201 #552 Attack #591
+27201 #553 AttackMove 53 15
+27201 #554 AttackMove 53 15
+27201 #555 AttackMove 53 15
+27201 #556 Attack #591
+27201 #557 AttackMove 53 15
+27201 #558 AttackMove 53 15
+27201 #561 AttackMove 53 15
+27201 #562 AttackMove 53 15
+27201 #563 Attack #591
+27201 #564 AttackMove 53 15
+27201 #567 AttackMove 53 15
+27201 #569 AttackMove 53 15
+27201 #570 AttackMove 53 15
+27201 #571 AttackMove 53 15
+27201 #573 AttackMove 53 15
+27201 #574 AttackMove 53 15
+27201 #575 AttackMove 53 15
+27201 #576 AttackMove 53 15
+27201 #577 AttackMove 53 15
+27201 #578 AttackMove 53 15
+27201 #579 AttackMove 53 15
+27201 #580 AttackMove 53 15
+27201 #581 AttackMove 53 15
+27201 #582 AttackMove 53 15
+27201 #583 AttackMove 53 15
+27201 #585 AttackMove 53 15
+27201 #587 AttackMove 53 15
+27201 #588 AttackMove 53 15
+27201 #589 AttackMove 53 15
+27201 #590 AttackMove 53 15
+27201 #592 AttackMove 53 15
+27400 @Ordos StartProduction trooper 1
+27400 @Ordos StartProduction raider 1
+27401 #500 Attack #71
+27401 #524 Attack #71
+27401 #526 Attack #71
+27401 #527 Attack #71
+27401 #530 Attack #71
+27401 #538 Attack #71
+27401 #539 Attack #71
+27401 #540 Attack #71
+27401 #541 Attack #71
+27401 #542 Attack #71
+27401 #545 Attack #71
+27401 #548 AttackMove 50 14
+27401 #549 Attack #71
+27401 #551 AttackMove 50 14
+27401 #552 Attack #71
+27401 #553 AttackMove 50 14
+27401 #554 AttackMove 50 14
+27401 #555 AttackMove 50 14
+27401 #556 Attack #71
+27401 #557 AttackMove 50 14
+27401 #558 Attack #71
+27401 #561 AttackMove 50 14
+27401 #562 AttackMove 50 14
+27401 #563 Attack #71
+27401 #564 AttackMove 50 14
+27401 #567 AttackMove 50 14
+27401 #569 AttackMove 50 14
+27401 #570 AttackMove 50 14
+27401 #571 AttackMove 50 14
+27401 #573 AttackMove 50 14
+27401 #574 AttackMove 50 14
+27401 #575 AttackMove 50 14
+27401 #576 AttackMove 50 14
+27401 #577 AttackMove 50 14
+27401 #578 AttackMove 50 14
+27401 #579 AttackMove 50 14
+27401 #580 AttackMove 50 14
+27401 #581 AttackMove 50 14
+27401 #582 AttackMove 50 14
+27401 #583 AttackMove 50 14
+27401 #585 AttackMove 50 14
+27401 #587 AttackMove 50 14
+27401 #588 AttackMove 50 14
+27401 #589 AttackMove 50 14
+27401 #590 AttackMove 50 14
+27401 #592 AttackMove 50 14
+27600 @Ordos StartProduction light_inf 2
+27600 @Ordos StartProduction trooper 1
+27600 @Ordos StartProduction combat_tank_o 1
+27601 #500 Attack #72
+27601 #524 Attack #72
+27601 #527 Attack #72
+27601 #530 Attack #72
+27601 #538 Attack #72
+27601 #539 Attack #72
+27601 #540 Attack #72
+27601 #541 Attack #72
+27601 #542 Attack #72
+27601 #545 Attack #72
+27601 #548 AttackMove 53 14
+27601 #549 Attack #72
+27601 #551 AttackMove 53 14
+27601 #553 Attack #72
+27601 #554 Attack #72
+27601 #555 AttackMove 53 14
+27601 #556 Attack #72
+27601 #557 Attack #72
+27601 #558 Attack #72
+27601 #561 Attack #72
+27601 #562 AttackMove 53 14
+27601 #563 Attack #72
+27601 #564 AttackMove 53 14
+27601 #567 Attack #72
+27601 #569 AttackMove 53 14
+27601 #570 AttackMove 53 14
+27601 #571 AttackMove 53 14
+27601 #573 AttackMove 53 14
+27601 #574 AttackMove 53 14
+27601 #575 AttackMove 53 14
+27601 #576 AttackMove 53 14
+27601 #577 AttackMove 53 14
+27601 #578 AttackMove 53 14
+27601 #579 AttackMove 53 14
+27601 #580 AttackMove 53 14
+27601 #581 AttackMove 53 14
+27601 #582 AttackMove 53 14
+27601 #583 AttackMove 53 14
+27601 #585 AttackMove 53 14
+27601 #587 AttackMove 53 14
+27601 #588 AttackMove 53 14
+27601 #589 AttackMove 53 14
+27601 #590 AttackMove 53 14
+27601 #592 AttackMove 53 14
+27801 #500 AttackMove 45 14
+27801 #527 Attack #69
+27801 #538 Attack #69
+27801 #539 Attack #69
+27801 #540 Attack #69
+27801 #541 Attack #69
+27801 #542 Attack #69
+27801 #545 AttackMove 45 14
+27801 #548 AttackMove 45 14
+27801 #549 AttackMove 45 14
+27801 #551 AttackMove 45 14
+27801 #555 AttackMove 45 14
+27801 #556 AttackMove 45 14
+27801 #558 AttackMove 45 14
+27801 #561 Attack #69
+27801 #562 AttackMove 45 14
+27801 #563 Attack #69
+27801 #564 AttackMove 45 14
+27801 #569 AttackMove 45 14
+27801 #570 AttackMove 45 14
+27801 #571 AttackMove 45 14
+27801 #573 AttackMove 45 14
+27801 #574 AttackMove 45 14
+27801 #575 AttackMove 45 14
+27801 #576 AttackMove 45 14
+27801 #577 AttackMove 45 14
+27801 #578 AttackMove 45 14
+27801 #579 AttackMove 45 14
+27801 #580 AttackMove 45 14
+27801 #581 AttackMove 45 14
+27801 #582 AttackMove 45 14
+27801 #583 AttackMove 45 14
+27801 #585 AttackMove 45 14
+27801 #587 AttackMove 45 14
+27801 #588 AttackMove 45 14
+27801 #589 AttackMove 45 14
+27801 #590 AttackMove 45 14
+27801 #592 AttackMove 45 14
+28000 @Ordos StartProduction light_inf 2
+28000 @Ordos StartProduction quad 1
+28001 #500 Attack #69
+28001 #527 Attack #69
+28001 #539 Attack #69
+28001 #540 Attack #69
+28001 #541 Attack #69
+28001 #545 Attack #69
+28001 #548 AttackMove 45 14
+28001 #549 AttackMove 45 14
+28001 #551 AttackMove 45 14
+28001 #555 AttackMove 45 14
+28001 #556 Attack #69
+28001 #558 Attack #69
+28001 #561 Attack #69
+28001 #562 AttackMove 45 14
+28001 #563 Attack #69
+28001 #564 AttackMove 45 14
+28001 #570 Attack #69
+28001 #571 AttackMove 45 14
+28001 #573 AttackMove 45 14
+28001 #574 AttackMove 45 14
+28001 #575 AttackMove 45 14
+28001 #576 AttackMove 45 14
+28001 #577 AttackMove 45 14
+28001 #578 AttackMove 45 14
+28001 #579 AttackMove 45 14
+28001 #580 AttackMove 45 14
+28001 #581 Attack #69
+28001 #582 AttackMove 45 14
+28001 #583 AttackMove 45 14
+28001 #585 AttackMove 45 14
+28001 #587 AttackMove 45 14
+28001 #588 AttackMove 45 14
+28001 #589 AttackMove 45 14
+28001 #590 AttackMove 45 14
+28001 #592 AttackMove 45 14
+28200 @Ordos StartProduction trooper 1
+28200 @Ordos StartProduction combat_tank_o 1
+28201 #500 AttackMove 42 13
+28201 #527 Attack #67
+28201 #539 Attack #67
+28201 #540 AttackMove 42 13
+28201 #541 Attack #67
+28201 #548 Attack #67
+28201 #549 AttackMove 42 13
+28201 #551 AttackMove 42 13
+28201 #555 AttackMove 42 13
+28201 #556 Attack #67
+28201 #558 Attack #67
+28201 #561 Attack #67
+28201 #562 AttackMove 42 13
+28201 #563 Attack #67
+28201 #564 AttackMove 42 13
+28201 #570 Attack #67
+28201 #571 AttackMove 42 13
+28201 #573 AttackMove 42 13
+28201 #574 AttackMove 42 13
+28201 #575 AttackMove 42 13
+28201 #576 AttackMove 42 13
+28201 #577 AttackMove 42 13
+28201 #578 AttackMove 42 13
+28201 #579 AttackMove 42 13
+28201 #580 AttackMove 42 13
+28201 #581 AttackMove 42 13
+28201 #582 AttackMove 42 13
+28201 #583 AttackMove 42 13
+28201 #585 AttackMove 42 13
+28201 #587 AttackMove 42 13
+28201 #588 AttackMove 42 13
+28201 #589 AttackMove 42 13
+28201 #590 AttackMove 42 13
+28201 #592 AttackMove 42 13
+28400 @Ordos StartProduction light_inf 2
+28400 @Ordos StartProduction trooper 1
+28400 @Ordos StartProduction raider 1
+28401 #500 AttackMove 42 13
+28401 #527 Attack #67
+28401 #539 Attack #67
+28401 #540 Attack #67
+28401 #548 Attack #67
+28401 #549 AttackMove 42 13
+28401 #551 Attack #67
+28401 #555 Attack #67
+28401 #556 Attack #67
+28401 #561 Attack #67
+28401 #562 Attack #67
+28401 #563 Attack #67
+28401 #564 Attack #67
+28401 #570 Attack #67
+28401 #571 AttackMove 42 13
+28401 #573 AttackMove 42 13
+28401 #574 AttackMove 42 13
+28401 #575 AttackMove 42 13
+28401 #576 Attack #67
+28401 #577 AttackMove 42 13
+28401 #578 AttackMove 42 13
+28401 #579 AttackMove 42 13
+28401 #580 AttackMove 42 13
+28401 #581 Attack #67
+28401 #582 AttackMove 42 13
+28401 #583 AttackMove 42 13
+28401 #585 AttackMove 42 13
+28401 #587 AttackMove 42 13
+28401 #588 AttackMove 42 13
+28401 #589 AttackMove 42 13
+28401 #590 AttackMove 42 13
+28401 #592 AttackMove 42 13
+28600 @Ordos StartProduction light_inf 2
+28600 @Ordos StartProduction trooper 1
+28600 @Ordos StartProduction quad 1
+28600 @Ordos StartProduction combat_tank_o 1
+28601 #500 AttackMove 42 10
+28601 #527 Attack #46
+28601 #539 Attack #46
+28601 #540 Attack #46
+28601 #548 Attack #46
+28601 #549 Attack #46
+28601 #551 Attack #46
+28601 #555 Attack #46
+28601 #556 Attack #46
+28601 #562 Attack #46
+28601 #563 Attack #46
+28601 #564 Attack #46
+28601 #571 AttackMove 42 10
+28601 #573 AttackMove 42 10
+28601 #574 AttackMove 42 10
+28601 #575 AttackMove 42 10
+28601 #576 AttackMove 42 10
+28601 #577 AttackMove 42 10
+28601 #578 AttackMove 42 10
+28601 #579 AttackMove 42 10
+28601 #580 AttackMove 42 10
+28601 #582 AttackMove 42 10
+28601 #583 AttackMove 42 10
+28601 #585 AttackMove 42 10
+28601 #587 AttackMove 42 10
+28601 #588 AttackMove 42 10
+28601 #589 AttackMove 42 10
+28601 #590 AttackMove 42 10
+28601 #592 AttackMove 42 10
+28601 #594 AttackMove 42 10
+28601 #595 AttackMove 42 10
+28601 #597 AttackMove 42 10
+28601 #599 AttackMove 42 10
+28601 #600 AttackMove 42 10
+28601 #601 AttackMove 42 10
+28601 #602 AttackMove 42 10
+28601 #604 AttackMove 42 10
+28601 #605 AttackMove 42 10
+28601 #606 AttackMove 42 10
+28601 #607 AttackMove 42 10
+28601 #608 AttackMove 42 10
+28601 #609 AttackMove 42 10
+28601 #610 AttackMove 42 10
+28601 #613 AttackMove 42 10
+28601 #614 AttackMove 42 10
+28601 #615 AttackMove 42 10
+28601 #616 AttackMove 42 10
+28601 #617 AttackMove 42 10
+28601 #618 AttackMove 42 10
+28800 @Ordos StartProduction trooper 1
+28801 #500 Attack #27
+28801 #527 Attack #27
+28801 #540 Attack #27
+28801 #548 Attack #27
+28801 #549 Attack #27
+28801 #551 Attack #27
+28801 #555 Attack #27
+28801 #556 Attack #27
+28801 #562 Attack #27
+28801 #563 Attack #27
+28801 #564 Attack #27
+28801 #571 AttackMove 45 9
+28801 #573 AttackMove 45 9
+28801 #574 AttackMove 45 9
+28801 #575 AttackMove 45 9
+28801 #576 Attack #27
+28801 #577 AttackMove 45 9
+28801 #578 AttackMove 45 9
+28801 #579 AttackMove 45 9
+28801 #580 AttackMove 45 9
+28801 #583 AttackMove 45 9
+28801 #585 AttackMove 45 9
+28801 #587 AttackMove 45 9
+28801 #588 AttackMove 45 9
+28801 #589 Attack #27
+28801 #590 AttackMove 45 9
+28801 #592 AttackMove 45 9
+28801 #594 AttackMove 45 9
+28801 #595 AttackMove 45 9
+28801 #597 AttackMove 45 9
+28801 #599 AttackMove 45 9
+28801 #600 AttackMove 45 9
+28801 #601 AttackMove 45 9
+28801 #602 AttackMove 45 9
+28801 #604 AttackMove 45 9
+28801 #605 AttackMove 45 9
+28801 #606 AttackMove 45 9
+28801 #607 AttackMove 45 9
+28801 #608 AttackMove 45 9
+28801 #609 AttackMove 45 9
+28801 #610 AttackMove 45 9
+28801 #613 AttackMove 45 9
+28801 #614 AttackMove 45 9
+28801 #615 AttackMove 45 9
+28801 #616 AttackMove 45 9
+28801 #617 AttackMove 45 9
+28801 #618 AttackMove 45 9
+29000 @Ordos StartProduction light_inf 2
+29000 @Ordos StartProduction raider 1
+29001 #500 Attack #11
+29001 #540 AttackMove 45 4
+29001 #549 Attack #11
+29001 #551 AttackMove 45 4
+29001 #555 AttackMove 45 4
+29001 #562 AttackMove 45 4
+29001 #563 AttackMove 45 4
+29001 #564 AttackMove 45 4
+29001 #571 AttackMove 45 4
+29001 #573 AttackMove 45 4
+29001 #574 AttackMove 45 4
+29001 #575 AttackMove 45 4
+29001 #576 AttackMove 45 4
+29001 #577 AttackMove 45 4
+29001 #578 AttackMove 45 4
+29001 #579 AttackMove 45 4
+29001 #580 AttackMove 45 4
+29001 #583 AttackMove 45 4
+29001 #585 AttackMove 45 4
+29001 #587 AttackMove 45 4
+29001 #588 AttackMove 45 4
+29001 #589 AttackMove 45 4
+29001 #590 AttackMove 45 4
+29001 #592 AttackMove 45 4
+29001 #594 AttackMove 45 4
+29001 #595 AttackMove 45 4
+29001 #597 AttackMove 45 4
+29001 #599 AttackMove 45 4
+29001 #600 AttackMove 45 4
+29001 #601 AttackMove 45 4
+29001 #602 AttackMove 45 4
+29001 #604 AttackMove 45 4
+29001 #605 AttackMove 45 4
+29001 #606 AttackMove 45 4
+29001 #607 AttackMove 45 4
+29001 #608 AttackMove 45 4
+29001 #609 AttackMove 45 4
+29001 #610 AttackMove 45 4
+29001 #613 AttackMove 45 4
+29001 #614 AttackMove 45 4
+29001 #615 AttackMove 45 4
+29001 #616 AttackMove 45 4
+29001 #617 AttackMove 45 4
+29001 #618 AttackMove 45 4
+29200 @Ordos StartProduction trooper 1
+29200 @Ordos StartProduction combat_tank_o 1
+29201 #500 Attack #11
+29201 #540 AttackMove 45 4
+29201 #549 Attack #11
+29201 #555 AttackMove 45 4
+29201 #563 Attack #11
+29201 #564 AttackMove 45 4
+29201 #571 AttackMove 45 4
+29201 #573 AttackMove 45 4
+29201 #574 AttackMove 45 4
+29201 #575 AttackMove 45 4
+29201 #576 AttackMove 45 4
+29201 #577 AttackMove 45 4
+29201 #578 AttackMove 45 4
+29201 #579 AttackMove 45 4
+29201 #580 AttackMove 45 4
+29201 #583 AttackMove 45 4
+29201 #585 AttackMove 45 4
+29201 #587 AttackMove 45 4
+29201 #588 AttackMove 45 4
+29201 #589 AttackMove 45 4
+29201 #590 AttackMove 45 4
+29201 #592 AttackMove 45 4
+29201 #594 AttackMove 45 4
+29201 #595 AttackMove 45 4
+29201 #597 AttackMove 45 4
+29201 #599 AttackMove 45 4
+29201 #600 AttackMove 45 4
+29201 #601 AttackMove 45 4
+29201 #602 AttackMove 45 4
+29201 #604 AttackMove 45 4
+29201 #605 AttackMove 45 4
+29201 #606 AttackMove 45 4
+29201 #607 AttackMove 45 4
+29201 #608 AttackMove 45 4
+29201 #609 AttackMove 45 4
+29201 #610 AttackMove 45 4
+29201 #613 AttackMove 45 4
+29201 #614 AttackMove 45 4
+29201 #615 AttackMove 45 4
+29201 #616 AttackMove 45 4
+29201 #617 AttackMove 45 4
+29201 #618 AttackMove 45 4
+29400 @Ordos StartProduction light_inf 2
+29401 #500 Attack #11
+29401 #540 Attack #11
+29401 #549 Attack #11
+29401 #563 Attack #11
+29401 #571 AttackMove 45 4
+29401 #573 AttackMove 45 4
+29401 #574 AttackMove 45 4
+29401 #575 AttackMove 45 4
+29401 #576 AttackMove 45 4
+29401 #577 AttackMove 45 4
+29401 #578 Attack #11
+29401 #579 AttackMove 45 4
+29401 #580 AttackMove 45 4
+29401 #583 AttackMove 45 4
+29401 #585 Attack #11
+29401 #587 AttackMove 45 4
+29401 #588 AttackMove 45 4
+29401 #589 AttackMove 45 4
+29401 #590 AttackMove 45 4
+29401 #592 AttackMove 45 4
+29401 #594 AttackMove 45 4
+29401 #595 AttackMove 45 4
+29401 #597 AttackMove 45 4
+29401 #599 AttackMove 45 4
+29401 #600 AttackMove 45 4
+29401 #601 AttackMove 45 4
+29401 #602 AttackMove 45 4
+29401 #604 AttackMove 45 4
+29401 #605 AttackMove 45 4
+29401 #606 AttackMove 45 4
+29401 #607 AttackMove 45 4
+29401 #608 AttackMove 45 4
+29401 #609 AttackMove 45 4
+29401 #610 AttackMove 45 4
+29401 #613 AttackMove 45 4
+29401 #614 AttackMove 45 4
+29401 #615 AttackMove 45 4
+29401 #616 AttackMove 45 4
+29401 #617 AttackMove 45 4
+29401 #618 AttackMove 45 4
+29600 @Ordos StartProduction quad 1
+29601 #500 AttackMove 50 11
+29601 #540 AttackMove 50 11
+29601 #549 Attack #58
+29601 #563 Attack #58
+29601 #571 AttackMove 50 11
+29601 #573 Attack #58
+29601 #574 Attack #58
+29601 #575 AttackMove 50 11
+29601 #577 AttackMove 50 11
+29601 #578 Attack #58
+29601 #579 Attack #58
+29601 #580 AttackMove 50 11
+29601 #583 AttackMove 50 11
+29601 #585 Attack #58
+29601 #587 Attack #58
+29601 #588 AttackMove 50 11
+29601 #590 AttackMove 50 11
+29601 #592 AttackMove 50 11
+29601 #594 AttackMove 50 11
+29601 #595 Attack #58
+29601 #597 AttackMove 50 11
+29601 #599 AttackMove 50 11
+29601 #600 AttackMove 50 11
+29601 #601 AttackMove 50 11
+29601 #602 AttackMove 50 11
+29601 #604 Attack #58
+29601 #605 AttackMove 50 11
+29601 #606 AttackMove 50 11
+29601 #607 AttackMove 50 11
+29601 #608 AttackMove 50 11
+29601 #609 Attack #58
+29601 #610 AttackMove 50 11
+29601 #613 AttackMove 50 11
+29601 #614 AttackMove 50 11
+29601 #615 AttackMove 50 11
+29601 #616 Attack #58
+29601 #617 AttackMove 50 11
+29601 #618 Attack #58
+29601 #377 CaptureActor #29
+29601 #383 CaptureActor #29
+29601 #388 CaptureActor #29
+29800 @Ordos StartProduction trooper 1
+29801 #500 Attack #57
+29801 #540 Attack #57
+29801 #571 AttackMove 49 11
+29801 #573 Attack #57
+29801 #574 Attack #57
+29801 #575 AttackMove 49 11
+29801 #577 Attack #57
+29801 #578 Attack #57
+29801 #579 Attack #57
+29801 #580 AttackMove 49 11
+29801 #583 Attack #57
+29801 #585 Attack #57
+29801 #587 Attack #57
+29801 #588 AttackMove 49 11
+29801 #590 Attack #57
+29801 #592 Attack #57
+29801 #594 AttackMove 49 11
+29801 #595 Attack #57
+29801 #597 AttackMove 49 11
+29801 #599 AttackMove 49 11
+29801 #600 AttackMove 49 11
+29801 #601 AttackMove 49 11
+29801 #602 AttackMove 49 11
+29801 #604 Attack #57
+29801 #605 AttackMove 49 11
+29801 #606 AttackMove 49 11
+29801 #607 AttackMove 49 11
+29801 #608 AttackMove 49 11
+29801 #609 Attack #57
+29801 #610 AttackMove 49 11
+29801 #613 AttackMove 49 11
+29801 #614 AttackMove 49 11
+29801 #615 AttackMove 49 11
+29801 #616 Attack #57
+29801 #617 AttackMove 49 11
+29801 #618 Attack #57
+29801 #377 CaptureActor #29
+29801 #383 CaptureActor #29
+29801 #388 CaptureActor #29
+30001 #571 Attack #49
+30001 #573 Attack #49
+30001 #574 Attack #49
+30001 #575 Attack #49
+30001 #577 Attack #49
+30001 #578 Attack #49
+30001 #579 Attack #49
+30001 #580 Attack #49
+30001 #583 Attack #49
+30001 #585 Attack #49
+30001 #588 Attack #49
+30001 #590 Attack #49
+30001 #592 Attack #49
+30001 #595 Attack #49
+30001 #597 AttackMove 50 10
+30001 #599 Attack #49
+30001 #600 AttackMove 50 10
+30001 #601 AttackMove 50 10
+30001 #602 AttackMove 50 10
+30001 #604 Attack #49
+30001 #605 AttackMove 50 10
+30001 #606 AttackMove 50 10
+30001 #607 Attack #49
+30001 #608 AttackMove 50 10
+30001 #609 Attack #49
+30001 #610 AttackMove 50 10
+30001 #613 AttackMove 50 10
+30001 #614 AttackMove 50 10
+30001 #615 AttackMove 50 10
+30001 #616 Attack #49
+30001 #617 AttackMove 50 10
+30001 #618 Attack #49
+30001 #377 CaptureActor #29
+30001 #383 CaptureActor #29
+30001 #388 CaptureActor #29
+30201 #571 Attack #56
+30201 #573 Attack #56
+30201 #574 Attack #56
+30201 #575 Attack #56
+30201 #577 Attack #56
+30201 #578 Attack #56
+30201 #579 Attack #56
+30201 #580 Attack #56
+30201 #583 Attack #56
+30201 #585 Attack #56
+30201 #588 Attack #56
+30201 #590 Attack #56
+30201 #592 Attack #56
+30201 #595 Attack #56
+30201 #597 Attack #56
+30201 #599 Attack #56
+30201 #600 AttackMove 48 11
+30201 #601 AttackMove 48 11
+30201 #602 AttackMove 48 11
+30201 #604 Attack #56
+30201 #605 AttackMove 48 11
+30201 #606 AttackMove 48 11
+30201 #607 Attack #56
+30201 #608 AttackMove 48 11
+30201 #609 Attack #56
+30201 #610 AttackMove 48 11
+30201 #613 AttackMove 48 11
+30201 #614 AttackMove 48 11
+30201 #615 AttackMove 48 11
+30201 #617 AttackMove 48 11
+30201 #618 Attack #56
+30201 #377 CaptureActor #29
+30201 #383 CaptureActor #29
+30201 #388 CaptureActor #29
+30400 @Ordos StartProduction trooper 1
+30401 #573 Attack #35
+30401 #574 Attack #35
+30401 #577 Attack #35
+30401 #578 Attack #35
+30401 #579 Attack #35
+30401 #583 Attack #35
+30401 #585 Attack #35
+30401 #588 Attack #35
+30401 #590 Attack #35
+30401 #592 Attack #35
+30401 #597 Attack #35
+30401 #599 Attack #35
+30401 #600 Attack #35
+30401 #602 Attack #35
+30401 #604 Attack #35
+30401 #605 Attack #35
+30401 #606 AttackMove 50 9
+30401 #607 Attack #35
+30401 #608 AttackMove 50 9
+30401 #609 Attack #35
+30401 #610 Attack #35
+30401 #613 Attack #35
+30401 #614 AttackMove 50 9
+30401 #615 Attack #35
+30401 #617 Attack #35
+30401 #618 Attack #35
+30401 #377 CaptureActor #29
+30401 #383 CaptureActor #29
+30401 #388 CaptureActor #29
+30600 @Ordos StartProduction light_inf 2
+30600 @Ordos StartProduction raider 1
+30600 @Ordos StartProduction combat_tank_o 1
+30601 #573 Attack #30
+30601 #574 Attack #30
+30601 #577 Attack #30
+30601 #578 Attack #30
+30601 #579 Attack #30
+30601 #583 Attack #30
+30601 #585 Attack #30
+30601 #588 Attack #30
+30601 #590 Attack #30
+30601 #592 Attack #30
+30601 #597 Attack #30
+30601 #599 Attack #30
+30601 #600 Attack #30
+30601 #602 Attack #30
+30601 #605 Attack #30
+30601 #606 AttackMove 50 8
+30601 #607 Attack #30
+30601 #608 AttackMove 50 8
+30601 #609 Attack #30
+30601 #610 Attack #30
+30601 #613 Attack #30
+30601 #615 Attack #30
+30601 #617 Attack #30
+30601 #618 Attack #30
+30601 #377 CaptureActor #29
+30601 #383 CaptureActor #29
+30601 #388 CaptureActor #29
+30801 #573 Attack #23
+30801 #574 Attack #23
+30801 #577 Attack #23
+30801 #578 Attack #23
+30801 #579 Attack #23
+30801 #583 Attack #23
+30801 #585 Attack #23
+30801 #590 Attack #23
+30801 #597 Attack #23
+30801 #600 Attack #23
+30801 #602 Attack #23
+30801 #605 Attack #23
+30801 #606 Attack #23
+30801 #607 Attack #23
+30801 #608 Attack #23
+30801 #609 Attack #23
+30801 #610 Attack #23
+30801 #613 Attack #23
+30801 #617 Attack #23
+30801 #618 Attack #23
+30801 #377 CaptureActor #29
+30801 #383 CaptureActor #29
+30801 #388 CaptureActor #29
+31000 @Ordos StartProduction trooper 1
+31001 #573 Attack #55
+31001 #577 Attack #55
+31001 #578 Attack #55
+31001 #579 Attack #55
+31001 #583 Attack #55
+31001 #585 Attack #55
+31001 #597 Attack #55
+31001 #600 Attack #55
+31001 #602 Attack #55
+31001 #605 Attack #55
+31001 #606 Attack #55
+31001 #608 Attack #55
+31001 #609 Attack #55
+31001 #610 Attack #55
+31001 #613 Attack #55
+31001 #617 Attack #55
+31001 #621 AttackMove 47 11
+31001 #623 AttackMove 47 11
+31001 #624 AttackMove 47 11
+31001 #625 AttackMove 47 11
+31001 #630 AttackMove 47 11
+31001 #631 AttackMove 47 11
+31001 #632 AttackMove 47 11
+31001 #634 AttackMove 47 11
+31001 #641 AttackMove 47 11
+31001 #642 AttackMove 47 11
+31001 #648 AttackMove 47 11
+31001 #649 AttackMove 47 11
+31001 #650 AttackMove 47 11
+31001 #651 AttackMove 47 11
+31001 #652 AttackMove 47 11
+31001 #654 AttackMove 47 11
+31001 #657 AttackMove 47 11
+31001 #377 CaptureActor #29
+31001 #383 CaptureActor #29
+31001 #388 CaptureActor #29
+31200 @Ordos StartProduction light_inf 2
+31200 @Ordos StartProduction trooper 1
+31200 @Ordos StartProduction quad 1
+31201 #606 Attack #55
+31201 #608 Attack #55
+31201 #621 AttackMove 47 11
+31201 #623 AttackMove 47 11
+31201 #624 AttackMove 47 11
+31201 #625 AttackMove 47 11
+31201 #630 AttackMove 47 11
+31201 #631 AttackMove 47 11
+31201 #632 AttackMove 47 11
+31201 #634 AttackMove 47 11
+31201 #641 AttackMove 47 11
+31201 #642 AttackMove 47 11
+31201 #648 AttackMove 47 11
+31201 #649 AttackMove 47 11
+31201 #650 AttackMove 47 11
+31201 #651 AttackMove 47 11
+31201 #652 AttackMove 47 11
+31201 #654 AttackMove 47 11
+31201 #657 AttackMove 47 11
+31201 #377 CaptureActor #29
+31201 #383 CaptureActor #29
+31201 #388 CaptureActor #29
+31400 @Ordos StartProduction trooper 1
+31400 @Ordos StartProduction combat_tank_o 1
+31401 #621 AttackMove 46 11
+31401 #623 AttackMove 46 11
+31401 #624 AttackMove 46 11
+31401 #625 AttackMove 46 11
+31401 #630 AttackMove 46 11
+31401 #631 AttackMove 46 11
+31401 #632 AttackMove 46 11
+31401 #634 AttackMove 46 11
+31401 #641 AttackMove 46 11
+31401 #642 AttackMove 46 11
+31401 #648 AttackMove 46 11
+31401 #649 AttackMove 46 11
+31401 #650 AttackMove 46 11
+31401 #651 AttackMove 46 11
+31401 #652 AttackMove 46 11
+31401 #654 AttackMove 46 11
+31401 #657 AttackMove 46 11
+31401 #377 Move 43 47
+31401 #383 Move 43 47
+31401 #388 Move 43 47
+31600 @Ordos StartProduction light_inf 2
+31600 @Ordos StartProduction raider 1
+31601 #621 AttackMove 46 11
+31601 #623 AttackMove 46 11
+31601 #624 AttackMove 46 11
+31601 #625 AttackMove 46 11
+31601 #630 AttackMove 46 11
+31601 #631 AttackMove 46 11
+31601 #632 AttackMove 46 11
+31601 #634 AttackMove 46 11
+31601 #641 AttackMove 46 11
+31601 #642 AttackMove 46 11
+31601 #648 AttackMove 46 11
+31601 #649 AttackMove 46 11
+31601 #650 AttackMove 46 11
+31601 #651 AttackMove 46 11
+31601 #652 AttackMove 46 11
+31601 #654 AttackMove 46 11
+31601 #657 AttackMove 46 11
+31601 #377 Move 42 40
+31601 #383 Move 42 40
+31601 #388 Move 42 40
+31800 @Ordos StartProduction trooper 1
+31801 #621 AttackMove 46 11
+31801 #623 AttackMove 46 11
+31801 #625 AttackMove 46 11
+31801 #630 AttackMove 46 11
+31801 #631 AttackMove 46 11
+31801 #632 AttackMove 46 11
+31801 #634 AttackMove 46 11
+31801 #641 AttackMove 46 11
+31801 #642 AttackMove 46 11
+31801 #648 AttackMove 46 11
+31801 #649 AttackMove 46 11
+31801 #650 AttackMove 46 11
+31801 #651 AttackMove 46 11
+31801 #652 AttackMove 46 11
+31801 #654 AttackMove 46 11
+31801 #657 AttackMove 46 11
+31801 #377 Move 49 33
+31801 #383 Move 49 33
+31801 #388 Move 49 33
+32000 @Ordos StartProduction light_inf 2
+32000 @Ordos StartProduction trooper 1
+32000 @Ordos StartProduction quad 1
+32000 @Ordos StartProduction combat_tank_o 1
+32001 #621 AttackMove 46 11
+32001 #623 AttackMove 46 11
+32001 #625 AttackMove 46 11
+32001 #630 AttackMove 46 11
+32001 #631 AttackMove 46 11
+32001 #632 AttackMove 46 11
+32001 #634 AttackMove 46 11
+32001 #641 AttackMove 46 11
+32001 #642 AttackMove 46 11
+32001 #648 AttackMove 46 11
+32001 #649 AttackMove 46 11
+32001 #650 AttackMove 46 11
+32001 #651 AttackMove 46 11
+32001 #652 AttackMove 46 11
+32001 #654 AttackMove 46 11
+32001 #657 AttackMove 46 11
+32001 #377 Move 61 23
+32001 #383 Move 61 23
+32001 #388 Move 61 23
+32201 #621 AttackMove 47 11
+32201 #623 AttackMove 47 11
+32201 #625 AttackMove 47 11
+32201 #630 AttackMove 47 11
+32201 #631 AttackMove 47 11
+32201 #632 Attack #55
+32201 #634 AttackMove 47 11
+32201 #641 AttackMove 47 11
+32201 #642 AttackMove 47 11
+32201 #648 AttackMove 47 11
+32201 #649 AttackMove 47 11
+32201 #650 Attack #55
+32201 #651 AttackMove 47 11
+32201 #652 AttackMove 47 11
+32201 #654 AttackMove 47 11
+32201 #657 AttackMove 47 11
+32201 #377 CaptureActor #29
+32201 #383 CaptureActor #29
+32201 #388 CaptureActor #29
+32400 @Ordos StartProduction trooper 1
+32400 @Ordos StartProduction raider 1
+32401 #621 AttackMove 46 11
+32401 #623 AttackMove 46 11
+32401 #625 AttackMove 46 11
+32401 #630 AttackMove 46 11
+32401 #631 AttackMove 46 11
+32401 #632 Attack #54
+32401 #634 AttackMove 46 11
+32401 #641 AttackMove 46 11
+32401 #642 AttackMove 46 11
+32401 #648 AttackMove 46 11
+32401 #649 AttackMove 46 11
+32401 #650 Attack #54
+32401 #651 AttackMove 46 11
+32401 #652 AttackMove 46 11
+32401 #654 AttackMove 46 11
+32401 #657 AttackMove 46 11
+32401 #658 AttackMove 46 11
+32401 #659 AttackMove 46 11
+32401 #661 AttackMove 46 11
+32401 #662 AttackMove 46 11
+32401 #663 AttackMove 46 11
+32401 #664 AttackMove 46 11
+32401 #665 AttackMove 46 11
+32401 #666 AttackMove 46 11
+32401 #667 AttackMove 46 11
+32401 #668 AttackMove 46 11
+32401 #669 AttackMove 46 11
+32401 #670 AttackMove 46 11
+32401 #671 AttackMove 46 11
+32401 #672 AttackMove 46 11
+32401 #674 AttackMove 46 11
+32401 #675 AttackMove 46 11
+32401 #676 AttackMove 46 11
+32401 #377 CaptureActor #29
+32401 #383 CaptureActor #29
+32401 #388 CaptureActor #29
+32600 @Ordos StartProduction light_inf 2
+32600 @Ordos StartProduction trooper 1
+32600 @Ordos StartProduction combat_tank_o 1
+32601 #621 AttackMove 46 11
+32601 #623 AttackMove 46 11
+32601 #625 AttackMove 46 11
+32601 #630 AttackMove 46 11
+32601 #631 AttackMove 46 11
+32601 #632 Attack #54
+32601 #634 Attack #54
+32601 #641 Attack #54
+32601 #642 AttackMove 46 11
+32601 #648 AttackMove 46 11
+32601 #649 AttackMove 46 11
+32601 #651 AttackMove 46 11
+32601 #652 AttackMove 46 11
+32601 #654 AttackMove 46 11
+32601 #657 AttackMove 46 11
+32601 #658 AttackMove 46 11
+32601 #659 AttackMove 46 11
+32601 #661 AttackMove 46 11
+32601 #662 AttackMove 46 11
+32601 #663 AttackMove 46 11
+32601 #664 AttackMove 46 11
+32601 #665 AttackMove 46 11
+32601 #666 AttackMove 46 11
+32601 #667 AttackMove 46 11
+32601 #668 AttackMove 46 11
+32601 #669 AttackMove 46 11
+32601 #670 AttackMove 46 11
+32601 #671 AttackMove 46 11
+32601 #672 AttackMove 46 11
+32601 #674 AttackMove 46 11
+32601 #675 AttackMove 46 11
+32601 #676 AttackMove 46 11
+32601 #377 CaptureActor #29
+32601 #383 CaptureActor #29
+32601 #388 CaptureActor #29
+32801 #621 AttackMove 46 10
+32801 #623 AttackMove 46 10
+32801 #625 AttackMove 46 10
+32801 #630 AttackMove 46 10
+32801 #631 AttackMove 46 10
+32801 #632 Attack #48
+32801 #634 Attack #48
+32801 #641 Attack #48
+32801 #642 AttackMove 46 10
+32801 #648 AttackMove 46 10
+32801 #649 Attack #48
+32801 #651 Attack #48
+32801 #654 AttackMove 46 10
+32801 #657 AttackMove 46 10
+32801 #658 AttackMove 46 10
+32801 #659 AttackMove 46 10
+32801 #661 AttackMove 46 10
+32801 #662 AttackMove 46 10
+32801 #663 AttackMove 46 10
+32801 #664 AttackMove 46 10
+32801 #665 AttackMove 46 10
+32801 #666 AttackMove 46 10
+32801 #667 AttackMove 46 10
+32801 #668 AttackMove 46 10
+32801 #669 AttackMove 46 10
+32801 #670 AttackMove 46 10
+32801 #671 AttackMove 46 10
+32801 #672 AttackMove 46 10
+32801 #674 AttackMove 46 10
+32801 #675 AttackMove 46 10
+32801 #676 AttackMove 46 10
+32801 #377 CaptureActor #29
+32801 #383 CaptureActor #29
+32801 #388 CaptureActor #29
+33000 @Ordos StartProduction light_inf 2
+33000 @Ordos StartProduction trooper 1
+33000 @Ordos StartProduction quad 1
+33001 #621 AttackMove 46 10
+33001 #623 AttackMove 46 10
+33001 #625 AttackMove 46 10
+33001 #630 AttackMove 46 10
+33001 #631 AttackMove 46 10
+33001 #632 Attack #48
+33001 #634 Attack #48
+33001 #641 Attack #48
+33001 #642 AttackMove 46 10
+33001 #648 AttackMove 46 10
+33001 #649 Attack #48
+33001 #651 Attack #48
+33001 #654 AttackMove 46 10
+33001 #657 AttackMove 46 10
+33001 #658 AttackMove 46 10
+33001 #659 AttackMove 46 10
+33001 #661 AttackMove 46 10
+33001 #662 AttackMove 46 10
+33001 #663 AttackMove 46 10
+33001 #664 AttackMove 46 10
+33001 #665 AttackMove 46 10
+33001 #666 AttackMove 46 10
+33001 #667 AttackMove 46 10
+33001 #668 AttackMove 46 10
+33001 #669 AttackMove 46 10
+33001 #670 AttackMove 46 10
+33001 #671 AttackMove 46 10
+33001 #672 AttackMove 46 10
+33001 #674 AttackMove 46 10
+33001 #675 AttackMove 46 10
+33001 #676 AttackMove 46 10
+33001 #377 CaptureActor #29
+33001 #383 CaptureActor #29
+33001 #388 CaptureActor #29
+33200 @Ordos StartProduction wind_trap 1
+33200 @Ordos StartProduction trooper 1
+33200 @Ordos StartProduction raider 1
+33200 @Ordos StartProduction combat_tank_o 1
+33200 @Ordos StartProduction engineer 1
+33201 #621 AttackMove 47 25
+33201 #623 AttackMove 47 25
+33201 #625 AttackMove 47 25
+33201 #630 AttackMove 47 25
+33201 #631 AttackMove 47 25
+33201 #632 AttackMove 47 25
+33201 #634 AttackMove 47 25
+33201 #641 AttackMove 47 25
+33201 #642 AttackMove 47 25
+33201 #648 AttackMove 47 25
+33201 #649 AttackMove 47 25
+33201 #654 AttackMove 47 25
+33201 #657 AttackMove 47 25
+33201 #658 AttackMove 47 25
+33201 #659 AttackMove 47 25
+33201 #661 AttackMove 47 25
+33201 #662 AttackMove 47 25
+33201 #663 AttackMove 47 25
+33201 #664 AttackMove 47 25
+33201 #665 AttackMove 47 25
+33201 #666 AttackMove 47 25
+33201 #667 AttackMove 47 25
+33201 #668 AttackMove 47 25
+33201 #669 AttackMove 47 25
+33201 #670 AttackMove 47 25
+33201 #671 AttackMove 47 25
+33201 #672 AttackMove 47 25
+33201 #674 AttackMove 47 25
+33201 #675 AttackMove 47 25
+33201 #676 AttackMove 47 25
+33401 #621 AttackMove 47 22
+33401 #623 AttackMove 47 22
+33401 #625 AttackMove 47 22
+33401 #630 AttackMove 47 22
+33401 #631 AttackMove 47 22
+33401 #632 AttackMove 47 22
+33401 #634 AttackMove 47 22
+33401 #642 AttackMove 47 22
+33401 #648 AttackMove 47 22
+33401 #649 AttackMove 47 22
+33401 #654 AttackMove 47 22
+33401 #657 AttackMove 47 22
+33401 #658 AttackMove 47 22
+33401 #659 Attack #91
+33401 #661 AttackMove 47 22
+33401 #662 AttackMove 47 22
+33401 #663 AttackMove 47 22
+33401 #664 Attack #91
+33401 #665 AttackMove 47 22
+33401 #666 AttackMove 47 22
+33401 #667 AttackMove 47 22
+33401 #668 AttackMove 47 22
+33401 #669 AttackMove 47 22
+33401 #670 AttackMove 47 22
+33401 #671 AttackMove 47 22
+33401 #672 AttackMove 47 22
+33401 #674 AttackMove 47 22
+33401 #675 AttackMove 47 22
+33401 #676 AttackMove 47 22
