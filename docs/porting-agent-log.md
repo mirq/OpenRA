@@ -1875,3 +1875,8 @@ clean boot (power cycles by phonecam, user-approved):
   NOT rerun: stopped at a machine load average of 25-30 (seven agents), not because of a failure. The sim is untouched (read-only queries).
 - Music: the 17 Dune 2000 CD tracks (`MUSIC/*.AUD`, 46 MB) extracted from the user's `~/Downloads/DUNE2000.iso` (7z)
   into `gamedata/d2k-content/Music/` (not into d2k-support: that would change the csref cache key). Revert: `rm -r` it.
+- csref cache poisoning (found 23:55): gates 35/36 "failed" on the main tree; CSREF=off made them identical. The cached
+  C# trace of orders-05-lose held Q lines of another order file: before 61c06ce692 two gate runs (worktree agents)
+  wrote the same /tmp/opencode/m35-cs.trace at once and csref stored the interleaved file. Fix: csref.sh lets the
+  harness write a private temp file and copies it to OUT afterwards (cannot be poisoned by concurrent writers to OUT);
+  `CSREF_PRINT=1` prints the entry for a set of arguments. The whole cache was cleared.
