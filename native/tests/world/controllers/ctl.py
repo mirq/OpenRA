@@ -182,14 +182,16 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                 unit_every=200, wave=16, reinforce=6, attack_every=200, unit_gate={'barracks': 1}, header='',
                 verbose=True, stop_after_win=60, attack_start=0, near=7, cap_near=9, upgrades=(), spare=(), capture=None,
                 capture_types=('engineer',), capture_clear=True, ncand=4000, power_margin=40, home_radius=24,
-                extra_hook=None, army_extra=(), defense_dist=7, late_units=(), status_every=1000, backlog=3, rear_items=(), rear_dist=10, breach=True, prefer=(), clear_radius=1000, hold_when=None, stop_units_res=None):
+                extra_hook=None, army_extra=(), defense_dist=7, late_units=(), status_every=1000, backlog=3, rear_items=(), rear_dist=10, starport=None, guard=(), rally_dx=-3, rally_dy=2, defend_radius=0, defend_min=3, breach=True, prefer=(), clear_radius=1000, hold_when=None, stop_units_res=None):
     """wanted: [(building type, count)] in priority order; units: [(type, per batch, cap)]; upgrades: [(building, item)]."""
     c = Ctl(mapname, player, difficulty, header)
     me = player
     t = step
     new = []
-    last_unit = last_att = last_cap = last_mcv = -10 ** 9
+    last_unit = last_att = last_cap = last_mcv = last_port = -10 ** 9
     mcv_target = None
+    port_wait = port_seen = False
+    rallied = set()
     up_seen, up_last = set(), {}
     started = None        # (item, owned count before, tick) of the last StartProduction on the building queue
     cooldown = {}
@@ -220,6 +222,7 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
         mine = [a for a in st.actors.values() if a['owner'] == me]
         cnt = collections.Counter(a['type'] for a in mine)
         cy = [a for a in mine if a['type'] == 'construction_yard']
+        gb = [a for a in mine if a['type'] in guard]
         if verbose and t - status_last >= status_every:
             status_last = t
             print('  [%d] cash=%d res=%d/%d pw=%s/%s own=%s' % (t, pl['cash'], pl['res'], pl['cap'], pl['pp'], pl['pd'],
@@ -298,6 +301,32 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
             elif item not in up_seen and cnt[req] > 0 and t - up_last.get(item, -10 ** 9) >= 80:
                 up_last[item] = t
                 new.append((t, '@%s StartProduction %s 1' % (me, item)))
+        # --- starport: units bought and delivered by frigate (queue Starport, items <type>.starport)
+        if starport:
+            item, n, every = starport
+            sq = [q for q in st.queues if q['owner'] == me and q['qtype'] == 'Starport']
+            frig = any(a['type'] == 'frigate' and a['owner'] == me for a in mine)
+            if frig:
+                port_seen = True
+            if port_wait and (port_seen and not frig or t - last_port > 4000):
+                port_wait = False
+                port_seen = False
+            if cnt['starport'] > 0 and not sq and not frig and not port_wait and t - last_port >= every:
+                cost = 875 if 'combat_tank_o' in item else 1250
+                if pl['cash'] + pl['res'] >= cost * n and (stop_units_res is None or pl['res'] < stop_units_res):
+                    last_port = t
+                    for _ in range(n):
+                        new.append((t, '@%s StartProduction %s 1' % (me, item)))
+                    new.append((t + 10, '@%s PurchaseOrder Starport' % me))
+                    port_wait = True
+                    port_seen = False
+        # --- rally points of the production buildings: the guarded place
+        if guard and gb:
+            gcx, gcy = cell(gb[0])
+            for a in mine:
+                if a['type'] in ('barracks', 'light_factory', 'heavy_factory') and a['id'] not in rallied:
+                    rallied.add(a['id'])
+                    new.append((t, '#%d SetRallyPoint %d %d' % (a['id'], gcx + rally_dx, gcy + rally_dy)))
         # --- unit production
         if t - last_unit >= unit_every and all(cnt[b] >= n for b, n in unit_gate.items()) and not (stop_units_res is not None and pl['res'] >= stop_units_res):
             last_unit = t
@@ -311,9 +340,13 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                     continue
                 new.append((t, '@%s StartProduction %s %d' % (me, u, n)))
         # --- attack: units at home gather; the group goes when `wave` are ready, later arrivals follow in groups of `reinforce`
-        army = [a for a in mine if a['type'] in army_names]
+        army = [a for a in mine if a['type'] in army_names or (a['type'].endswith('.starport') and a['type'][:-9] in ARMY_TYPES)]
         bld = [a for a in mine if a['type'] not in ARMY_TYPES and a['type'] not in NOT_ARMY and a['type'] not in capture_types]
-        if bld:
+        gb = [a for a in mine if a['type'] in guard]
+        if gb:
+            hx, hy = gb[0]['x'], gb[0]['y']
+            bld = gb
+        elif bld:
             hx, hy = sum(a['x'] for a in bld) // len(bld), sum(a['y'] for a in bld) // len(bld)
         elif cy:
             hx, hy = cy[0]['x'], cy[0]['y']
@@ -327,11 +360,20 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
         go = [a for a in army if a['id'] in sent]
         if hold_when and hold_when(cnt, st):
             go = []
+        threat = []
+        if defend_radius and bld:
+            centres = [(hx, hy)] + ([] if gb else [(a['x'], a['y']) for a in cy])
+            threat = [e for e in enemies(st, me) if e['type'] in ARMY_TYPES and
+                      any((e['x'] - cx_) ** 2 + (e['y'] - cy_) ** 2 < (defend_radius * 1024) ** 2 for cx_, cy_ in centres)]
+            if threat and len(threat) >= defend_min:
+                go = list(army)      # the whole army defends
         if go and t - last_att >= attack_every:
             last_att = t
             en = [e for e in enemies(st, me) if (e['owner'], e['type']) not in spare]
             if prefer:
                 en = [e for e in en if e['owner'] in prefer] or en
+            if threat and len(threat) >= defend_min:
+                en = threat
             if capture:
                 tgs = [a for a in st.actors.values() if (a['owner'], a['type']) == capture]
                 others = [e for e in en if e['owner'] == capture[0] and tgs and
