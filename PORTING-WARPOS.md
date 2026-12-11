@@ -456,6 +456,17 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-12 (mid agent, worktree ui-chrome): **package D, UI chrome + controls** -- `chromeart` (`CHR1`) pack entry (selection
+  bounds, decorations, placement overlay, support power icons; PackBuilder `D2kChromeArt.cs`), `game/ui_chrome.cpp` (selection
+  box / bars / rank / repair wrench / PRIMARY / pips / control group digits, frozen actors, placement preview, power icons,
+  move-blocked cursor) and `game/controls.cpp` (S stop, D guard, A attack-move, F deploy / primary, Z / C sell / repair modes +
+  sidebar buttons, Ctrl+X scatter, Q / W select, H / N base / harvester, Help to selection, E R T Y I U O production tabs, 1..0
+  control groups, Ctrl force fire, Alt force move, engineer capture by right click, production hold / cancel / batch of 5). New
+  orders reach the sim through the replay path (`IssueStop / IssueGuard / IssueScatter / PauseProduction`); gate 41 (Atreides 02a,
+  1800 ticks, Stop / Scatter / Guard / RepairBuilding / PauseProduction / CancelProduction) identical to OpenRA, all 41 host gates
+  PASS (Linux; WarpOS parity NOT RUN, board NOT RUN). Not done: PowerDown (not in the sim), stances, upgrade star, F-key
+  production slots, ground force fire; see the 2026-12-11 package D log entry. **Every mission pack and ui.pack must be rebuilt.**
+
 - 2026-12-11 (lead): **building bibs + idle overlays** -- `bib.<type>` (`BIB1`) and `ovl.<type>` (`OVL1`) pack entries
   (PackBuilder D2kImages), drawn by Game::DrawBibs / DrawOverlays (WithBuildingBib.cs, WithIdleOverlay.cs): the refinery /
   factory tops, outpost dish, research lights, wind trap zaps. Every pack must be rebuilt. Next: the 27 missing campaign
