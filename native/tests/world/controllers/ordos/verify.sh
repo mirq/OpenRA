@@ -4,7 +4,7 @@
 # Prints compare_world's verdict, the winner lines of the C# trace, and the refused-order count of the native run.
 set -u
 M=$1; F=$2; N=$3
-ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
+ROOT=$(cd "$(dirname "$0")/../../../../.." && pwd)
 D2K_DATA=${D2K_DATA:-/home/mirek/OpenRA/gamedata}
 D2K_OUT=${D2K_OUT:-$D2K_DATA/d2k-out-ordos}
 mkdir -p /tmp/opencode

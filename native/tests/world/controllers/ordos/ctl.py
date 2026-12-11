@@ -11,7 +11,7 @@ the defaults below.
 """
 import collections, os, subprocess, sys
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', '..'))
 BIN = os.environ.get('OPENRA_BIN', os.path.join(ROOT, 'native', 'build', 'linux', 'openra_native'))
 D2K_OUT = os.environ.get('D2K_OUT', os.path.expanduser(os.environ.get('D2K_DATA', '/home/mirek/OpenRA/gamedata') + '/d2k-out-ordos'))
 TMP = os.environ.get('CTL_TMP', '/tmp/opencode/ordos-ctl')
