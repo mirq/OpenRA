@@ -11,6 +11,9 @@
 #
 # Never regenerates expected files (PORTING-TESTS.md rule 1). The emulated
 # WarpOS run is separate: native/tools/emu/wos_parity.sh.
+# Game data (never in git; /gamedata/ is in .git/info/exclude): the main checkout's gamedata/, shared by worktrees.
+D2K_DATA="${D2K_DATA:-$(cd "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)/gamedata}"
+export D2K_DATA
 
 set -u
 NATIVE=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,7 +29,11 @@ ok() { echo "PASS${1:+ ($1)}"; }
 bad() { echo "FAIL${1:+ ($1)}"; fail=1; }
 
 # Traces of an earlier run must never stand in for a crashed one (a failed harness leaves no new file).
-mkdir -p /tmp/opencode && rm -f /tmp/opencode/*.trace /tmp/opencode/*.trace.gz
+# A private scratch dir per run: several checkouts (worktree agents) run these gates at the same time and
+# shared /tmp/opencode/<name> files clobbered each other (and the old rm -f /tmp/opencode/*.trace deleted
+# other runs' traces).
+mkdir -p /tmp/opencode && T=$(mktemp -d /tmp/opencode/gates.XXXXXX) || exit 1
+trap 'rm -rf "$T"' EXIT
 
 step "1 check-files (SDL exclusion)"
 make -s -f Makefile.wos check-files >/dev/null 2>&1 && ok || bad
@@ -47,95 +54,95 @@ if cmp -s build/linux/t1.bin build/linux/t2.bin && cmp -s build/linux/t1.bin "$E
 else bad; python3 tests/traces/compare_traces.py "$EXPECTED" build/linux/t1.bin; fi
 
 step "5 M3 pack loader, Linux"
-pt() { ( cd build/linux && ./openra_native --packtest --pack "$1" --dump /tmp/opencode/pack-dump.out >/dev/null 2>&1 ); }
-rm -rf /tmp/opencode/pk && mkdir -p /tmp/opencode/pk
+pt() { ( cd build/linux && ./openra_native --packtest --pack "$1" --dump $T/pack-dump.out >/dev/null 2>&1 ); }
+rm -rf $T/pk && mkdir -p $T/pk
 P="$NATIVE/tests/packs/fixture.pack"
-head -c $(( $(stat -c%s "$P") - 20 )) "$P" > /tmp/opencode/pk/truncated.pack
-cp "$P" /tmp/opencode/pk/badmagic.pack
-printf 'XPAK' | dd of=/tmp/opencode/pk/badmagic.pack bs=1 seek=0 count=4 conv=notrunc 2>/dev/null
-cp "$P" /tmp/opencode/pk/badver.pack
-printf '\377' | dd of=/tmp/opencode/pk/badver.pack bs=1 seek=7 count=1 conv=notrunc 2>/dev/null
+head -c $(( $(stat -c%s "$P") - 20 )) "$P" > $T/pk/truncated.pack
+cp "$P" $T/pk/badmagic.pack
+printf 'XPAK' | dd of=$T/pk/badmagic.pack bs=1 seek=0 count=4 conv=notrunc 2>/dev/null
+cp "$P" $T/pk/badver.pack
+printf '\377' | dd of=$T/pk/badver.pack bs=1 seek=7 count=1 conv=notrunc 2>/dev/null
 t=0
-pt /tmp/opencode/pk/truncated.pack && { echo "truncated accepted"; t=1; }
-pt /tmp/opencode/pk/badmagic.pack && { echo "badmagic accepted"; t=1; }
-pt /tmp/opencode/pk/badver.pack && { echo "badver accepted"; t=1; }
-if pt "$P" && cmp -s /tmp/opencode/pack-dump.out tests/packs/fixture-expected.dump && [ "$t" = 0 ]; then ok "fixture + dump identical; truncated/badmagic/badver rejected"
+pt $T/pk/truncated.pack && { echo "truncated accepted"; t=1; }
+pt $T/pk/badmagic.pack && { echo "badmagic accepted"; t=1; }
+pt $T/pk/badver.pack && { echo "badver accepted"; t=1; }
+if pt "$P" && cmp -s $T/pack-dump.out tests/packs/fixture-expected.dump && [ "$t" = 0 ]; then ok "fixture + dump identical; truncated/badmagic/badver rejected"
 else bad "valid-load or rejection failed"; fi
 
 step "6 M3 render parity, Linux"
-( cd build/linux && ./openra_native --rendertest --pack "$NATIVE/tests/packs/fixture.pack" --out /tmp/opencode/render.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/render.out tests/packs/render-expected.bin && ok "framebuffer+palette identical to C#" || bad
+( cd build/linux && ./openra_native --rendertest --pack "$NATIVE/tests/packs/fixture.pack" --out $T/render.out >/dev/null 2>&1 )
+cmp -s $T/render.out tests/packs/render-expected.bin && ok "framebuffer+palette identical to C#" || bad
 
 step "7 M4 integer math parity, Linux"
-( cd build/linux && ./openra_native --mathtest --out /tmp/opencode/math.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/math.out tests/math/math-expected.txt && ok "$(wc -l < tests/math/math-expected.txt) results identical to C#" || bad
+( cd build/linux && ./openra_native --mathtest --out $T/math.out >/dev/null 2>&1 )
+cmp -s $T/math.out tests/math/math-expected.txt && ok "$(wc -l < tests/math/math-expected.txt) results identical to C#" || bad
 
 step "8 M4 A* (PathSearch) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --pathtest --out /tmp/opencode/path.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/path.out tests/path/path-expected.txt && ok "$(wc -l < tests/path/path-expected.txt) trace lines identical to C#" || bad
+( cd build/linux && timeout 60 ./openra_native --pathtest --out $T/path.out >/dev/null 2>&1 )
+cmp -s $T/path.out tests/path/path-expected.txt && ok "$(wc -l < tests/path/path-expected.txt) trace lines identical to C#" || bad
 
 step "9 M4 dense graph (GridPathGraph) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --densetest --out /tmp/opencode/dense.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/dense.out tests/dense/dense-expected.txt && ok "$(wc -l < tests/dense/dense-expected.txt) trace lines identical to C#" || bad
+( cd build/linux && timeout 60 ./openra_native --densetest --out $T/dense.out >/dev/null 2>&1 )
+cmp -s $T/dense.out tests/dense/dense-expected.txt && ok "$(wc -l < tests/dense/dense-expected.txt) trace lines identical to C#" || bad
 
 step "10 M4 movement (MoveStepper) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --movetest --out /tmp/opencode/move.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/move.out tests/move/move-expected.txt && ok "$(wc -l < tests/move/move-expected.txt) trace lines identical to C#" || bad
+( cd build/linux && timeout 60 ./openra_native --movetest --out $T/move.out >/dev/null 2>&1 )
+cmp -s $T/move.out tests/move/move-expected.txt && ok "$(wc -l < tests/move/move-expected.txt) trace lines identical to C#" || bad
 
 step "11 M4 actor blocking (CanMoveFreelyInto) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --blocktest --out /tmp/opencode/block.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/block.out tests/block/block-expected.txt && ok "$(wc -l < tests/block/block-expected.txt) table rows identical to C#" || bad
+( cd build/linux && timeout 60 ./openra_native --blocktest --out $T/block.out >/dev/null 2>&1 )
+cmp -s $T/block.out tests/block/block-expected.txt && ok "$(wc -l < tests/block/block-expected.txt) table rows identical to C#" || bad
 
 step "12 M4 actor map / occupancy (UpdateCellBlocking + IsBlockedBy) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --occtest --out /tmp/opencode/occ.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/occ.out tests/occ/occ-expected.txt && ok "$(wc -l < tests/occ/occ-expected.txt) rows identical to C#" || bad
+( cd build/linux && timeout 60 ./openra_native --occtest --out $T/occ.out >/dev/null 2>&1 )
+cmp -s $T/occ.out tests/occ/occ-expected.txt && ok "$(wc -l < tests/occ/occ-expected.txt) rows identical to C#" || bad
 
 step "13 M4 Move activity (arcs, turn-in-place, chaining) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --acttest --out /tmp/opencode/act.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/act.out tests/act/act-expected.txt && ok "$(wc -l < tests/act/act-expected.txt) trace lines identical to C#" || bad
+( cd build/linux && timeout 60 ./openra_native --acttest --out $T/act.out >/dev/null 2>&1 )
+cmp -s $T/act.out tests/act/act-expected.txt && ok "$(wc -l < tests/act/act-expected.txt) trace lines identical to C#" || bad
 
 step "14 M3 renderer (scroll, player-colour sprites, glyphs) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --spritetest --palette ../../tests/sprite/palette.bin --out /tmp/opencode/sprite.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/sprite.out tests/sprite/sprite-expected.bin && ok "40 frames ($(wc -c < tests/sprite/sprite-expected.bin) bytes) identical to C# reference" || bad
+( cd build/linux && timeout 60 ./openra_native --spritetest --palette ../../tests/sprite/palette.bin --out $T/sprite.out >/dev/null 2>&1 )
+cmp -s $T/sprite.out tests/sprite/sprite-expected.bin && ok "40 frames ($(wc -c < tests/sprite/sprite-expected.bin) bytes) identical to C# reference" || bad
 
 # Real Dune 2000 content is never in the repo: this gate runs only when a pack built from the
 # user's own copy exists (PackBuilder d2kmap ... -> $D2K_OUT/a01a.pack + a01a.render).
-D2K_OUT="${D2K_OUT:-$HOME/d2k-out}"
+D2K_OUT="${D2K_OUT:-$D2K_DATA/d2k-out}"
 step "15 M3 real D2k map render, Linux"
 if [ -f "$D2K_OUT/a01a.pack" ] && [ -f "$D2K_OUT/a01a.render" ]; then
-	( cd build/linux && timeout 60 ./openra_native --d2krender --pack "$D2K_OUT/a01a.pack" --out /tmp/opencode/d2k.out >/dev/null 2>&1 )
-	cmp -s /tmp/opencode/d2k.out "$D2K_OUT/a01a.render" && ok "2 views of real atreides-01a terrain identical to C# (upstream R8 decode)" || bad
+	( cd build/linux && timeout 60 ./openra_native --d2krender --pack "$D2K_OUT/a01a.pack" --out $T/d2k.out >/dev/null 2>&1 )
+	cmp -s $T/d2k.out "$D2K_OUT/a01a.render" && ok "2 views of real atreides-01a terrain identical to C# (upstream R8 decode)" || bad
 else
 	echo "15 M3 real D2k map render, Linux             NOT RUN (no pack in $D2K_OUT)"
 fi
 
 step "16 M3 real D2k unit/building sprites, Linux"
 if [ -f "$D2K_OUT/spr.pack" ] && [ -f "$D2K_OUT/spr.render" ]; then
-	( cd build/linux && timeout 60 ./openra_native --d2ksprites --pack "$D2K_OUT/spr.pack" --out /tmp/opencode/spr.out >/dev/null 2>&1 )
-	cmp -s /tmp/opencode/spr.out "$D2K_OUT/spr.render" && ok "33 real sprite frames identical to C# (upstream R8 decode)" || bad
+	( cd build/linux && timeout 60 ./openra_native --d2ksprites --pack "$D2K_OUT/spr.pack" --out $T/spr.out >/dev/null 2>&1 )
+	cmp -s $T/spr.out "$D2K_OUT/spr.render" && ok "33 real sprite frames identical to C# (upstream R8 decode)" || bad
 else
 	echo "16 M3 real D2k unit/building sprites, Linux  NOT RUN (no pack in $D2K_OUT)"
 fi
 
 step "17 M5 scene (reduced palette + player banks) parity, Linux"
 if [ -f "$D2K_OUT/scene.pack" ] && [ -f "$D2K_OUT/scene.render" ]; then
-	( cd build/linux && timeout 60 ./openra_native --d2kscene --pack "$D2K_OUT/scene.pack" --out /tmp/opencode/scene.out >/dev/null 2>&1 )
-	cmp -s /tmp/opencode/scene.out "$D2K_OUT/scene.render" && ok "terrain + 8 player-coloured quads identical to C#" || bad
+	( cd build/linux && timeout 60 ./openra_native --d2kscene --pack "$D2K_OUT/scene.pack" --out $T/scene.out >/dev/null 2>&1 )
+	cmp -s $T/scene.out "$D2K_OUT/scene.render" && ok "terrain + 8 player-coloured quads identical to C#" || bad
 else
 	echo "17 M5 scene parity, Linux                     NOT RUN (no pack in $D2K_OUT)"
 fi
 
 step "18 M4 blocked-path Move (wait / repath / unblock) parity, Linux"
-( cd build/linux && timeout 60 ./openra_native --blockmovetest --out /tmp/opencode/blockedmove.out >/dev/null 2>&1 )
-cmp -s /tmp/opencode/blockedmove.out tests/blockedmove/blockedmove-expected.txt && ok "$(wc -l < tests/blockedmove/blockedmove-expected.txt) trace lines identical to C# (10 scenarios)" || bad
+( cd build/linux && timeout 60 ./openra_native --blockmovetest --out $T/blockedmove.out >/dev/null 2>&1 )
+cmp -s $T/blockedmove.out tests/blockedmove/blockedmove-expected.txt && ok "$(wc -l < tests/blockedmove/blockedmove-expected.txt) trace lines identical to C# (10 scenarios)" || bad
 
 # The live scroll path shares LiveScene with the static scene; its frame 50 must be the very
 # frame the static gate compares (scroll 100,50).
 step "19 M3 live scene scroll (frame 50 == static view), Linux"
 if [ -f "$D2K_OUT/scene.pack" ] && [ -f "$D2K_OUT/scene.render" ]; then
-	( cd build/linux && timeout 60 ./openra_native --scenelive --pack "$D2K_OUT/scene.pack" --out /tmp/opencode/scenelive.out >/dev/null 2>&1 )
-	tail -c +307201 /tmp/opencode/scenelive.out | head -c 307200 > /tmp/opencode/scenelive.f50
-	cmp -s /tmp/opencode/scenelive.f50 "$D2K_OUT/scene.render" && ok "frame 50 of the live scroll == static C# expected (4 frames written)" || bad
+	( cd build/linux && timeout 60 ./openra_native --scenelive --pack "$D2K_OUT/scene.pack" --out $T/scenelive.out >/dev/null 2>&1 )
+	tail -c +307201 $T/scenelive.out | head -c 307200 > $T/scenelive.f50
+	cmp -s $T/scenelive.f50 "$D2K_OUT/scene.render" && ok "frame 50 of the live scroll == static C# expected (4 frames written)" || bad
 else
 	echo "19 M3 live scene scroll, Linux             NOT RUN (no pack in $D2K_OUT)"
 fi
@@ -145,8 +152,8 @@ fi
 # entry (PackBuilder d2kmap ... mission SUPPORTDIR from this tree).
 step "26 M4 path finder (HierarchicalPathFinder) parity, Linux"
 if [ -f "$D2K_OUT/mission.pack" ]; then
-	( cd build/linux && timeout 60 ./openra_native --hpftest --pack "$D2K_OUT/mission.pack" --queries ../../tests/hpf/hpf-expected.txt --out /tmp/opencode/hpf.out >/tmp/opencode/hpf.log 2>&1 )
-	cmp -s /tmp/opencode/hpf.out tests/hpf/hpf-expected.txt && ok "$(wc -l < tests/hpf/hpf-expected.txt) paths identical to C#" || bad "$(tail -1 /tmp/opencode/hpf.log)"
+	( cd build/linux && timeout 60 ./openra_native --hpftest --pack "$D2K_OUT/mission.pack" --queries ../../tests/hpf/hpf-expected.txt --out $T/hpf.out >$T/hpf.log 2>&1 )
+	cmp -s $T/hpf.out tests/hpf/hpf-expected.txt && ok "$(wc -l < tests/hpf/hpf-expected.txt) paths identical to C#" || bad "$(tail -1 $T/hpf.log)"
 else
 	echo "26 M4 path finder parity, Linux               NOT RUN (no mission.pack in $D2K_OUT)"
 fi
@@ -157,15 +164,15 @@ fi
 # count on every tick. Needs the support dir, a mission pack with the "combat" + "shroud" entries, the built
 # harness (dotnet build -c Release native/tests/world/csharp/WorldHarness.csproj).
 step "27 01a world (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-01a 400" "orders-01a-combat 1000" "orders-01a-attack 800" "orders-01a-fog 800"; do
 		o=${run% *}; n=${run#* }
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
-			native/tests/world/$o.txt $n /tmp/opencode/world-cs.trace nolua >/tmp/opencode/world-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-01a \
+			native/tests/world/$o.txt $n $T/world-cs.trace nolua >$T/world-cs.log 2>&1 )
 		( cd build/linux && timeout 120 ./openra_native --simworld --pack "$D2K_OUT/mission.pack" \
-			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/world-n.trace >/tmp/opencode/world-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/world-cs.trace /tmp/opencode/world-n.trace 2>&1) \
+			--orders ../../tests/world/$o.txt --ticks $n --trace $T/world-n.trace >$T/world-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/world-cs.trace $T/world-n.trace 2>&1) \
 			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
@@ -178,12 +185,12 @@ fi
 # P/Q/R trace lines: cash and power, queue items, resource cells). Needs a mission pack with the
 # "economy" (ECO1) and "combat" (CMB2) entries.
 step "28 01a base building 4000 ticks identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
-	( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
-		native/tests/world/orders-01a-base.txt 4000 /tmp/opencode/base-cs.trace nolua >/tmp/opencode/base-cs.log 2>&1 )
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-01a \
+		native/tests/world/orders-01a-base.txt 4000 $T/base-cs.trace nolua >$T/base-cs.log 2>&1 )
 	( cd build/linux && timeout 300 ./openra_native --simworld --pack "$D2K_OUT/mission.pack" \
-		--orders ../../tests/world/orders-01a-base.txt --ticks 4000 --trace /tmp/opencode/base-n.trace >/tmp/opencode/base-n.log 2>&1 )
-	c=$(python3 tests/world/compare_world.py /tmp/opencode/base-cs.trace /tmp/opencode/base-n.trace 2>&1) \
+		--orders ../../tests/world/orders-01a-base.txt --ticks 4000 --trace $T/base-n.trace >$T/base-n.log 2>&1 )
+	c=$(python3 tests/world/compare_world.py $T/base-cs.trace $T/base-n.trace 2>&1) \
 		&& ok "$c" || bad "$(echo "$c" | head -3 | tr '\n' ' ')"
 else
 	echo "NOT RUN (no mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -200,15 +207,15 @@ fi
 # FireWarheadsOnDeath), the Atreides lose at 459. Needs a mission pack
 # with the "script" and "creeps" entries.
 step "29 01a with Lua (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-01a-lua 3000" "orders-01a-win 4990" "orders-01a-lose 1000" "orders-01a-long 20000"; do
 		o=${run% *}; n=${run#* }
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
-			native/tests/world/$o.txt $n /tmp/opencode/lua-cs.trace >/tmp/opencode/lua-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-01a \
+			native/tests/world/$o.txt $n $T/lua-cs.trace >$T/lua-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/mission.pack" \
-			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/lua-n.trace >/tmp/opencode/lua-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/lua-cs.trace /tmp/opencode/lua-n.trace 2>&1) \
+			--orders ../../tests/world/$o.txt --ticks $n --trace $T/lua-n.trace >$T/lua-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/lua-cs.trace $T/lua-n.trace 2>&1) \
 			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
@@ -222,18 +229,18 @@ fi
 # shrapnel (orders-01a-tworef); the carryall's landing search and holding pattern (orders-01a-carryall);
 # Atreides 01b with its own pack ($D2K_OUT/01b/mission.pack: base, husk, veterancy; orders-01b-rest).
 step "30 01a / 01b rest of a game (6 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-01a-veteran 3000 01a" "orders-01a-husk 3500 01a" "orders-01a-crush 3800 01a" \
 		"orders-01a-tworef 7000 01a" "orders-01a-carryall 3600 01a" "orders-01b-rest 4500 01b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
 		p="$D2K_OUT/mission.pack"; [ "$m" = 01b ] && p="$D2K_OUT/01b/mission.pack"
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
-			native/tests/world/$o.txt $n /tmp/opencode/rest-cs.trace >/tmp/opencode/rest-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
+			native/tests/world/$o.txt $n $T/rest-cs.trace >$T/rest-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$p" \
-			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/rest-n.trace >/tmp/opencode/rest-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/rest-cs.trace /tmp/opencode/rest-n.trace 2>&1) \
+			--orders ../../tests/world/$o.txt --ticks $n --trace $T/rest-n.trace >$T/rest-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/rest-cs.trace $T/rest-n.trace 2>&1) \
 			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
@@ -251,17 +258,17 @@ fi
 # a crate pickup (Crate.OnCrush: the selection shares of every crate action, GiveCash).
 # Needs $D2K_OUT/02a/mission.pack and $D2K_OUT/02b/mission.pack (PackBuilder d2kmap ... atreides-02a / 02b).
 step "31 02a / 02b with Lua (7 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/02b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/02b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-02a-prod 20000 02a" "orders-02a-win 12500 02a" "orders-02a-lose 13000 02a" "orders-02a-crate 3000 02a" \
 		"orders-02b-prod 20000 02b" "orders-02b-win 11500 02b" "orders-02b-lose 13000 02b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
-			native/tests/world/$o.txt $n /tmp/opencode/m02-cs.trace >/tmp/opencode/m02-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
+			native/tests/world/$o.txt $n $T/m02-cs.trace >$T/m02-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
-			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m02-n.trace >/tmp/opencode/m02-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m02-cs.trace /tmp/opencode/m02-n.trace 2>&1) \
+			--orders ../../tests/world/$o.txt --ticks $n --trace $T/m02-n.trace >$T/m02-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m02-cs.trace $T/m02-n.trace 2>&1) \
 			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
@@ -278,20 +285,20 @@ fi
 # 03a also debris and crates (crate_explosion, a carryall.debris force-fired: crate + debris.large).
 # Needs $D2K_OUT/03a/mission.pack and $D2K_OUT/03b/mission.pack (PackBuilder d2kmap ... atreides-03a / 03b).
 step "32 03a / 03b with Lua (7 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-03a-prod 20000 03a" "orders-03a-win 7500 03a" "orders-03a-lose 13800 03a" "orders-03a-debris 5000 03a" \
 		"orders-03b-prod 20000 03b" "orders-03b-win 6500 03b" "orders-03b-lose 16500 03b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
-			native/tests/world/$o.txt $n /tmp/opencode/m03-cs.trace >/tmp/opencode/m03-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
+			native/tests/world/$o.txt $n $T/m03-cs.trace >$T/m03-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
-			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m03-n.trace >/tmp/opencode/m03-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m03-cs.trace /tmp/opencode/m03-n.trace 2>&1) \
+			--orders ../../tests/world/$o.txt --ticks $n --trace $T/m03-n.trace >$T/m03-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m03-cs.trace $T/m03-n.trace 2>&1) \
 			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m03-cs.trace /tmp/opencode/m03-n.trace
+	rm -f $T/m03-cs.trace $T/m03-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 03a/mission.pack / 03b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -303,19 +310,19 @@ fi
 # stream), the always-ticking ResourceMapBotModule, UnloadCargo's blocked exits (03a hard); 03b's
 # HarvesterDebris.Deploy() (Transforms -> sandworm.script, WithMakeAnimation pausing its Mobile).
 step "33 03a / 03b difficulties + debris transform (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-03a-normal 14000 03a" "orders-03a-hard 16000 03a" "orders-03b-normal 20000 03b" "orders-03b-debris 9000 03b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
-			native/tests/world/$o.txt $n /tmp/opencode/m33-cs.trace >/tmp/opencode/m33-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
+			native/tests/world/$o.txt $n $T/m33-cs.trace >$T/m33-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
-			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m33-n.trace >/tmp/opencode/m33-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m33-cs.trace /tmp/opencode/m33-n.trace 2>&1) \
+			--orders ../../tests/world/$o.txt --ticks $n --trace $T/m33-n.trace >$T/m33-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m33-cs.trace $T/m33-n.trace 2>&1) \
 			&& r="$r$o: $c; " || { r="$r$o: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m33-cs.trace /tmp/opencode/m33-n.trace
+	rm -f $T/m33-cs.trace $T/m33-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 03a/mission.pack / 03b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -328,18 +335,18 @@ fi
 # reinforcements, the fremen leaving the sietch), Actor.Create (upgrade.barracks, invisibleBlocker), frigate debris.
 # Runs: production (easy, 20000), win (easy, 15500: won 15244), lose (easy), normal, hard. Needs $D2K_OUT/04/mission.pack (PackBuilder d2kmap ... atreides-04).
 step "34 04 with Lua (5 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/04/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/04/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run04 in orders-04-prod:20000 orders-04-win:15500 orders-04-lose:16000 orders-04-normal:16000 orders-04-hard:9500; do
 		o04=${run04%%:*}; n04=${run04##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-04 \
-			native/tests/world/$o04.txt $n04 /tmp/opencode/m34-cs.trace >/tmp/opencode/m34-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-04 \
+			native/tests/world/$o04.txt $n04 $T/m34-cs.trace >$T/m34-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/04/mission.pack" \
-			--orders ../../tests/world/$o04.txt --ticks $n04 --trace /tmp/opencode/m34-n.trace >/tmp/opencode/m34-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m34-cs.trace /tmp/opencode/m34-n.trace 2>&1) \
+			--orders ../../tests/world/$o04.txt --ticks $n04 --trace $T/m34-n.trace >$T/m34-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m34-cs.trace $T/m34-n.trace 2>&1) \
 			&& r="$r$o04: $c; " || { r="$r$o04: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m34-cs.trace /tmp/opencode/m34-n.trace
+	rm -f $T/m34-cs.trace $T/m34-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 04/mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -355,19 +362,19 @@ fi
 # Sellable, make animation backwards, SpawnActorsOnSell), repair (1500: Repairable / Resupply at the repair pad).
 # Needs $D2K_OUT/05/mission.pack (PackBuilder d2kmap ... atreides-05).
 step "35 05 with Lua (8 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/05/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/05/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run05 in orders-05-prod:20000 orders-05-lose:8500 orders-05-normal:20000 orders-05-hard:20000 orders-05-win:10500 \
 		orders-05-starport:9500 orders-05-sell:1200 orders-05-repair:1500; do
 		o05=${run05%%:*}; n05=${run05##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-05 \
-			native/tests/world/$o05.txt $n05 /tmp/opencode/m35-cs.trace >/tmp/opencode/m35-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-05 \
+			native/tests/world/$o05.txt $n05 $T/m35-cs.trace >$T/m35-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/05/mission.pack" \
-			--orders ../../tests/world/$o05.txt --ticks $n05 --trace /tmp/opencode/m35-n.trace >/tmp/opencode/m35-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m35-cs.trace /tmp/opencode/m35-n.trace 2>&1) \
+			--orders ../../tests/world/$o05.txt --ticks $n05 --trace $T/m35-n.trace >$T/m35-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m35-cs.trace $T/m35-n.trace 2>&1) \
 			&& r="$r$o05: $c; " || { r="$r$o05: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m35-cs.trace /tmp/opencode/m35-n.trace
+	rm -f $T/m35-cs.trace $T/m35-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 05/mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -380,19 +387,19 @@ fi
 # (AttackTurreted paused by build-incomplete), the rocket turret paused at low power (06b), the campaign bot above easy.
 # Needs $D2K_OUT/06a|06b/mission.pack (PackBuilder d2kmap ... atreides-06a / 06b). 06a win: not at parity yet.
 step "36 06a / 06b with Lua (8 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -f "$D2K_OUT/06b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -f "$D2K_OUT/06b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run06 in orders-06a-prod:16000:06a orders-06a-lose:12000:06a orders-06a-normal:9000:06a orders-06a-hard:6000:06a \
 		orders-06b-hard:6000:06b orders-06b-normal:13500:06b orders-06b-easy:9000:06b orders-06b-prod:12000:06b; do
 		o06=${run06%%:*}; rest06=${run06#*:}; n06=${rest06%%:*}; m06=${rest06##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m06 \
-			native/tests/world/$o06.txt $n06 /tmp/opencode/m36-cs.trace >/tmp/opencode/m36-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m06 \
+			native/tests/world/$o06.txt $n06 $T/m36-cs.trace >$T/m36-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m06/mission.pack" \
-			--orders ../../tests/world/$o06.txt --ticks $n06 --trace /tmp/opencode/m36-n.trace >/tmp/opencode/m36-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m36-cs.trace /tmp/opencode/m36-n.trace 2>&1) \
+			--orders ../../tests/world/$o06.txt --ticks $n06 --trace $T/m36-n.trace >$T/m36-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m36-cs.trace $T/m36-n.trace 2>&1) \
 			&& r="$r$o06: $c; " || { r="$r$o06: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m36-cs.trace /tmp/opencode/m36-n.trace
+	rm -f $T/m36-cs.trace $T/m36-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 06a or 06b mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -402,18 +409,18 @@ fi
 # devastator in the pack (its deploy / meltdown not ported: never ordered), long voice entry names.
 # Needs $D2K_OUT/07/mission.pack (PackBuilder d2kmap ... atreides-07).
 step "37 07 with Lua (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/07/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/07/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run07 in orders-07-attack:12000 orders-07-hard:12000 orders-07-normal:12500 orders-07-easy:9000; do
 		o07=${run07%%:*}; n07=${run07##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-07 \
-			native/tests/world/$o07.txt $n07 /tmp/opencode/m37-cs.trace >/tmp/opencode/m37-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-07 \
+			native/tests/world/$o07.txt $n07 $T/m37-cs.trace >$T/m37-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/07/mission.pack" \
-			--orders ../../tests/world/$o07.txt --ticks $n07 --trace /tmp/opencode/m37-n.trace >/tmp/opencode/m37-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m37-cs.trace /tmp/opencode/m37-n.trace 2>&1) \
+			--orders ../../tests/world/$o07.txt --ticks $n07 --trace $T/m37-n.trace >$T/m37-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m37-cs.trace $T/m37-n.trace 2>&1) \
 			&& r="$r$o07: $c; " || { r="$r$o07: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m37-cs.trace /tmp/opencode/m37-n.trace
+	rm -f $T/m37-cs.trace $T/m37-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 07/mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -424,18 +431,18 @@ fi
 # Mobile (carryall pickup lock) as an immovable blocker of the hierarchical path finder (the saboteur: gate 40's
 # atreides-08-sab fixture).
 step "38 08 with Lua (3 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/08/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/08/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run08 in orders-08-hard:7000 orders-08-normal:12500 orders-08-easy:9000; do
 		o08=${run08%%:*}; n08=${run08##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-08 \
-			native/tests/world/$o08.txt $n08 /tmp/opencode/m38-cs.trace >/tmp/opencode/m38-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-08 \
+			native/tests/world/$o08.txt $n08 $T/m38-cs.trace >$T/m38-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/08/mission.pack" \
-			--orders ../../tests/world/$o08.txt --ticks $n08 --trace /tmp/opencode/m38-n.trace >/tmp/opencode/m38-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m38-cs.trace /tmp/opencode/m38-n.trace 2>&1) \
+			--orders ../../tests/world/$o08.txt --ticks $n08 --trace $T/m38-n.trace >$T/m38-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m38-cs.trace $T/m38-n.trace 2>&1) \
 			&& r="$r$o08: $c; " || { r="$r$o08: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m38-cs.trace /tmp/opencode/m38-n.trace
+	rm -f $T/m38-cs.trace $T/m38-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 08/mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -446,18 +453,18 @@ fi
 # (ResourceMapModule values no resource type: "spice" vs "Spice", BOT2) and its starport rally point (the bulk queue's
 # locomotors, ECO8), the Death Hand (NukePower / NukeLaunch / FireCluster, CMB8) in the normal runs (12500 ticks).
 step "39 09a / 09b with Lua (6 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/09a/mission.pack" ] && [ -f "$D2K_OUT/09b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/09a/mission.pack" ] && [ -f "$D2K_OUT/09b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run09 in 09a-hard:9900 09a-normal:12500 09a-easy:9900 09b-hard:9900 09b-normal:12500 09b-easy:9900; do
 		n09=${run09##*:}; run09=${run09%%:*}; m09=${run09%%-*}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m09 \
-			native/tests/world/orders-$run09.txt $n09 /tmp/opencode/m39-cs.trace >/tmp/opencode/m39-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m09 \
+			native/tests/world/orders-$run09.txt $n09 $T/m39-cs.trace >$T/m39-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m09/mission.pack" \
-			--orders ../../tests/world/orders-$run09.txt --ticks $n09 --trace /tmp/opencode/m39-n.trace >/tmp/opencode/m39-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m39-cs.trace /tmp/opencode/m39-n.trace 2>&1) \
+			--orders ../../tests/world/orders-$run09.txt --ticks $n09 --trace $T/m39-n.trace >$T/m39-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m39-cs.trace $T/m39-n.trace 2>&1) \
 			&& r="$r$run09: $c; " || { r="$r$run09: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m39-cs.trace /tmp/opencode/m39-n.trace
+	rm -f $T/m39-cs.trace $T/m39-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 09a / 09b mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -479,7 +486,7 @@ fi
 # the nearest Atreides actor until the Atreides fall.
 # harkonnen-02b / ordos-02b / ordos-03b-win (genbase2.py): base by trial, production every 200 ticks, waves of 32 units.
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
-if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run40 in ordos-01a:easy:5000 ordos-01b:hard:5100 ordos-02a:hard:6800 ordos-02b:hard:6000 ordos-03a:hard:5600 \
 		ordos-03b:hard:8000 ordos-04:hard:9000 ordos-05:hard:8000 ordos-06a:hard:3500 ordos-06b:hard:7600 ordos-06b:easy:6000 \
@@ -493,14 +500,14 @@ if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -
 		harkonnen-02a:win:10700 harkonnen-02b:win:20510 ordos-02b:win:13110 ordos-03b:win:18310; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
 		map40=mods/d2k/maps/$m40; [ -d tests/world/maps/$m40 ] && map40=native/tests/world/maps/$m40 # parity fixture maps
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" $map40 \
-			native/tests/world/orders-$m40-$d40.txt $n40 /tmp/opencode/m40-cs.trace >/tmp/opencode/m40-cs.log 2>&1 )
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" $map40 \
+			native/tests/world/orders-$m40-$d40.txt $n40 $T/m40-cs.trace >$T/m40-cs.log 2>&1 )
 		( cd build/linux && timeout 1800 ./openra_native --simworld --lua --pack "$D2K_OUT/$m40/mission.pack" \
-			--orders ../../tests/world/orders-$m40-$d40.txt --ticks $n40 --trace /tmp/opencode/m40-n.trace >/tmp/opencode/m40-n.log 2>&1 )
-		c=$(python3 tests/world/compare_world.py /tmp/opencode/m40-cs.trace /tmp/opencode/m40-n.trace 2>&1) \
+			--orders ../../tests/world/orders-$m40-$d40.txt --ticks $n40 --trace $T/m40-n.trace >$T/m40-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m40-cs.trace $T/m40-n.trace 2>&1) \
 			&& r="$r$m40-$d40: ok; " || { r="$r$m40-$d40: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
 	done
-	rm -f /tmp/opencode/m40-cs.trace /tmp/opencode/m40-n.trace
+	rm -f $T/m40-cs.trace $T/m40-n.trace
 	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no ordos-01a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
@@ -512,19 +519,19 @@ step "21 WarpOS malloc (wos_malloc.c) host test"
 m=0
 for a in 8 32; do
 	g++ -O1 -I. -DAMIGA_MALLOC_HOST_TEST -DAMIGA_MALLOC_ALIGN=${a}u -x c platform/wos_malloc.c \
-		-x c++ tests/malloc/malloc_test.cpp -o /tmp/opencode/malloc$a >/dev/null 2>&1 \
-		&& /tmp/opencode/malloc$a >/dev/null 2>&1 || m=1
+		-x c++ tests/malloc/malloc_test.cpp -o $T/malloc$a >/dev/null 2>&1 \
+		&& $T/malloc$a >/dev/null 2>&1 || m=1
 done
 [ $m = 0 ] && ok "all checks passed at alignment 8 and 32" || bad
 
 step "22 camera and pointer shape host test"
-g++ -O1 -Wall -I. engine/camera.cpp tests/camera/camera_test.cpp -o /tmp/opencode/camtest >/dev/null 2>&1 \
-	&& /tmp/opencode/camtest >/dev/null 2>&1 && ok "edge, drag, keys, blocked cursor" || bad
+g++ -O1 -Wall -I. engine/camera.cpp tests/camera/camera_test.cpp -o $T/camtest >/dev/null 2>&1 \
+	&& $T/camtest >/dev/null 2>&1 && ok "edge, drag, keys, blocked cursor" || bad
 
 step "23 mission pack sprites == OpenRA's source frames"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$HOME/d2k-support/Content/d2k/v3/DATA.R16" ]; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$D2K_DATA/d2k-support/Content/d2k/v3/DATA.R16" ]; then
 	r=$(python3 tests/mission/check_sprites.py "$D2K_OUT/mission.pack" "$D2K_OUT/mission.palette.map" \
-		"$HOME/d2k-support/Content/d2k/v3/DATA.R16" 2>&1) && ok "$r" || bad "$r"
+		"$D2K_DATA/d2k-support/Content/d2k/v3/DATA.R16" 2>&1) && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no mission pack / support dir)"
 fi
@@ -533,8 +540,52 @@ step "24 embedded Lua 5.1.5 == OpenRA's lua51.so"
 r=$(python3 tests/lua/check_lua.py build/linux/openra_native ../bin/lua51.so 2>&1) && ok "$r" || bad "$r"
 
 step "25 audio mixer (OpenCMR2's) host test"
-g++ -std=c++11 -O1 -Wall -I. audio/mixer.cpp tests/audio/mixer_test.cpp -o /tmp/opencode/mixtest >/dev/null 2>&1 \
-	&& r=$(/tmp/opencode/mixtest 2>&1) && ok "$r" || bad "$r"
+g++ -std=c++11 -O1 -Wall -I. audio/mixer.cpp tests/audio/mixer_test.cpp -o $T/mixtest >/dev/null 2>&1 \
+	&& r=$($T/mixtest 2>&1) && ok "$r" || bad "$r"
+
+# Atreides campaign wins (controllers/genbase.py + controllers/a<map>.py generate the orders; easy difficulty, the lobby
+# line is in each file): the C# WorldHarness and the native world are identical to the tick shown and C# records
+# "W Atreides Won". <mission>:<ticks>; the pack of mission M is $D2K_OUT/M/mission.pack.
+step "Atreides campaign wins"
+if [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for runA in 01b:4100 04:21900 06a:44900; do
+		mA=${runA%%:*}; nA=${runA##*:}
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$mA \
+			native/tests/world/orders-atreides-$mA-win.txt $nA $T/atreides-cs.trace >$T/atreides-cs.log 2>&1 )
+		( cd build/linux && timeout 1800 ./openra_native --simworld --lua --pack "$D2K_OUT/$mA/mission.pack" \
+			--orders ../../tests/world/orders-atreides-$mA-win.txt --ticks $nA --trace $T/atreides-n.trace >$T/atreides-n.log 2>&1 )
+		if cmp=$(python3 tests/world/compare_world.py $T/atreides-cs.trace $T/atreides-n.trace 2>&1) \
+			&& grep -aq "^W Atreides Won" $T/atreides-cs.trace; then r="$r$mA: won, identical; "
+		else r="$r$mA: $(echo "$cmp" | head -3 | tr '\n' ' ') (no win or diverged)"; c=FAIL; break; fi
+	done
+	rm -f $T/atreides-cs.trace $T/atreides-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 01b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
+# Harkonnen campaign wins (controllers/harkonnen/ctl.py / ictl.py + <map>.py generate the orders; easy difficulty, the lobby line
+# is in each file): the C# WorldHarness and the native world are identical to the tick shown and C# records "W Harkonnen Won".
+# <mission>:<ticks>; the pack of mission M is $D2K_OUT/harkonnen-M/mission.pack.
+step "Harkonnen campaign wins"
+if [ -f "$D2K_OUT/harkonnen-03a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for runH in 03a:10900 03b:16000 06b:9000 06a:18100 04:48800 05:44000; do
+		mH=${runH%%:*}; nH=${runH##*:}
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/harkonnen-$mH \
+			native/tests/world/orders-harkonnen-$mH-win.txt $nH $T/harkonnen-cs.trace >$T/harkonnen-cs.log 2>&1 )
+		( cd build/linux && timeout 3600 ./openra_native --simworld --lua --pack "$D2K_OUT/harkonnen-$mH/mission.pack" \
+			--orders ../../tests/world/orders-harkonnen-$mH-win.txt --ticks $nH --trace $T/harkonnen-n.trace >$T/harkonnen-n.log 2>&1 )
+		if cmp=$(python3 tests/world/compare_world.py $T/harkonnen-cs.trace $T/harkonnen-n.trace 2>&1) \
+			&& grep -aq "^W Harkonnen Won" $T/harkonnen-cs.trace; then r="$r$mH: won, identical; "
+		else r="$r$mH: $(echo "$cmp" | head -3 | tr '\n' ' ') (no win or diverged)"; c=FAIL; break; fi
+	done
+	rm -f $T/harkonnen-cs.trace $T/harkonnen-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no harkonnen-03a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
 
 if [ "$CSHARP" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
