@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared library of the win-order controllers (native/tests/world/controllers/<map>.py).
+"""Shared library of the win-order controllers (native/tests/world/controllers/harkonnen/<map>.py).
 
 A controller steps the native world (openra_native --simworld --lua ... --orders F --ticks N --trace T
 --trace-from M), reads the state of the last traced tick, and extends the order file: a base by trial
@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NATIVE = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
+NATIVE = os.path.normpath(os.path.join(HERE, '..', '..', '..', '..'))  # native/
 EXE = os.path.join(NATIVE, 'build', 'linux', 'openra_native')
 D2K_OUT = os.environ.get('D2K_OUT', '/home/mirek/OpenRA/gamedata/d2k-out-harkonnen')
 TMP = '/tmp/opencode/harkonnen-ctl'
@@ -227,6 +227,8 @@ class Ctl:
         return n
 
     base_mode = False
+    turret_first = False
+    final_type = None
     prio_types = ('construction_yard', 'heavy_factory', 'light_factory', 'barracks', 'high_tech_factory', 'starport', 'palace')
 
     def attack_base(self, t, st, targets=None):
@@ -249,8 +251,26 @@ class Ctl:
             turrets = [f for f in near if f.type in self.defender_types and d2(f) < (12 * 1024) ** 2]
             prios = [f for f in near if f.type in self.prio_types]
             tgt = turrets[0] if turrets else (prios[0] if prios and d2(prios[0]) < (30 * 1024) ** 2 else near[0])
+            if self.final_type and not turrets:
+                fin = [f for f in near if f.type == self.final_type]
+                if fin:
+                    tgt = fin[0]
         n = 0
+        tur = [f for f in bld if f.type in self.defender_types]
         for a in army:
+            if self.turret_first:
+                bt = None
+                for f in tur:
+                    d = (f.x - a.x) ** 2 + (f.y - a.y) ** 2
+                    if d < (9 * 1024) ** 2 and (bt is None or d < bt[0]):
+                        bt = (d, f)
+                if bt:
+                    if bt[0] <= (self.attack_range * 1024) ** 2:
+                        self.add(t, '#%d Attack #%d' % (a.id, bt[1].id))
+                    else:
+                        self.add(t, '#%d AttackMove %d %d' % (a.id, bt[1].cx, bt[1].cy))
+                    n += 1
+                    continue
             best = None
             for f in mobile:
                 d = (f.x - a.x) ** 2 + (f.y - a.y) ** 2
@@ -363,7 +383,7 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
     cfg = eval(os.environ.get('CFG', '{}'))      # experiments: CFG="{'units': {...}, 'min_army': 80}"
     builds = cfg.pop('builds', builds); units = cfg.pop('units', units); attack_from = cfg.pop('attack_from', attack_from)
     tmax = cfg.pop('tmax', tmax); step = cfg.pop('step', step); prod_from = cfg.pop('prod_from', prod_from)
-    c.focus = cfg.pop('focus', c.focus); c.base_mode = cfg.pop('base_mode', c.base_mode); c.attack_range = cfg.pop('attack_range', c.attack_range)
+    c.focus = cfg.pop('focus', c.focus); c.base_mode = cfg.pop('base_mode', c.base_mode); c.turret_first = cfg.pop('turret_first', c.turret_first); c.final_type = cfg.pop('final_type', c.final_type); c.attack_range = cfg.pop('attack_range', c.attack_range)
     power_margin = cfg.pop('power_margin', power_margin)
     drive_kw.update(cfg)
     c.army_types = set(attack_types or ['light_inf', 'trooper', 'trike', 'quad', 'combat_tank_h', 'siege_tank',
@@ -375,15 +395,32 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
         if not mcv:
             print('FAIL: no construction yard and no mcv')
             return None
-        c.add(10, '#%d DeployTransform' % mcv[0].id)
-        for tt in range(60, 1500, 20):
-            stx, _ = c.now(tt)
-            if c.conyard(stx) is not None:
-                t = tt + 10
+        m0 = mcv[0]
+        found = None
+        # deploying where the mcv stands aborts natively when units block the footprint (ClearBlockersOrders is not
+        # ported): move it to a free cell first (trial over the cells around), then deploy
+        offs = [(dx, dy) for r in (0, 3, 4, 5, 6) for dx in range(-r, r + 1) for dy in range(-r, r + 1) if max(abs(dx), abs(dy)) == r]
+        for dx, dy in offs:
+            c.lines = [l for l in c.lines if l[0] > 10 or False]
+            c.lines = []
+            if (dx, dy) != (0, 0):
+                c.add(10, '#%d Move %d %d' % (m0.id, m0.cx + dx, m0.cy + dy))
+            td = 10 if (dx, dy) == (0, 0) else 10 + 40 + 40 * max(abs(dx), abs(dy))
+            c.add(td, '#%d DeployTransform' % m0.id)
+            try:
+                for tt in range(td + 40, td + 1500, 20):
+                    stx, _ = c.now(tt)
+                    if c.conyard(stx) is not None:
+                        found = tt + 10
+                        break
+            except IndexError:
+                found = None          # aborted
+            if found:
                 break
-        else:
+        if not found:
             print('FAIL: the mcv did not deploy')
             return None
+        t = found
         print('  mcv deployed, conyard at tick', t)
     for b in builds:
         if isinstance(b, str) and b.startswith('upgrade.'):     # an Upgrade-queue item: no placement
@@ -421,7 +458,7 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
     if w is not None:
         out = out or os.path.join(NATIVE, 'tests', 'world', 'orders-harkonnen-%s-win%s.txt' % (c.map, ('-' + c.tag) if c.tag else ''))
         c.lines = [(tt, s) for tt, s in c.lines if tt <= w + 1]
-        c.comments = ['Harkonnen win (controllers/%s.py): base by trial (%s); units %s queued every %d ticks; from %d every %d ticks '
+        c.comments = ['Harkonnen win (controllers/harkonnen/%s.py): base by trial (%s); units %s queued every %d ticks; from %d every %d ticks '
                       'all units attack-move to the enemy actor nearest to them.' %
                       (c.map, ','.join(b[0] if isinstance(b, tuple) else b for b in builds),
                        ','.join('%s:%d' % kv for kv in units.items()), step, attack_from, step)]
