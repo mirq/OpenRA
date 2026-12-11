@@ -1873,3 +1873,5 @@ clean boot (power cycles by phonecam, user-approved):
   Rerun results (private traces): 09a-hard / 09a-normal / 09a-easy / 09b-hard identical to C#; 09b-normal / 09b-easy and the gate-40 runs
   from ordos-07-hard on (the first 17 gate-40 runs, ordos-01a .. ordos-06b-easy and harkonnen-01a .. 03a, were "ok" in the main run) were
   NOT rerun: stopped at a machine load average of 25-30 (seven agents), not because of a failure. The sim is untouched (read-only queries).
+- Music: the 17 Dune 2000 CD tracks (`MUSIC/*.AUD`, 46 MB) extracted from the user's `~/Downloads/DUNE2000.iso` (7z)
+  into `gamedata/d2k-content/Music/` (not into d2k-support: that would change the csref cache key). Revert: `rm -r` it.
