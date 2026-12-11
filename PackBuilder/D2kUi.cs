@@ -76,6 +76,13 @@ namespace OpenRA.PackBuilder
 			("prod-aircraft-disabled", "glyphs.png", 85, 85, 16, 16),
 			("prod-starport", "glyphs.png", 102, 68, 16, 16),
 			("prod-starport-disabled", "glyphs.png", 102, 85, 16, 16),
+			// package D: the Repair / Sell buttons (chrome.yaml order-icons)
+			("order-repair", "chrome.png", 238, 357, 34, 35),
+			("order-repair-disabled", "chrome.png", 238, 393, 34, 35),
+			("order-repair-active", "chrome.png", 238, 430, 34, 35),
+			("order-sell", "chrome.png", 277, 357, 34, 35),
+			("order-sell-disabled", "chrome.png", 277, 393, 34, 35),
+			("order-sell-active", "chrome.png", 277, 430, 34, 35),
 		];
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }

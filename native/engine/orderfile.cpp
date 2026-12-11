@@ -29,10 +29,12 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
         if ((strcmp(o.verb, "Move") == 0 || strcmp(o.verb, "SetRallyPoint") == 0 || strcmp(o.verb, "AttackMove") == 0) &&
             sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
             orders_.push_back(o);
-        else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0)
+        else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0 ||
+                 strcmp(o.verb, "Stop") == 0 || strcmp(o.verb, "RepairBuilding") == 0 || strcmp(o.verb, "Scatter") == 0) // Stop / RepairBuilding: package D
+
             orders_.push_back(o);
         else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0 || strcmp(o.verb, "CaptureActor") == 0 ||
-             strcmp(o.verb, "Repair") == 0) &&
+             strcmp(o.verb, "Repair") == 0 || strcmp(o.verb, "Guard") == 0) &&
                  sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
         {
             // "#<ActorID>": an actor created during the run, resolved when the order is issued
@@ -43,7 +45,7 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
             else
                 orders_.push_back(o);
         }
-        else if (strcmp(o.verb, "StartProduction") == 0 &&
+        else if ((strcmp(o.verb, "StartProduction") == 0 || strcmp(o.verb, "PauseProduction") == 0 || strcmp(o.verb, "CancelProduction") == 0) &&
                  sscanf(line, "%ld %47s %23s %47s %d", &o.tick, o.name, o.verb, o.type, &o.x) == 5)
             orders_.push_back(o);
         else if (strcmp(o.verb, "PurchaseOrder") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
@@ -101,6 +103,8 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
         {
             const int player = world.PlayerIndex(o.name + 1);
             const bool ok = strcmp(o.verb, "StartProduction") == 0 ? world.StartProduction(player, o.type, o.x)
+                : strcmp(o.verb, "PauseProduction") == 0           ? world.PauseProduction(player, o.type, o.x != 0) // package D
+                : strcmp(o.verb, "CancelProduction") == 0          ? (world.CancelProduction(player, o.type, o.x), true)
                 : strcmp(o.verb, "PurchaseOrder") == 0             ? world.PurchaseOrder(player, o.type)
                 : strcmp(o.verb, "SupportPower") == 0              ? world.SupportPowerOrder(player, o.type, o.y >= 0, CPos::Make(o.x, o.y, 0))
                                                                    : world.PlaceBuilding(player, o.type, CPos::Make(o.x, o.y, 0));
@@ -133,6 +137,18 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
             ok = subject >= 0 && target >= 0 && world.IssueCaptureAt(subject, target);
         else if (strcmp(o.verb, "Repair") == 0)
             ok = subject >= 0 && target >= 0 && world.IssueRepairAt(subject, target);
+        else if (strcmp(o.verb, "Stop") == 0) // package D: Mobile / AttackBase "Stop"
+            ok = subject >= 0 && world.IssueStop(subject);
+        else if (strcmp(o.verb, "Scatter") == 0)
+            ok = subject >= 0 && world.IssueScatter(subject);
+        else if (strcmp(o.verb, "Guard") == 0)
+            ok = subject >= 0 && target >= 0 && world.IssueGuard(subject, target);
+        else if (strcmp(o.verb, "RepairBuilding") == 0) // AllyRepair: the owner's repair toggle on that building
+        {
+            ok = subject >= 0;
+            if (ok)
+                world.RepairBuilding(subject, world.Actors()[size_t(subject)].ownerIndex);
+        }
         else
             ok = subject >= 0 && (o.target >= 0 ? target >= 0 && world.IssueAttackAt(subject, target, strcmp(o.verb, "ForceAttack") == 0)
                                                  : world.IssueMoveAt(subject, CPos::Make(o.x, o.y, 0)));

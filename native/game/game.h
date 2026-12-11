@@ -6,6 +6,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string>
+#include <vector>
 
 #include "../engine/camera.h"
 #include "../engine/livescene.h"
@@ -101,7 +103,7 @@ private:
     // Right click: attack the enemy under the pointer, else move (Attack / Move orders).
     void OrderMove(const InputState& in);
     // The topmost drawn actor under the pointer, -1 if none.
-    int ActorUnderMouse(const InputState& in) const;
+    int ActorUnderMouse(const InputState& in);
     // Another player's actor our units may be ordered to attack.
     bool IsEnemy(const SimWorld::Actor& a) const;
     // The pointer while playing and not scrolling (OpenRA's order targeter cursors).
@@ -118,8 +120,65 @@ private:
         int kind;         // ORDER_UNIT (Move/Attack above), ORDER_PRODUCE, ORDER_PLACE
         std::string type; // the actor type of a production / placement order
     };
-    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY, ORDER_PURCHASE, ORDER_POWER, ORDER_REPAIR, ORDER_DEPLOY };
+    enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY, ORDER_PURCHASE, ORDER_POWER, ORDER_REPAIR, ORDER_DEPLOY,
+           ORDER_STOP, ORDER_GUARD, ORDER_ATTACKMOVE, ORDER_FORCEFIRE, ORDER_SELL, ORDER_REPAIRBUILDING, ORDER_CAPTURE,
+           ORDER_CANCELPROD, ORDER_PAUSEPROD, ORDER_PRIMARY, ORDER_FORCEMOVE, ORDER_SCATTER }; // from ORDER_STOP: package D
     struct Icon { int w, h; std::vector<uint8_t> px; };
+    // ---- package D: UI chrome (game/ui_chrome.cpp) and controls (game/controls.cpp) ----
+    // The pack's "chromeart" entry (PackBuilder D2kChromeArt): decoration art, Selectable bounds, placement
+    // overlay and support power icons; the hotkeys of mods/d2k/hotkeys.yaml, order modes, control groups.
+    struct ChromeFrame { int ox, oy, w, h; size_t off; };
+    struct ChromeImage { std::string name; int alpha; std::vector<ChromeFrame> frames; };
+    struct ChromeType
+    {
+        std::string type;
+        int flags, boundsN, bounds[4], decoN, deco[4];
+        int cgPos, cgMx, cgMy, rankPos, rankMx, rankMy, repairPos, primPos, primMx, primMy;
+        int pipKind, pipPos, pipMx, pipMy, pipCount;
+    };
+    enum { MODE_NONE, MODE_SELL, MODE_REPAIR, MODE_GUARD, MODE_ATTACKMOVE };
+    struct PackageD
+    {
+        std::vector<uint8_t> px;                 // all frames' pixels
+        std::vector<ChromeImage> images;
+        std::vector<ChromeType> types;
+        std::vector<int> typeOf;                 // per world actor: types index, -2 not resolved yet, -1 none
+        int imgGroups, imgPipEmpty, imgPipGreen, imgRank[4], imgRepair, imgValid, imgInvalid, imgUnsafe;
+        std::vector<int> groups[10];             // control groups: world actor indices (keys 1..9, 0)
+        int mode;                                // MODE_*: an armed order (Sell / Repair buttons, Guard, Attack Move)
+        long frame;                              // frames played (double taps, double clicks)
+        int lastGroup;
+        long lastGroupFrame, lastClickFrame;
+        int lastClickActor, baseCycle, harvesterCycle;
+        std::vector<uint8_t> wanted;             // scratch of SelectUnitsOnScreen
+        std::vector<CVec> tiles;                 // scratch of DrawPlacement
+        std::string powerKey;                    // scratch for SupportPowerAt (no allocation per frame)
+        PackageD();
+    } pd_;
+    bool LoadChromeArt(const PackFile& pack);
+    int ChromeImageIndex(const char* name) const;                    // -1 if the pack has none
+    void BlitChrome(FrameBuffer& fb, int image, int frame, int x, int y, int clipW) const; // top-left at x, y
+    int ChromeTypeOf(size_t index);                                  // pd_.types index of a world actor, -1 none
+    // The actor's screen rectangle for mouse hits (Selectable.Bounds) / decorations (DecorationBounds); the
+    // sprite rectangle where the rules give no bounds. False if it draws nothing.
+    bool SelectionBounds(const SimWorld::Actor& a, bool decoration, int* x, int* y, int* w, int* h);
+    void DrawChromeAnnotations(FrameBuffer& fb);                     // selection boxes, bars, decorations
+    void DrawFrozenActors(FrameBuffer& fb);                          // FrozenActorLayer: buildings seen once, under fog
+    void DrawOrderButtons(InputState& in, FrameBuffer& fb, int x0); // sidebar Repair / Sell buttons
+    void ResetControls();                                            // a mission starts
+    void ControlsFrame(InputState& in);                              // hotkeys of the frame
+    bool CancelChromeMode();                                         // Esc: leaves an armed order mode
+    void ModeClick(const InputState& in);                            // left click while pd_.mode is armed
+    bool ModifiedUnitOrder(const InputState& in, int unit, int hover, bool enemy, int cx, int cy); // capture, force fire / move
+    void ProductionRightClick(int queue, const std::string& type, bool ctrl, bool shift);
+    void JumpToGroup(int g);
+    void QueueOrder(int kind, int actor, int target, CPos cell, const char* type);
+    void ExecuteChromeOrder(const PendingOrder& o);                  // SimTick: the order's turn
+    void SelectGroup(int g, bool add);
+    void SelectUnitsOnScreen(bool sameTypeAsSelection);
+    void CenterOn(int x, int y);                                     // world px
+    void CenterOnSelection();
+    bool ModifierDown(int key, const InputState& in) const { return in.Active(KeyCode(key)); }
     // Actors created by the simulation since the last call get their image (typeimg) and selection slot.
     void SyncActors();
     int ImageFor(size_t index) const; // images_ index for the actor now (blooms by growth stage)

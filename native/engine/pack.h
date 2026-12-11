@@ -59,6 +59,9 @@ namespace openra_port {
 #define PACK_TYPE_SHR2 0x53485232u // 'SHR2' (shroud / fog rules, PackBuilder D2kShroud)
 #define PACK_TYPE_BOT2 0x424F5432u // 'BOT2' (the campaign bot's conditional base builder, PackBuilder D2kBot)
 
+// package D (ui chrome): selection bounds, decorations, placement / support power art (PackBuilder D2kChromeArt)
+#define PACK_TYPE_CHR1 0x43485231u // 'CHR1'
+
 class PackFile
 {
 public:

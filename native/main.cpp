@@ -101,7 +101,8 @@ const char* ParseDataArg(int argc, char** argv)
 
 // --shot N FILE: write frame N (768-byte palette, then 640x480 indexed pixels) to FILE.
 // --input FILE: scripted input, one event per line, applied after that frame's poll:
-//   <frame> move <x> <y> | <frame> down|up left|right | <frame> key esc|up|down|left|right|return
+//   <frame> move <x> <y> | <frame> down|up left|right | <frame> key esc|up|down|left|right|return|space|tab|help|a..z|0..9
+//   (ctrl+ shift+ alt+ prefixes for one frame) | <frame> mod ctrl|shift|alt down|up (held)
 // Both are test aids for runs without a person at the machine.
 struct ScriptedInput
 {
@@ -140,10 +141,34 @@ struct ScriptedInput
                     in.SetButton(strcmp(arg, "right") == 0 ? MOUSE_RIGHT : MOUSE_LEFT, what[0] == 'd');
                 else if (strcmp(what, "key") == 0)
                 {
-                    const KeyCode k = strcmp(arg, "esc") == 0 ? KEY_ESCAPE : strcmp(arg, "up") == 0 ? KEY_UP :
-                                      strcmp(arg, "down") == 0 ? KEY_DOWN : strcmp(arg, "left") == 0 ? KEY_LEFT :
-                                      strcmp(arg, "right") == 0 ? KEY_RIGHT : KEY_RETURN;
+                    // "<frame> key [ctrl+][shift+][alt+]NAME": NAME esc up down left right return space tab help,
+                    // a letter or a digit; the modifiers count for that frame only (package D).
+                    char* name = arg;
+                    for (;;)
+                    {
+                        KeyCode m = strncmp(name, "ctrl+", 5) == 0 ? KEY_CTRL : strncmp(name, "shift+", 6) == 0 ? KEY_SHIFT :
+                                    strncmp(name, "alt+", 4) == 0 ? KEY_ALT : KEY_NONE;
+                        if (m == KEY_NONE)
+                            break;
+                        in.keyPressed[m] = true;
+                        name += m == KEY_CTRL ? 5 : m == KEY_SHIFT ? 6 : 4;
+                    }
+                    const KeyCode k = strcmp(name, "esc") == 0 ? KEY_ESCAPE : strcmp(name, "up") == 0 ? KEY_UP :
+                                      strcmp(name, "down") == 0 ? KEY_DOWN : strcmp(name, "left") == 0 ? KEY_LEFT :
+                                      strcmp(name, "right") == 0 ? KEY_RIGHT : strcmp(name, "space") == 0 ? KEY_SPACE :
+                                      strcmp(name, "tab") == 0 ? KEY_TAB : strcmp(name, "help") == 0 ? KEY_HELP :
+                                      (name[0] >= 'a' && name[0] <= 'z' && name[1] == 0) ? KeyCode(KEY_A + (name[0] - 'a')) :
+                                      (name[0] >= '0' && name[0] <= '9' && name[1] == 0) ? KeyCode(KEY_0 + (name[0] - '0')) :
+                                      KEY_RETURN;
                     in.keyPressed[k] = true;
+                }
+                else if (strcmp(what, "mod") == 0)
+                {
+                    // "<frame> mod ctrl|shift|alt down|up": a modifier held across frames (ctrl-click, shift-click)
+                    char how[16] = "";
+                    sscanf(line, "%*d %*s %*s %15s", how);
+                    const KeyCode m = strcmp(arg, "ctrl") == 0 ? KEY_CTRL : strcmp(arg, "alt") == 0 ? KEY_ALT : KEY_SHIFT;
+                    in.keyDown[m] = strcmp(how, "down") == 0;
                 }
             }
             Next();

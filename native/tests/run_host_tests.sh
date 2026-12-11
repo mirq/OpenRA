@@ -506,6 +506,21 @@ else
 	echo "NOT RUN (no ordos-01a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Package D (ui chrome): the orders of the UI's hotkeys and production palette against the real OpenRA world: the
+# production hold / resume (PauseProduction), cancel (CancelProduction), Stop, Guard, RepairBuilding (orders-02a-ui.txt,
+# Atreides 02a WITH Lua, 1800 ticks). Needs $D2K_OUT/02a/mission.pack.
+step "41 UI orders (stop, guard, hold, cancel, repair) identical to OpenRA"
+if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-02a \
+		native/tests/world/orders-02a-ui.txt 1800 /tmp/opencode/m41-cs.trace >/tmp/opencode/m41-cs.log 2>&1 )
+	( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/02a/mission.pack" \
+		--orders ../../tests/world/orders-02a-ui.txt --ticks 1800 --trace /tmp/opencode/m41-n.trace >/tmp/opencode/m41-n.log 2>&1 )
+	c=$(python3 tests/world/compare_world.py /tmp/opencode/m41-cs.trace /tmp/opencode/m41-n.trace 2>&1) && ok "$c" || bad "$(echo "$c" | head -3 | tr '\n' ' ')"
+	rm -f /tmp/opencode/m41-cs.trace /tmp/opencode/m41-n.trace
+else
+	echo "NOT RUN (no 02a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 # WarpOS malloc (platform/wos_malloc.c, from OpenCMR2) over test system calls, at the 68k's
 # alignment and at the WarpOS cache line's.
 step "21 WarpOS malloc (wos_malloc.c) host test"

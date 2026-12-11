@@ -94,7 +94,7 @@ private:
                     const uint8_t* shades) const;
 
     uint8_t* blob_; // all payloads, kept for the program's life
-    enum { kMaxPanels = 48 };
+    enum { kMaxPanels = 64 };
     PanelImage panels_[kMaxPanels];
     int panelCount_;
     Font fonts_[FONT_COUNT];

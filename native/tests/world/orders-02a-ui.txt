@@ -1,0 +1,33 @@
+# Atreides 02a, the orders of the UI chrome (package D, gate 41, run WITH Lua): the production palette's hold /
+# resume (PauseProduction: right click, then left click on an item on hold), its cancel (CancelProduction: right
+# click on an item that has not started / on hold, Ctrl: the whole queue), the Stop hotkey (S), the Guard order
+# (D then a click on an actor), the sidebar's / hotkey Repair (RepairBuilding on a building), Scatter (Ctrl+X).
+10 @Atreides StartProduction wind_trap 1
+20 @Atreides PauseProduction wind_trap 1
+120 @Atreides PauseProduction wind_trap 0
+150 #7 Move 26 20
+170 #9 Move 20 24
+200 #7 Stop
+210 #9 Guard #7
+230 #10 Guard #9
+500 @Atreides PlaceBuilding wind_trap 24 7
+503 @Atreides StartProduction barracks 1
+560 @Atreides PauseProduction barracks 1
+600 @Atreides PauseProduction barracks 0
+610 @Atreides StartProduction wind_trap 2
+660 @Atreides CancelProduction wind_trap 1
+1200 @Atreides PlaceBuilding barracks 28 6
+1220 @Atreides StartProduction light_inf 5
+1240 @Atreides PauseProduction light_inf 1
+1280 @Atreides CancelProduction light_inf 3
+1320 @Atreides PauseProduction light_inf 0
+1400 #40 RepairBuilding
+1450 #11 Move 20 14
+1460 #11 Stop
+1500 #40 RepairBuilding
+1510 #12 Move 28 20
+1511 #12 Stop
+1700 @Atreides CancelProduction light_inf 9
+1600 #12 Scatter
+1620 #13 Scatter
+1640 #16 Scatter
