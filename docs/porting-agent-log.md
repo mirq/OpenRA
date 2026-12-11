@@ -1880,3 +1880,44 @@ clean boot (power cycles by phonecam, user-approved):
   wrote the same /tmp/opencode/m35-cs.trace at once and csref stored the interleaved file. Fix: csref.sh lets the
   harness write a private temp file and copies it to OUT afterwards (cannot be poisoned by concurrent writers to OUT);
   `CSREF_PRINT=1` prints the entry for a set of arguments. The whole cache was cleared.
+- The user removed `~/d2k-content`, `~/d2k-support`, `~/d2k-out*` and wants the game data in the project root, not
+  in the home directory. Restored from `~/openra-amiga-testdata.tar.gz` into `/home/mirek/OpenRA/gamedata/`
+  (`/gamedata/` added to `.git/info/exclude`: never committed; worktrees share it). The bundle's
+  `d2k-support/Content/d2k/v3` held 1160 absolute symlinks into `/home/maria/d2k-content/base` (the PC that made the
+  bundle): every PackBuilder run failed with "BLOXBASE.R16 not found"; relinked relative
+  (`../../../../d2k-content/base/<file>`), also in the agents' `d2k-support-atreides` / `-ordos` copies.
+- Scripts: `run_host_tests.sh`, `run_all_tests.sh`, `make_test_bundle.sh` take the data from `$D2K_DATA`
+  (default: `<main checkout>/gamedata`, found through `git rev-parse --git-common-dir`); logs of run_all_tests go there too.
+- Rebuilt `gamedata/d2k-out`: 47 mission packs (atreides 01a..09b, ordos/harkonnen 01a..09b, the 5 fixture maps) and
+  `ui.pack`, all rc 0. All 7 worktree agents told the new paths (their pack dirs: `gamedata/d2k-out-<name>`).
+- Disk is 95 % full: gate 40 run 6-wide filled it (C# traces of 20000 ticks are GBs each; "No space left on device"
+  aborted 5 C# runs). Run long C# traces one at a time. Host gates 1-39 PASS on c2d5f52ce0; gate 40: 37/42 identical,
+  the 5 aborted runs re-run sequentially.
+- Revert: `rm -r /home/mirek/OpenRA/gamedata` (the bundle stays in ~).
+
+### 2026-12-11 — cached C# reference runs (`native/tests/world/csref.sh`)
+
+- Measured (gate 40, harkonnen-02a win, 10700 ticks, machine under load): C# WorldHarness 15.4 s, native 2.1 s,
+  compare_world 1.9 s, 47 MB trace per side -> the C# reference was ~80 % of the world gates' time.
+- `csref.sh` is a drop-in for `dotnet bin/OpenRA.WorldHarness.dll` (same args / output / exit code). The C# side is
+  frozen, so its trace is a pure function of: the engine + harness assemblies (content hash), mods/d2k + mods/common
+  (content), the support dir (names + sizes), the map, the orders, ticks, nolua. A hit restores the zstd-compressed
+  trace + log from `gamedata/csref/` (0.05 s instead of 13.9 s; byte-identical trace and log); a miss runs the harness
+  and stores only complete runs. Cached data is always C# output, never derived from the native code. `CSREF=off`
+  bypasses it. All 14 harness calls in `run_host_tests.sh` use it.
+- Revert: `rm -r gamedata/csref` (cache) / git revert.
+
+## 2026-12-11 — mid agent (ui-buildings): package A review fixes
+
+- MAJOR 1: the trait `Offset` of WithDamageOverlay (and of every other overlay layer: production, docked, delivery, repair, support power,
+  placed, crumble) is now in BLD1 (i16 screen dx, dy per damage overlay and per layer; `D2kBuildingArt.ScreenOffset` =
+  `BodyOrientationInfo.LocalToWorld` (classic perspective fudge: world x = Offset.Y, y = -sin(pitch) * Offset.X / 1024, z) then x * 32 / 1024,
+  (y - z) * 32 / 1024) and applied when drawing. Checked on the burning atreides-01a conyard (offsets 300,500,0 and 2024,-350,0).
+  The BLD1 layout changed: **every pack must be rebuilt**.
+- MINOR 2: fire is drawn while build-incomplete too. MINOR 3: `IsDelivering` compares the transport's `DeliverBulkOrderActivity::Producer()`
+  (new read-only accessor) with the starport. MINOR 5: damage overlays dropped because a damage-state condition is not granted at tick 0
+  are printed at pack time. MINOR 6: a malformed BLD1 entry (or a too short entry name) is skipped with a log line, the other art stays.
+  Nits: `SimWorld::DamageBitOf` (wraps DamageStateOf) replaces the duplicate; one `PickVariant` helper; the one-shot end check uses the drawn
+  variant's frame count; MostLikelyProducer documents its assumption (no PauseOnCondition / RequiresCondition on d2k Production traits).
+- MINOR 4 (shortcut): a captured building keeps the art of the faction image it had (no re-skin by the new owner's faction), and gets no
+  crane / make / crumble art of its own when the original owner was not the local player (those are only exported for the local player's images).

@@ -597,6 +597,7 @@ public:
     int MostLikelyProducer(int player, const char* queueType) const;
     bool IsDelivering(const Actor& a) const;
     bool IsRepairingUnit(const Actor& pad) const;
+    int DamageBitOf(const Actor& a) const { return DamageStateOf(a); } // 1 undamaged, 2 light, 4 medium, 8 heavy, 16 critical
     MersenneTwister& SharedRandom() { return sharedRandom_; }
     Actor& ActorAt(int index) { return actors_[size_t(index)]; }
 
