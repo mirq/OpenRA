@@ -12,6 +12,7 @@
 // actor with AutoTarget (its stance), selling an actor with an INotifySold the pack marks (refinery, repair pad,
 // starport, ...), Captures with sabotage / conditions (PackBuilder refuses them).
 #include <stdio.h>
+#include <string.h>
 #include <string>
 
 #include "activity.h"
@@ -866,6 +867,9 @@ public:
         repair_ = w.MaxHp(self) > 0 && self.hp < w.MaxHp(self) && h.eco >= 0 && w.EcoOf(h).repairsUnits && e.unitRepairable && listed;
     }
     const char* Name() const { return "Resupply"; }
+    // package A: WithRepairOverlay's "repairing" (read-only)
+    bool Repairing() const { return actualStarted_ && repair_; }
+    int HostIndex() const { return host_.actor; }
 
     void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false)
     {
@@ -1003,6 +1007,27 @@ private:
     bool repair_; // activeResupplyTypes has Repair
     MoveCooldown cooldown_;
 };
+
+// package A: WithRepairOverlay.ResupplyTick -> repairing: some unit's current Resupply activity is repairing at `pad`.
+bool SimWorld::IsRepairingUnit(const Actor& pad) const
+{
+    if (pad.eco < 0 || !EcoOf(pad).repairsUnits)
+        return false;
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        const Actor& u = actors_[i];
+        if (!u.inWorld || u.isDead || u.current == NULL)
+            continue;
+        Activity* cur = Activity::SkipDoneActivities(u.current);
+        if (cur != NULL && strcmp(cur->Name(), "Resupply") == 0)
+        {
+            const ResupplyActivity* r = static_cast<const ResupplyActivity*>(cur);
+            if (r->Repairing() && r->HostIndex() == pad.index)
+                return true;
+        }
+    }
+    return false;
+}
 
 // Repairable.ResolveOrder("Repair"): the target is one of RepairActors and the unit is damaged.
 bool SimWorld::CanRepairAt(const Actor& a, const Actor& host) const
