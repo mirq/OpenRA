@@ -542,7 +542,7 @@ g++ -std=c++11 -O1 -Wall -I. audio/mixer.cpp tests/audio/mixer_test.cpp -o /tmp/
 step "Atreides campaign wins"
 if [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""; c=ok
-	for runA in 01b:4100; do
+	for runA in 01b:4100 04:21900; do
 		mA=${runA%%:*}; nA=${runA##*:}
 		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$mA \
 			native/tests/world/orders-atreides-$mA-win.txt $nA /tmp/opencode/atreides-cs.trace >/tmp/opencode/atreides-cs.log 2>&1 )

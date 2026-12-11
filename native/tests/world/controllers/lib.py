@@ -10,7 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 NATIVE = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 EXE = os.path.join(NATIVE, 'build', 'linux', 'openra_native')
-D2K_OUT = os.environ.get('D2K_OUT', os.path.expanduser('~/d2k-out-atreides'))
+D2K_OUT = os.environ.get('D2K_OUT', '/home/mirek/OpenRA/gamedata/d2k-out-atreides')
 TMP = os.environ.get('CTRL_TMP', '/tmp/opencode/atreides-t')
 
 
@@ -78,12 +78,12 @@ def first_win(path, player):
     return None
 
 
-def run(map_name, orders, ticks, tag='run', pack=None, lua=True):
+def run(map_name, orders, ticks, tag='run', pack=None, lua=True, trace_from=None):
     os.makedirs(TMP, exist_ok=True)
     pack = pack or os.path.join(D2K_OUT, map_name, 'mission.pack')
     trace = os.path.join(TMP, tag + '.n')
-    cmd = [EXE, '--simworld'] + (['--lua'] if lua else []) + ['--pack', pack, '--orders', orders,
-                                                              '--ticks', str(ticks), '--trace', trace]
+    cmd = [EXE, '--simworld'] + (['--lua'] if lua else []) + ['--pack', pack, '--orders', os.path.abspath(orders),
+                                                              '--ticks', str(ticks), '--trace', trace] + (['--trace-from', str(trace_from)] if trace_from is not None else [])
     r = subprocess.run(cmd, cwd=os.path.join(NATIVE, 'build', 'linux'), capture_output=True, text=True, timeout=3600)
     if r.returncode != 0:
         print(r.stdout[-500:], r.stderr[-500:], file=sys.stderr)

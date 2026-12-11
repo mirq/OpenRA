@@ -47,22 +47,33 @@ class Gen:
             f.write('lobby difficulty %s\n' % self.c.get('difficulty', 'easy'))
             for t, l in allv:
                 f.write('%d %s\n' % (t, l))
+        if not extra and self.final and self.lines:
+            import shutil
+            shutil.copyfile(path, self.final)  # progress is never lost
         return path
 
-    def run(self, ticks, extra=()):
+    def run(self, ticks, extra=(), tfrom=None):
         self.n += 1
-        tr = lib.run(self.c['map'], self.orders_file(extra), ticks, tag=self.c['tag'], lua=True)
+        tr = lib.run(self.c['map'], self.orders_file(extra), ticks, tag=self.c['tag'], lua=True, trace_from=(ticks - 2 if tfrom is None else tfrom))
         return lib.parse_last(tr), tr
 
     def build_all(self):
         c = self.c
         p = self.player
         t = c.get('build_start', 10)
+        for ln in c.get('pre', []):
+            self.lines.append(ln)
+        for (tick, utype, cnt) in c.get('units', []):
+            self.lines.append((tick, '@%s StartProduction %s %d' % (p, utype, cnt)))
         # the construction yard cell
-        s, _ = self.run(2)
+        s, _ = self.run(c.get('cy_wait', 2) + 2)
         cy = [a for a in s.of(p, ('construction_yard',)).values()][0]
         cell = (cy[2] // 1024, cy[3] // 1024)
         placed = []
+        if c.get('park'):
+            for i, a in s.of(p).items():
+                if a[0] in self.UNITS and a[0] not in ('mcv',):
+                    self.lines.append((5, '#%d Move %d %d' % (i, c['park'][0], c['park'][1])))
         for ent in c['builds']:
             btype, hint = (ent, []) if isinstance(ent, str) else (ent[0], list(ent[1:]))
             self.lines.append((t, '@%s StartProduction %s 1' % (p, btype)))
@@ -71,19 +82,17 @@ class Gen:
             horizon = t + 400
             while done is None:
                 horizon += 400
-                s, tr = self.run(horizon)
+                s, tr = self.run(horizon, tfrom=t)
                 done = self.done_tick(tr, btype, t)
                 if horizon > t + 6000:
                     raise SystemExit('build %s never done' % btype)
             ok = False
             for (x, y) in hint + spiral(cell[0] + 1, cell[1] + 1, c.get('radius', 9)):
                 trial = [(done + 1, '@%s PlaceBuilding %s %d %d' % (p, btype, x, y))]
-                s, tr = self.run(done + 14, extra=trial)
+                s, tr = self.run(done + 14, extra=trial, tfrom=done)
                 ids = {i for i, a in s.of(p, (btype,)).items()}
                 if btype.startswith('concrete'):
-                    good = self.count_c(tr) > self.cbase
-                    if good:
-                        self.cbase = self.count_c(tr)
+                    good = self.count_c(tr) > 0
                 else:
                     good = len(ids) > sum(1 for q in placed if q == btype)
                 if good:
@@ -98,6 +107,8 @@ class Gen:
             t = done + 10
 
     cbase = 0
+    resume = 0
+    final = None
     last_place = 0
 
     def count_c(self, trace):
@@ -124,8 +135,6 @@ class Gen:
     def army(self):
         c = self.c
         p = self.player
-        for (utype, cnt, tick) in c.get('units', []):
-            self.lines.append((tick, '@%s StartProduction %s %d' % (p, utype, cnt)))
         t = max(c['attack_from'], self.last_place + 5)
         every = c.get('attack_every', 200)
         enemies = set(c['enemies'])
@@ -135,7 +144,7 @@ class Gen:
         while t <= c['max_ticks']:
             s, tr = self.run(t)
             if s.win.get(p) == 'Won':
-                won = lib.first_win(tr, p)
+                won = s.tick
                 break
             foes = [(a[2] // 1024, a[3] // 1024) for i, a in s.actors.items()
                     if a[1] in enemies and a[0] not in skip and a[0] not in c.get('ignore_targets', ())]
@@ -148,6 +157,61 @@ class Gen:
                 mx, my = a[2] // 1024, a[3] // 1024
                 f = min(foes, key=lambda q: (q[0] - mx) ** 2 + (q[1] - my) ** 2)
                 self.lines.append((t, '#%d AttackMove %d %d' % (i, f[0], f[1])))
+            t += every
+        return won
+
+    def policy(self):
+        pass_ = 0
+        """Defend / stage / attack: units within `defend_radius` of the construction yard's cell go for threats, otherwise
+        gather at `stage` until `attack_size` combat units (or tick `attack_from`) exist, then everything attack-moves on the
+        enemy nearest to the army's centre every `attack_every` ticks."""
+        c = self.c
+        p = self.player
+        enemies = set(c['enemies'])
+        every = c.get('attack_every', 200)
+        t = max(c['attack_from_min'] if 'attack_from_min' in c else 0, self.last_place + 5)
+        won = None
+        attacking = False
+        if self.resume:
+            t = self.resume
+            attacking = True
+        combat_skip = set(c.get('non_combat', ('harvester', 'mcv', 'carryall', 'construction_yard')))
+        while t <= c['max_ticks']:
+            s, tr = self.run(t)
+            if s.win.get(p) == 'Won':
+                won = s.tick
+                break
+            mine = {i: a for i, a in s.of(p).items() if a[0] in self.UNITS and a[0] not in combat_skip}
+            if not mine:
+                print('army dead at', t)
+                break
+            hq = [s.cell(a) for a in s.of(p).values() if a[0] in ('construction_yard',)]
+            hq = hq[0] if hq else c['stage']
+            foes = [(i, s.cell(a)) for i, a in s.actors.items()
+                    if a[1] in enemies and a[0] not in c.get('ignore_targets', ('wall',))]
+            if not foes:
+                t += every
+                continue
+            threats = [q for _, q in foes if (q[0] - hq[0]) ** 2 + (q[1] - hq[1]) ** 2 <= c.get('defend_radius', 16) ** 2]
+            if not attacking and (len(mine) >= c.get('attack_size', 99) or t >= c.get('attack_from', 10 ** 9)):
+                attacking = True
+                print('attack starts at', t, 'units', len(mine))
+            cells = [s.cell(a) for a in mine.values()]
+            cx = sum(q[0] for q in cells) // len(cells)
+            cy = sum(q[1] for q in cells) // len(cells)
+            for i, a in mine.items():
+                m = s.cell(a)
+                if threats:
+                    tgt = min(threats, key=lambda q: (q[0] - m[0]) ** 2 + (q[1] - m[1]) ** 2)
+                    self.lines.append((t, '#%d AttackMove %d %d' % (i, tgt[0], tgt[1])))
+                elif attacking:
+                    tid, tgt = min(foes, key=lambda q: (q[1][0] - cx) ** 2 + (q[1][1] - cy) ** 2)
+                    if c.get('direct') and (tgt[0] - m[0]) ** 2 + (tgt[1] - m[1]) ** 2 <= c['direct'] ** 2:
+                        self.lines.append((t, '#%d Attack #%d' % (i, tid)))
+                    else:
+                        self.lines.append((t, '#%d AttackMove %d %d' % (i, tgt[0], tgt[1])))
+                elif (m[0] - c['stage'][0]) ** 2 + (m[1] - c['stage'][1]) ** 2 > 36 and not a[6]:
+                    self.lines.append((t, '#%d Move %d %d' % (i, c['stage'][0], c['stage'][1])))
             t += every
         return won
 
@@ -165,9 +229,22 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     cfg = importlib.import_module(cfgname).CFG
     g = Gen(cfg)
-    g.build_all()
-    won = g.army()
     final = os.path.join(OUT, 'orders-%s-win.txt' % cfg['tag'])
+    g.final = final
+    if '--resume' in sys.argv:
+        g.resume = int(sys.argv[sys.argv.index('--resume') + 1])
+        for ln in open(sys.argv[sys.argv.index('--from') + 1] if '--from' in sys.argv else final):
+            if ln[0].isdigit() and int(ln.split()[0]) < g.resume:
+                tk, rest = ln.rstrip('\n').split(' ', 1)
+                g.lines.append((int(tk), rest))
+        cfg['max_ticks'] = int(sys.argv[sys.argv.index('--max') + 1]) if '--max' in sys.argv else cfg['max_ticks']
+    else:
+        g.build_all()
+    won = None
+    try:
+        won = g.policy() if cfg.get('policy') else g.army() if cfg['attack_from'] < 99999 else None
+    finally:
+        pass
     with open(final, 'w') as f:
         for h in g.header:
             f.write('# ' + h + '\n')
