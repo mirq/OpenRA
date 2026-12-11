@@ -30,6 +30,24 @@ public:
     // A speech notification of the local player's faction ("speech.<notification>").
     void PlaySpeech(const char* notification);
 
+    // ---- world sounds (combat). Positions are world units (1024 per cell), as OpenRA's WPos.
+    // The listener is the viewport centre (Game.cs: Sound.SetListenerPosition(Viewport.CenterPosition)).
+    void SetListener(int x, int y) { listenerX_ = x; listenerY_ = y; }
+    // The index of a weapon's sound set ("wsnd.<weapon>"), -1 if it has none.
+    int FindWeaponSet(const char* weapon) const;
+    // Armament.FireBarrel: one random Report clip at the shooter's position. tick: the sim tick (the
+    // engine's instance limit works per 5 ticks).
+    void PlayFire(int set, int x, int y, int z, uint32_t tick);
+    // CreateEffectWarhead.DoImpact: per warhead with ImpactSounds, a random clip of its list, then the
+    // ImpactSoundChance roll (LocalRandom order: clip first).
+    void PlayImpact(int set, int x, int y, int z, uint32_t tick);
+    // DeathSounds ("dsnd.<type>") of an actor that died: the Die voice of its type and owner at its position,
+    // if the killing blow's damage types (names) overlap DeathTypes (none listed: always).
+    void PlayDeath(const std::string& type, const std::string& owner, const char* const* damageTypes, int damageTypeCount,
+                   int x, int y, int z, uint32_t tick);
+    // One log line of the counters (fired / impact / death played, dropped by the instance limit or too far).
+    void LogWorldStats() const;
+
     // Platform::AudioRender
     static void Render(int16_t* stereo, uint32_t frames);
 
@@ -47,19 +65,54 @@ private:
         std::string definition;
         std::vector<int> clips; // sample indices
     };
-    enum { kChannels = 8 };
+    struct ImpactSet
+    {
+        int chance;             // ImpactSoundChance, percent
+        std::vector<int> clips;
+    };
+    struct WeaponSet            // WSN1
+    {
+        std::string weapon;
+        std::vector<int> report;
+        std::vector<ImpactSet> impacts;
+    };
+    struct DeathSound           // DSN1
+    {
+        std::string type, voice;
+        int volume;             // VolumeMultiplier, percent
+        std::vector<std::string> deathTypes;
+    };
+    enum { kChannels = 16 };
+    struct Channel              // what a mixer voice plays (the world sounds' instance limit and the steal order)
+    {
+        uint32_t order;         // start order (the oldest is stolen first)
+        uint32_t tick;
+        int sample, x, y, z;
+        bool world;
+    };
 
     int FindSample(const std::string& name) const;
-    void Play(int sample);
+    int LoadSample(const PackFile& pack, const std::string& file);
+    int Play(int sample, int32_t volume, int32_t pan, bool world);
+    // Positional play: distance attenuation (OpenAL inverse-distance clamp, the engine's reference / max
+    // distance), the instance limit, pan. volumePercent: the sound's own volume multiplier.
+    void PlayAt(int sample, int x, int y, int z, int volumePercent, uint32_t tick);
+    uint32_t NextRandom();
 
     Mixer mixer_;
     MixVoice channels_[kChannels];
+    Channel info_[kChannels];
     std::vector<Sample> samples_;
     std::vector<Voice> voices_;
+    std::vector<WeaponSet> weaponSets_;
+    std::vector<DeathSound> deathSounds_;
     uint32_t rate_;
     uint32_t random_;
+    uint32_t order_;
     int32_t volume_;
     int32_t peak_;   // largest |sample| output since the last voice (log only)
+    int listenerX_, listenerY_;
+    uint32_t fired_, impacts_, deaths_, limited_, far_; // counters (log only)
     bool ready_;
 };
 

@@ -1708,3 +1708,91 @@ clean boot (power cycles by phonecam, user-approved):
   Re-sent, `sync` on the Pi, md5 matched, the missing files extracted. Board check:
   `Execute Start` in `Work:OpenRA-D2k` → main menu, "42 campaign missions", AHI open,
   0 late sim; Esc quit, rc 0.
+
+## 2026-12-11 — combat sounds (weapon Report, impact, death voices)
+
+- Reference (cited in the code): `OpenRA.Mods.Common/Traits/Armament.cs` (FireBarrel: `Game.Sound.Play(World, Weapon.Report,
+  self.World, self.CenterPosition)` once the projectile exists), `Warheads/CreateEffectWarhead.cs` (DoImpact: `ImpactSounds`
+  random clip, then `LocalRandom.Next(0,100) < ImpactSoundChance`), `Traits/Sound/DeathSounds.cs` (Voice "Die" via
+  `PlayVoiceLocal`, only if the killing blow's damage types overlap `DeathTypes`), `OpenRA.Game/Sound/Sound.cs` +
+  `OpenRA.Platforms.Default/OpenAlSoundEngine.cs` (Play2D: max 3 instances of one sound within 2730 units in 5 ticks,
+  `0.66 * (256 - active/2) / 256` volume, OpenAL inverse-distance-clamped model with reference 6826 / max 136533, listener at
+  the viewport centre + 2133 in Z). **No fog or visibility gating exists in any of them** (there is no AudibleThroughFog in this
+  tree): world sounds are only attenuated by distance. The native game does the same.
+- PackBuilder: `D2kSounds.cs` writes, besides the old entries (unchanged layouts): `wsnd.<weapon>` (`WSN1`: u8 n + n str Report
+  files; u8 w + per CreateEffect warhead with ImpactSounds: u8 chance, u8 n, n str files) for every weapon of the native combat
+  table (`D2kCombat.LastWeapons`, set by `D2kCombat.Export`: the weapons the actors, templates, husks, death weapons, crates and
+  clusters reach; the entry name is the table's weapon name); `dsnd.<type>` (`DSN1`: str voice, u8 volume percent, u8 n,
+  n str death types) for every tick-0 and runtime type with a `DeathSounds` trait; `voice.<type>.<owner>` entries now also for the
+  runtime types (`D2kWorld.LastTemplateNames`: production, husks, script and airstrike actors) x every combatant player
+  (before only the tick-0 actors had voices: a produced unit was mute; its Select / Action voices now play too). New `snd.*`
+  files are the weapon / impact / other factions' voice clips (deduplicated). Additive one-line statics in `D2kCombat.cs` and
+  `D2kWorld.cs` publish those two lists (nothing else touched). A weapon with `StartBurstReport` aborts the build (none in d2k).
+  **Every mission pack must be rebuilt**; an old pack loads and is silent in combat.
+- Sim: `SimWorld::SoundEvents()` (`engine/simworld.{h,cpp}`, `creeps.cpp`): a per-tick list (cleared at the start of `Tick`, capped
+  at 256, reserved once) of `SOUND_FIRED` (FireBarrel, after the no-projectile early return) and `SOUND_IMPACT` (WeaponImpact and
+  TickInstantHit, i.e. every WeaponInfo.Impact) with weapon index and WPos. Write-only: no draw, no state read back.
+  `WeaponCount()` / `WeaponName()` give the pack's names to the game. Deaths need no event: the game already sees
+  `inWorld -> isDead` in `SpawnDeaths`.
+- Audio: `native/audio/sounds.{h,cpp}`: 16 channels (was 8), a free one else the oldest world sound else the oldest, never
+  blocks; per-channel start order / tick / position; `PlayFire / PlayImpact / PlayDeath` -> `PlayAt` (distance gain in Q10 with a
+  dB table, pan by the offset, volume = settings volume + dB); no new OS calls, no heap use at play time (the weapon / death
+  lookups are linear scans of small vectors; a `std::string` temporary is built per death only). Clips are picked with
+  `Sounds`' own LCG (OpenRA: LocalRandom).
+- Game: `Game::PlayCombatSounds` (after `world_->Tick()`, before `SpawnDeaths`): sets the listener (camera centre), drains the
+  events through `weaponSound_` (sim weapon index -> set, built at mission start), logs one counter line every 500 sim ticks
+  (`sound: world sounds fired N impact N death N (not started: ...)`); the death sound is played in `SpawnDeaths`. `--fast`
+  works unchanged (no audio device: the mixer never renders, channels simply fill and are stolen).
+- Shortcuts: impact sounds play for every impact of the weapon (no CreateEffectWarhead valid actor / terrain check: the
+  sim's kind-2 warheads do not carry it, the combat entry layout is not changed); a sound whose gain would be under ~6 %
+  (beyond ~70 cells) is not started (OpenAL plays it at -26 dB); the active-sound attenuation counts this mixer's
+  channels, not OpenRA's 256-source pool; pan is a simplification of OpenAL's stereo law; the pool shuffle of SoundPool is a
+  plain random pick. Left out: StartBurstReport, `FireWarheadsOnDeath` already goes through the weapon impact (covered),
+  the "Guard" / unit "Select" voices of runtime types are now present but only the existing call sites use them,
+  buildings' death sounds (no building has DeathSounds in d2k; their explosion is the death weapon's impact sound),
+  crush sounds (no Crushable sound in the rules checked), support-power / worm / carryall engine loops.
+- Changed outside the repo: packs in `~/d2k-out` rebuilt (all atreides-*, ordos-*, harkonnen-*, fixture maps; backups of the two
+  first ones were in the agent scratchpad only); a scratch game folder with symlinks in the scratchpad. Revert: rebuild the packs
+  with the old PackBuilder (git stash) if needed.
+- Results (Linux): `run_host_tests.sh` all 40 gates PASS after the change (trace identical to C# in every world gate incl. 40's
+  45 runs; gate 2 Linux build 0 warnings, gate 3 WarpOS build + ET_REL PASS, 25 audio mixer test PASS). Trap: the first full run
+  showed gates 36 / 38 / 39 / 40 FAIL with "Aborted" and a C# trace that stopped early: `bin/OpenRA.WorldHarness.dll` was stale
+  (1 Dec, built before the harness' SonicBlastRenderer stand-in), not a result of this change; after
+  `dotnet build -c Release native/tests/world/csharp/WorldHarness.csproj` those four gates PASS. Packs rebuilt for every map
+  (`~/d2k-out`, gate 40's ordos-/harkonnen- ones are new there). WarpOS parity / board run: NOT RUN.
+- Replay, Linux (SDL dummy), `--data <dir with ui.pack + harkonnen-02a.pack> --mission harkonnen-02a --replay
+  native/tests/world/orders-harkonnen-02a-win.txt --fast 25 --ticks 11000`: 0.8 s, "speech Win", final counter line
+  `sound: world sounds fired 1342 impact 7 death 47 (not started: instance limit 1, too far 0)`.
+  Pack entries (harkonnen-02a): 10 `wsnd.*`, 1 `dsnd.*` (light_inf), 6 voice sets (2 runtime), 88 snd files, 5095 KB PCM;
+  atreides-01a: 9 `wsnd.*`, 1 `dsnd.*`, 6 voice sets (3 runtime), 88 files, 6374 KB PCM (mission.pack 6.93 -> 7.69 MB).
+
+## 2026-12-11 — lead: building bibs, idle overlays, emulated --fast harness, campaign win agents
+
+- **Bibs** (`WithBuildingBib`, OpenRA.Mods.Cnc/Traits/Render/WithBuildingBib.cs): PackBuilder `D2kImages.BibArt` writes
+  `bib.<type>` (`BIB1`: cells with footprint offset + offset from the actor centre, variants "" / "Concrete" with a
+  sprite per cell); `Game::LoadBibArt` / `DrawBibs` (`native/game/game.cpp`) pick the variant per cell from
+  `TerrainTypeAt` once the building is first seen in the world and draw all bibs before all actors (exact for D2k:
+  the bib z key is below every actor's, see the review).
+- **Idle overlays** (`WithIdleOverlay`, OpenRA.Mods.Common/Traits/Render/WithIdleOverlay.cs): the user saw buildings
+  "sunk into the sand" -- the refinery / factories draw their upper part as `idle-top` overlays, which were never
+  drawn. `D2kImages.OverlayArt` writes `ovl.<type>` (`OVL1`: flags !build-incomplete / !severe-damaged / pause on
+  low power, tick, damage-prefix variants as RenderSprites.NormalizeSequence); `Game::DrawOverlays` draws them over
+  the body. Overlays with other conditions (husk fire, thumper, saboteur, devastator) are left out with a note.
+  Shortcuts: phase from mission start, a paused overlay shows frame 0, powerdown ignored.
+- Review (amiga-code-reviewer): no blockers/majors; minors fixed (writer range guard, loaders all-or-nothing).
+- Linux: harkonnen-02a / atreides-02a replay screenshots show bibs, refinery domes, factory tops.
+- **Emulated WarpOS --fast harness**: drawer `Dev:ora-fast` (host `/home/mirek/Amiberry/share/Dev/ora-fast`: symlinks to
+  the packs in `Dev:OpenRA-D2k`, own `OpenRA` exe, `o/<map>.txt` orders, `log/<map>.log`, script `fastall`, `done.flag`),
+  run in the rig (`native/tools/emu/emu.sh start; shell; type "execute Dev:ora-fast/fastall"`). Revert: `rm -r` the drawer.
+- Outside the repo: `Dev:OpenRA-D2k` (user's Amiberry install) got a new `OpenRA` exe and all 42 rebuilt packs (bibs,
+  overlays, combat sounds); `~/d2k-out` packs rebuilt; rig Amiberry on Xephyr :7 left running (`emu.sh stop`).
+- Campaign wins: three mid agents in worktrees `~/.local/share/opencode/worktree/5afb1a/wins-{atreides,harkonnen,ordos}`
+  (branches `wins-*`, packs in `~/d2k-out-{atreides,harkonnen,ordos}`) generate and C#-verify the 27 missing win orders.
+- Combat-sound review (amiga-code-reviewer): no blockers/majors; minors fixed (pack-name length guards before `substr`
+  in `Sounds::Load` -- `-fno-exceptions` would abort; PackBuilder throws on a second DeathSounds trait).
+- Host gates on this tree (`run_host_tests.sh --csharp`, before the two review fixes): 1-37 PASS at commit time,
+  38-40 still running (the sound agent's own full run: 40/40 PASS).
+- **Emulated WarpOS, full game `--fast 25`** (`Dev:ora-fast`, this tree's exe): 14 of 15 recorded wins won, 0 late
+  sim ticks, no crash: atreides-01a 8.8 s, 02a 28.6, 02b 25.2, 03a 19.0, 03b 19.6, 05 47.4; harkonnen-01a 12.5, 01b 9.9,
+  02a 32.0, 02b 75.4; ordos-01a 10.2, 01b 12.2, 02b 43.6, 03b 89.5. atreides-04: no win (the stale orders-04-win, known
+  since the log entries above; handed to the Atreides worktree agent). Board: NOT RUN.

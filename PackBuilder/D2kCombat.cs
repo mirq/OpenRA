@@ -81,6 +81,8 @@ namespace OpenRA.PackBuilder
 	static class D2kCombat
 	{
 		public const uint TypeCMB10 = 0x434D4241;
+		// The weapons of the last Export, in the native world's index order (D2kSounds' "wsnd.*" entries).
+		public static List<(string Name, WeaponInfo Weapon)> LastWeapons = [];
 		public const uint TypeCMB12 = 0x434D4243; // CMB12: FallsToEarth, CreateEffect Inaccuracy; CMB11: AttackBomber, GravityBomb, AirstrikePower
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
@@ -1140,6 +1142,7 @@ namespace OpenRA.PackBuilder
 				Str(ms, n);
 			weaponStream.WriteTo(ms);
 			body.WriteTo(ms);
+			LastWeapons = weapons.Select((x, i) => (weaponNames[i], x)).ToList(); // read by D2kSounds (additive)
 			Console.WriteLine($"  combat: {weapons.Count} weapons, {names.List.Count} type names, random draws before tick 0: {randomDraws}");
 			return ms.ToArray();
 		}

@@ -269,6 +269,16 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         LogLine("game: radar data missing; the radar shows the insignia only");
     if (!LoadDeathArt(pack))
         LogLine("game: death art unreadable; deaths are not animated");
+    if (!LoadBibArt(pack))
+    {
+        bibArt_.clear(); // all or nothing
+        LogLine("game: bib art unreadable; buildings are drawn without bibs");
+    }
+    if (!LoadOverlayArt(pack))
+    {
+        overlayArt_.clear();
+        LogLine("game: overlay art unreadable; buildings are drawn without their overlays");
+    }
     clock_.clear();
     {
         const int ce = pack.FindEntry("clockart");
@@ -301,6 +311,10 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     LogLine("game: local player %s = shroud player %d of %d", localPlayer_.c_str(), localIndex_, world_->PlayerCount());
     if (!sounds_.Load(pack))
         LogLine("game: mission sounds unreadable; playing silent");
+    // The sim's weapon table -> the pack's weapon sound sets ("wsnd.<weapon>").
+    weaponSound_.assign(size_t(world_->WeaponCount()), -1);
+    for (int w = 0; w < world_->WeaponCount(); ++w)
+        weaponSound_[size_t(w)] = sounds_.FindWeaponSet(world_->WeaponName(w));
     orders_.clear();
     placing_.clear();
     resultTick_ = -1;
@@ -572,6 +586,7 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     }
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
     DrawSpice(fb);
+    DrawBibs(fb);
     DrawActors(fb);
     DrawEffects(fb);
     DrawShroud(fb);
@@ -693,6 +708,7 @@ void Game::SimTick()
     UpdateShroudEdges(false);
     UpdateSpice(false);
     SyncActors();
+    PlayCombatSounds(); // before SpawnDeaths: it sets the listener the death voices use
     SpawnDeaths();
     // Media.PlaySpeechNotification: the script's speech for the local player (or everyone).
     if (const MissionScript* script = world_->Script())
@@ -1350,6 +1366,7 @@ void Game::DrawActors(FrameBuffer& fb)
         }
         BuildPlayerLutRange(bank, 240, 16, 128, lut);
         BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+        DrawOverlays(fb, order[o], x, y, f, lut);
         const int turret = order[o] < turretImage_.size() ? turretImage_[order[o]] : -1;
         if (turret >= 0 && world_->TurretFacing(a) >= 0)
         {
@@ -1720,6 +1737,31 @@ bool Game::LoadDeathArt(const PackFile& pack)
     return true;
 }
 
+// The combat sounds of the tick just run: the sim's cosmetic fire / impact events (SimWorld::SoundEvents), played
+// like OpenRA's Armament.FireBarrel (WeaponInfo.Report at the shooter) and CreateEffectWarhead.DoImpact
+// (ImpactSounds at the impact). The clips are picked with the sound engine's own PRNG (OpenRA: LocalRandom).
+// Shortcuts: no fog or visibility gating (Sound.Play has none either; only distance attenuates, see
+// Sounds::PlayAt); impact sounds play for every impact of the weapon, without CreateEffectWarhead's valid
+// actor / terrain check; a sound beyond about 70 cells is not started.
+void Game::PlayCombatSounds()
+{
+    // Game.cs: Sound.SetListenerPosition(Viewport.CenterPosition), the centre of the window (as the camera's).
+    sounds_.SetListener((camera_.x + kW / 2) * 1024 / 32 + world_->BoundsX() * 1024,
+                        (camera_.y + kH / 2) * 1024 / 32 + world_->BoundsY() * 1024);
+    const std::vector<SimWorld::SoundEvent>& events = world_->SoundEvents();
+    for (size_t i = 0; i < events.size(); ++i)
+    {
+        const SimWorld::SoundEvent& e = events[i];
+        const int set = e.weapon >= 0 && size_t(e.weapon) < weaponSound_.size() ? weaponSound_[size_t(e.weapon)] : -1;
+        if (e.kind == SimWorld::SOUND_FIRED)
+            sounds_.PlayFire(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_));
+        else
+            sounds_.PlayImpact(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_));
+    }
+    if (simTick_ % 500 == 0)
+        sounds_.LogWorldStats();
+}
+
 // WithDeathAnimation.Killed (the first DeathTypes entry the killing blow's damage types contain;
 // one sequence each, so no SharedRandom draw) or FireWarheadsOnDeath's CreateEffect explosion, for
 // actors that died this tick where the local player can see them.
@@ -1735,6 +1777,16 @@ void Game::SpawnDeaths()
         wasInWorld_[i] = a.inWorld;
         if (!died)
             continue;
+        {
+            // DeathSounds.Killed: the Die voice at the actor's position when the killing blow's damage types overlap
+            // DeathTypes (OpenRA.Mods.Common/Traits/Sound/DeathSounds.cs); no fog check (Sound.cs has none).
+            const char* names[32];
+            int count = 0;
+            for (int bit = 0; bit < world_->CombatNameCount() && bit < 32; ++bit)
+                if (a.deathTypes & (1u << bit))
+                    names[count++] = world_->CombatName(bit);
+            sounds_.PlayDeath(a.type, a.owner, names, count, a.pos.x, a.pos.y, a.pos.z, uint32_t(simTick_));
+        }
         const DeathArtInfo* art = NULL;
         for (size_t k = 0; k < deathArt_.size(); ++k)
             if (deathArt_[k].type == a.type)
@@ -1787,6 +1839,222 @@ void Game::DrawEffects(FrameBuffer& fb)
         if (x < kMapViewW)
             BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
         ++i;
+    }
+}
+
+bool Game::LoadOverlayArt(const PackFile& pack)
+{
+    overlayArt_.clear();
+    overlayOf_.clear();
+    for (uint32_t e = 0; e < pack.EntryCount(); ++e)
+    {
+        if (pack.EntryType(int(e)) != PACK_TYPE_OVL1)
+            continue;
+        std::vector<uint8_t> b(pack.EntrySize(int(e)));
+        if (b.size() < 1 || !pack.ReadEntryConst(int(e), &b[0], b.size()))
+            return false;
+        OverlayArtInfo art;
+        art.type = pack.EntryName(int(e)) + 4; // after "ovl."
+        size_t p = 0;
+        const int count = b[p++];
+        for (int l = 0; l < count; ++l)
+        {
+            if (p + 4 > b.size())
+                return false;
+            OverlayLayer layer;
+            layer.flags = b[p];
+            layer.tickMs = PackFile::ReadU16(&b[p + 1]);
+            const int variants = b[p + 3];
+            p += 4;
+            if (layer.tickMs <= 0 || variants == 0)
+                return false;
+            for (int v = 0; v < variants; ++v)
+            {
+                if (p + 2 > b.size())
+                    return false;
+                OverlayVariant var;
+                var.state = b[p];
+                const int frames = b[p + 1];
+                p += 2;
+                if (frames == 0 || p + size_t(frames) * 2 > b.size())
+                    return false;
+                for (int f = 0; f < frames; ++f)
+                {
+                    const int s = PackFile::ReadU16(&b[p + 2 * size_t(f)]);
+                    if (s >= mission_->Sprites().frameCount)
+                        return false;
+                    var.frames.push_back(s);
+                }
+                p += size_t(frames) * 2;
+                layer.variants.push_back(var);
+            }
+            if (layer.variants.back().state != 0)
+                return false;
+            art.layers.push_back(layer);
+        }
+        if (p != b.size())
+            return false;
+        overlayArt_.push_back(art);
+    }
+    return true;
+}
+
+// WithIdleOverlay: each overlay over the body (ZOffset +1), the actor's palette, repeating its sequence
+// (Animation.Tick(40) per world tick), the damage-state variant RenderSprites.NormalizeSequence picks.
+// RequiresCondition !build-incomplete / !severe-damaged hide it; PauseOnCondition disabled (low power) pauses it.
+// shortcuts: the animation phase counts from the mission start, not from the actor's creation; a paused
+// overlay shows its first frame instead of the frame it stopped at; ToggleConditionOnOrder's powerdown is ignored.
+void Game::DrawOverlays(FrameBuffer& fb, size_t index, int bodyX, int bodyY, const SpriteFrame& body, const uint8_t* lut)
+{
+    if (overlayArt_.empty())
+        return;
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    if (overlayOf_.size() < actors.size())
+        overlayOf_.resize(actors.size(), -2);
+    const SimWorld::Actor& a = actors[index];
+    if (overlayOf_[index] == -2)
+    {
+        overlayOf_[index] = -1;
+        for (size_t t = 0; t < overlayArt_.size(); ++t)
+            if (overlayArt_[t].type == a.type)
+                overlayOf_[index] = int(t);
+    }
+    if (overlayOf_[index] < 0)
+        return;
+    // Health.DamageState: Critical < 25 %, Heavy < 50 %, Medium < 75 %, Light < 100 %.
+    const int64_t maxHp = world_->MaxHp(a), hp = a.hp;
+    const int state = maxHp <= 0 || hp >= maxHp ? 1 : hp * 100 < maxHp * 25 ? 16 : hp * 100 < maxHp * 50 ? 8
+                                                     : hp * 100 < maxHp * 75 ? 4 : 2;
+    const int owner = world_->PlayerIndex(a.owner.c_str());
+    const bool lowPower = owner >= 0 && world_->PowerProvided(owner) < world_->PowerDrained(owner);
+    const OverlayArtInfo& art = overlayArt_[size_t(overlayOf_[index])];
+    for (size_t l = 0; l < art.layers.size(); ++l)
+    {
+        const OverlayLayer& layer = art.layers[l];
+        if (((layer.flags & kOvlNotBuilding) && a.buildIncomplete) || ((layer.flags & kOvlNotSevere) && state >= 8))
+            continue;
+        const OverlayVariant* v = &layer.variants.back();
+        for (size_t k = 0; k + 1 < layer.variants.size(); ++k)
+            if (state >= layer.variants[k].state)
+            {
+                v = &layer.variants[k];
+                break;
+            }
+        const bool paused = (layer.flags & kOvlPauseLowPower) && lowPower;
+        const size_t frame = paused ? 0 : size_t((simTick_ * 40 / layer.tickMs) % long(v->frames.size()));
+        const SpriteFrame& f = mission_->Sprites().frames[v->frames[frame]];
+        // Same anchor as the body: body top-left minus the body's offset plus the overlay's.
+        BlitSprite(fb, f.pixels, f.w, f.h, bodyX - body.ox + f.ox, bodyY - body.oy + f.oy, lut);
+    }
+}
+
+bool Game::LoadBibArt(const PackFile& pack)
+{
+    bibArt_.clear();
+    bibOf_.clear();
+    bibSprites_.clear();
+    for (uint32_t e = 0; e < pack.EntryCount(); ++e)
+    {
+        if (pack.EntryType(int(e)) != PACK_TYPE_BIB1)
+            continue;
+        std::vector<uint8_t> b(pack.EntrySize(int(e)));
+        if (b.size() < 2 || !pack.ReadEntryConst(int(e), &b[0], b.size()))
+            return false;
+        BibArtInfo bib;
+        bib.type = pack.EntryName(int(e)) + 4; // after "bib."
+        size_t p = 0;
+        const int cells = b[p++];
+        if (cells == 0 || p + size_t(cells) * 6 + 1 > b.size())
+            return false;
+        for (int i = 0; i < cells; ++i)
+        {
+            BibCell c;
+            c.dx = b[p];
+            c.dy = b[p + 1];
+            c.ox = int16_t(PackFile::ReadU16(&b[p + 2]));
+            c.oy = int16_t(PackFile::ReadU16(&b[p + 4]));
+            p += 6;
+            bib.cells.push_back(c);
+        }
+        const int variants = b[p++];
+        for (int v = 0; v < variants; ++v)
+        {
+            if (p >= b.size() || p + 1 + b[p] + size_t(cells) * 2 > b.size())
+                return false;
+            std::pair<std::string, std::vector<int> > var;
+            var.first.assign(reinterpret_cast<const char*>(&b[p + 1]), b[p]);
+            p += 1 + b[p];
+            for (int i = 0; i < cells; ++i)
+            {
+                const int s = PackFile::ReadU16(&b[p + 2 * size_t(i)]);
+                if (s >= mission_->Sprites().frameCount)
+                    return false;
+                var.second.push_back(s);
+            }
+            p += size_t(cells) * 2;
+            bib.variants.push_back(var);
+        }
+        if (p != b.size() || bib.variants.empty() || !bib.variants[0].first.empty())
+            return false;
+        bibArt_.push_back(bib);
+    }
+    return true;
+}
+
+// WithBuildingBib: the bib cells under each seen building, terrain palette (no player remap). The
+// bib renderables sort at the top of the footprint (ZOffset -(offset.Y + CenterOffset.Y + 512)) and
+// cover only the bottom rows, so they lie under every actor.
+// shortcut: all bibs are drawn before all actors instead of being sorted with them.
+void Game::DrawBibs(FrameBuffer& fb)
+{
+    if (bibArt_.empty())
+        return;
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    if (bibOf_.size() < actors.size())
+    {
+        bibOf_.resize(actors.size(), -2);
+        bibSprites_.resize(actors.size());
+    }
+    uint8_t lut[256];
+    BuildPlayerLutRange(-1, 240, 16, 128, lut); // identity
+    for (size_t i = 0; i < actors.size(); ++i)
+    {
+        const SimWorld::Actor& a = actors[i];
+        if (!a.inWorld || bibOf_[i] == -1)
+            continue;
+        if (bibOf_[i] == -2)
+        {
+            // WithBuildingBib.AddedToWorld: "bib-<terrain>" when the image has it, else "bib", per cell.
+            bibOf_[i] = -1;
+            for (size_t t = 0; t < bibArt_.size(); ++t)
+                if (bibArt_[t].type == a.type)
+                    bibOf_[i] = int(t);
+            if (bibOf_[i] < 0)
+                continue;
+            const BibArtInfo& bib = bibArt_[size_t(bibOf_[i])];
+            bibSprites_[i].clear();
+            for (size_t c = 0; c < bib.cells.size(); ++c)
+            {
+                const CPos cell = CPos::Make(a.cell.X() + bib.cells[c].dx, a.cell.Y() + bib.cells[c].dy, 0);
+                const char* terrain = world_->TerrainTypeAt(cell);
+                size_t v = 0;
+                for (size_t k = 1; terrain && k < bib.variants.size(); ++k)
+                    if (bib.variants[k].first == terrain)
+                        v = k;
+                bibSprites_[i].push_back(bib.variants[v].second[c]);
+            }
+        }
+        if (!Seen(a))
+            continue;
+        const BibArtInfo& bib = bibArt_[size_t(bibOf_[i])];
+        for (size_t c = 0; c < bib.cells.size(); ++c)
+        {
+            const SpriteFrame& f = mission_->Sprites().frames[bibSprites_[i][c]];
+            const int x = (a.pos.x + bib.cells[c].ox - world_->BoundsX() * 1024) * 32 / 1024 - camera_.x + f.ox;
+            const int y = (a.pos.y + bib.cells[c].oy - world_->BoundsY() * 1024) * 32 / 1024 - camera_.y + f.oy;
+            if (x < kMapViewW && x + f.w > 0 && y < kH && y + f.h > 0)
+                BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+        }
     }
 }
 

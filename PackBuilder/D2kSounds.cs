@@ -1,16 +1,29 @@
-// D2kSounds -- the unit voices of a mission, decoded by OpenRA's own sound loaders.
+// D2kSounds -- the sounds of a mission, decoded by OpenRA's own sound loaders.
 //
-// For every voiced actor type at tick 0 (Voiced.VoiceSet) and owner: each voice definition
-// (Select, Action, Die, ...) with its clips resolved to file names exactly as
-// Sound.PlayPredefined does (prefix + clip + suffix, prefix/suffix chosen by the faction variant
-// unless the definition disables them). Each file is decoded once (ModData.SoundLoaders over the
+// For every voiced actor type (Voiced.VoiceSet) and owner: each voice definition (Select, Action, Die,
+// ...) with its clips resolved to file names exactly as Sound.PlayPredefined does (prefix + clip + suffix,
+// prefix/suffix chosen by the faction variant unless the definition disables them). The types are the actors
+// at tick 0 and the runtime types (D2kWorld.LastTemplateNames: what production, husks, scripts, airstrikes
+// create; owners: every combatant player of the map). Each file is decoded once (ModData.SoundLoaders over the
 // map's file system) to PCM.
 //
 // "voice.<actor type>.<owner>"    VOI1  u8 definitions; per: str name, u8 clips, clips * str file
 //                                   (owner = player internal name; the clips follow its faction)
 // "snd.<FILE>"                     SND1  u32 rate, u8 channels, u8 bits, PCM little-endian
+// "wsnd.<weapon>"                  WSN1  a weapon of the native world's combat table (D2kCombat.LastWeapons,
+//                                   same name as the table's), only if it has sounds:
+//                                   u8 n, n * str file          WeaponInfo.Report (Armament.FireBarrel plays one
+//                                                               random clip at the shooter's CenterPosition)
+//                                   u8 w; per CreateEffectWarhead with ImpactSounds (CreateEffectWarhead.DoImpact):
+//                                   u8 ImpactSoundChance, u8 n, n * str file
+//                                   (StartBurstReport: no d2k weapon has one -> a hard error if one appears)
+// "dsnd.<actor type>"              DSN1  DeathSounds (INotifyKilled: PlayVoiceLocal(Voice, VolumeMultiplier) at the
+//                                   actor's position if the killing blow's damage types overlap DeathTypes):
+//                                   str voice definition, u8 volume percent, u8 n, n * str death type
+//                                   (n = 0: every death)
 // (str = u8 length + ASCII; PCM stays little-endian: the mixer, OpenCMR2's, reads it so.)
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -23,6 +36,8 @@ namespace OpenRA.PackBuilder
 	{
 		const uint TypeVOI1 = 0x564F4931;
 		const uint TypeSND1 = 0x534E4431;
+		const uint TypeWSN1 = 0x57534E31;
+		const uint TypeDSN1 = 0x44534E31;
 
 		static void Str(Stream s, string v)
 		{
@@ -35,15 +50,18 @@ namespace OpenRA.PackBuilder
 		{
 			var files = new HashSet<string>();
 			var done = new HashSet<string>();
-			foreach (var a in world.Actors.Where(a => a.IsInWorld).OrderBy(a => a.ActorID))
+
+			// One voice entry of an actor type for an owner; actorId picks the variant when a faction has several
+			// (every d2k variant list has one entry, so a runtime type's id 0 gives the same clips).
+			void Voice(ActorInfo info, Player owner, uint actorId)
 			{
-				dynamic voiced = a.Info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "VoicedInfo");
+				dynamic voiced = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "VoicedInfo");
 				if (voiced == null)
-					continue;
-				var faction = a.Owner.Faction.InternalName;
-				var key = a.Info.Name + "." + a.Owner.InternalName;
+					return;
+				var faction = owner.Faction.InternalName;
+				var key = info.Name + "." + owner.InternalName;
 				if (!done.Add(key))
-					continue;
+					return;
 				var rules = world.Map.Rules.Voices[((string)voiced.VoiceSet).ToLowerInvariant()];
 				using var ms = new MemoryStream();
 				ms.WriteByte((byte)rules.Voices.Count);
@@ -53,9 +71,9 @@ namespace OpenRA.PackBuilder
 					var suffix = rules.DefaultVariant;
 					var prefix = rules.DefaultPrefix;
 					if (rules.Variants.TryGetValue(faction, out var v) && !rules.DisableVariants.Contains(definition))
-						suffix = v[(int)(a.ActorID % v.Length)];
+						suffix = v[(int)(actorId % v.Length)];
 					if (rules.Prefixes.TryGetValue(faction, out var p) && !rules.DisablePrefixes.Contains(definition))
-						prefix = p[(int)(a.ActorID % p.Length)];
+						prefix = p[(int)(actorId % p.Length)];
 					// A clip the content lacks plays nothing in OpenRA either (the fremen's KILLGUY*.AUD: the
 					// faction has no .WAV variant): left out.
 					var names = clips.Select(c => prefix + c + suffix).Where(n => world.Map.Exists(n)).ToList();
@@ -69,6 +87,19 @@ namespace OpenRA.PackBuilder
 
 				entries.Add(("voice." + key, TypeVOI1, ms.ToArray()));
 			}
+
+			foreach (var a in world.Actors.Where(a => a.IsInWorld).OrderBy(a => a.ActorID))
+				Voice(a.Info, a.Owner, a.ActorID);
+
+			// The runtime types (production, husks, script and airstrike actors) for every combatant owner; the
+			// tick-0 actors above keep their entries unchanged.
+			var runtimeVoices = 0;
+			var before = done.Count;
+			foreach (var type in D2kWorld.LastTemplateNames.OrderBy(t => t, StringComparer.Ordinal))
+				if (world.Map.Rules.Actors.TryGetValue(type, out var info))
+					foreach (var owner in world.Players.Where(p => !p.NonCombatant))
+						Voice(info, owner, 0);
+			runtimeVoices = done.Count - before;
 
 			// Speech notifications for the local player's faction ("speech.<notification>", same VOI1
 			// layout with one definition), resolved like Sound.PlayNotification(.., "Speech", name,
@@ -102,6 +133,81 @@ namespace OpenRA.PackBuilder
 				speechCount++;
 			}
 
+			// The combat sounds: the weapons of the native world's table.
+			var weaponSounds = 0;
+			foreach (var (wname, w) in D2kCombat.LastWeapons)
+			{
+				if (!w.StartBurstReport.IsDefaultOrEmpty)
+					throw new InvalidDataException($"weapon {wname}: StartBurstReport not modelled");
+				var report = w.Report.IsDefault ? [] : w.Report.Where(n => world.Map.Exists(n)).ToList();
+				var impacts = new List<(int Chance, List<string> Sounds)>();
+				foreach (var wh in w.Warheads)
+				{
+					if (wh.GetType().Name != "CreateEffectWarhead")
+						continue;
+					dynamic d = wh;
+					var sounds = ((IEnumerable<string>)d.ImpactSounds).Where(n => world.Map.Exists(n)).ToList();
+					if (sounds.Count > 0)
+						impacts.Add((Math.Clamp((int)d.ImpactSoundChance, 0, 100), sounds));
+				}
+
+				if (report.Count == 0 && impacts.Count == 0)
+					continue;
+				using var ms = new MemoryStream();
+				ms.WriteByte((byte)report.Count);
+				foreach (var n in report)
+				{
+					Str(ms, n);
+					files.Add(n);
+				}
+
+				ms.WriteByte((byte)impacts.Count);
+				foreach (var (chance, sounds) in impacts)
+				{
+					ms.WriteByte((byte)chance);
+					ms.WriteByte((byte)sounds.Count);
+					foreach (var n in sounds)
+					{
+						Str(ms, n);
+						files.Add(n);
+					}
+				}
+
+				entries.Add(("wsnd." + wname, TypeWSN1, ms.ToArray()));
+				weaponSounds++;
+			}
+
+			// DeathSounds of every actor type the world can hold (tick 0 and runtime).
+			var deathSounds = 0;
+			var types = world.Actors.Where(a => a.IsInWorld).Select(a => a.Info.Name)
+				.Concat(D2kWorld.LastTemplateNames).Distinct().OrderBy(t => t, StringComparer.Ordinal);
+			foreach (var type in types)
+			{
+				if (!world.Map.Rules.Actors.TryGetValue(type, out var info))
+					continue;
+				foreach (dynamic ds in info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "DeathSoundsInfo"))
+				{
+					if ((object)ds.RequiresCondition != null)
+					{
+						Console.WriteLine($"  sounds: {type} DeathSounds with a condition left out");
+						continue;
+					}
+
+					using var ms = new MemoryStream();
+					Str(ms, (string)ds.Voice);
+					ms.WriteByte((byte)Math.Clamp((int)Math.Round((float)ds.VolumeMultiplier * 100f), 0, 255));
+					var deathTypes = ((IEnumerable)ds.DeathTypes).Cast<object>().Select(o => (string)o).ToList();
+					ms.WriteByte((byte)deathTypes.Count);
+					foreach (var t in deathTypes)
+						Str(ms, t);
+					entries.Add(("dsnd." + type, TypeDSN1, ms.ToArray())); // one DeathSounds per type in d2k
+					deathSounds++;
+					if (info.TraitInfos<TraitInfo>().Count(t => t.GetType().Name == "DeathSoundsInfo") > 1)
+						throw new InvalidDataException($"{type}: several DeathSounds traits not supported");
+					break;
+				}
+			}
+
 			var bytes = 0L;
 			foreach (var name in files.OrderBy(f => f, StringComparer.Ordinal))
 			{
@@ -130,7 +236,8 @@ namespace OpenRA.PackBuilder
 				}
 			}
 
-			Console.WriteLine($"  sounds: {done.Count} voice sets, {speechCount} speech notifications, {files.Count} files, {bytes / 1024} KB PCM");
+			Console.WriteLine($"  sounds: {done.Count} voice sets ({runtimeVoices} of runtime types), {speechCount} speech notifications, " +
+				$"{weaponSounds} weapon sound sets, {deathSounds} death sounds, {files.Count} files, {bytes / 1024} KB PCM");
 		}
 	}
 }

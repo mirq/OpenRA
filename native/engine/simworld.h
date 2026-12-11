@@ -384,6 +384,19 @@ public:
     // Target/damage/armor type names: bit i of a mask (e.g. Actor::deathTypes) is name i.
     int CombatNameCount() const { return int(combatNames_.size()); }
     const char* CombatName(int i) const { return combatNames_[size_t(i)].c_str(); }
+    // Cosmetic sound events of the last Tick (cleared at the start of the next one; the simulation never
+    // reads them back, draws no random number for them): a weapon fired (Armament.FireBarrel: Report, at the
+    // shooter's CenterPosition) or impacted (WeaponInfo.Impact: the warheads' ImpactSounds). The game plays them.
+    enum { SOUND_FIRED = 0, SOUND_IMPACT = 1 };
+    struct SoundEvent
+    {
+        int kind;
+        int weapon; // index of WeaponName
+        WPos pos;
+    };
+    const std::vector<SoundEvent>& SoundEvents() const { return soundEvents_; }
+    int WeaponCount() const { return int(weapons_.size()); }
+    const char* WeaponName(int i) const { return weapons_[size_t(i)].name.c_str(); }
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);
@@ -1539,6 +1552,8 @@ private:
     std::vector<Actor> actors_;
     std::vector<CombatInfo> combat_;
     std::vector<Weapon> weapons_;
+    std::vector<SoundEvent> soundEvents_; // write only; capped (kMaxSoundEvents), reserved once
+    void EmitSound(int kind, int weapon, WPos pos);
     std::vector<InstantHit> effects_;
     ActorMap map_;
     World world_;

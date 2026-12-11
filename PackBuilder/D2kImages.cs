@@ -13,6 +13,8 @@
 // "typeimg"      TIM1  u16 count, count * (str actor type, str image): the types the economy can
 //                      create at runtime (D2kEconomy.Templates), images as their owner faction gets them
 // "icon.<type>"  ICN1  u16 w, u16 h, w*h palette indices: the production icon (Buildable.Icon)
+// "bib.<type>"   BIB1  WithBuildingBib (OpenRA.Mods.Cnc/Traits/Render/WithBuildingBib.cs), see BibArt
+// "ovl.<type>"   OVL1  WithIdleOverlay (OpenRA.Mods.Common/Traits/Render/WithIdleOverlay.cs), see OverlayArt
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -33,6 +35,8 @@ namespace OpenRA.PackBuilder
 		const uint TypeSPC1 = 0x53504331;
 		const uint TypeDTH1 = 0x44544831;
 		const uint TypeCLK1 = 0x434C4B31;
+		const uint TypeBIB1 = 0x42494231;
+		const uint TypeOVL1 = 0x4F564C31;
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
@@ -191,6 +195,30 @@ namespace OpenRA.PackBuilder
 			}
 
 			Console.WriteLine($"  death art: {deaths} types");
+			var bibs = 0;
+			foreach (var type in deathTypes)
+			{
+				var data = BibArt(world, world.Map.Rules.Actors[type], faction, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, spriteOf);
+				if (data != null)
+				{
+					entries.Add(("bib." + type, TypeBIB1, data));
+					bibs++;
+				}
+			}
+
+			Console.WriteLine($"  bibs: {bibs} types");
+			var overlays = 0;
+			foreach (var type in deathTypes)
+			{
+				var data = OverlayArt(world.Map.Rules.Actors[type], faction, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, spriteOf);
+				if (data != null)
+				{
+					entries.Add(("ovl." + type, TypeOVL1, data));
+					overlays++;
+				}
+			}
+
+			Console.WriteLine($"  idle overlays: {overlays} types");
 			entries.Add(("clockart", TypeCLK1, ClockArt(spriteMap)));
 			foreach (var (image, data) in images)
 				entries.Add(("img." + image, TypeIMG1, data));
@@ -281,6 +309,168 @@ namespace OpenRA.PackBuilder
 			ms.WriteByte(1);
 			// shortcut: CreateEffectWarhead picks among several Explosions with World.LocalRandom; the first.
 			Sequence(ms, (string)effect.Image, explosions[0], "");
+			return ms.ToArray();
+		}
+
+		// "bib.<type>" BIB1, WithBuildingBib.AddedToWorld (OpenRA.Mods.Cnc/Traits/Render/WithBuildingBib.cs):
+		// rows (HasMinibib ? 1 : 2) * Building.Dimensions.X cells under the bottom of the footprint, cell i at
+		// CVec(i % width, i / width + Dimensions.Y - rows), frame i of the "bib" sequence, or of "bib-<terrain>"
+		// when the image has one for the cell's terrain type (D2k: bib-Concrete). Terrain palette (no remap).
+		//   u8 cells, cells * (u8 cell dx, u8 cell dy, i16 offset x, i16 offset y [world units: the cell's
+		//   centre - the actor's centre, i.e. CenterOfCell(cell) - CenterOfCell(location) - CenterOffset]),
+		//   u8 variants, variants * (str terrain type ("" = the default "bib"), cells * u16 sprite)
+		static byte[] BibArt(World world, ActorInfo info, string faction, Map spriteMap, byte[] indexMap, byte[] palette,
+			List<byte[]> sprites, List<(int W, int H)> spriteDims, List<(int X, int Y)> spriteOffsets, Dictionary<Sprite, int> spriteOf)
+		{
+			dynamic bib = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "WithBuildingBibInfo");
+			dynamic rsi = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "RenderSpritesInfo");
+			var bi = info.TraitInfoOrDefault<BuildingInfo>();
+			if (bib == null || rsi == null || bi == null)
+				return null;
+			var image = (string)rsi.GetImage(info, faction);
+			var sequence = (string)bib.Sequence;
+			if (!spriteMap.Sequences.HasSequence(image, sequence))
+				throw new InvalidDataException($"{info.Name}: bib sequence {image}.{sequence} missing");
+			var rows = (bool)bib.HasMinibib ? 1 : 2;
+			var width = bi.Dimensions.X;
+			var bibOffset = bi.Dimensions.Y - rows;
+			var centerOffset = bi.CenterOffset(world);
+			var cells = rows * width;
+			if (cells > 255 || bibOffset < 0 || bibOffset + rows > 255)
+				throw new InvalidDataException($"{info.Name}: bib footprint out of range");
+			using var ms = new MemoryStream();
+			ms.WriteByte((byte)cells);
+			for (var i = 0; i < cells; i++)
+			{
+				var cx = i % width;
+				var cy = i / width + bibOffset;
+				ms.WriteByte((byte)cx);
+				ms.WriteByte((byte)cy);
+				Be16(ms, cx * 1024 - centerOffset.X);
+				Be16(ms, cy * 1024 - centerOffset.Y);
+			}
+
+			// The terrain-specific variants the image has (any terrain type of the tileset).
+			var variants = new List<(string Terrain, string Sequence)> { ("", sequence) };
+			foreach (var t in world.Map.Rules.TerrainInfo.TerrainTypes)
+				if (spriteMap.Sequences.HasSequence(image, sequence + "-" + t.Type))
+					variants.Add((t.Type, sequence + "-" + t.Type));
+			ms.WriteByte((byte)variants.Count);
+			foreach (var (terrain, name) in variants)
+			{
+				var seq = spriteMap.Sequences.GetSequence(image, name);
+				if (seq.Length < cells)
+					throw new InvalidDataException($"{info.Name}: {image}.{name} has {seq.Length} frames for {cells} bib cells");
+				Str(ms, terrain);
+				for (var i = 0; i < cells; i++)
+				{
+					var s = seq.GetSprite(i);
+					if (!spriteOf.TryGetValue(s, out var index))
+					{
+						index = sprites.Count;
+						spriteOf[s] = index;
+						sprites.Add(Icon(s, indexMap, palette).Skip(4).ToArray());
+						spriteDims.Add((s.Bounds.Width, s.Bounds.Height));
+						spriteOffsets.Add(((int)s.Offset.X - s.Bounds.Width / 2, (int)s.Offset.Y - s.Bounds.Height / 2));
+					}
+
+					Be16(ms, index);
+				}
+			}
+
+			return ms.ToArray();
+		}
+
+		// "ovl.<type>" OVL1, WithIdleOverlay (OpenRA.Mods.Common/Traits/Render/WithIdleOverlay.cs): the overlays
+		// drawn over the body (ZOffset +1) with the actor's (player) palette, playing their Sequence repeatedly
+		// (RenderSprites.NormalizeSequence: the "critical-" / "damaged-" / "scratched-" / "scuffed-" variant
+		// once the damage state reaches it).
+		//   u8 count; per overlay: u8 flags (1: RequiresCondition !build-incomplete, 2: !severe-damaged
+		//   [GrantConditionOnDamageState, Heavy | Critical], 4: PauseOnCondition disabled [^DisableOnLowPower]),
+		//   u16 tick ms, u8 variants; per variant u8 damage state (DamageState bit, 0 = the plain sequence,
+		//   variants in NormalizeSequence order with the plain one last), u8 frames, frames * u16 sprite
+		// Only the condition terms above are understood; overlays needing others (husk fire, thumper,
+		// saboteur, devastator) are left out with a note, as are StartSequence, Image, Offset != 0.
+		static byte[] OverlayArt(ActorInfo info, string faction, Map spriteMap, byte[] indexMap, byte[] palette,
+			List<byte[]> sprites, List<(int W, int H)> spriteDims, List<(int X, int Y)> spriteOffsets, Dictionary<Sprite, int> spriteOf)
+		{
+			dynamic rsi = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "RenderSpritesInfo");
+			var all = info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "WithIdleOverlayInfo").Cast<dynamic>().ToList();
+			if (rsi == null || all.Count == 0)
+				return null;
+			var image = (string)rsi.GetImage(info, faction);
+			using var ms = new MemoryStream();
+			var count = 0;
+			using var body = new MemoryStream();
+			foreach (var o in all)
+			{
+				var flags = 0;
+				var ok = true;
+				var requires = o.RequiresCondition == null ? "" : (string)o.RequiresCondition.Expression;
+				foreach (var raw in requires.Split("&&", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+				{
+					if (raw == "!build-incomplete")
+						flags |= 1;
+					else if (raw == "!severe-damaged")
+						flags |= 2;
+					else
+						ok = false;
+				}
+
+				var pause = o.PauseOnCondition == null ? "" : (string)o.PauseOnCondition.Expression;
+				if (pause == "disabled")
+					flags |= 4;
+				else if (pause != "")
+					ok = false;
+				if (!(bool)o.EnabledByDefault || o.StartSequence != null || o.Image != null || ((WVec)o.Offset) != WVec.Zero)
+					ok = false;
+				var sequence = (string)o.Sequence;
+				if (!ok || !spriteMap.Sequences.HasSequence(image, sequence))
+				{
+					Console.WriteLine($"  overlays: {info.Name} {sequence} (RequiresCondition '{requires}', PauseOnCondition '{pause}') not supported, left out");
+					continue;
+				}
+
+				var variants = new List<(int State, string Name)>();
+				foreach (var (state, prefix) in new[] { (16, "critical-"), (8, "damaged-"), (4, "scratched-"), (2, "scuffed-") })
+					if (spriteMap.Sequences.HasSequence(image, prefix + sequence))
+						variants.Add((state, prefix + sequence));
+				variants.Add((0, sequence));
+				var tick = spriteMap.Sequences.GetSequence(image, sequence).Tick;
+				body.WriteByte((byte)flags);
+				Be16(body, tick);
+				body.WriteByte((byte)variants.Count);
+				foreach (var (state, name) in variants)
+				{
+					var seq = spriteMap.Sequences.GetSequence(image, name);
+					if (seq.Length > 255)
+						throw new InvalidDataException($"{info.Name}: overlay {image}.{name} too long");
+					body.WriteByte((byte)state);
+					body.WriteByte((byte)seq.Length);
+					for (var f = 0; f < seq.Length; f++)
+					{
+						var s = seq.GetSprite(f, WAngle.Zero);
+						if (!spriteOf.TryGetValue(s, out var index))
+						{
+							index = sprites.Count;
+							spriteOf[s] = index;
+							// Player-palette art: indexed sheets keep the 240..255 ramp (Icon remaps through indexMap only).
+							sprites.Add(Icon(s, indexMap, palette).Skip(4).ToArray());
+							spriteDims.Add((s.Bounds.Width, s.Bounds.Height));
+							spriteOffsets.Add(((int)s.Offset.X - s.Bounds.Width / 2, (int)s.Offset.Y - s.Bounds.Height / 2));
+						}
+
+						Be16(body, index);
+					}
+				}
+
+				count++;
+			}
+
+			if (count == 0)
+				return null;
+			ms.WriteByte((byte)count);
+			body.WriteTo(ms);
 			return ms.ToArray();
 		}
 

@@ -187,8 +187,31 @@ private:
     struct Effect { WPos pos; const DeathSeq* seq; long start; int bank; };
     bool LoadDeathArt(const PackFile& pack);
     void SpawnDeaths();
+    void PlayCombatSounds();                  // after each tick: the sim's fire / impact events, deaths (sound only)
+    std::vector<int> weaponSound_;            // per sim weapon index: Sounds weapon set, -1 none
     void DrawEffects(FrameBuffer& fb);
     std::vector<DeathArtInfo> deathArt_;
+    // WithBuildingBib art (PackBuilder "bib.<type>"): per bib cell its footprint offset and its
+    // offset from the actor's centre (world units); per terrain variant ("" = default) a sprite per cell.
+    struct BibCell { int dx, dy, ox, oy; };
+    struct BibArtInfo { std::string type; std::vector<BibCell> cells; std::vector<std::pair<std::string, std::vector<int> > > variants; };
+    bool LoadBibArt(const PackFile& pack);
+    void DrawBibs(FrameBuffer& fb);
+    std::vector<BibArtInfo> bibArt_;
+    // Per world actor: the bib art index (-2 = not resolved yet, -1 none) and the sprites chosen per
+    // cell when it was first seen in the world (WithBuildingBib.AddedToWorld picks by terrain then).
+    // WithIdleOverlay art (PackBuilder "ovl.<type>"): per overlay its condition flags, tick and the
+    // damage-state variants (state bit, frames; the plain sequence last, state 0).
+    enum { kOvlNotBuilding = 1, kOvlNotSevere = 2, kOvlPauseLowPower = 4 };
+    struct OverlayVariant { int state; std::vector<int> frames; };
+    struct OverlayLayer { int flags, tickMs; std::vector<OverlayVariant> variants; };
+    struct OverlayArtInfo { std::string type; std::vector<OverlayLayer> layers; };
+    bool LoadOverlayArt(const PackFile& pack);
+    void DrawOverlays(FrameBuffer& fb, size_t index, int bodyX, int bodyY, const SpriteFrame& body, const uint8_t* lut);
+    std::vector<OverlayArtInfo> overlayArt_;
+    std::vector<int> overlayOf_; // per world actor: overlayArt_ index, -2 unresolved, -1 none
+    std::vector<int> bibOf_;
+    std::vector<std::vector<int> > bibSprites_;
     std::vector<Effect> effects_;
     std::vector<bool> wasInWorld_;
     // ProductionPaletteWidget's clock ("clockart"): per frame w, h and coverage.

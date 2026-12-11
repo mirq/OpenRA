@@ -30,6 +30,9 @@ namespace OpenRA.PackBuilder
 {
 	static class D2kWorld
 	{
+		// The runtime actor types (templates + husks) of the last Export (D2kSounds).
+		public static List<string> LastTemplateNames = [];
+
 		const uint TypeWLD2 = 0x574C4432;
 
 		const uint TypePTH1 = 0x50544831;
@@ -221,6 +224,7 @@ namespace OpenRA.PackBuilder
 					if (t != null && !templateNames.Contains(t.ToLowerInvariant()))
 						templateNames.Add(t.ToLowerInvariant());
 			D2kEconomy.AddHusks(world, templateNames);
+			LastTemplateNames = templateNames.ToList(); // the runtime types: D2kSounds' voices (additive)
 			var nextActorId = (uint)typeof(World).GetField("nextAID", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(world);
 			var randomDraws = world.SharedRandom.TotalCount;
 			var templates = D2kEconomy.CreateTemplates(world, templateNames);

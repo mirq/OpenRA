@@ -456,6 +456,19 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-11 (lead): **building bibs + idle overlays** -- `bib.<type>` (`BIB1`) and `ovl.<type>` (`OVL1`) pack entries
+  (PackBuilder D2kImages), drawn by Game::DrawBibs / DrawOverlays (WithBuildingBib.cs, WithIdleOverlay.cs): the refinery /
+  factory tops, outpost dish, research lights, wind trap zaps. Every pack must be rebuilt. Next: the 27 missing campaign
+  wins (three worktree agents), then render packages A-D (make animation, effects, unit anims, UI chrome) and controls.
+
+- 2026-12-11 (mid agent): **combat sounds** -- weapon `Report`, warhead `ImpactSounds`, `DeathSounds` "Die" voices played
+  (Armament.cs, CreateEffectWarhead.cs, DeathSounds.cs; Sound.cs / OpenAlSoundEngine.cs for the attenuation). New pack
+  entries `wsnd.<weapon>` (`WSN1`) and `dsnd.<type>` (`DSN1`), voices of the runtime types, more `snd.*`: **every mission
+  pack must be rebuilt** (old packs still load and play, silent in combat). The sim only emits cosmetic events
+  (`SimWorld::SoundEvents`, no draw, no trace change); `Sounds` has 16 channels, positional attenuation, instance limit.
+  Shortcuts: no fog gating (OpenRA has none), impact sounds without the valid-actor/terrain check, nothing beyond ~70
+  cells, `StartBurstReport` unused. WarpOS board run NOT RUN (sound heard on the A4000 not yet checked).
+
 - 2026-12-01 session 40 (worktree agent): **Atreides 05 win + capture / sell / repair pad** -- gate 35 now 8 runs: the four
   earlier ones plus `orders-05-win` (engineers capture the Harkonnen barracks 10371, Atreides win 10446), `-starport` (the
   starport captured: contraband frigate, the Smugglers' wind traps sold by Lua), `-sell`, `-repair`; results in the session 40

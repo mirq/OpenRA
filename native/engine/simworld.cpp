@@ -2046,6 +2046,9 @@ void SimWorld::FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barre
         RevealOnFire(a, t);
         return;
     }
+    // Armament.FireBarrel: Game.Sound.Play(World, Weapon.Report, self.CenterPosition) once the projectile exists
+    // (cosmetic event; StartBurstReport is not used by d2k's weapons).
+    EmitSound(SOUND_FIRED, weaponIndex, a.pos);
     const WPos source = WPos::Add(a.pos, MuzzleOffset(a, k, barrel));
     a.arms[size_t(k)].recoil = CombatOf(a).arms[size_t(k)].recoil; // after Projectile.Create: Recoil = Info.Recoil
     WPos passiveTarget = TargetCenter(t);
@@ -2164,6 +2167,7 @@ void SimWorld::TickInstantHit(InstantHit& p)
     const Weapon& w = weapons_[size_t(p.weapon)];
     const WPos pos = p.target.pos; // terrain target (InstantHit always targets a position here)
     const std::vector<int> modifiers = p.damageModifiers; // copy: the impact may add effects
+    EmitSound(SOUND_IMPACT, p.weapon, pos); // WeaponInfo.Impact (cosmetic: the warheads' ImpactSounds)
     for (size_t i = 0; i < w.warheads.size(); ++i)
         if (w.warheads[i].kind == 1)
             SpreadDamage(w, w.warheads[i], pos, p.firedBy, modifiers);
@@ -2867,9 +2871,26 @@ void SimWorld::SweepActivities(Actor& a)
     a.activities.resize(keep);
 }
 
+// Cosmetic only (SoundEvents): no random draw, no state the simulation reads. Capped; the vector is reserved
+// on first use so a tick never reallocates it.
+void SimWorld::EmitSound(int kind, int weapon, WPos pos)
+{
+    enum { kMaxSoundEvents = 256 };
+    if (soundEvents_.capacity() < size_t(kMaxSoundEvents))
+        soundEvents_.reserve(size_t(kMaxSoundEvents));
+    if (soundEvents_.size() >= size_t(kMaxSoundEvents))
+        return;
+    SoundEvent e;
+    e.kind = kind;
+    e.weapon = weapon;
+    e.pos = pos;
+    soundEvents_.push_back(e);
+}
+
 // World.Tick
 void SimWorld::Tick()
 {
+    soundEvents_.clear();
     ApplyBotOrders(worldTick_, 0x7FFFFFFFL); // the bot's orders not run by OrderFile::Apply (the game)
     if (script_)
         ReserveScriptActors();
