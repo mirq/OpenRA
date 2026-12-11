@@ -18,7 +18,7 @@ gzip -1 < $T-cs.fifo > $T-cs.trace.gz &
 G1=$!
 gzip -1 < $T-n.fifo > $T-n.trace.gz &
 G2=$!
-D2K_DATA=$D2K_DATA native/tests/world/csref.sh "${D2K_SUPPORT:-$D2K_DATA/d2k-support-ordos}" mods/d2k/maps/$M "$F" "$N" $T-cs.fifo >$T-cs.log 2>&1
+D2K_DATA=$D2K_DATA native/tests/world/csref.sh "${D2K_SUPPORT:-$D2K_DATA/d2k-support-ordos}" mods/d2k/maps/$M "$F" "$N" $T-cs.fifo >$T-cs.log 2>&1 || : > $T-cs.fifo   # a failed C# run must not leave gzip waiting for a writer
 ( cd native/build/linux && ./openra_native --simworld --lua --pack "$D2K_OUT/$M/mission.pack" --orders "$ROOT/$F" --ticks "$N" \
 	--trace $T-n.fifo >$T-n.log 2>&1 )
 wait $G1 $G2
