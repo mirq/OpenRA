@@ -650,3 +650,4 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 - 2026-11-30: M4 slice 11, the real path finder (HierarchicalPathFinder) parity-verified on
   Linux (gate 23); world parity: trike 10's Move now identical to OpenRA (route and every tick
   to arrival). WarpOS run of gate 23 NOT RUN.
+- 2026-12-12 (worktree wins-atreides): verified win orders (C# `Won`, native identical) for Atreides 01b (3984), 04 (21646) and 06a (44429, real map); new gate step "Atreides campaign wins"; sim fix: `Turreted.WorldOrientation` quaternion composition (`ComposeYaw`); interactive controllers (`controllers/atreides/genbase2.py`). 06b, 07, 08, 09a, 09b: no win yet (docs/porting-agent-log.md). WarpOS parity of the new orders NOT RUN.

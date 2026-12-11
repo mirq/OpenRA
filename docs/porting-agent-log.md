@@ -1708,3 +1708,50 @@ clean boot (power cycles by phonecam, user-approved):
   Re-sent, `sync` on the Pi, md5 matched, the missing files extracted. Board check:
   `Execute Start` in `Work:OpenRA-D2k` → main menu, "42 campaign missions", AHI open,
   0 late sim; Esc quit, rc 0.
+
+## 2026-12-11/12 — Atreides campaign wins (worktree `wins-atreides`)
+
+Goal: verified wins (C# `W Atreides Won`, native identical every tick) for the Atreides missions that had none.
+
+- **Result (easy difficulty, lobby line in each file; native = C# = identical to the tick shown):**
+  | mission | file | win tick (C#) | compared ticks |
+  |---|---|---|---|
+  | atreides-01b | `orders-atreides-01b-win.txt` | 3984 | 4100 |
+  | atreides-04 (new file; the old `orders-04-win.txt` stays for gate 34) | `orders-atreides-04-win.txt` | 21646 | 21900 |
+  | atreides-06a (the real map) | `orders-atreides-06a-win.txt` | 44429 | 44900 |
+  | atreides-06b, 07, 08, 09a, 09b | none | -- | -- (see below) |
+  New gate step "Atreides campaign wins" (end of `run_host_tests.sh`): per mission the C# harness (via `csref.sh`) and the
+  native world are compared and the C# trace must contain `W Atreides Won`.
+- **Controllers** (`native/tests/world/controllers/atreides/`): `genbase.py` (re-simulates from tick 0 for every trial; the
+  original), `genbase2.py` (one simulation pass through the interactive `--simworld --interactive`, ported verbatim from
+  wins-ordos e6c5949922: `order` / `run` / `canplace`; ~100x faster), `a<map>.py` configs, `lib.py`, `status.py` (per-owner
+  actor counts at a tick), `verify.sh <map> <ticks>` (C# vs native, deletes the traces). Method: build order placed on cells
+  found by trial / `canplace` (a finished item stays in the queue until a PlaceBuilding is accepted; a unit standing on the
+  cells makes it fail silently, so initial units are parked first, `park`), units queued, then `policy()`: the army defends
+  the base, stages, attacks the enemy actor nearest to its centre every N ticks (`AttackMove`, `Attack #id` within 7 cells;
+  walls are ignored as targets). Orders are only ever generated from the native world; C# decides whether they win.
+- **Sim fix (found by 06a, tick 17973 hp 5271 vs 5264):** `Turreted.WorldOrientation` is `LocalOrientation.Rotate(facing.Orientation)`,
+  a quaternion product (`WRot.Rotate`) whose integer rounding can differ from `local + body` by a unit or two; the turret yaw is
+  then quantised to the sprite facings, so a muzzle offset sat one quantisation step off (turret 977 + body 128: C# 79 -> 64,
+  native 81 -> 96) and the bullet source differed by (45, -15) world units, 1 unit at the impact -> falloff 44 vs 45 -> damage
+  284 vs 291. `ComposeYaw` (`engine/moveact.cpp`, used by `TurretWorldYaw`, `engine/simworld.cpp`) ports the yaw-only quaternion
+  path (WRot constructor, `Rotate`, `QuaternionToEuler`). Gates 29-33 and 36 were re-run identical afterwards; the full gate
+  list is in the report below.
+- **No win for 06b, 07, 08, 09a, 09b** (generator state is in the repo, the order files are not): all five are "destroy every
+  enemy" missions against AIs with 7000-25000 cash, large turrets, walls and continuous production. Findings so far:
+  * 06b: the 06a recipe (40 combat tanks queued, attack with 24..55 units) loses the whole army (dead at 13669 / 35869).
+  * 07: Harkonnen main base falls (~tick 25000 with 25 combat tanks), but HarkonnenSmall (5 medium + 2 large turrets, ~35
+    infantry, 99 walls) kills every wave; siege tanks + waves + a second heavy factory did not change it (income-bound: harvesters
+    are lost to raiders, `res` hits the storage cap otherwise). Armor queue = 1 tank / ~450 ticks.
+  * 08: an `Actor16 Move 90 14` + `DeployTransform` at 600 is needed (deploying in place at 93,5 does nothing: footprint); the
+    easy economy then supports ~14 tanks at 16000 and the Ordos / Harkonnen waves kill them.
+  * 09a / 09b: the Atreides start with a walled base on little rock; heavy_factory fits only 2 cells, later buildings find no
+    cell (`canplace`), the army dies to the first waves.
+  Ideas not tried: turret / repair-pad defence, selling to refill cash, sonic / missile tanks with `Attack #turret` from range,
+  engineers capturing, per-target siege with retreat.
+- Operations: the game data moved to `/home/mirek/OpenRA/gamedata` (own pack dir `d2k-out-atreides`, own support dir copy
+  `d2k-support-atreides` with the symlinks retargeted while the shared one was dangling, `fakehome-atreides` = a HOME with
+  `d2k-support`, `d2k-content`, `.dotnet10`, `.nuget` symlinks for running `run_host_tests.sh`; delete them with the rest of
+  `gamedata/*atreides*`). A temporary `/tmp/opencode/atreides-bin/openra_native*` copy of the binary was used by the
+  generators (gate runs relink `build/linux/openra_native`). The temporary C# debug prints used for the turret finding were
+  reverted and `OpenRA.Mods.Common` rebuilt (`git checkout` of the three files).
