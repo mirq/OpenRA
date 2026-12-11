@@ -52,7 +52,7 @@ rc=$?
 cat "$tmp.log"
 [ -f "$tmp.trace" ] && cp -f "$tmp.trace" "$out"
 # Store only complete runs (a full disk or a killed harness must not poison the cache).
-if [ -s "$tmp.trace" ] && zstd -q -3 -f "$tmp.trace" -o "$tmp.trace.zst" && ! grep -q 'Unhandled exception' "$tmp.log"; then
+if [ $rc -eq 0 ] && [ -s "$tmp.trace" ] && zstd -q -3 -f "$tmp.trace" -o "$tmp.trace.zst" && ! grep -q 'Unhandled exception' "$tmp.log"; then
 	echo $rc > "$tmp.rc"
 	mv -f "$tmp.trace.zst" "$base.trace.zst" && mv -f "$tmp.log" "$base.log" && mv -f "$tmp.rc" "$base.rc" &&
 		touch "$base.done"
