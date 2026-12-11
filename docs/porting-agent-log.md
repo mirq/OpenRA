@@ -1813,3 +1813,15 @@ clean boot (power cycles by phonecam, user-approved):
   aborted 5 C# runs). Run long C# traces one at a time. Host gates 1-39 PASS on c2d5f52ce0; gate 40: 37/42 identical,
   the 5 aborted runs re-run sequentially.
 - Revert: `rm -r /home/mirek/OpenRA/gamedata` (the bundle stays in ~).
+
+### 2026-12-11 — cached C# reference runs (`native/tests/world/csref.sh`)
+
+- Measured (gate 40, harkonnen-02a win, 10700 ticks, machine under load): C# WorldHarness 15.4 s, native 2.1 s,
+  compare_world 1.9 s, 47 MB trace per side -> the C# reference was ~80 % of the world gates' time.
+- `csref.sh` is a drop-in for `dotnet bin/OpenRA.WorldHarness.dll` (same args / output / exit code). The C# side is
+  frozen, so its trace is a pure function of: the engine + harness assemblies (content hash), mods/d2k + mods/common
+  (content), the support dir (names + sizes), the map, the orders, ticks, nolua. A hit restores the zstd-compressed
+  trace + log from `gamedata/csref/` (0.05 s instead of 13.9 s; byte-identical trace and log); a miss runs the harness
+  and stores only complete runs. Cached data is always C# output, never derived from the native code. `CSREF=off`
+  bypasses it. All 14 harness calls in `run_host_tests.sh` use it.
+- Revert: `rm -r gamedata/csref` (cache) / git revert.
