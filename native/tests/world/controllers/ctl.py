@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 NATIVE = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
 EXE = os.path.join(NATIVE, 'build', 'linux', 'openra_native')
-D2K_OUT = os.environ.get('D2K_OUT', os.path.expanduser('~/d2k-out-harkonnen'))
+D2K_OUT = os.environ.get('D2K_OUT', '/home/mirek/OpenRA/gamedata/d2k-out-harkonnen')
 TMP = '/tmp/opencode/harkonnen-ctl'
 os.makedirs(TMP, exist_ok=True)
 
@@ -53,6 +53,7 @@ class State:
 class Ctl:
     def __init__(self, mapname, difficulty='easy', player='Harkonnen', enemies=(), packdir=None, lobby=()):
         self.map = mapname
+        self.tag = os.environ.get('TAG', '')
         self.player = player
         self.enemies = set(enemies)
         self.pack = os.path.join(packdir or D2K_OUT, 'harkonnen-' + mapname, 'mission.pack') \
@@ -80,8 +81,8 @@ class Ctl:
     def run(self, ticks, trace_from=None, extra=None, keep=None):
         """Run the native world; returns (state of the last tick, stderr, state list when trace_from)."""
         self.n += 1
-        of = os.path.join(TMP, '%s.orders' % self.map)
-        tf = os.path.join(TMP, '%s.trace' % self.map)
+        of = os.path.join(TMP, '%s%s.orders' % (self.map, self.tag))
+        tf = os.path.join(TMP, '%s%s.trace' % (self.map, self.tag))
         with open(of, 'w') as f:
             f.write(self.text() + ''.join('%d %s\n' % (t, s) for t, s in (extra or [])))
         cmd = [EXE, '--simworld', '--lua', '--pack', self.pack, '--orders', of, '--ticks', str(ticks),
@@ -191,6 +192,34 @@ class Ctl:
                 n += 1
         return n
 
+    focus = False
+
+    def attack_focus(self, t, st, targets=None):
+        """The whole army goes for ONE target: the foe nearest to the army's median position (defenders -- units and
+        turrets -- first when any is within 12 cells of it). Units within attack_range of it attack it, the others
+        attack-move to its cell."""
+        army = self.army(st)
+        foes = targets if targets is not None else [f for f in self.foes(st) if f.type != 'wall'] or self.foes(st)
+        if not army or not foes:
+            return 0
+        xs = sorted(a.x for a in army); ys = sorted(a.y for a in army)
+        mx, my = xs[len(xs) // 2], ys[len(ys) // 2]
+        def d2(f): return (f.x - mx) ** 2 + (f.y - my) ** 2
+        near = sorted(foes, key=d2)
+        defenders = [f for f in near if (f.type in self.defender_types or f.type in self.army_types or f.type in ('fremen', 'nsfremen', 'sardaukar'))
+                     and d2(f) < (12 * 1024) ** 2]
+        tgt = defenders[0] if defenders else near[0]
+        n = 0
+        for a in army:
+            if (tgt.x - a.x) ** 2 + (tgt.y - a.y) ** 2 <= (self.attack_range * 1024) ** 2 and tgt.type != 'harvester':
+                self.add(t, '#%d Attack #%d' % (a.id, tgt.id))
+            else:
+                self.add(t, '#%d AttackMove %d %d' % (a.id, tgt.cx, tgt.cy))
+            n += 1
+        return n
+
+    defender_types = {'medium_gun_turret', 'large_gun_turret', 'gun_turret', 'rocket_turret'}
+
     def won(self, err_or_state):
         return False
 
@@ -262,7 +291,8 @@ def _drive(self, t, tmax, produce, step=200, attack_from=0, attack_types=None, t
                     self.add(t, '#%d AttackMove %d %d' % (a.id, stage[0], stage[1]))
                     n += 1
         if phase == 'assault':
-            n = self.attack_all(t, st, types=attack_types, targets=targets_fn(st) if targets_fn else None)
+            n = (self.attack_focus(t, st, targets=targets_fn(st) if targets_fn else None) if self.focus else
+                 self.attack_all(t, st, types=attack_types, targets=targets_fn(st) if targets_fn else None))
         if not quiet:
             print('  t=%d %s cash=%s army=%d foes=%d orders=%d' % (t, phase, st.cash.get(self.player, ('?',))[0], len(army),
                                                                   len(self.foes(st)), n))
@@ -278,10 +308,18 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
          out=None, targets_fn=None, gap=10, **drive_kw):
     """Typical controller: base by trial, `units` ({item: count} queued every `step` ticks from prod_from),
     attack orders from attack_from. Writes native/tests/world/orders-harkonnen-<map>-win.txt on a win."""
+    cfg = eval(os.environ.get('CFG', '{}'))      # experiments: CFG="{'units': {...}, 'min_army': 80}"
+    builds = cfg.pop('builds', builds); units = cfg.pop('units', units); attack_from = cfg.pop('attack_from', attack_from)
+    tmax = cfg.pop('tmax', tmax); step = cfg.pop('step', step); prod_from = cfg.pop('prod_from', prod_from)
+    c.focus = cfg.pop('focus', c.focus); c.attack_range = cfg.pop('attack_range', c.attack_range)
+    drive_kw.update(cfg)
     c.army_types = set(attack_types or ['light_inf', 'trooper', 'trike', 'quad', 'combat_tank_h', 'siege_tank',
                                          'missile_tank', 'devastator', 'sardaukar', 'mpsardaukar', 'fremen'])
     t = 10
     for b in builds:
+        if isinstance(b, str) and b.startswith('upgrade.'):     # an Upgrade-queue item: no placement
+            c.add(t, '@%s StartProduction %s 1' % (c.player, b))
+            continue
         if isinstance(b, tuple):
             nt = c.build(t, b[0], **b[1])
             b = b[0]
@@ -305,7 +343,7 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
     w = c.drive(t, tmax, produce, step=step, attack_from=attack_from, attack_types=None, targets_fn=targets_fn, **drive_kw)
     print('WIN at', w)
     if w is not None:
-        out = out or os.path.join(NATIVE, 'tests', 'world', 'orders-harkonnen-%s-win.txt' % c.map)
+        out = out or os.path.join(NATIVE, 'tests', 'world', 'orders-harkonnen-%s-win%s.txt' % (c.map, ('-' + c.tag) if c.tag else ''))
         c.lines = [(tt, s) for tt, s in c.lines if tt <= w + 1]
         c.comments = ['Harkonnen win (controllers/%s.py): base by trial (%s); units %s queued every %d ticks; from %d every %d ticks '
                       'all units attack-move to the enemy actor nearest to them.' %
