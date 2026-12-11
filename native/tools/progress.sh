@@ -43,13 +43,13 @@ for c in atreides harkonnen ordos; do
 done
 printf '  %-10s ' total; bar $tv $tt 20; printf '  (+14 won before -> %d/42 missions)\n' $((tv + 14))
 echo
-echo "UI packages (commits since $BASE)"
-for p in ui-buildings ui-effects ui-units ui-chrome; do
+echo "Feature branches (commits since $BASE)"
+for p in ui-buildings ui-effects ui-units ui-chrome music-settings saveload; do
 	w=$(wt_of "$p")
-	if [ -z "$w" ]; then printf '  %-13s (no branch yet)\n' "$p"; continue; fi
+	if [ -z "$w" ]; then printf '  %-15s (no branch yet)\n' "$p"; continue; fi
 	n=$(git -C "$w" rev-list --count "$BASE"..HEAD 2>/dev/null); dirty=$(git -C "$w" status --short 2>/dev/null | wc -l)
 	last=$(git -C "$w" log -1 --format='%ct %s' 2>/dev/null)
-	printf '  %-13s %2s commits, %3s files changed uncommitted' "$p" "$n" "$dirty"
+	printf '  %-15s %2s commits, %3s files changed uncommitted' "$p" "$n" "$dirty"
 	[ "$n" -gt 0 ] && printf ', last %s: %.50s' "$(age ${last%% *})" "${last#* }"
 	echo
 done
