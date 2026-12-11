@@ -326,6 +326,18 @@ Traps on the real board (all found 2026-11-28):
 - Getting a file back from the board (e.g. a trace): run a tiny HTTP POST receiver on the PC
   and `System:C/wget -q -O RAM:up.txt --post-file=RAM:FILE http://<pc>:<port>/NAME`.
 
+## Music pack (2026-12-11)
+
+`music.pack` lives beside `ui.pack` in the data directory (missing = no music). The real tracks are Dune 2000's `DATA/Music`
+(`gamedata/d2k-content/Music/*.AUD`, not part of d2k-support):
+
+```sh
+dotnet bin/OpenRA.PackBuilder.dll d2kmusic gamedata/d2k-content/Music gamedata/d2k-out-music/music.pack gamedata/d2k-support
+# needs bin/OpenRA.Mods.Cnc.dll (dotnet build OpenRA.Mods.Cnc); missing tracks are skipped with a note; 45.7 MB for all 17
+```
+Linux audio checks: `SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=out.raw` writes the 22050 Hz s16 stereo output (real time);
+`SDL_AUDIODRIVER=dummy` for runs that only need the log. Music log lines: `music: play ...`, `music: <id> ended (N disk reads ...)`.
+
 ## Running every gate on another Linux PC
 
 The real Dune 2000 data is not in the repository. It lives in `gamedata/` at the root of the main

@@ -456,6 +456,14 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-11 (mid agent, worktree music-settings): **music + settings menu** -- `music.pack` (PackBuilder `d2kmusic`, entries
+  `playlist` `MPL1` + `mus.<id>` `MUS1`, the 17 real tracks kept as IMA ADPCM: 45.7 MB, PCM would be ~179 MB) streamed from disk by
+  `audio/music.*` (4 KB reads, ~1 per 18 frames, 11 KB/s; ring 32 KB; OpenRA's MusicPlaylist: shellmap "options" over the menus,
+  random start + next/shuffle/repeat in a mission, "score" at game over) into the existing mixer; the Settings screen
+  (`game/settings_menu.cpp`: Audio / Input / Game / Display tabs, sliders, music player) persists the audio prefs in openra.ini.
+  Default sound / music volume now 50 % as OpenRA's (sound effects were at 100 % before). Linux checked (decoded output equals the
+  reference ADPCM decode x gain; loops, track changes, score at game over); WarpOS builds; board / emulator run NOT RUN.
+
 - 2026-12-11 (mid agent, worktree ui-buildings): **render package A, building rendering** -- new pack entry `bld.<image>`
   (`BLD1`, PackBuilder `D2kBuildingArt.cs`), drawn by `game/render_buildings.cpp`: WithMakeAnimation (make frames, a sale
   backwards), WithCrumbleOverlay, WithBuildingPlacedOverlay (conyard crane), damaged / critical body art

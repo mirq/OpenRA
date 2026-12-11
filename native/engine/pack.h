@@ -78,6 +78,8 @@ public:
     uint32_t EntryType(int index) const;
     const char* EntryName(int index) const { return entries[index].name; }
     uint32_t EntrySize(int index) const;
+    // Absolute position of the payload in the file (the music streamer reads it in its own blocks).
+    uint64_t EntryOffset(int index) const { return entries[index].offset; }
     // const-correct payload access (reads via a fresh descriptor on a shared FILE*)
     bool ReadEntryConst(int index, void* out, size_t buflen) const;
 
