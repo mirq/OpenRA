@@ -38,13 +38,145 @@ enum { kLayerCrumble = 1, kLayerPlaced = 2, kLayerProduction = 3, kLayerDocked =
 enum { kFlagNotHeavy = 1, kFlagNoRemap = 2 };
 enum { kMaxLayers = 8 };
 
-// Health.DamageState as a RenderSprites variant bit: 1 undamaged, 2 light, 4 medium, 8 heavy, 16 critical.
-int DamageBit(int64_t hp, int64_t maxHp)
+// The variant RenderSprites.NormalizeSequence picks for a damage state bit: the first whose state is reached, else the plain one.
+template <class V>
+const V* PickVariant(const std::vector<V>& variants, int state)
 {
-    return maxHp <= 0 || hp >= maxHp ? 1 : hp * 100 < maxHp * 25 ? 16 : hp * 100 < maxHp * 50 ? 8 : hp * 100 < maxHp * 75 ? 4 : 2;
+    for (size_t k = 0; k + 1 < variants.size(); ++k)
+        if (state >= variants[k].state)
+            return &variants[k];
+    return &variants.back();
 }
 
 } // namespace
+
+// One BLD1 entry (the layout is in PackBuilder D2kBuildingArt.cs); false when it is malformed.
+bool Game::ParseBuildingArt(const std::vector<uint8_t>& b, BldArt* artOut)
+{
+    size_t p = 0;
+    const int frameCount = mission_->Sprites().frameCount;
+    BldArt& art = *artOut;
+    art.hasBody = art.hasMake = art.colored = false;
+    art.tintAlpha = 0;
+    if (b[p++] != 1)
+        return false;
+    // Local readers (no lambdas / exceptions: the WarpOS C++ subset).
+    struct VarSetReader
+    {
+        static bool Read(const std::vector<uint8_t>& b, size_t& p, int frameCount, BldVarSet* v)
+        {
+            if (p + 3 > b.size())
+                return false;
+            v->tickMs = PackFile::ReadU16(&b[p]);
+            const int variants = b[p + 2];
+            p += 3;
+            if (v->tickMs <= 0 || variants == 0)
+                return false;
+            for (int k = 0; k < variants; ++k)
+            {
+                if (p + 2 > b.size())
+                    return false;
+                OverlayVariant var;
+                var.state = b[p];
+                const int frames = b[p + 1];
+                p += 2;
+                if (frames == 0 || p + size_t(frames) * 2 > b.size())
+                    return false;
+                for (int f = 0; f < frames; ++f)
+                {
+                    const int s = PackFile::ReadU16(&b[p + 2 * size_t(f)]);
+                    if (s >= frameCount)
+                        return false;
+                    var.frames.push_back(s);
+                }
+                p += size_t(frames) * 2;
+                v->variants.push_back(var);
+            }
+            return v->variants.back().state == 0;
+        }
+    };
+    if (p >= b.size())
+        return false;
+    art.hasBody = b[p++] != 0;
+    if (art.hasBody && !VarSetReader::Read(b, p, frameCount, &art.body))
+        return false;
+    if (p >= b.size())
+        return false;
+    art.hasMake = b[p++] != 0;
+    if (art.hasMake && !VarSetReader::Read(b, p, frameCount, &art.make))
+        return false;
+    if (p >= b.size())
+        return false;
+    const int layers = b[p++];
+    if (layers > kMaxLayers)
+        return false;
+    for (int l = 0; l < layers; ++l)
+    {
+        if (p + 3 > b.size())
+            return false;
+        BldLayer layer;
+        layer.kind = b[p];
+        layer.flags = b[p + 1];
+        const size_t qlen = b[p + 2];
+        p += 3;
+        if (layer.kind < kLayerCrumble || layer.kind > kLayerPower || p + qlen > b.size())
+            return false;
+        layer.queue.assign(reinterpret_cast<const char*>(&b[p]), qlen);
+        p += qlen;
+        if (p + 4 > b.size())
+            return false;
+        layer.dx = int16_t(PackFile::ReadU16(&b[p]));
+        layer.dy = int16_t(PackFile::ReadU16(&b[p + 2]));
+        p += 4;
+        if (!VarSetReader::Read(b, p, frameCount, &layer.vars))
+            return false;
+        art.layers.push_back(layer);
+    }
+    if (p >= b.size())
+        return false;
+    const int damage = b[p++];
+    for (int d = 0; d < damage; ++d)
+    {
+        if (p >= b.size())
+            return false;
+        if (p + 5 > b.size())
+            return false;
+        BldDamage dm;
+        dm.dx = int16_t(PackFile::ReadU16(&b[p + 1])); // b[p]: flags (additive)
+        dm.dy = int16_t(PackFile::ReadU16(&b[p + 3]));
+        p += 5;
+        for (int k = 0; k < 3; ++k)
+        {
+            if (p >= b.size())
+                return false;
+            const int n = b[p++];
+            if (p + size_t(n) * 2 > b.size())
+                return false;
+            for (int f = 0; f < n; ++f)
+            {
+                const int s = PackFile::ReadU16(&b[p + 2 * size_t(f)]);
+                if (s >= frameCount)
+                    return false;
+                dm.frames[k].push_back(s);
+            }
+            p += size_t(n) * 2;
+        }
+        art.damage.push_back(dm);
+    }
+    if (p >= b.size())
+        return false;
+    art.colored = b[p++] != 0;
+    if (art.colored)
+    {
+        if (p + 4 != b.size())
+            return false;
+        art.tintAlpha = b[p + 3]; // black tint (000000B4): the colour channels are all 0 in d2k
+        if (b[p] != 0 || b[p + 1] != 0 || b[p + 2] != 0)
+            art.colored = false; // only a black tint is darkened here
+        p += 4;
+    }
+    return p == b.size();
+}
 
 bool Game::LoadBuildingArt(const PackFile& pack)
 {
@@ -61,123 +193,15 @@ bool Game::LoadBuildingArt(const PackFile& pack)
             continue;
         std::vector<uint8_t> b(pack.EntrySize(int(e)));
         if (b.size() < 2 || !pack.ReadEntryConst(int(e), &b[0], b.size()))
-            return false;
-        size_t p = 0;
-        const int frameCount = mission_->Sprites().frameCount;
+            continue;
+        const char* name = pack.EntryName(int(e));
         BldArt art;
-        art.image = pack.EntryName(int(e)) + 4; // after "bld."
-        art.hasBody = art.hasMake = art.colored = false;
-        art.tintAlpha = 0;
-        if (b[p++] != 1)
-            return false;
-        // Local readers (no lambdas / exceptions: the WarpOS C++ subset).
-        struct VarSetReader
+        if (strlen(name) < 5 || !ParseBuildingArt(b, &art))
         {
-            static bool Read(const std::vector<uint8_t>& b, size_t& p, int frameCount, BldVarSet* v)
-            {
-                if (p + 3 > b.size())
-                    return false;
-                v->tickMs = PackFile::ReadU16(&b[p]);
-                const int variants = b[p + 2];
-                p += 3;
-                if (v->tickMs <= 0 || variants == 0)
-                    return false;
-                for (int k = 0; k < variants; ++k)
-                {
-                    if (p + 2 > b.size())
-                        return false;
-                    OverlayVariant var;
-                    var.state = b[p];
-                    const int frames = b[p + 1];
-                    p += 2;
-                    if (frames == 0 || p + size_t(frames) * 2 > b.size())
-                        return false;
-                    for (int f = 0; f < frames; ++f)
-                    {
-                        const int s = PackFile::ReadU16(&b[p + 2 * size_t(f)]);
-                        if (s >= frameCount)
-                            return false;
-                        var.frames.push_back(s);
-                    }
-                    p += size_t(frames) * 2;
-                    v->variants.push_back(var);
-                }
-                return v->variants.back().state == 0;
-            }
-        };
-        if (p >= b.size())
-            return false;
-        art.hasBody = b[p++] != 0;
-        if (art.hasBody && !VarSetReader::Read(b, p, frameCount, &art.body))
-            return false;
-        if (p >= b.size())
-            return false;
-        art.hasMake = b[p++] != 0;
-        if (art.hasMake && !VarSetReader::Read(b, p, frameCount, &art.make))
-            return false;
-        if (p >= b.size())
-            return false;
-        const int layers = b[p++];
-        if (layers > kMaxLayers)
-            return false;
-        for (int l = 0; l < layers; ++l)
-        {
-            if (p + 3 > b.size())
-                return false;
-            BldLayer layer;
-            layer.kind = b[p];
-            layer.flags = b[p + 1];
-            const size_t qlen = b[p + 2];
-            p += 3;
-            if (layer.kind < kLayerCrumble || layer.kind > kLayerPower || p + qlen > b.size())
-                return false;
-            layer.queue.assign(reinterpret_cast<const char*>(&b[p]), qlen);
-            p += qlen;
-            if (!VarSetReader::Read(b, p, frameCount, &layer.vars))
-                return false;
-            art.layers.push_back(layer);
+            LogLine("game: building art entry %.40s is malformed, skipped", name);
+            continue;
         }
-        if (p >= b.size())
-            return false;
-        const int damage = b[p++];
-        for (int d = 0; d < damage; ++d)
-        {
-            if (p >= b.size())
-                return false;
-            ++p; // flags (additive)
-            BldDamage dm;
-            for (int k = 0; k < 3; ++k)
-            {
-                if (p >= b.size())
-                    return false;
-                const int n = b[p++];
-                if (p + size_t(n) * 2 > b.size())
-                    return false;
-                for (int f = 0; f < n; ++f)
-                {
-                    const int s = PackFile::ReadU16(&b[p + 2 * size_t(f)]);
-                    if (s >= frameCount)
-                        return false;
-                    dm.frames[k].push_back(s);
-                }
-                p += size_t(n) * 2;
-            }
-            art.damage.push_back(dm);
-        }
-        if (p >= b.size())
-            return false;
-        art.colored = b[p++] != 0;
-        if (art.colored)
-        {
-            if (p + 4 != b.size())
-                return false;
-            art.tintAlpha = b[p + 3]; // black tint (000000B4): the colour channels are all 0 in d2k
-            if (b[p] != 0 || b[p + 1] != 0 || b[p + 2] != 0)
-                art.colored = false; // only a black tint is darkened here
-            p += 4;
-        }
-        if (p != b.size())
-            return false;
+        art.image = name + 4; // after "bld."
         bldArt_.push_back(art);
     }
 
@@ -339,7 +363,8 @@ void Game::BuildingsTick()
             if (now && (layer.kind == kLayerCrumble || layer.kind == kLayerPlaced || layer.kind == kLayerPower))
             {
                 const BldVarSet& v = layer.vars;
-                if ((simTick_ - s.start[l]) * 40 >= long(v.tickMs) * long(v.variants.back().frames.size()))
+                const OverlayVariant* shown = PickVariant(v.variants, world_->DamageBitOf(a)); // the variant drawn
+                if ((simTick_ - s.start[l]) * 40 >= long(v.tickMs) * long(shown->frames.size()))
                     now = false;
             }
             else if (now && !was && (layer.kind == kLayerDocked || layer.kind == kLayerDelivery || layer.kind == kLayerRepair))
@@ -360,7 +385,7 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
     const BldArt& art = bldArt_[size_t(artIndex)];
     const BldActor& s = bld_[index];
     const SimWorld::Actor& a = world_->Actors()[index];
-    const int state = DamageBit(a.hp, world_->MaxHp(a));
+    const int state = world_->DamageBitOf(a);
     const SpriteFrame* frames = mission_->Sprites().frames;
 
     // The body's art: the make frame while build-incomplete, else the damage state's idle sequence.
@@ -381,13 +406,7 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
     }
     if (set)
     {
-        const OverlayVariant* v = &set->variants.back();
-        for (size_t k = 0; k + 1 < set->variants.size(); ++k)
-            if (state >= set->variants[k].state)
-            {
-                v = &set->variants[k];
-                break;
-            }
+        const OverlayVariant* v = PickVariant(set->variants, state);
         const int n = int(v->frames.size());
         if (set == &art.make)
         {
@@ -423,24 +442,16 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
     BlitSprite(fb, body->pixels, body->w, body->h, bx, by, lut);
     DrawOverlays(fb, index, bx, by, *body, lut);
 
-    if (a.buildIncomplete)
-        return true; // every other overlay waits for the make animation (RequiresCondition !build-incomplete)
-
     uint8_t plain[256];
     bool havePlain = false;
-    for (size_t l = 0; l < art.layers.size(); ++l)
+    // The overlay layers wait for the make animation (RequiresCondition !build-incomplete); WithDamageOverlay has no such condition.
+    for (size_t l = 0; l < art.layers.size() && !a.buildIncomplete; ++l)
     {
         const BldLayer& layer = art.layers[l];
         if (!(s.active & (1u << l)) || ((layer.flags & kFlagNotHeavy) && state >= 8))
             continue;
         const BldVarSet& vs = layer.vars;
-        const OverlayVariant* v = &vs.variants.back();
-        for (size_t k = 0; k + 1 < vs.variants.size(); ++k)
-            if (state >= vs.variants[k].state)
-            {
-                v = &vs.variants[k];
-                break;
-            }
+        const OverlayVariant* v = PickVariant(vs.variants, state);
         const long n = long(v->frames.size());
         long f;
         if (layer.kind == kLayerProduction)
@@ -465,7 +476,7 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
             }
             use = plain;
         }
-        BlitSprite(fb, g.pixels, g.w, g.h, ax + g.ox, ay + g.oy, use);
+        BlitSprite(fb, g.pixels, g.w, g.h, ax + layer.dx + g.ox, ay + layer.dy + g.oy, use);
     }
 
     // WithDamageOverlay: the simulation's overlay state (it also draws SharedRandom for the delays and loop counts).
@@ -479,7 +490,7 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
             if (o.frame < 0 || size_t(o.frame) >= fl.size())
                 continue;
             const SpriteFrame& g = frames[fl[size_t(o.frame)]];
-            BlitSprite(fb, g.pixels, g.w, g.h, ax + g.ox, ay + g.oy, lut);
+            BlitSprite(fb, g.pixels, g.w, g.h, ax + art.damage[k].dx + g.ox, ay + art.damage[k].dy + g.oy, lut);
         }
     return true;
 }

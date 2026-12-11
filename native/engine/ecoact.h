@@ -87,6 +87,7 @@ class DeliverBulkOrderActivity : public Activity
 public:
     DeliverBulkOrderActivity(int producer, int player, int queue) : producer_(producer), player_(player), queue_(queue), delayBetweenUnloads_(0) {}
     const char* Name() const { return "DeliverBulkOrder"; }
+    int Producer() const { return producer_; } // package A: read-only (WithDeliveryOverlay)
 
 protected:
     void OnFirstRun(SimWorld& w, SimActor& self);

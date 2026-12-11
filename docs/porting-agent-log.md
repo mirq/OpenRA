@@ -1871,3 +1871,18 @@ clean boot (power cycles by phonecam, user-approved):
   and stores only complete runs. Cached data is always C# output, never derived from the native code. `CSREF=off`
   bypasses it. All 14 harness calls in `run_host_tests.sh` use it.
 - Revert: `rm -r gamedata/csref` (cache) / git revert.
+
+## 2026-12-11 — mid agent (ui-buildings): package A review fixes
+
+- MAJOR 1: the trait `Offset` of WithDamageOverlay (and of every other overlay layer: production, docked, delivery, repair, support power,
+  placed, crumble) is now in BLD1 (i16 screen dx, dy per damage overlay and per layer; `D2kBuildingArt.ScreenOffset` =
+  `BodyOrientationInfo.LocalToWorld` (classic perspective fudge: world x = Offset.Y, y = -sin(pitch) * Offset.X / 1024, z) then x * 32 / 1024,
+  (y - z) * 32 / 1024) and applied when drawing. Checked on the burning atreides-01a conyard (offsets 300,500,0 and 2024,-350,0).
+  The BLD1 layout changed: **every pack must be rebuilt**.
+- MINOR 2: fire is drawn while build-incomplete too. MINOR 3: `IsDelivering` compares the transport's `DeliverBulkOrderActivity::Producer()`
+  (new read-only accessor) with the starport. MINOR 5: damage overlays dropped because a damage-state condition is not granted at tick 0
+  are printed at pack time. MINOR 6: a malformed BLD1 entry (or a too short entry name) is skipped with a log line, the other art stays.
+  Nits: `SimWorld::DamageBitOf` (wraps DamageStateOf) replaces the duplicate; one `PickVariant` helper; the one-shot end check uses the drawn
+  variant's frame count; MostLikelyProducer documents its assumption (no PauseOnCondition / RequiresCondition on d2k Production traits).
+- MINOR 4 (shortcut): a captured building keeps the art of the faction image it had (no re-skin by the new owner's faction), and gets no
+  crane / make / crumble art of its own when the original owner was not the local player (those are only exported for the local player's images).

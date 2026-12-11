@@ -6,6 +6,10 @@
 #include <string>
 #include <vector>
 
+#include <string.h>
+
+#include "activity.h"
+#include "ecoact.h"
 #include "simworld.h"
 
 namespace openra_port {
@@ -38,7 +42,8 @@ int SimWorld::BuildingMakeFrame(const Actor& a, bool* reverse) const
     return a.bodyAfterKind == 0 ? 0 : -1;
 }
 
-// ClassicProductionQueue producers of `queueType`: IsPrimaryBuilding, then ActorID, both descending (as BuildUnit).
+// ClassicProductionQueue producers of `queueType` (assumes, as the sim does, that no d2k Production trait has a PauseOnCondition /
+// RequiresCondition that could disable a producer): IsPrimaryBuilding, then ActorID, both descending (as BuildUnit).
 int SimWorld::MostLikelyProducer(int player, const char* queueType) const
 {
     int best = -1;
@@ -78,14 +83,22 @@ bool SimWorld::IsProducingAt(const Actor& a, const char* queueType) const
     return false;
 }
 
-// INotifyDelivery.IncomingDelivery .. Delivered of the starport: its owner's transport (bulkQueue >= 0) is under way.
+// INotifyDelivery.IncomingDelivery .. Delivered of the starport (ProductionBulkAirdrop.DeliverOrder notifies only the producing
+// building): a transport of its owner (bulkQueue >= 0) is delivering to `a` itself.
 bool SimWorld::IsDelivering(const Actor& a) const
 {
     if (a.eco < 0 || !EcoOf(a).airdrop)
         return false;
     for (size_t i = 0; i < actors_.size(); ++i)
-        if (actors_[i].inWorld && !actors_[i].isDead && actors_[i].bulkQueue >= 0 && actors_[i].bulkPlayer == a.ownerIndex)
+    {
+        const Actor& t = actors_[i];
+        if (!t.inWorld || t.isDead || t.bulkQueue < 0 || t.bulkPlayer != a.ownerIndex || t.current == NULL)
+            continue;
+        Activity* cur = Activity::SkipDoneActivities(t.current);
+        if (cur != NULL && strcmp(cur->Name(), "DeliverBulkOrder") == 0 &&
+            static_cast<const DeliverBulkOrderActivity*>(cur)->Producer() == a.index)
             return true;
+    }
     return false;
 }
 

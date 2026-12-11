@@ -241,8 +241,8 @@ private:
     // package A: building rendering (game/render_buildings.cpp; PackBuilder D2kBuildingArt "bld.<image>"): the make
     // animation, damaged body art, the building overlays, WithDamageOverlay's fire and the low-power darkening.
     struct BldVarSet { int tickMs; std::vector<OverlayVariant> variants; };
-    struct BldLayer { int kind, flags; std::string queue; BldVarSet vars; };
-    struct BldDamage { std::vector<int> frames[3]; }; // Start, Loop, End
+    struct BldLayer { int kind, flags, dx, dy; std::string queue; BldVarSet vars; };
+    struct BldDamage { int dx, dy; std::vector<int> frames[3]; }; // offset (screen px); Start, Loop, End
     struct BldArt
     {
         std::string image;
@@ -261,6 +261,7 @@ private:
         long start[8];           // per layer: the tick its animation started
     };
     bool LoadBuildingArt(const PackFile& pack);
+    bool ParseBuildingArt(const std::vector<uint8_t>& b, BldArt* art);
     void BuildingsTick();                    // after each sim tick: the overlay conditions (read-only sim queries)
     // Draws the building's body (make frame / damaged art) and all its overlays at the idle frame's position
     // (x, y); false when the actor has no building art (the caller draws it as before).

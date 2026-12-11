@@ -9,9 +9,10 @@
 //   u8 layers; per layer: u8 kind (1 WithCrumbleOverlay, 2 WithBuildingPlacedOverlay, 3 WithProductionOverlay,
 //     4 WithDockedOverlay, 5 WithDeliveryOverlay, 6 WithRepairOverlay, 7 WithSupportPowerActivationOverlay),
 //     u8 flags (1: hidden while the damage state is Heavy / Critical, 2: no player remap [a non-player Palette],
-//     4: additive art), str queue type (production overlay, else ""), VarSet
+//     4: additive art), str queue type (production overlay, else ""), i16 screen dx, dy (the trait Offset), VarSet
 //   u8 damage overlays (WithDamageOverlay enabled for the image's faction, in trait order = the simulation's
-//     overlays[i]); per overlay u8 flags (4: additive), then Start, Loop, End: u8 frames, frames * u16 sprite
+//     overlays[i]); per overlay u8 flags (4: additive), i16 screen dx, dy (the trait Offset, see ScreenOffset), then
+//     Start, Loop, End: u8 frames, frames * u16 sprite
 //   u8 colored: 0 none, 1 = WithColoredOverlay@IDISABLE (RequiresCondition "disabled"): u8 r, g, b, a
 // VarSet: u16 tick ms, u8 variants, per variant u8 damage state bit (16 Critical, 8 Heavy, 4 Medium, 2 Light, 0 plain;
 //   RenderSprites.NormalizeSequence order, the plain one last), u8 frames, frames * u16 sprite.
@@ -46,6 +47,18 @@ namespace OpenRA.PackBuilder
 		{
 			var f = o.GetType().GetField(name);
 			return f == null ? fallback : (T)f.GetValue(o);
+		}
+
+		// The Offset of an overlay trait as screen pixels (WithDamageOverlay.cs: body.LocalToWorld(Offset.Rotate(orientation)), the
+		// orientation being zero; BodyOrientation.LocalToWorld with the classic perspective fudge; world -> screen as the sprite
+		// renderer does: x * 32 / 1024, (y - z) * 32 / 1024).
+		static (int X, int Y) ScreenOffset(ActorInfo info, WVec offset)
+		{
+			if (offset.Equals(WVec.Zero))
+				return (0, 0);
+			var bo = (OpenRA.Mods.Common.Traits.BodyOrientationInfo)info.TraitInfos<TraitInfo>().First(t => t.GetType().Name == "BodyOrientationInfo");
+			var w = bo.LocalToWorld(offset);
+			return (w.X * 32 / 1024, (w.Y - w.Z) * 32 / 1024);
 		}
 
 		static List<dynamic> Infos(ActorInfo info, string name) =>
@@ -242,7 +255,7 @@ namespace OpenRA.PackBuilder
 				var requires = o.RequiresCondition == null ? "" : (string)o.RequiresCondition.Expression;
 				var (ok, enabled, flags) = Condition(info, requires, faction);
 				var sequence = (string)o.Sequence;
-				if (!ok || !Field<WVec>((object)o, "Offset", WVec.Zero).Equals(WVec.Zero))
+				if (!ok)
 				{
 					Console.WriteLine($"  building art: {info.Name} {o.GetType().Name} ({sequence}, RequiresCondition '{requires}') not supported, left out");
 					return;
@@ -264,6 +277,8 @@ namespace OpenRA.PackBuilder
 				layers.WriteByte((byte)kind);
 				layers.WriteByte((byte)flags);
 				Str(layers, queue);
+				var (ox, oy) = ScreenOffset(info, Field<WVec>((object)o, "Offset", WVec.Zero));
+				Be16(layers, ox); Be16(layers, oy);
 				v.WriteTo(layers);
 				layerCount++;
 				useful = true;
@@ -315,11 +330,18 @@ namespace OpenRA.PackBuilder
 				if (!ok)
 					throw new InvalidDataException($"{info.Name}: WithDamageOverlay RequiresCondition '{requires}' not supported");
 				if (!enabled)
+				{
+					if (requires.Split("&&", StringSplitOptions.TrimEntries).Any(t => Infos(info, "GrantConditionOnDamageStateInfo").Any(g => Field<string>((object)g, "Condition", null) == t.TrimStart('!'))))
+						Console.WriteLine($"  building art: {info.Name} WithDamageOverlay {(string)o.Image}/{(string)o.LoopSequence} (RequiresCondition '{requires}') is not enabled at tick 0 (the sim exports only the enabled ones): left out");
 					continue;
+				}
+
 				var dimage = (string)o.Image;
 				if (dimage != image && !seqs.HasSequence(dimage, (string)o.LoopSequence))
 					throw new InvalidDataException($"{info.Name}: damage overlay image {dimage} missing");
 				dmg.WriteByte(4); // the fire art is additive (BlendMode: Additive)
+				var (dx, dy) = ScreenOffset(info, (WVec)o.Offset);
+				Be16(dmg, dx); Be16(dmg, dy);
 				foreach (var seqName in new[] { (string)o.StartSequence, (string)o.LoopSequence, (string)o.EndSequence })
 				{
 					if (string.IsNullOrEmpty(seqName) || !seqs.HasSequence(dimage, seqName))
