@@ -37,6 +37,7 @@ key=$( {
 } | sha256sum | cut -c1-40 )
 
 base=$dir/$key
+[ "${CSREF_PRINT:-}" = 1 ] && { echo "$base"; exit 0; } # debugging: which cache entry these arguments map to
 if [ -f "$base.done" ]; then
 	zstd -q -d -f "$base.trace.zst" -o "$out" || { harness "$@"; exit $?; }
 	cat "$base.log"
@@ -44,14 +45,17 @@ if [ -f "$base.done" ]; then
 fi
 
 tmp=$base.$$.tmp
-harness "$@" > "$tmp.log" 2>&1
+# The harness writes a private file, copied to OUT afterwards: OUT may be a path another process writes at the
+# same time (the gates' old fixed /tmp/opencode names interleaved two C# runs in one file, and the cache stored it).
+harness "$support" "$map" "$orders" "$ticks" "$tmp.trace" ${nolua:+"$nolua"} > "$tmp.log" 2>&1
 rc=$?
 cat "$tmp.log"
+[ -f "$tmp.trace" ] && cp -f "$tmp.trace" "$out"
 # Store only complete runs (a full disk or a killed harness must not poison the cache).
-if [ -s "$out" ] && zstd -q -3 -f "$out" -o "$tmp.trace.zst" && ! grep -q 'Unhandled exception' "$tmp.log"; then
+if [ -s "$tmp.trace" ] && zstd -q -3 -f "$tmp.trace" -o "$tmp.trace.zst" && ! grep -q 'Unhandled exception' "$tmp.log"; then
 	echo $rc > "$tmp.rc"
 	mv -f "$tmp.trace.zst" "$base.trace.zst" && mv -f "$tmp.log" "$base.log" && mv -f "$tmp.rc" "$base.rc" &&
 		touch "$base.done"
 fi
-rm -f "$tmp.log" "$tmp.trace.zst" "$tmp.rc"
+rm -f "$tmp.log" "$tmp.trace" "$tmp.trace.zst" "$tmp.rc"
 exit $rc
