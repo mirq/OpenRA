@@ -1708,3 +1708,56 @@ clean boot (power cycles by phonecam, user-approved):
   Re-sent, `sync` on the Pi, md5 matched, the missing files extracted. Board check:
   `Execute Start` in `Work:OpenRA-D2k` → main menu, "42 campaign missions", AHI open,
   0 late sim; Esc quit, rc 0.
+
+## 2026-12-12 — Ordos campaign wins (worktree wins-ordos, branch wins-ordos)
+
+Task: verified win orders for the Ordos missions without one. Result: **02a, 03a, 04, 05, 06a won and C#-verified**; 06b, 07, 08,
+09a, 09b not won (reasons below). Easy difficulty ("lobby difficulty easy" in the order file) throughout.
+
+Method: `native/tests/world/controllers/ordos/` (ctl.py = library, ordos-<map>.py = per-mission config, verify.sh, summ.py /
+track.py / grid.py = look at a run). The controller drives ONE native process in the new `--simworld --interactive` mode (stdin
+commands `order <line>`, `run N` (writes the trace of tick N-1), `canplace <player> <type> x y`, `quit`; same sim path as the batch
+mode: the controller's output file replays identically), so a whole mission is planned in seconds: building placement asks
+CanPlaceBuilding instead of trial runs, refused orders are matched against the "orders: ... refused" lines and stripped, the final
+file is written sorted by tick. Policy: wanted building counts in priority order (wind trap on low power), upgrades
+(upgrade.barracks / .light / .heavy items of the Upgrade queue), unit batches with caps and queue backlog limits, an army that
+gathers at home and goes as one group (focus fire: the whole group attacks the enemy nearest its centre, Attack within 7 cells,
+AttackMove else), reinforcement groups, engineers (CaptureActor) for capture objectives, mcv -> nearest free 3x3 spot -> deploy,
+starport purchases (PurchaseOrder 10 ticks after the StartProduction orders: the same net frame loses them), defend / guard
+options. verify.sh = gate-40 style check: C# (native/tests/world/csref.sh, cached) vs native, both streamed through gzip FIFOs
+(a 40000-tick C# trace is several GB), compare_world + "W Ordos Won" in the C# trace.
+
+Wins (ticks = last compared tick; C# "W Ordos Won" from tick - margin): ordos-02a 9280 (won 9193), 03a 14000 (13849), 04 33480
+(33202: engineers capture the Smugglers' outpost, the army never shoots it), 05 40040 (39919: starport captured, mcv deployed,
+12500 spice stored with 3 refineries + 8 silos, 45 troopers hold), 06a 35680 (35423: Ixian frigate armies + production).
+Gate step 41 "Ordos campaign wins" in run_host_tests.sh.
+
+Native fixes found by the 05 parity run (C# was the reference; both are in the wins-ordos branch):
+- AutoTarget.Damaged ignored that the attacker was already dead (Target.Type is Invalid for a dead actor, so HasAnyValidWeapons
+  is false and the victim neither scans nor retaliates; native retaliated, one extra SharedRandom draw, divergence from tick
+  24685 of ordos-05): `native/engine/simworld.cpp:2431` (`!att.isDead`). Found by WORLDHARNESS_RNGLOG + a temporary print in
+  AutoTarget.Damaged (reverted).
+- PackBuilder: a template's Transforms target is a template too (the frigate's mcv -> construction_yard; native aborted with
+  "Transforms into a type the pack does not have"): `PackBuilder/D2kEconomy.cs:907`. Rebuild every pack.
+- Turreted.WorldOrientation by quaternion (ComposeYaw), taken verbatim from the Atreides worktree (7c649f4611, engine part).
+- New (test tooling, additive): `--interactive` (`native/main.cpp` RunSimWorldInteractive), `OrderFile::AddLine`
+  (`native/engine/orderfile.cpp`: Load is now a loop over it, same parsing).
+Not changed: any C# behaviour. Known limit found: a player cannot build turrets at runtime in the native world
+(PackBuilder: the make animation's build-incomplete pause), so base defence is units only.
+
+Open (not won), what was tried and why it stops:
+- ordos-06b: the Ordos base (construction yard, barracks site) is in the west (~40,53), the guarded starport 35 cells east
+  (76,41), the first Harkonnen / Atreides waves (~35 units with tanks and siege tanks) arrive at tick ~10000, the first free Ixian
+  army only at 15000 (easy: 10 min = 15000 ticks). Tried: infantry mass, starport tanks (combat_tank_o.starport, 3 per
+  delivery), defend radius 10-35, guarding the starport. Best: the starport survives to 60000 with a small Ixian army but the base
+  and the economy die at ~12000 and the army never reaches an attack size; the earlier variants lose the starport (Lost) at
+  ~11500-12000. Needs a defence that holds ~35 enemy units at tick 10000 on 6000 credits (a human uses walls + the two turrets +
+  the starport tanks); the controller has no micro / retreat / repair.
+- ordos-07: Atreides + Corrino + 2 small Atreides bases with palaces/turrets; the refineries are lost to early attacks and the
+  economy never recovers (generic config, ordos-07.py).
+- ordos-08 / 09a / 09b: 3-4 full AI bases (09a: Corrino 43 Sardaukar at 40000, Atreides large gun turrets, Harkonnen palace);
+  the generic config builds ~150-250 units by 40000 and does not finish a single base. Not attempted further (budget).
+
+Run state / environment: packs in gamedata/d2k-out-ordos (own PackBuilder build; the support dir copy gamedata/d2k-support-ordos
+with relative links into d2k-content/base). A stray `openra_native --help` (it starts the game, not a help text) ran 3.5 h of CPU
+before being killed. Revert: nothing outside the repo except the gamedata/d2k-out-ordos and d2k-support-ordos dirs.

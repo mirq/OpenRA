@@ -456,6 +456,13 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-12 (wins-ordos agent): **Ordos campaign wins** -- verified win orders (C# identical to the win tick + margin, "W Ordos
+  Won" in the C# trace) for ordos-02a (9280 ticks), 03a (14000), 04 (33480), 05 (40040), 06a (35680) via the new interactive
+  `--simworld --interactive` controllers (`native/tests/world/controllers/ordos/`), gate step 41. Sim: AutoTarget.Damaged ignores
+  a dead attacker (`simworld.cpp:2431`), PackBuilder adds Transforms targets of templates (`D2kEconomy.cs:907`, every pack
+  rebuilt), Turreted yaw by quaternion. ordos-06b / 07 / 08 / 09a / 09b not won (log 2026-12-12). Linux parity PASS for the
+  five; WarpOS parity NOT RUN.
+
 - 2026-12-01 session 40 (worktree agent): **Atreides 05 win + capture / sell / repair pad** -- gate 35 now 8 runs: the four
   earlier ones plus `orders-05-win` (engineers capture the Harkonnen barracks 10371, Atreides win 10446), `-starport` (the
   starport captured: contraband frigate, the Smugglers' wind traps sold by Lua), `-sell`, `-repair`; results in the session 40
