@@ -1941,7 +1941,7 @@ static WVec LocalToWorld(const WVec& v, bool fudge, int cameraPitch)
 // the turret's QuantizedFacings (WithSpriteTurret's sequence facings; 0: none).
 int SimWorld::TurretWorldYaw(const Actor& a) const
 {
-    const WAngle world = WAngle::Make(a.turretLocal) + WAngle::Make(a.facing < 0 ? 0 : a.facing);
+    const WAngle world = ComposeYaw(WAngle::Make(a.turretLocal), WAngle::Make(a.facing < 0 ? 0 : a.facing));
     return QuantizeFacing(world, CombatOf(a).turretFacings).angle;
 }
 
