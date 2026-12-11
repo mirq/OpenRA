@@ -273,7 +273,7 @@ amiga_run via=a314sh cwd=PI0:openra
 
 The game itself (menus + missions, 2026-11-30) needs `ui.pack` and `<map>.pack` in one directory:
 ```sh
-dotnet bin/OpenRA.PackBuilder.dll d2kui ~/d2k-out/mission.palette ~/d2k-out/ui.pack
+dotnet bin/OpenRA.PackBuilder.dll d2kui gamedata/d2k-out/mission.palette gamedata/d2k-out/ui.pack
 # on the Amiga: RAM:ui.pack, RAM:atreides-01a.pack (= mission.pack), then
 Run >NIL: PI0:openra/oraN --data RAM:
 ```
@@ -328,7 +328,11 @@ Traps on the real board (all found 2026-11-28):
 
 ## Running every gate on another Linux PC
 
-The real Dune 2000 data is not in the repository. On the dev PC:
+The real Dune 2000 data is not in the repository. It lives in `gamedata/` at the root of the main
+checkout (`d2k-content/`, `d2k-support/`, `d2k-out*/`; listed in `.git/info/exclude`, so git never sees it;
+worktrees use the main checkout's copy). The scripts take it from `$D2K_DATA` (default: that directory).
+`d2k-support/Content/d2k/v3` is mostly *relative* symlinks into `../../../../d2k-content/base`: a bundle made
+on another PC once carried absolute links into that PC's home directory, which dangle elsewhere. On the dev PC:
 
 ```sh
 native/tests/make_test_bundle.sh ~/openra-amiga-testdata.tar.gz   # ~27 MB: d2k-content, d2k-support, palettes, old-gate packs
@@ -342,7 +346,7 @@ git clone -b amiga git@github.com:mirq/OpenRA.git && cd OpenRA
 native/tests/run_all_tests.sh ~/openra-amiga-testdata.tar.gz
 ```
 
-It unpacks the bundle into `$HOME` (existing directories are kept), builds OpenRA, the WorldHarness and
-the PackBuilder, rebuilds the mission packs (atreides-01a .. 05) and ui.pack into `~/d2k-out`, and runs
-`run_host_tests.sh --csharp` (log `~/openra-gates.log`, exit 0 only without FAIL). Gate 3 (WarpOS build)
+It unpacks the bundle into `gamedata/` of the main checkout (`$D2K_DATA`; existing directories are kept), builds OpenRA, the WorldHarness and
+the PackBuilder, rebuilds the mission packs (atreides-01a .. 05) and ui.pack into `gamedata/d2k-out`, and runs
+`run_host_tests.sh --csharp` (log `gamedata/openra-gates.log`, exit 0 only without FAIL). Gate 3 (WarpOS build)
 reports NOT RUN without the Amiga cross toolchain.
