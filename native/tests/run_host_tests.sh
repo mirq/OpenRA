@@ -536,6 +536,28 @@ step "25 audio mixer (OpenCMR2's) host test"
 g++ -std=c++11 -O1 -Wall -I. audio/mixer.cpp tests/audio/mixer_test.cpp -o /tmp/opencode/mixtest >/dev/null 2>&1 \
 	&& r=$(/tmp/opencode/mixtest 2>&1) && ok "$r" || bad "$r"
 
+# Atreides campaign wins (controllers/genbase.py + controllers/a<map>.py generate the orders; easy difficulty, the lobby
+# line is in each file): the C# WorldHarness and the native world are identical to the tick shown and C# records
+# "W Atreides Won". <mission>:<ticks>; the pack of mission M is $D2K_OUT/M/mission.pack.
+step "Atreides campaign wins"
+if [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for runA in 01b:4100; do
+		mA=${runA%%:*}; nA=${runA##*:}
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$mA \
+			native/tests/world/orders-atreides-$mA-win.txt $nA /tmp/opencode/atreides-cs.trace >/tmp/opencode/atreides-cs.log 2>&1 )
+		( cd build/linux && timeout 1800 ./openra_native --simworld --lua --pack "$D2K_OUT/$mA/mission.pack" \
+			--orders ../../tests/world/orders-atreides-$mA-win.txt --ticks $nA --trace /tmp/opencode/atreides-n.trace >/tmp/opencode/atreides-n.log 2>&1 )
+		if cmp=$(python3 tests/world/compare_world.py /tmp/opencode/atreides-cs.trace /tmp/opencode/atreides-n.trace 2>&1) \
+			&& grep -aq "^W Atreides Won" /tmp/opencode/atreides-cs.trace; then r="$r$mA: won, identical; "
+		else r="$r$mA: $(echo "$cmp" | head -3 | tr '\n' ' ') (no win or diverged)"; c=FAIL; break; fi
+	done
+	rm -f /tmp/opencode/atreides-cs.trace /tmp/opencode/atreides-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 01b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 if [ "$CSHARP" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
 	# A user-local SDK 10 where the system one is too old.
