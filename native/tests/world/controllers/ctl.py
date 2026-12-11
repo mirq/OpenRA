@@ -101,6 +101,7 @@ class Ctl:
         return [a for a in st.actors.values() if a.owner == self.player and a.type in self.army_types]
 
     army_types = set()
+    attack_range = 12
 
     def foes(self, st):
         # no aircraft: an Attack order on an air actor ground units cannot hit cancels the activity in OpenRA
@@ -183,7 +184,7 @@ class Ctl:
                     best = (d, f)
             if best:
                 f = best[1]
-                if best[0] > (12 * 1024) ** 2 or f.type in ('harvester',):
+                if best[0] > (self.attack_range * 1024) ** 2 or f.type in ('harvester',):
                     self.add(t, '#%d AttackMove %d %d' % (a.id, f.cx, f.cy))
                 else:
                     self.add(t, '#%d Attack #%d' % (a.id, f.id))

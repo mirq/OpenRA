@@ -1,0 +1,3105 @@
+lobby difficulty easy
+# Harkonnen win (controllers/03b.py): base by trial (wind_trap,refinery,barracks,wind_trap,refinery); units light_inf:20,trooper:10 queued every 200 ticks; from 5000 every 200 ticks all units attack-move to the enemy actor nearest to them.
+10 @Harkonnen StartProduction wind_trap 1
+225 @Harkonnen PlaceBuilding wind_trap 60 40
+236 @Harkonnen StartProduction refinery 1
+867 @Harkonnen PlaceBuilding refinery 60 37
+878 @Harkonnen StartProduction barracks 1
+1174 @Harkonnen PlaceBuilding barracks 55 39
+1185 @Harkonnen StartProduction wind_trap 1
+1398 @Harkonnen PlaceBuilding wind_trap 56 43
+1409 @Harkonnen StartProduction refinery 1
+2040 @Harkonnen PlaceBuilding refinery 57 36
+2051 @Harkonnen StartProduction light_inf 20
+2051 @Harkonnen StartProduction trooper 10
+2251 @Harkonnen StartProduction light_inf 20
+2251 @Harkonnen StartProduction trooper 10
+2451 @Harkonnen StartProduction trooper 10
+2651 @Harkonnen StartProduction trooper 10
+2851 @Harkonnen StartProduction trooper 10
+3051 @Harkonnen StartProduction trooper 10
+3251 @Harkonnen StartProduction trooper 10
+3451 @Harkonnen StartProduction light_inf 20
+3451 @Harkonnen StartProduction trooper 10
+3651 @Harkonnen StartProduction trooper 10
+3851 @Harkonnen StartProduction trooper 10
+4051 @Harkonnen StartProduction trooper 10
+4251 @Harkonnen StartProduction trooper 10
+4451 @Harkonnen StartProduction trooper 10
+4651 @Harkonnen StartProduction light_inf 20
+4651 @Harkonnen StartProduction trooper 10
+4851 @Harkonnen StartProduction trooper 10
+5051 @Harkonnen StartProduction trooper 10
+5051 #35 AttackMove 36 22
+5051 #36 AttackMove 36 22
+5051 #37 AttackMove 36 22
+5051 #38 AttackMove 36 22
+5051 #39 AttackMove 36 22
+5051 #40 AttackMove 36 22
+5051 #41 AttackMove 36 22
+5051 #42 AttackMove 36 22
+5051 #43 AttackMove 36 22
+5051 #91 AttackMove 36 22
+5051 #92 AttackMove 36 22
+5051 #93 AttackMove 36 22
+5051 #94 AttackMove 36 22
+5051 #95 AttackMove 36 22
+5051 #96 AttackMove 36 22
+5051 #97 AttackMove 36 22
+5051 #98 AttackMove 36 22
+5051 #99 AttackMove 36 22
+5051 #100 AttackMove 36 22
+5051 #101 AttackMove 36 22
+5051 #102 AttackMove 36 22
+5051 #103 AttackMove 36 22
+5051 #104 AttackMove 36 22
+5051 #105 AttackMove 36 22
+5051 #106 AttackMove 36 22
+5051 #107 AttackMove 36 22
+5051 #108 AttackMove 36 22
+5051 #109 AttackMove 36 22
+5051 #110 AttackMove 36 22
+5051 #111 AttackMove 36 22
+5051 #112 AttackMove 36 22
+5051 #113 AttackMove 36 22
+5051 #114 AttackMove 36 22
+5051 #115 AttackMove 36 22
+5051 #116 AttackMove 36 22
+5051 #118 AttackMove 36 22
+5051 #119 AttackMove 36 22
+5051 #120 AttackMove 36 22
+5051 #121 AttackMove 36 22
+5051 #122 AttackMove 36 22
+5051 #123 AttackMove 36 22
+5051 #124 AttackMove 36 22
+5051 #125 AttackMove 36 22
+5051 #126 AttackMove 36 22
+5051 #127 AttackMove 36 22
+5051 #128 AttackMove 36 22
+5051 #129 AttackMove 36 22
+5051 #131 AttackMove 36 22
+5051 #132 AttackMove 36 22
+5051 #133 AttackMove 36 22
+5051 #134 AttackMove 36 22
+5051 #135 AttackMove 36 22
+5051 #136 AttackMove 36 22
+5051 #137 AttackMove 36 22
+5051 #138 AttackMove 36 22
+5051 #139 AttackMove 36 22
+5051 #140 AttackMove 36 22
+5051 #142 AttackMove 36 22
+5251 @Harkonnen StartProduction trooper 10
+5251 #35 AttackMove 36 22
+5251 #36 AttackMove 36 22
+5251 #37 AttackMove 36 22
+5251 #38 AttackMove 36 22
+5251 #39 AttackMove 36 22
+5251 #40 AttackMove 36 22
+5251 #41 AttackMove 36 22
+5251 #42 AttackMove 36 22
+5251 #43 AttackMove 36 22
+5251 #91 AttackMove 36 22
+5251 #92 AttackMove 36 22
+5251 #93 AttackMove 36 22
+5251 #94 AttackMove 36 22
+5251 #95 AttackMove 36 22
+5251 #96 AttackMove 36 22
+5251 #97 AttackMove 36 22
+5251 #98 AttackMove 36 22
+5251 #99 AttackMove 36 22
+5251 #100 AttackMove 36 22
+5251 #101 AttackMove 36 22
+5251 #102 AttackMove 36 22
+5251 #103 AttackMove 36 22
+5251 #104 AttackMove 36 22
+5251 #105 AttackMove 36 22
+5251 #106 AttackMove 36 22
+5251 #107 AttackMove 36 22
+5251 #108 AttackMove 36 22
+5251 #109 AttackMove 36 22
+5251 #110 AttackMove 36 22
+5251 #111 AttackMove 36 22
+5251 #112 AttackMove 36 22
+5251 #113 AttackMove 36 22
+5251 #114 AttackMove 36 22
+5251 #115 AttackMove 36 22
+5251 #116 AttackMove 36 22
+5251 #118 AttackMove 36 22
+5251 #119 AttackMove 36 22
+5251 #120 AttackMove 36 22
+5251 #121 AttackMove 36 22
+5251 #122 AttackMove 36 22
+5251 #123 AttackMove 36 22
+5251 #124 AttackMove 36 22
+5251 #125 AttackMove 36 22
+5251 #126 AttackMove 36 22
+5251 #127 AttackMove 36 22
+5251 #128 AttackMove 36 22
+5251 #129 AttackMove 36 22
+5251 #131 AttackMove 36 22
+5251 #132 AttackMove 36 22
+5251 #133 AttackMove 36 22
+5251 #134 AttackMove 36 22
+5251 #135 AttackMove 36 22
+5251 #136 AttackMove 36 22
+5251 #137 AttackMove 36 22
+5251 #138 AttackMove 36 22
+5251 #139 AttackMove 36 22
+5251 #140 AttackMove 36 22
+5251 #142 AttackMove 36 22
+5251 #143 AttackMove 36 22
+5251 #144 AttackMove 36 22
+5251 #145 AttackMove 36 22
+5451 @Harkonnen StartProduction trooper 10
+5451 #35 AttackMove 36 22
+5451 #36 AttackMove 36 22
+5451 #37 AttackMove 36 22
+5451 #38 AttackMove 36 22
+5451 #39 AttackMove 36 22
+5451 #40 AttackMove 36 22
+5451 #41 AttackMove 36 22
+5451 #42 AttackMove 36 22
+5451 #43 AttackMove 36 22
+5451 #91 AttackMove 36 22
+5451 #92 AttackMove 36 22
+5451 #93 AttackMove 36 22
+5451 #94 AttackMove 36 22
+5451 #95 AttackMove 36 22
+5451 #96 AttackMove 36 22
+5451 #97 AttackMove 36 22
+5451 #98 AttackMove 36 22
+5451 #99 AttackMove 36 22
+5451 #100 AttackMove 36 22
+5451 #101 AttackMove 36 22
+5451 #102 AttackMove 36 22
+5451 #103 AttackMove 36 22
+5451 #104 AttackMove 36 22
+5451 #105 AttackMove 36 22
+5451 #106 AttackMove 36 22
+5451 #107 AttackMove 36 22
+5451 #108 AttackMove 36 22
+5451 #109 AttackMove 36 22
+5451 #110 AttackMove 36 22
+5451 #111 AttackMove 36 22
+5451 #112 AttackMove 36 22
+5451 #113 AttackMove 36 22
+5451 #114 AttackMove 36 22
+5451 #115 AttackMove 36 22
+5451 #116 AttackMove 36 22
+5451 #118 AttackMove 36 22
+5451 #119 AttackMove 36 22
+5451 #120 AttackMove 36 22
+5451 #121 AttackMove 36 22
+5451 #122 AttackMove 36 22
+5451 #123 AttackMove 36 22
+5451 #124 AttackMove 36 22
+5451 #125 AttackMove 36 22
+5451 #126 AttackMove 36 22
+5451 #127 AttackMove 36 22
+5451 #128 AttackMove 36 22
+5451 #129 AttackMove 36 22
+5451 #131 AttackMove 36 22
+5451 #132 AttackMove 36 22
+5451 #133 AttackMove 36 22
+5451 #134 AttackMove 36 22
+5451 #135 AttackMove 36 22
+5451 #136 AttackMove 36 22
+5451 #137 AttackMove 36 22
+5451 #138 AttackMove 36 22
+5451 #139 AttackMove 36 22
+5451 #140 AttackMove 36 22
+5451 #142 AttackMove 36 22
+5451 #143 AttackMove 36 22
+5451 #144 AttackMove 36 22
+5451 #145 AttackMove 36 22
+5451 #146 AttackMove 36 22
+5451 #147 AttackMove 36 22
+5451 #148 AttackMove 36 22
+5651 @Harkonnen StartProduction trooper 10
+5651 #35 AttackMove 36 22
+5651 #36 AttackMove 36 22
+5651 #37 AttackMove 36 22
+5651 #38 AttackMove 36 22
+5651 #39 AttackMove 36 22
+5651 #40 AttackMove 36 22
+5651 #41 AttackMove 36 22
+5651 #42 AttackMove 36 22
+5651 #43 AttackMove 36 22
+5651 #91 AttackMove 36 22
+5651 #92 AttackMove 36 22
+5651 #93 AttackMove 36 22
+5651 #94 AttackMove 36 22
+5651 #95 AttackMove 36 22
+5651 #96 AttackMove 36 22
+5651 #97 AttackMove 36 22
+5651 #98 AttackMove 36 22
+5651 #99 AttackMove 36 22
+5651 #100 AttackMove 36 22
+5651 #101 AttackMove 36 22
+5651 #102 AttackMove 36 22
+5651 #103 AttackMove 36 22
+5651 #104 AttackMove 36 22
+5651 #105 AttackMove 36 22
+5651 #106 AttackMove 36 22
+5651 #107 AttackMove 36 22
+5651 #108 AttackMove 36 22
+5651 #109 AttackMove 36 22
+5651 #110 AttackMove 36 22
+5651 #111 AttackMove 36 22
+5651 #112 AttackMove 36 22
+5651 #113 AttackMove 36 22
+5651 #114 AttackMove 36 22
+5651 #115 AttackMove 36 22
+5651 #116 AttackMove 36 22
+5651 #118 AttackMove 36 22
+5651 #119 AttackMove 36 22
+5651 #120 AttackMove 36 22
+5651 #121 AttackMove 36 22
+5651 #122 AttackMove 36 22
+5651 #123 AttackMove 36 22
+5651 #124 AttackMove 36 22
+5651 #125 AttackMove 36 22
+5651 #126 AttackMove 36 22
+5651 #127 AttackMove 36 22
+5651 #128 AttackMove 36 22
+5651 #129 AttackMove 36 22
+5651 #131 AttackMove 36 22
+5651 #132 AttackMove 36 22
+5651 #133 AttackMove 36 22
+5651 #134 AttackMove 36 22
+5651 #135 AttackMove 36 22
+5651 #136 AttackMove 36 22
+5651 #137 AttackMove 36 22
+5651 #138 AttackMove 36 22
+5651 #139 AttackMove 36 22
+5651 #140 AttackMove 36 22
+5651 #142 AttackMove 36 22
+5651 #143 AttackMove 36 22
+5651 #144 AttackMove 36 22
+5651 #145 AttackMove 36 22
+5651 #146 AttackMove 36 22
+5651 #147 AttackMove 36 22
+5651 #148 AttackMove 36 22
+5651 #149 AttackMove 36 22
+5651 #150 AttackMove 36 22
+5651 #151 AttackMove 36 22
+5651 #152 AttackMove 36 22
+5851 @Harkonnen StartProduction trooper 10
+5851 #35 AttackMove 36 22
+5851 #36 AttackMove 36 22
+5851 #37 AttackMove 36 22
+5851 #38 AttackMove 36 22
+5851 #39 AttackMove 36 22
+5851 #40 AttackMove 36 22
+5851 #41 AttackMove 36 22
+5851 #42 AttackMove 36 22
+5851 #43 AttackMove 36 22
+5851 #91 AttackMove 36 22
+5851 #92 AttackMove 36 22
+5851 #93 AttackMove 36 22
+5851 #94 AttackMove 36 22
+5851 #95 AttackMove 36 22
+5851 #96 AttackMove 36 22
+5851 #97 AttackMove 36 22
+5851 #98 AttackMove 36 22
+5851 #99 AttackMove 36 22
+5851 #100 AttackMove 36 22
+5851 #101 AttackMove 36 22
+5851 #102 AttackMove 36 22
+5851 #103 AttackMove 36 22
+5851 #104 AttackMove 36 22
+5851 #105 AttackMove 36 22
+5851 #106 AttackMove 36 22
+5851 #107 AttackMove 36 22
+5851 #108 AttackMove 36 22
+5851 #109 AttackMove 36 22
+5851 #110 AttackMove 36 22
+5851 #111 AttackMove 36 22
+5851 #112 AttackMove 36 22
+5851 #113 AttackMove 36 22
+5851 #114 AttackMove 36 22
+5851 #115 AttackMove 36 22
+5851 #116 AttackMove 36 22
+5851 #118 AttackMove 36 22
+5851 #119 AttackMove 36 22
+5851 #120 AttackMove 36 22
+5851 #121 AttackMove 36 22
+5851 #122 AttackMove 36 22
+5851 #123 AttackMove 36 22
+5851 #124 AttackMove 36 22
+5851 #125 AttackMove 36 22
+5851 #126 AttackMove 36 22
+5851 #127 AttackMove 36 22
+5851 #128 AttackMove 36 22
+5851 #129 AttackMove 36 22
+5851 #131 AttackMove 36 22
+5851 #132 AttackMove 36 22
+5851 #133 AttackMove 36 22
+5851 #134 AttackMove 36 22
+5851 #135 AttackMove 36 22
+5851 #136 AttackMove 36 22
+5851 #137 AttackMove 36 22
+5851 #138 AttackMove 36 22
+5851 #139 AttackMove 36 22
+5851 #140 AttackMove 36 22
+5851 #142 AttackMove 36 22
+5851 #143 AttackMove 36 22
+5851 #144 AttackMove 36 22
+5851 #145 AttackMove 36 22
+5851 #146 AttackMove 36 22
+5851 #147 AttackMove 36 22
+5851 #148 AttackMove 36 22
+5851 #149 AttackMove 36 22
+5851 #150 AttackMove 36 22
+5851 #151 AttackMove 36 22
+5851 #152 AttackMove 36 22
+5851 #153 AttackMove 36 22
+5851 #154 AttackMove 36 22
+5851 #155 AttackMove 36 22
+6051 @Harkonnen StartProduction light_inf 20
+6051 @Harkonnen StartProduction trooper 10
+6051 #35 AttackMove 36 22
+6051 #36 AttackMove 36 22
+6051 #37 AttackMove 36 22
+6051 #38 AttackMove 36 22
+6051 #39 AttackMove 36 22
+6051 #40 AttackMove 36 22
+6051 #41 AttackMove 36 22
+6051 #42 AttackMove 36 22
+6051 #43 AttackMove 36 22
+6051 #91 AttackMove 36 22
+6051 #92 AttackMove 36 22
+6051 #93 AttackMove 36 22
+6051 #94 AttackMove 36 22
+6051 #95 AttackMove 36 22
+6051 #96 AttackMove 36 22
+6051 #97 AttackMove 36 22
+6051 #98 AttackMove 36 22
+6051 #99 AttackMove 36 22
+6051 #100 AttackMove 36 22
+6051 #101 AttackMove 36 22
+6051 #102 AttackMove 36 22
+6051 #103 AttackMove 36 22
+6051 #104 AttackMove 36 22
+6051 #105 AttackMove 36 22
+6051 #106 AttackMove 36 22
+6051 #107 AttackMove 36 22
+6051 #108 AttackMove 36 22
+6051 #109 AttackMove 36 22
+6051 #110 AttackMove 36 22
+6051 #111 AttackMove 36 22
+6051 #112 AttackMove 36 22
+6051 #113 AttackMove 36 22
+6051 #114 AttackMove 36 22
+6051 #115 AttackMove 36 22
+6051 #116 AttackMove 36 22
+6051 #118 AttackMove 36 22
+6051 #119 AttackMove 36 22
+6051 #120 AttackMove 36 22
+6051 #121 AttackMove 36 22
+6051 #122 AttackMove 36 22
+6051 #123 AttackMove 36 22
+6051 #124 AttackMove 36 22
+6051 #125 AttackMove 36 22
+6051 #126 AttackMove 36 22
+6051 #127 AttackMove 36 22
+6051 #128 AttackMove 36 22
+6051 #129 AttackMove 36 22
+6051 #131 AttackMove 36 22
+6051 #132 AttackMove 36 22
+6051 #133 AttackMove 36 22
+6051 #134 AttackMove 36 22
+6051 #135 AttackMove 36 22
+6051 #136 AttackMove 36 22
+6051 #137 AttackMove 36 22
+6051 #138 AttackMove 36 22
+6051 #139 AttackMove 36 22
+6051 #140 AttackMove 36 22
+6051 #142 AttackMove 36 22
+6051 #143 AttackMove 36 22
+6051 #144 AttackMove 36 22
+6051 #145 AttackMove 36 22
+6051 #146 AttackMove 36 22
+6051 #147 AttackMove 36 22
+6051 #148 AttackMove 36 22
+6051 #149 AttackMove 36 22
+6051 #150 AttackMove 36 22
+6051 #151 AttackMove 36 22
+6051 #152 AttackMove 36 22
+6051 #153 AttackMove 36 22
+6051 #154 AttackMove 36 22
+6051 #155 AttackMove 36 22
+6051 #157 AttackMove 36 22
+6051 #158 AttackMove 36 22
+6051 #159 AttackMove 36 22
+6251 @Harkonnen StartProduction trooper 10
+6251 #35 AttackMove 36 22
+6251 #36 AttackMove 36 22
+6251 #37 AttackMove 36 22
+6251 #38 AttackMove 36 22
+6251 #39 AttackMove 36 22
+6251 #40 AttackMove 36 22
+6251 #41 AttackMove 36 22
+6251 #42 AttackMove 36 22
+6251 #43 AttackMove 36 22
+6251 #91 AttackMove 36 22
+6251 #92 AttackMove 36 22
+6251 #93 AttackMove 36 22
+6251 #94 AttackMove 36 22
+6251 #95 AttackMove 36 22
+6251 #96 AttackMove 36 22
+6251 #97 AttackMove 36 22
+6251 #98 AttackMove 36 22
+6251 #99 AttackMove 36 22
+6251 #100 AttackMove 36 22
+6251 #101 AttackMove 36 22
+6251 #102 AttackMove 36 22
+6251 #103 AttackMove 36 22
+6251 #104 AttackMove 36 22
+6251 #105 AttackMove 36 22
+6251 #106 AttackMove 36 22
+6251 #107 AttackMove 36 22
+6251 #108 AttackMove 36 22
+6251 #109 AttackMove 36 22
+6251 #110 AttackMove 36 22
+6251 #111 AttackMove 36 22
+6251 #112 AttackMove 36 22
+6251 #113 AttackMove 36 22
+6251 #114 AttackMove 36 22
+6251 #115 AttackMove 36 22
+6251 #116 AttackMove 36 22
+6251 #118 AttackMove 36 22
+6251 #119 AttackMove 36 22
+6251 #120 AttackMove 36 22
+6251 #121 AttackMove 36 22
+6251 #122 AttackMove 36 22
+6251 #123 AttackMove 36 22
+6251 #124 AttackMove 36 22
+6251 #125 AttackMove 36 22
+6251 #126 AttackMove 36 22
+6251 #127 AttackMove 36 22
+6251 #128 AttackMove 36 22
+6251 #129 AttackMove 36 22
+6251 #131 AttackMove 36 22
+6251 #132 AttackMove 36 22
+6251 #133 AttackMove 36 22
+6251 #134 AttackMove 36 22
+6251 #135 AttackMove 36 22
+6251 #136 AttackMove 36 22
+6251 #137 AttackMove 36 22
+6251 #138 AttackMove 36 22
+6251 #139 AttackMove 36 22
+6251 #140 AttackMove 36 22
+6251 #142 AttackMove 36 22
+6251 #143 AttackMove 36 22
+6251 #144 AttackMove 36 22
+6251 #145 AttackMove 36 22
+6251 #146 AttackMove 36 22
+6251 #147 AttackMove 36 22
+6251 #148 AttackMove 36 22
+6251 #149 AttackMove 36 22
+6251 #150 AttackMove 36 22
+6251 #151 AttackMove 36 22
+6251 #152 AttackMove 36 22
+6251 #153 AttackMove 36 22
+6251 #154 AttackMove 36 22
+6251 #155 AttackMove 36 22
+6251 #157 AttackMove 36 22
+6251 #158 AttackMove 36 22
+6251 #159 AttackMove 36 22
+6251 #160 AttackMove 36 22
+6251 #161 AttackMove 36 22
+6251 #162 AttackMove 36 22
+6451 @Harkonnen StartProduction trooper 10
+6451 #35 AttackMove 36 22
+6451 #36 AttackMove 36 22
+6451 #37 AttackMove 36 22
+6451 #38 AttackMove 36 22
+6451 #39 AttackMove 36 22
+6451 #40 AttackMove 36 22
+6451 #41 AttackMove 36 22
+6451 #42 AttackMove 36 22
+6451 #43 AttackMove 36 22
+6451 #91 AttackMove 36 22
+6451 #92 AttackMove 36 22
+6451 #93 AttackMove 36 22
+6451 #94 AttackMove 36 22
+6451 #95 AttackMove 36 22
+6451 #96 AttackMove 36 22
+6451 #97 AttackMove 36 22
+6451 #98 AttackMove 36 22
+6451 #99 AttackMove 36 22
+6451 #100 AttackMove 36 22
+6451 #101 AttackMove 36 22
+6451 #102 AttackMove 36 22
+6451 #103 AttackMove 36 22
+6451 #104 AttackMove 36 22
+6451 #105 AttackMove 36 22
+6451 #106 AttackMove 36 22
+6451 #107 AttackMove 36 22
+6451 #108 AttackMove 36 22
+6451 #109 AttackMove 36 22
+6451 #110 AttackMove 36 22
+6451 #111 AttackMove 36 22
+6451 #112 AttackMove 36 22
+6451 #113 AttackMove 36 22
+6451 #114 AttackMove 36 22
+6451 #115 AttackMove 36 22
+6451 #116 AttackMove 36 22
+6451 #118 AttackMove 36 22
+6451 #119 AttackMove 36 22
+6451 #120 AttackMove 36 22
+6451 #121 AttackMove 36 22
+6451 #122 AttackMove 36 22
+6451 #123 AttackMove 36 22
+6451 #124 AttackMove 36 22
+6451 #125 AttackMove 36 22
+6451 #126 AttackMove 36 22
+6451 #127 AttackMove 36 22
+6451 #128 AttackMove 36 22
+6451 #129 AttackMove 36 22
+6451 #131 AttackMove 36 22
+6451 #132 AttackMove 36 22
+6451 #133 AttackMove 36 22
+6451 #134 AttackMove 36 22
+6451 #135 AttackMove 36 22
+6451 #136 AttackMove 36 22
+6451 #137 AttackMove 36 22
+6451 #138 AttackMove 36 22
+6451 #139 AttackMove 36 22
+6451 #140 AttackMove 36 22
+6451 #142 AttackMove 36 22
+6451 #143 AttackMove 36 22
+6451 #144 AttackMove 36 22
+6451 #145 AttackMove 36 22
+6451 #146 AttackMove 36 22
+6451 #147 AttackMove 36 22
+6451 #148 AttackMove 36 22
+6451 #149 AttackMove 36 22
+6451 #150 AttackMove 36 22
+6451 #151 AttackMove 36 22
+6451 #152 AttackMove 36 22
+6451 #153 AttackMove 36 22
+6451 #154 AttackMove 36 22
+6451 #155 AttackMove 36 22
+6451 #157 AttackMove 36 22
+6451 #158 AttackMove 36 22
+6451 #159 AttackMove 36 22
+6451 #160 AttackMove 36 22
+6451 #161 AttackMove 36 22
+6451 #162 AttackMove 36 22
+6451 #163 AttackMove 36 22
+6451 #164 AttackMove 36 22
+6451 #165 AttackMove 36 22
+6651 @Harkonnen StartProduction trooper 10
+6651 #35 AttackMove 33 17
+6651 #36 AttackMove 33 17
+6651 #37 AttackMove 33 17
+6651 #38 AttackMove 33 17
+6651 #39 AttackMove 33 17
+6651 #40 AttackMove 31 17
+6651 #41 AttackMove 33 17
+6651 #42 AttackMove 31 17
+6651 #43 AttackMove 33 17
+6651 #91 AttackMove 33 17
+6651 #92 AttackMove 33 17
+6651 #93 AttackMove 33 17
+6651 #94 AttackMove 33 17
+6651 #95 AttackMove 33 17
+6651 #96 AttackMove 33 17
+6651 #97 AttackMove 33 17
+6651 #98 AttackMove 33 17
+6651 #99 AttackMove 33 17
+6651 #100 AttackMove 33 17
+6651 #101 AttackMove 33 17
+6651 #102 AttackMove 33 17
+6651 #103 AttackMove 31 17
+6651 #104 AttackMove 33 17
+6651 #105 AttackMove 33 17
+6651 #106 AttackMove 33 17
+6651 #107 AttackMove 33 17
+6651 #108 AttackMove 33 17
+6651 #109 AttackMove 33 17
+6651 #110 AttackMove 33 17
+6651 #111 AttackMove 33 17
+6651 #112 AttackMove 33 17
+6651 #113 AttackMove 33 17
+6651 #114 AttackMove 33 17
+6651 #115 AttackMove 33 17
+6651 #116 AttackMove 33 17
+6651 #118 AttackMove 31 17
+6651 #119 AttackMove 33 17
+6651 #120 AttackMove 33 17
+6651 #121 AttackMove 33 17
+6651 #122 AttackMove 33 17
+6651 #123 AttackMove 33 17
+6651 #124 AttackMove 33 17
+6651 #125 AttackMove 33 17
+6651 #126 AttackMove 31 17
+6651 #127 AttackMove 33 17
+6651 #128 AttackMove 31 17
+6651 #129 AttackMove 33 17
+6651 #131 AttackMove 33 17
+6651 #132 AttackMove 31 17
+6651 #133 AttackMove 31 17
+6651 #134 AttackMove 33 17
+6651 #135 AttackMove 31 17
+6651 #136 AttackMove 33 17
+6651 #137 AttackMove 31 17
+6651 #138 AttackMove 33 17
+6651 #139 AttackMove 33 17
+6651 #140 AttackMove 31 17
+6651 #142 AttackMove 31 17
+6651 #143 AttackMove 33 17
+6651 #144 AttackMove 31 17
+6651 #145 AttackMove 33 17
+6651 #146 AttackMove 33 17
+6651 #147 AttackMove 31 17
+6651 #148 AttackMove 33 17
+6651 #149 AttackMove 33 17
+6651 #150 AttackMove 33 17
+6651 #151 AttackMove 31 17
+6651 #152 AttackMove 33 17
+6651 #153 AttackMove 31 17
+6651 #154 AttackMove 31 17
+6651 #155 AttackMove 31 17
+6651 #157 AttackMove 33 17
+6651 #158 AttackMove 33 17
+6651 #159 AttackMove 33 17
+6651 #160 AttackMove 33 17
+6651 #161 AttackMove 33 17
+6651 #162 AttackMove 33 17
+6651 #163 AttackMove 33 17
+6651 #164 AttackMove 34 16
+6651 #165 AttackMove 33 17
+6651 #166 AttackMove 37 15
+6651 #167 AttackMove 37 15
+6651 #168 AttackMove 37 15
+6851 @Harkonnen StartProduction trooper 10
+6851 #35 AttackMove 33 17
+6851 #36 AttackMove 37 15
+6851 #37 AttackMove 37 15
+6851 #38 AttackMove 31 17
+6851 #39 AttackMove 37 15
+6851 #40 AttackMove 33 17
+6851 #41 AttackMove 37 15
+6851 #42 AttackMove 33 17
+6851 #43 AttackMove 37 15
+6851 #91 AttackMove 33 17
+6851 #92 AttackMove 37 15
+6851 #93 AttackMove 37 15
+6851 #94 AttackMove 37 15
+6851 #95 AttackMove 33 17
+6851 #96 AttackMove 37 15
+6851 #97 AttackMove 33 17
+6851 #98 AttackMove 37 15
+6851 #99 AttackMove 37 15
+6851 #100 AttackMove 33 17
+6851 #101 AttackMove 33 17
+6851 #102 AttackMove 33 17
+6851 #103 AttackMove 33 17
+6851 #104 AttackMove 37 15
+6851 #105 AttackMove 37 15
+6851 #106 AttackMove 33 17
+6851 #107 AttackMove 37 15
+6851 #108 AttackMove 33 17
+6851 #109 AttackMove 37 15
+6851 #110 AttackMove 37 15
+6851 #111 AttackMove 37 15
+6851 #112 AttackMove 37 15
+6851 #113 AttackMove 37 15
+6851 #114 AttackMove 31 17
+6851 #115 AttackMove 37 15
+6851 #116 AttackMove 37 15
+6851 #118 AttackMove 29 14
+6851 #119 AttackMove 31 17
+6851 #120 AttackMove 37 15
+6851 #121 AttackMove 37 15
+6851 #122 AttackMove 37 15
+6851 #123 AttackMove 31 17
+6851 #124 AttackMove 37 15
+6851 #125 AttackMove 31 17
+6851 #126 AttackMove 31 17
+6851 #127 AttackMove 37 15
+6851 #128 AttackMove 31 17
+6851 #129 AttackMove 33 17
+6851 #131 AttackMove 33 17
+6851 #132 AttackMove 31 17
+6851 #133 AttackMove 31 17
+6851 #134 AttackMove 33 17
+6851 #135 AttackMove 31 17
+6851 #136 AttackMove 33 17
+6851 #137 AttackMove 31 17
+6851 #138 AttackMove 33 17
+6851 #139 AttackMove 31 17
+6851 #140 AttackMove 31 17
+6851 #142 AttackMove 31 17
+6851 #143 AttackMove 37 15
+6851 #144 AttackMove 31 17
+6851 #145 AttackMove 37 15
+6851 #146 AttackMove 31 17
+6851 #147 AttackMove 31 17
+6851 #148 AttackMove 37 15
+6851 #149 AttackMove 33 17
+6851 #150 AttackMove 33 17
+6851 #151 AttackMove 33 17
+6851 #152 AttackMove 33 17
+6851 #153 AttackMove 33 17
+6851 #154 AttackMove 33 17
+6851 #155 AttackMove 33 17
+6851 #157 AttackMove 31 17
+6851 #158 AttackMove 31 17
+6851 #159 AttackMove 31 17
+6851 #160 AttackMove 33 17
+6851 #161 AttackMove 33 17
+6851 #162 AttackMove 33 17
+6851 #163 AttackMove 33 17
+6851 #164 AttackMove 33 17
+6851 #165 AttackMove 33 17
+6851 #166 AttackMove 33 17
+6851 #167 AttackMove 33 17
+6851 #168 AttackMove 33 17
+6851 #170 AttackMove 37 15
+6851 #171 AttackMove 37 15
+6851 #172 AttackMove 37 15
+6851 #173 AttackMove 37 15
+7051 @Harkonnen StartProduction trooper 10
+7051 #35 AttackMove 37 15
+7051 #36 AttackMove 37 15
+7051 #37 Attack #70
+7051 #38 AttackMove 29 14
+7051 #39 AttackMove 37 15
+7051 #40 AttackMove 37 15
+7051 #41 AttackMove 37 15
+7051 #42 AttackMove 37 15
+7051 #43 AttackMove 37 15
+7051 #91 AttackMove 37 15
+7051 #92 AttackMove 37 15
+7051 #93 AttackMove 37 15
+7051 #94 AttackMove 37 15
+7051 #95 AttackMove 37 15
+7051 #96 AttackMove 37 15
+7051 #97 AttackMove 37 15
+7051 #98 AttackMove 37 15
+7051 #99 AttackMove 46 4
+7051 #100 AttackMove 37 15
+7051 #101 AttackMove 37 15
+7051 #102 AttackMove 37 15
+7051 #103 AttackMove 37 15
+7051 #104 AttackMove 37 15
+7051 #105 AttackMove 37 15
+7051 #106 AttackMove 37 15
+7051 #107 AttackMove 37 15
+7051 #108 AttackMove 37 15
+7051 #109 AttackMove 37 15
+7051 #110 AttackMove 37 15
+7051 #111 AttackMove 46 4
+7051 #112 AttackMove 46 4
+7051 #113 AttackMove 37 15
+7051 #114 AttackMove 33 17
+7051 #115 AttackMove 37 15
+7051 #116 AttackMove 37 15
+7051 #118 AttackMove 29 14
+7051 #119 AttackMove 33 17
+7051 #120 AttackMove 37 15
+7051 #121 AttackMove 46 4
+7051 #122 AttackMove 37 15
+7051 #123 AttackMove 31 17
+7051 #124 AttackMove 37 15
+7051 #125 AttackMove 31 17
+7051 #126 AttackMove 31 17
+7051 #127 AttackMove 46 4
+7051 #128 AttackMove 31 17
+7051 #129 AttackMove 37 15
+7051 #131 AttackMove 37 15
+7051 #132 AttackMove 31 17
+7051 #133 AttackMove 31 17
+7051 #134 AttackMove 37 15
+7051 #135 AttackMove 31 17
+7051 #136 AttackMove 37 15
+7051 #137 AttackMove 31 17
+7051 #138 AttackMove 37 15
+7051 #139 AttackMove 31 17
+7051 #140 AttackMove 31 17
+7051 #142 AttackMove 31 17
+7051 #143 AttackMove 37 15
+7051 #144 AttackMove 31 17
+7051 #145 AttackMove 37 15
+7051 #146 AttackMove 31 17
+7051 #147 AttackMove 31 17
+7051 #148 AttackMove 37 15
+7051 #149 AttackMove 37 15
+7051 #150 AttackMove 37 15
+7051 #151 AttackMove 37 15
+7051 #152 AttackMove 37 15
+7051 #153 AttackMove 37 15
+7051 #154 AttackMove 37 15
+7051 #155 AttackMove 37 15
+7051 #157 AttackMove 33 17
+7051 #158 AttackMove 33 17
+7051 #159 AttackMove 33 17
+7051 #160 AttackMove 31 17
+7051 #161 AttackMove 31 17
+7051 #162 AttackMove 31 17
+7051 #163 AttackMove 33 17
+7051 #164 AttackMove 33 17
+7051 #165 AttackMove 33 17
+7051 #166 AttackMove 33 17
+7051 #167 AttackMove 33 17
+7051 #168 AttackMove 33 17
+7051 #170 AttackMove 33 17
+7051 #171 AttackMove 33 17
+7051 #172 AttackMove 33 17
+7051 #173 AttackMove 33 17
+7051 #175 AttackMove 37 15
+7051 #176 AttackMove 37 15
+7051 #183 AttackMove 37 15
+7251 @Harkonnen StartProduction light_inf 20
+7251 @Harkonnen StartProduction trooper 10
+7251 #35 AttackMove 33 17
+7251 #36 AttackMove 42 5
+7251 #38 Attack #189
+7251 #39 AttackMove 42 5
+7251 #40 AttackMove 37 15
+7251 #41 AttackMove 37 15
+7251 #42 AttackMove 37 15
+7251 #43 AttackMove 42 5
+7251 #91 AttackMove 37 15
+7251 #92 AttackMove 42 5
+7251 #93 AttackMove 42 5
+7251 #94 AttackMove 42 5
+7251 #95 AttackMove 42 5
+7251 #96 AttackMove 42 5
+7251 #97 AttackMove 42 5
+7251 #98 AttackMove 42 5
+7251 #99 AttackMove 42 5
+7251 #100 AttackMove 37 15
+7251 #101 AttackMove 37 15
+7251 #102 AttackMove 42 5
+7251 #103 AttackMove 42 5
+7251 #104 AttackMove 42 5
+7251 #105 AttackMove 42 5
+7251 #106 AttackMove 37 15
+7251 #107 AttackMove 42 5
+7251 #108 AttackMove 37 15
+7251 #109 AttackMove 42 5
+7251 #110 AttackMove 42 5
+7251 #111 AttackMove 42 5
+7251 #112 AttackMove 42 5
+7251 #113 AttackMove 42 5
+7251 #114 AttackMove 37 15
+7251 #115 AttackMove 42 5
+7251 #116 AttackMove 42 5
+7251 #118 Attack #189
+7251 #119 AttackMove 32 16
+7251 #120 AttackMove 42 5
+7251 #121 AttackMove 42 5
+7251 #122 AttackMove 42 5
+7251 #123 AttackMove 33 17
+7251 #124 AttackMove 42 5
+7251 #125 AttackMove 37 15
+7251 #126 AttackMove 37 15
+7251 #127 AttackMove 42 5
+7251 #128 AttackMove 33 17
+7251 #129 AttackMove 37 15
+7251 #131 AttackMove 42 5
+7251 #132 AttackMove 33 17
+7251 #133 AttackMove 33 17
+7251 #134 AttackMove 42 5
+7251 #135 AttackMove 33 17
+7251 #136 AttackMove 42 5
+7251 #137 AttackMove 33 17
+7251 #138 AttackMove 42 5
+7251 #139 AttackMove 37 15
+7251 #140 AttackMove 33 17
+7251 #142 AttackMove 33 17
+7251 #143 AttackMove 42 5
+7251 #144 AttackMove 37 15
+7251 #145 AttackMove 42 5
+7251 #146 AttackMove 33 17
+7251 #147 AttackMove 33 17
+7251 #148 AttackMove 42 5
+7251 #149 AttackMove 42 5
+7251 #150 AttackMove 42 5
+7251 #151 AttackMove 42 5
+7251 #152 AttackMove 42 5
+7251 #153 AttackMove 42 5
+7251 #154 AttackMove 37 15
+7251 #155 AttackMove 37 15
+7251 #157 AttackMove 37 15
+7251 #158 AttackMove 37 15
+7251 #159 AttackMove 37 15
+7251 #160 AttackMove 33 17
+7251 #161 AttackMove 33 17
+7251 #162 AttackMove 33 17
+7251 #163 AttackMove 33 17
+7251 #164 AttackMove 33 17
+7251 #165 AttackMove 33 17
+7251 #166 AttackMove 33 17
+7251 #167 AttackMove 33 17
+7251 #168 AttackMove 33 17
+7251 #170 AttackMove 33 17
+7251 #171 AttackMove 33 17
+7251 #172 AttackMove 33 17
+7251 #173 AttackMove 33 17
+7251 #175 AttackMove 33 17
+7251 #176 AttackMove 33 17
+7251 #183 AttackMove 33 17
+7251 #195 AttackMove 37 15
+7251 #196 AttackMove 37 15
+7251 #198 AttackMove 37 15
+7451 @Harkonnen StartProduction trooper 10
+7451 #35 AttackMove 33 17
+7451 #36 Attack #70
+7451 #39 Attack #182
+7451 #40 AttackMove 39 7
+7451 #41 AttackMove 33 17
+7451 #42 AttackMove 37 15
+7451 #43 Attack #82
+7451 #91 AttackMove 39 7
+7451 #92 Attack #182
+7451 #93 Attack #70
+7451 #94 Attack #82
+7451 #95 Attack #82
+7451 #96 Attack #70
+7451 #97 Attack #82
+7451 #98 Attack #82
+7451 #99 Attack #70
+7451 #100 AttackMove 39 7
+7451 #101 Attack #82
+7451 #102 Attack #82
+7451 #103 Attack #70
+7451 #104 Attack #70
+7451 #105 Attack #82
+7451 #106 Attack #82
+7451 #107 Attack #82
+7451 #108 AttackMove 37 15
+7451 #109 Attack #70
+7451 #111 Attack #70
+7451 #112 Attack #82
+7451 #113 Attack #70
+7451 #114 AttackMove 39 7
+7451 #115 Attack #82
+7451 #119 AttackMove 16 6
+7451 #120 Attack #70
+7451 #121 Attack #70
+7451 #123 AttackMove 37 15
+7451 #124 Attack #82
+7451 #125 AttackMove 33 17
+7451 #126 AttackMove 33 17
+7451 #127 Attack #182
+7451 #128 AttackMove 37 15
+7451 #129 AttackMove 39 7
+7451 #131 Attack #82
+7451 #132 AttackMove 33 17
+7451 #133 AttackMove 37 15
+7451 #134 Attack #82
+7451 #135 AttackMove 37 15
+7451 #136 Attack #70
+7451 #137 AttackMove 37 15
+7451 #138 Attack #70
+7451 #139 AttackMove 37 15
+7451 #140 AttackMove 37 15
+7451 #142 AttackMove 33 17
+7451 #143 AttackMove 39 7
+7451 #144 AttackMove 37 15
+7451 #145 Attack #70
+7451 #146 AttackMove 37 15
+7451 #147 AttackMove 37 15
+7451 #148 Attack #82
+7451 #149 Attack #82
+7451 #150 Attack #82
+7451 #151 Attack #70
+7451 #152 Attack #82
+7451 #153 Attack #82
+7451 #154 Attack #82
+7451 #155 Attack #82
+7451 #157 AttackMove 33 17
+7451 #158 AttackMove 33 17
+7451 #159 AttackMove 39 7
+7451 #160 AttackMove 33 17
+7451 #161 AttackMove 37 15
+7451 #162 AttackMove 33 17
+7451 #163 AttackMove 33 17
+7451 #164 AttackMove 33 17
+7451 #165 AttackMove 33 17
+7451 #166 AttackMove 33 17
+7451 #167 AttackMove 33 17
+7451 #168 AttackMove 33 17
+7451 #170 AttackMove 33 17
+7451 #171 AttackMove 33 17
+7451 #172 AttackMove 33 17
+7451 #173 AttackMove 33 17
+7451 #175 AttackMove 33 17
+7451 #176 AttackMove 33 17
+7451 #183 AttackMove 33 17
+7451 #195 AttackMove 33 17
+7451 #196 AttackMove 33 17
+7451 #198 AttackMove 33 17
+7451 #199 AttackMove 37 15
+7451 #200 AttackMove 37 15
+7451 #203 AttackMove 37 15
+7651 @Harkonnen StartProduction trooper 10
+7651 #35 AttackMove 37 15
+7651 #36 Attack #72
+7651 #40 Attack #72
+7651 #41 AttackMove 37 15
+7651 #42 AttackMove 37 15
+7651 #43 Attack #72
+7651 #91 Attack #72
+7651 #92 Attack #181
+7651 #93 Attack #72
+7651 #94 Attack #72
+7651 #95 Attack #72
+7651 #97 Attack #72
+7651 #98 Attack #72
+7651 #100 Attack #72
+7651 #101 Attack #72
+7651 #102 Attack #72
+7651 #103 Attack #72
+7651 #104 Attack #72
+7651 #105 Attack #72
+7651 #106 Attack #72
+7651 #107 Attack #72
+7651 #108 AttackMove 37 15
+7651 #109 Attack #72
+7651 #112 Attack #72
+7651 #114 Attack #72
+7651 #115 Attack #72
+7651 #120 AttackMove 38 6
+7651 #121 Attack #181
+7651 #123 AttackMove 38 6
+7651 #124 Attack #72
+7651 #125 AttackMove 33 17
+7651 #126 AttackMove 33 17
+7651 #128 AttackMove 38 6
+7651 #129 Attack #72
+7651 #131 Attack #72
+7651 #132 AttackMove 33 17
+7651 #133 AttackMove 38 6
+7651 #134 Attack #72
+7651 #135 AttackMove 38 6
+7651 #137 AttackMove 38 6
+7651 #138 Attack #72
+7651 #139 AttackMove 38 6
+7651 #140 AttackMove 38 6
+7651 #142 AttackMove 37 15
+7651 #143 Attack #72
+7651 #144 Attack #72
+7651 #145 Attack #72
+7651 #146 AttackMove 38 6
+7651 #147 AttackMove 38 6
+7651 #148 Attack #72
+7651 #149 Attack #72
+7651 #150 Attack #72
+7651 #152 Attack #169
+7651 #153 Attack #72
+7651 #154 Attack #169
+7651 #155 Attack #72
+7651 #157 AttackMove 37 15
+7651 #158 AttackMove 37 15
+7651 #159 Attack #72
+7651 #160 AttackMove 33 17
+7651 #161 AttackMove 38 6
+7651 #162 AttackMove 33 17
+7651 #163 AttackMove 37 15
+7651 #164 AttackMove 37 15
+7651 #165 AttackMove 37 15
+7651 #166 AttackMove 33 17
+7651 #167 AttackMove 33 17
+7651 #168 AttackMove 33 17
+7651 #170 AttackMove 33 17
+7651 #171 AttackMove 33 17
+7651 #172 AttackMove 33 17
+7651 #173 AttackMove 33 17
+7651 #175 AttackMove 33 17
+7651 #176 AttackMove 33 17
+7651 #183 AttackMove 33 17
+7651 #195 AttackMove 33 17
+7651 #196 AttackMove 33 17
+7651 #198 AttackMove 33 17
+7651 #199 AttackMove 33 17
+7651 #200 AttackMove 33 17
+7651 #203 AttackMove 33 17
+7651 #204 AttackMove 37 15
+7651 #209 AttackMove 37 15
+7651 #210 AttackMove 37 15
+7851 @Harkonnen StartProduction trooper 10
+7851 #35 AttackMove 37 6
+7851 #36 AttackMove 37 6
+7851 #40 AttackMove 37 6
+7851 #41 AttackMove 37 6
+7851 #42 AttackMove 37 15
+7851 #43 AttackMove 37 6
+7851 #91 AttackMove 37 6
+7851 #92 AttackMove 37 6
+7851 #93 AttackMove 37 6
+7851 #94 AttackMove 37 6
+7851 #95 AttackMove 37 6
+7851 #97 AttackMove 37 6
+7851 #98 AttackMove 37 6
+7851 #100 AttackMove 37 6
+7851 #101 AttackMove 37 6
+7851 #102 AttackMove 37 6
+7851 #103 AttackMove 37 6
+7851 #104 AttackMove 37 6
+7851 #105 AttackMove 37 6
+7851 #106 AttackMove 37 6
+7851 #107 AttackMove 37 6
+7851 #108 AttackMove 37 6
+7851 #109 AttackMove 37 6
+7851 #112 AttackMove 37 6
+7851 #114 AttackMove 37 6
+7851 #115 AttackMove 37 6
+7851 #120 AttackMove 37 6
+7851 #121 AttackMove 37 6
+7851 #123 AttackMove 37 6
+7851 #124 AttackMove 37 6
+7851 #125 AttackMove 37 15
+7851 #126 AttackMove 37 15
+7851 #128 AttackMove 37 6
+7851 #131 AttackMove 37 6
+7851 #132 AttackMove 37 15
+7851 #133 AttackMove 37 6
+7851 #134 AttackMove 37 6
+7851 #135 AttackMove 37 6
+7851 #137 AttackMove 37 6
+7851 #138 AttackMove 37 6
+7851 #139 AttackMove 37 6
+7851 #140 AttackMove 37 6
+7851 #142 AttackMove 37 15
+7851 #143 AttackMove 37 6
+7851 #144 AttackMove 37 6
+7851 #145 AttackMove 37 6
+7851 #146 AttackMove 37 6
+7851 #147 AttackMove 37 6
+7851 #148 AttackMove 37 6
+7851 #149 AttackMove 37 6
+7851 #150 AttackMove 37 6
+7851 #152 AttackMove 37 6
+7851 #153 AttackMove 37 6
+7851 #154 AttackMove 37 6
+7851 #155 AttackMove 37 6
+7851 #157 AttackMove 37 15
+7851 #158 AttackMove 37 15
+7851 #159 AttackMove 37 6
+7851 #160 AttackMove 37 15
+7851 #161 AttackMove 37 6
+7851 #162 AttackMove 37 15
+7851 #163 AttackMove 37 15
+7851 #164 AttackMove 37 15
+7851 #165 AttackMove 37 15
+7851 #166 AttackMove 33 17
+7851 #167 AttackMove 37 15
+7851 #168 AttackMove 37 15
+7851 #170 AttackMove 32 17
+7851 #171 AttackMove 33 17
+7851 #172 AttackMove 33 17
+7851 #173 AttackMove 32 17
+7851 #175 AttackMove 27 44
+7851 #176 AttackMove 27 44
+7851 #183 AttackMove 27 44
+7851 #195 AttackMove 27 44
+7851 #196 AttackMove 27 44
+7851 #198 AttackMove 27 44
+7851 #199 AttackMove 27 44
+7851 #200 AttackMove 27 44
+7851 #203 AttackMove 27 44
+7851 #204 AttackMove 27 44
+7851 #209 AttackMove 27 44
+7851 #210 AttackMove 27 44
+7851 #212 AttackMove 27 44
+7851 #213 AttackMove 27 44
+7851 #215 AttackMove 27 44
+7851 #216 AttackMove 27 44
+8051 @Harkonnen StartProduction trooper 10
+8051 #35 Attack #13
+8051 #36 Attack #11
+8051 #40 Attack #11
+8051 #41 AttackMove 35 4
+8051 #42 AttackMove 35 4
+8051 #43 Attack #13
+8051 #91 Attack #13
+8051 #92 Attack #13
+8051 #93 Attack #13
+8051 #94 AttackMove 35 4
+8051 #95 Attack #13
+8051 #97 AttackMove 35 4
+8051 #98 Attack #13
+8051 #100 Attack #13
+8051 #101 AttackMove 35 4
+8051 #102 AttackMove 34 6
+8051 #103 Attack #13
+8051 #104 Attack #13
+8051 #105 Attack #13
+8051 #106 AttackMove 35 4
+8051 #107 Attack #11
+8051 #108 Attack #13
+8051 #109 Attack #13
+8051 #112 Attack #13
+8051 #114 Attack #13
+8051 #115 Attack #13
+8051 #121 Attack #13
+8051 #123 Attack #13
+8051 #124 AttackMove 35 4
+8051 #125 AttackMove 33 17
+8051 #126 AttackMove 33 17
+8051 #128 AttackMove 34 6
+8051 #131 AttackMove 35 4
+8051 #132 AttackMove 37 15
+8051 #133 Attack #13
+8051 #134 Attack #13
+8051 #135 AttackMove 34 6
+8051 #137 AttackMove 34 6
+8051 #138 Attack #13
+8051 #139 Attack #13
+8051 #140 AttackMove 34 6
+8051 #142 AttackMove 37 15
+8051 #143 Attack #13
+8051 #144 Attack #13
+8051 #145 Attack #13
+8051 #146 Attack #13
+8051 #147 AttackMove 34 6
+8051 #148 Attack #13
+8051 #149 Attack #13
+8051 #150 Attack #13
+8051 #152 Attack #13
+8051 #153 AttackMove 35 4
+8051 #154 AttackMove 34 6
+8051 #155 Attack #11
+8051 #157 AttackMove 37 15
+8051 #158 AttackMove 37 15
+8051 #159 AttackMove 35 4
+8051 #160 AttackMove 33 17
+8051 #161 Attack #13
+8051 #162 AttackMove 37 15
+8051 #163 AttackMove 35 4
+8051 #164 Attack #31
+8051 #165 AttackMove 37 15
+8051 #166 AttackMove 37 15
+8051 #167 AttackMove 33 17
+8051 #168 AttackMove 37 15
+8051 #170 AttackMove 32 17
+8051 #171 AttackMove 37 15
+8051 #172 AttackMove 37 15
+8051 #173 AttackMove 32 17
+8051 #175 Attack #207
+8051 #176 Attack #207
+8051 #183 Attack #207
+8051 #195 Attack #207
+8051 #196 Attack #207
+8051 #198 Attack #207
+8051 #199 Attack #207
+8051 #200 Attack #207
+8051 #203 Attack #207
+8051 #204 AttackMove 30 41
+8051 #209 AttackMove 30 41
+8051 #210 AttackMove 30 41
+8051 #212 AttackMove 30 41
+8051 #213 AttackMove 30 41
+8051 #215 AttackMove 30 41
+8051 #216 AttackMove 30 41
+8051 #217 AttackMove 30 41
+8051 #219 AttackMove 30 41
+8051 #220 AttackMove 30 41
+8251 @Harkonnen StartProduction trooper 10
+8251 #35 Attack #11
+8251 #36 Attack #11
+8251 #40 Attack #11
+8251 #41 AttackMove 37 15
+8251 #42 Attack #11
+8251 #43 Attack #211
+8251 #91 Attack #201
+8251 #92 Attack #11
+8251 #93 Attack #11
+8251 #94 Attack #201
+8251 #95 Attack #211
+8251 #97 Attack #201
+8251 #98 Attack #11
+8251 #100 Attack #11
+8251 #101 Attack #11
+8251 #102 Attack #201
+8251 #103 Attack #11
+8251 #104 Attack #11
+8251 #105 Attack #11
+8251 #106 Attack #211
+8251 #107 Attack #211
+8251 #108 Attack #201
+8251 #109 Attack #211
+8251 #112 Attack #201
+8251 #114 Attack #211
+8251 #115 Attack #201
+8251 #121 Attack #11
+8251 #123 Attack #11
+8251 #124 Attack #11
+8251 #125 AttackMove 37 15
+8251 #126 AttackMove 37 15
+8251 #128 Attack #201
+8251 #131 Attack #201
+8251 #132 AttackMove 36 11
+8251 #133 Attack #11
+8251 #134 Attack #11
+8251 #138 Attack #11
+8251 #139 Attack #201
+8251 #142 AttackMove 37 15
+8251 #143 Attack #11
+8251 #144 Attack #201
+8251 #145 Attack #201
+8251 #147 Attack #201
+8251 #148 Attack #201
+8251 #149 Attack #201
+8251 #150 Attack #11
+8251 #152 Attack #11
+8251 #153 Attack #201
+8251 #154 Attack #201
+8251 #155 Attack #11
+8251 #157 AttackMove 36 11
+8251 #158 AttackMove 37 15
+8251 #159 Attack #11
+8251 #160 AttackMove 37 15
+8251 #161 Attack #11
+8251 #162 AttackMove 36 11
+8251 #163 Attack #11
+8251 #164 AttackMove 37 15
+8251 #165 AttackMove 37 15
+8251 #166 AttackMove 36 11
+8251 #167 AttackMove 37 15
+8251 #168 AttackMove 36 11
+8251 #170 AttackMove 33 17
+8251 #171 AttackMove 37 15
+8251 #172 AttackMove 37 15
+8251 #173 AttackMove 33 17
+8251 #175 Attack #208
+8251 #176 Attack #208
+8251 #183 Attack #208
+8251 #196 Attack #208
+8251 #198 Attack #208
+8251 #199 Attack #208
+8251 #200 Attack #208
+8251 #203 Attack #208
+8251 #204 AttackMove 29 42
+8251 #209 Attack #208
+8251 #210 AttackMove 29 42
+8251 #212 AttackMove 29 42
+8251 #213 AttackMove 29 42
+8251 #215 AttackMove 29 42
+8251 #216 AttackMove 29 42
+8251 #217 AttackMove 29 42
+8251 #219 AttackMove 29 42
+8251 #220 AttackMove 29 42
+8251 #223 AttackMove 29 42
+8251 #224 AttackMove 29 42
+8251 #225 AttackMove 29 42
+8451 @Harkonnen StartProduction light_inf 20
+8451 @Harkonnen StartProduction trooper 10
+8451 #35 AttackMove 32 4
+8451 #36 Attack #8
+8451 #40 AttackMove 32 4
+8451 #41 AttackMove 37 15
+8451 #42 Attack #68
+8451 #43 Attack #23
+8451 #92 Attack #68
+8451 #93 Attack #8
+8451 #94 Attack #23
+8451 #95 Attack #23
+8451 #97 Attack #68
+8451 #98 Attack #68
+8451 #100 Attack #8
+8451 #101 Attack #8
+8451 #102 Attack #23
+8451 #103 Attack #8
+8451 #104 Attack #68
+8451 #106 Attack #23
+8451 #107 Attack #23
+8451 #109 Attack #23
+8451 #112 Attack #23
+8451 #114 Attack #23
+8451 #121 Attack #68
+8451 #123 Attack #8
+8451 #124 Attack #68
+8451 #125 AttackMove 37 15
+8451 #126 AttackMove 37 15
+8451 #131 Attack #68
+8451 #132 Attack #23
+8451 #133 AttackMove 32 4
+8451 #134 AttackMove 32 4
+8451 #138 Attack #8
+8451 #142 AttackMove 34 11
+8451 #143 Attack #68
+8451 #145 Attack #23
+8451 #149 Attack #23
+8451 #150 Attack #68
+8451 #152 AttackMove 32 4
+8451 #154 Attack #68
+8451 #155 Attack #8
+8451 #157 AttackMove 34 11
+8451 #158 AttackMove 34 11
+8451 #159 Attack #23
+8451 #160 AttackMove 37 15
+8451 #161 Attack #23
+8451 #162 Attack #23
+8451 #163 AttackMove 32 4
+8451 #164 AttackMove 34 11
+8451 #165 AttackMove 34 11
+8451 #166 AttackMove 34 11
+8451 #167 AttackMove 37 15
+8451 #168 Attack #23
+8451 #170 AttackMove 37 15
+8451 #171 AttackMove 34 11
+8451 #172 AttackMove 34 11
+8451 #173 AttackMove 37 15
+8451 #175 AttackMove 25 25
+8451 #176 AttackMove 25 25
+8451 #183 AttackMove 25 25
+8451 #196 AttackMove 25 25
+8451 #198 AttackMove 25 25
+8451 #199 AttackMove 25 25
+8451 #200 AttackMove 25 25
+8451 #203 AttackMove 25 25
+8451 #204 AttackMove 25 25
+8451 #209 AttackMove 25 25
+8451 #210 AttackMove 25 25
+8451 #212 AttackMove 25 25
+8451 #213 AttackMove 25 25
+8451 #215 AttackMove 25 25
+8451 #216 AttackMove 25 25
+8451 #217 AttackMove 25 25
+8451 #219 AttackMove 25 25
+8451 #220 AttackMove 25 25
+8451 #223 AttackMove 25 25
+8451 #224 AttackMove 25 25
+8451 #225 AttackMove 25 25
+8451 #227 AttackMove 37 15
+8451 #228 AttackMove 37 15
+8451 #229 AttackMove 37 15
+8651 @Harkonnen StartProduction trooper 10
+8651 #35 AttackMove 37 15
+8651 #40 Attack #66
+8651 #41 Attack #185
+8651 #42 Attack #214
+8651 #43 Attack #66
+8651 #93 Attack #214
+8651 #94 Attack #23
+8651 #95 Attack #66
+8651 #98 Attack #214
+8651 #100 Attack #214
+8651 #102 Attack #73
+8651 #106 Attack #66
+8651 #107 Attack #66
+8651 #109 Attack #66
+8651 #112 Attack #66
+8651 #114 Attack #66
+8651 #123 Attack #214
+8651 #124 Attack #214
+8651 #125 AttackMove 36 11
+8651 #126 Attack #66
+8651 #132 Attack #66
+8651 #133 Attack #73
+8651 #134 Attack #73
+8651 #138 Attack #174
+8651 #142 Attack #73
+8651 #149 Attack #66
+8651 #155 Attack #214
+8651 #158 Attack #66
+8651 #159 Attack #66
+8651 #160 AttackMove 36 11
+8651 #161 Attack #66
+8651 #162 Attack #66
+8651 #163 Attack #174
+8651 #164 Attack #66
+8651 #165 Attack #66
+8651 #166 Attack #23
+8651 #167 AttackMove 36 11
+8651 #168 Attack #66
+8651 #170 AttackMove 37 15
+8651 #171 Attack #73
+8651 #172 Attack #73
+8651 #173 AttackMove 37 15
+8651 #175 Attack #186
+8651 #176 Attack #186
+8651 #183 Attack #186
+8651 #196 Attack #186
+8651 #198 Attack #186
+8651 #199 Attack #186
+8651 #200 Attack #186
+8651 #203 Attack #186
+8651 #204 Attack #186
+8651 #209 Attack #186
+8651 #210 Attack #186
+8651 #212 AttackMove 27 32
+8651 #213 AttackMove 27 32
+8651 #215 AttackMove 27 32
+8651 #216 AttackMove 27 32
+8651 #217 AttackMove 27 32
+8651 #219 AttackMove 27 32
+8651 #220 AttackMove 27 32
+8651 #223 AttackMove 27 32
+8651 #224 AttackMove 27 32
+8651 #225 AttackMove 27 32
+8651 #227 AttackMove 27 32
+8651 #228 AttackMove 27 32
+8651 #229 AttackMove 27 32
+8651 #231 AttackMove 27 32
+8651 #233 AttackMove 27 32
+8651 #234 AttackMove 27 32
+8851 @Harkonnen StartProduction trooper 10
+8851 #35 Attack #8
+8851 #40 Attack #23
+8851 #41 Attack #189
+8851 #42 Attack #8
+8851 #43 Attack #23
+8851 #93 Attack #8
+8851 #94 Attack #23
+8851 #95 Attack #23
+8851 #98 Attack #8
+8851 #100 Attack #8
+8851 #102 Attack #87
+8851 #106 Attack #23
+8851 #107 Attack #23
+8851 #109 Attack #23
+8851 #112 Attack #23
+8851 #114 Attack #23
+8851 #124 Attack #8
+8851 #125 Attack #23
+8851 #126 Attack #23
+8851 #132 Attack #23
+8851 #149 Attack #23
+8851 #155 Attack #8
+8851 #158 Attack #23
+8851 #159 Attack #23
+8851 #160 Attack #23
+8851 #161 Attack #23
+8851 #162 Attack #23
+8851 #163 Attack #87
+8851 #164 Attack #23
+8851 #165 Attack #23
+8851 #166 Attack #23
+8851 #167 Attack #23
+8851 #168 Attack #23
+8851 #170 AttackMove 37 15
+8851 #171 Attack #23
+8851 #173 AttackMove 37 15
+8851 #175 AttackMove 28 24
+8851 #176 AttackMove 28 24
+8851 #183 AttackMove 28 24
+8851 #196 AttackMove 28 24
+8851 #198 AttackMove 28 24
+8851 #199 AttackMove 28 24
+8851 #200 AttackMove 28 24
+8851 #203 AttackMove 28 24
+8851 #204 AttackMove 28 24
+8851 #209 AttackMove 28 24
+8851 #210 AttackMove 28 24
+8851 #212 AttackMove 28 24
+8851 #213 AttackMove 28 24
+8851 #215 AttackMove 28 24
+8851 #216 AttackMove 28 24
+8851 #217 AttackMove 28 24
+8851 #219 AttackMove 28 24
+8851 #220 AttackMove 28 24
+8851 #223 AttackMove 28 24
+8851 #224 AttackMove 28 24
+8851 #225 AttackMove 28 24
+8851 #227 AttackMove 28 24
+8851 #228 AttackMove 28 24
+8851 #229 AttackMove 28 24
+8851 #231 AttackMove 28 24
+8851 #233 AttackMove 28 24
+8851 #234 AttackMove 28 24
+8851 #235 AttackMove 29 24
+8851 #237 AttackMove 29 24
+8851 #238 AttackMove 29 24
+9051 @Harkonnen StartProduction trooper 10
+9051 #35 Attack #8
+9051 #40 AttackMove 32 4
+9051 #42 Attack #8
+9051 #43 AttackMove 37 15
+9051 #93 Attack #8
+9051 #94 Attack #8
+9051 #95 AttackMove 37 15
+9051 #98 Attack #85
+9051 #100 Attack #8
+9051 #106 Attack #31
+9051 #109 Attack #31
+9051 #112 AttackMove 32 4
+9051 #114 Attack #31
+9051 #124 Attack #8
+9051 #125 Attack #31
+9051 #126 AttackMove 32 4
+9051 #132 Attack #31
+9051 #149 Attack #31
+9051 #155 Attack #8
+9051 #158 Attack #31
+9051 #159 Attack #31
+9051 #160 Attack #31
+9051 #161 Attack #31
+9051 #162 Attack #240
+9051 #163 Attack #85
+9051 #164 AttackMove 32 4
+9051 #165 Attack #85
+9051 #166 Attack #85
+9051 #167 Attack #31
+9051 #168 AttackMove 37 15
+9051 #170 AttackMove 44 16
+9051 #171 Attack #8
+9051 #173 AttackMove 44 16
+9051 #175 Attack #191
+9051 #176 Attack #191
+9051 #183 Attack #191
+9051 #196 Attack #191
+9051 #198 Attack #190
+9051 #199 Attack #190
+9051 #200 Attack #190
+9051 #203 Attack #191
+9051 #204 Attack #190
+9051 #209 Attack #190
+9051 #210 Attack #190
+9051 #212 Attack #190
+9051 #213 Attack #190
+9051 #215 Attack #190
+9051 #216 Attack #190
+9051 #217 AttackMove 26 24
+9051 #219 AttackMove 26 24
+9051 #220 Attack #190
+9051 #223 AttackMove 26 24
+9051 #224 AttackMove 26 24
+9051 #225 AttackMove 26 24
+9051 #227 AttackMove 26 24
+9051 #228 AttackMove 26 24
+9051 #229 AttackMove 26 24
+9051 #231 AttackMove 26 24
+9051 #233 AttackMove 26 24
+9051 #234 AttackMove 26 24
+9051 #235 AttackMove 44 16
+9051 #237 AttackMove 44 16
+9051 #238 AttackMove 44 16
+9051 #239 AttackMove 44 16
+9051 #241 AttackMove 44 16
+9051 #242 AttackMove 44 16
+9051 #244 AttackMove 44 16
+9251 @Harkonnen StartProduction trooper 10
+9251 #40 Attack #7
+9251 #42 Attack #232
+9251 #93 Attack #232
+9251 #94 Attack #232
+9251 #95 Attack #31
+9251 #98 Attack #232
+9251 #100 AttackMove 28 4
+9251 #106 Attack #31
+9251 #109 Attack #31
+9251 #114 Attack #31
+9251 #124 Attack #232
+9251 #125 Attack #236
+9251 #126 Attack #7
+9251 #132 Attack #31
+9251 #149 Attack #236
+9251 #155 Attack #232
+9251 #159 Attack #31
+9251 #160 Attack #236
+9251 #161 Attack #31
+9251 #163 Attack #232
+9251 #164 Attack #7
+9251 #165 Attack #17
+9251 #166 Attack #17
+9251 #168 Attack #31
+9251 #170 Attack #76
+9251 #171 Attack #232
+9251 #175 AttackMove 32 17
+9251 #176 AttackMove 32 17
+9251 #183 AttackMove 32 17
+9251 #196 AttackMove 32 17
+9251 #198 AttackMove 32 17
+9251 #199 AttackMove 19 24
+9251 #200 AttackMove 32 17
+9251 #203 AttackMove 32 17
+9251 #204 AttackMove 32 17
+9251 #209 AttackMove 19 24
+9251 #210 AttackMove 19 24
+9251 #212 AttackMove 19 24
+9251 #213 AttackMove 19 24
+9251 #215 AttackMove 19 24
+9251 #216 AttackMove 32 17
+9251 #217 AttackMove 19 24
+9251 #219 AttackMove 19 24
+9251 #220 AttackMove 32 17
+9251 #223 AttackMove 32 17
+9251 #224 AttackMove 19 24
+9251 #225 AttackMove 32 17
+9251 #227 AttackMove 32 17
+9251 #228 AttackMove 32 17
+9251 #229 AttackMove 32 17
+9251 #231 AttackMove 32 17
+9251 #233 AttackMove 32 17
+9251 #234 AttackMove 32 17
+9251 #235 AttackMove 32 17
+9251 #237 AttackMove 32 17
+9251 #238 AttackMove 32 17
+9251 #239 AttackMove 32 17
+9251 #241 AttackMove 32 17
+9251 #242 AttackMove 32 17
+9251 #244 AttackMove 32 17
+9251 #245 AttackMove 37 15
+9251 #246 AttackMove 37 15
+9251 #247 AttackMove 37 15
+9451 @Harkonnen StartProduction trooper 10
+9451 #40 Attack #7
+9451 #42 Attack #76
+9451 #95 Attack #31
+9451 #100 Attack #7
+9451 #106 Attack #76
+9451 #109 Attack #76
+9451 #114 Attack #76
+9451 #124 Attack #248
+9451 #126 Attack #7
+9451 #149 Attack #31
+9451 #159 Attack #31
+9451 #161 Attack #31
+9451 #164 Attack #7
+9451 #166 Attack #17
+9451 #168 Attack #31
+9451 #175 AttackMove 31 15
+9451 #176 AttackMove 34 15
+9451 #183 AttackMove 34 15
+9451 #196 AttackMove 34 15
+9451 #198 AttackMove 31 15
+9451 #199 Attack #180
+9451 #200 AttackMove 37 15
+9451 #203 AttackMove 37 15
+9451 #204 AttackMove 34 15
+9451 #209 Attack #180
+9451 #210 Attack #180
+9451 #212 Attack #180
+9451 #213 Attack #180
+9451 #215 Attack #180
+9451 #216 AttackMove 34 15
+9451 #217 Attack #180
+9451 #219 Attack #180
+9451 #220 AttackMove 31 15
+9451 #223 AttackMove 34 15
+9451 #224 Attack #180
+9451 #225 AttackMove 34 15
+9451 #227 AttackMove 34 15
+9451 #228 AttackMove 34 15
+9451 #229 AttackMove 34 15
+9451 #231 AttackMove 20 24
+9451 #233 AttackMove 20 24
+9451 #234 AttackMove 20 24
+9451 #235 AttackMove 20 24
+9451 #237 AttackMove 20 24
+9451 #238 AttackMove 20 24
+9451 #239 AttackMove 37 15
+9451 #241 AttackMove 20 24
+9451 #242 AttackMove 37 15
+9451 #244 AttackMove 37 15
+9451 #245 AttackMove 37 15
+9451 #246 AttackMove 37 15
+9451 #247 AttackMove 37 15
+9451 #249 AttackMove 37 15
+9451 #251 AttackMove 37 15
+9451 #252 AttackMove 37 15
+9651 @Harkonnen StartProduction trooper 10
+9651 #40 Attack #7
+9651 #95 Attack #31
+9651 #106 Attack #240
+9651 #109 Attack #31
+9651 #114 Attack #31
+9651 #126 Attack #7
+9651 #164 Attack #7
+9651 #166 Attack #17
+9651 #168 Attack #31
+9651 #175 AttackMove 37 15
+9651 #176 AttackMove 37 15
+9651 #183 AttackMove 37 15
+9651 #196 AttackMove 37 15
+9651 #198 AttackMove 37 15
+9651 #199 AttackMove 23 21
+9651 #200 AttackMove 37 15
+9651 #203 AttackMove 37 15
+9651 #204 AttackMove 37 15
+9651 #209 AttackMove 23 21
+9651 #210 AttackMove 23 21
+9651 #212 AttackMove 23 21
+9651 #213 AttackMove 23 21
+9651 #215 AttackMove 23 21
+9651 #216 AttackMove 37 15
+9651 #217 AttackMove 23 21
+9651 #219 AttackMove 23 21
+9651 #220 AttackMove 37 15
+9651 #223 AttackMove 37 15
+9651 #224 AttackMove 23 21
+9651 #225 AttackMove 37 15
+9651 #227 AttackMove 37 15
+9651 #228 AttackMove 37 15
+9651 #229 AttackMove 37 15
+9651 #231 AttackMove 23 21
+9651 #233 AttackMove 23 21
+9651 #234 AttackMove 23 21
+9651 #235 AttackMove 23 21
+9651 #237 AttackMove 23 21
+9651 #238 AttackMove 23 21
+9651 #239 AttackMove 23 21
+9651 #241 AttackMove 23 21
+9651 #242 AttackMove 23 21
+9651 #244 AttackMove 23 21
+9651 #245 AttackMove 37 15
+9651 #246 AttackMove 37 15
+9651 #247 AttackMove 37 15
+9651 #249 AttackMove 37 15
+9651 #251 AttackMove 37 15
+9651 #252 AttackMove 37 15
+9651 #253 AttackMove 37 15
+9651 #254 AttackMove 37 15
+9651 #255 AttackMove 37 15
+9851 @Harkonnen StartProduction light_inf 20
+9851 @Harkonnen StartProduction trooper 10
+9851 #40 Attack #230
+9851 #95 Attack #240
+9851 #126 Attack #230
+9851 #164 Attack #230
+9851 #168 Attack #243
+9851 #175 AttackMove 34 15
+9851 #176 AttackMove 34 13
+9851 #183 AttackMove 34 13
+9851 #196 AttackMove 34 13
+9851 #198 AttackMove 34 15
+9851 #199 AttackMove 29 23
+9851 #200 AttackMove 34 13
+9851 #203 AttackMove 34 13
+9851 #204 AttackMove 34 13
+9851 #209 AttackMove 29 23
+9851 #210 AttackMove 29 23
+9851 #212 AttackMove 29 23
+9851 #213 AttackMove 29 23
+9851 #215 AttackMove 29 23
+9851 #216 AttackMove 34 13
+9851 #217 AttackMove 29 23
+9851 #219 AttackMove 29 23
+9851 #220 AttackMove 34 15
+9851 #223 AttackMove 34 13
+9851 #224 AttackMove 29 23
+9851 #225 AttackMove 34 13
+9851 #227 AttackMove 34 13
+9851 #228 AttackMove 34 13
+9851 #229 AttackMove 34 13
+9851 #231 AttackMove 29 23
+9851 #233 AttackMove 29 23
+9851 #234 AttackMove 29 23
+9851 #235 AttackMove 29 23
+9851 #237 AttackMove 29 23
+9851 #238 AttackMove 29 23
+9851 #239 AttackMove 29 23
+9851 #241 AttackMove 29 23
+9851 #242 AttackMove 29 23
+9851 #244 AttackMove 29 23
+9851 #245 AttackMove 29 23
+9851 #246 AttackMove 29 23
+9851 #247 AttackMove 29 23
+9851 #249 AttackMove 29 23
+9851 #251 AttackMove 29 23
+9851 #252 AttackMove 29 23
+9851 #253 AttackMove 29 23
+9851 #254 AttackMove 29 23
+9851 #255 AttackMove 29 23
+9851 #257 AttackMove 29 23
+9851 #259 AttackMove 29 23
+9851 #260 AttackMove 29 23
+10051 @Harkonnen StartProduction trooper 10
+10051 #40 Attack #250
+10051 #126 Attack #7
+10051 #164 Attack #250
+10051 #175 AttackMove 36 10
+10051 #176 Attack #240
+10051 #183 Attack #240
+10051 #196 Attack #240
+10051 #198 AttackMove 36 10
+10051 #199 AttackMove 32 16
+10051 #200 Attack #240
+10051 #203 Attack #240
+10051 #204 Attack #240
+10051 #209 AttackMove 32 16
+10051 #210 AttackMove 37 24
+10051 #212 Attack #256
+10051 #213 AttackMove 32 16
+10051 #215 AttackMove 32 16
+10051 #216 Attack #240
+10051 #217 AttackMove 32 16
+10051 #219 Attack #256
+10051 #220 AttackMove 36 10
+10051 #223 Attack #240
+10051 #224 AttackMove 32 16
+10051 #225 Attack #240
+10051 #227 AttackMove 36 10
+10051 #228 Attack #240
+10051 #229 AttackMove 36 10
+10051 #231 AttackMove 32 16
+10051 #233 Attack #256
+10051 #234 AttackMove 32 16
+10051 #235 AttackMove 32 16
+10051 #237 AttackMove 32 16
+10051 #238 AttackMove 32 16
+10051 #239 AttackMove 37 24
+10051 #241 AttackMove 37 24
+10051 #242 AttackMove 37 24
+10051 #244 AttackMove 37 24
+10051 #245 AttackMove 37 24
+10051 #246 AttackMove 37 24
+10051 #247 AttackMove 37 24
+10051 #249 AttackMove 37 24
+10051 #251 AttackMove 37 24
+10051 #252 AttackMove 37 24
+10051 #253 AttackMove 37 24
+10051 #254 AttackMove 37 24
+10051 #255 AttackMove 37 24
+10051 #257 AttackMove 37 24
+10051 #259 AttackMove 37 24
+10051 #260 AttackMove 37 24
+10051 #261 AttackMove 37 24
+10051 #263 AttackMove 37 24
+10051 #264 AttackMove 37 24
+10251 @Harkonnen StartProduction trooper 10
+10251 #40 Attack #258
+10251 #126 Attack #7
+10251 #175 Attack #258
+10251 #183 Attack #258
+10251 #196 Attack #258
+10251 #198 Attack #258
+10251 #199 AttackMove 32 16
+10251 #200 AttackMove 31 9
+10251 #204 AttackMove 31 9
+10251 #209 AttackMove 32 16
+10251 #210 AttackMove 42 19
+10251 #212 Attack #256
+10251 #213 AttackMove 42 19
+10251 #215 AttackMove 42 19
+10251 #216 AttackMove 31 9
+10251 #217 AttackMove 32 16
+10251 #219 Attack #256
+10251 #220 Attack #258
+10251 #223 Attack #258
+10251 #224 AttackMove 32 16
+10251 #225 Attack #258
+10251 #227 Attack #258
+10251 #228 AttackMove 34 14
+10251 #229 Attack #266
+10251 #231 AttackMove 32 16
+10251 #233 Attack #256
+10251 #234 AttackMove 32 16
+10251 #235 AttackMove 42 19
+10251 #237 AttackMove 42 19
+10251 #238 AttackMove 42 19
+10251 #239 AttackMove 32 16
+10251 #241 AttackMove 42 19
+10251 #242 AttackMove 42 19
+10251 #244 AttackMove 32 16
+10251 #245 AttackMove 42 19
+10251 #246 AttackMove 42 19
+10251 #247 AttackMove 42 19
+10251 #249 AttackMove 32 16
+10251 #251 AttackMove 32 16
+10251 #252 AttackMove 32 16
+10251 #253 AttackMove 42 19
+10251 #254 AttackMove 42 19
+10251 #255 AttackMove 42 19
+10251 #257 AttackMove 42 19
+10251 #259 AttackMove 42 19
+10251 #260 AttackMove 42 19
+10251 #261 AttackMove 42 19
+10251 #263 AttackMove 42 19
+10251 #264 AttackMove 42 19
+10251 #265 AttackMove 42 19
+10251 #268 AttackMove 42 19
+10251 #269 AttackMove 42 19
+10251 #270 AttackMove 42 19
+10451 @Harkonnen StartProduction trooper 10
+10451 #175 Attack #243
+10451 #183 Attack #243
+10451 #196 Attack #243
+10451 #198 Attack #243
+10451 #199 AttackMove 33 15
+10451 #200 Attack #243
+10451 #204 Attack #243
+10451 #209 AttackMove 46 13
+10451 #210 AttackMove 46 13
+10451 #212 AttackMove 28 15
+10451 #213 AttackMove 46 13
+10451 #215 AttackMove 46 13
+10451 #216 Attack #267
+10451 #217 AttackMove 46 13
+10451 #219 AttackMove 28 15
+10451 #220 Attack #243
+10451 #223 Attack #243
+10451 #224 AttackMove 46 13
+10451 #225 Attack #243
+10451 #227 Attack #243
+10451 #228 Attack #30
+10451 #229 Attack #30
+10451 #231 AttackMove 46 13
+10451 #233 Attack #256
+10451 #234 AttackMove 33 15
+10451 #235 AttackMove 46 13
+10451 #237 AttackMove 46 13
+10451 #238 AttackMove 46 13
+10451 #239 AttackMove 46 13
+10451 #241 AttackMove 46 13
+10451 #242 AttackMove 46 13
+10451 #244 AttackMove 46 13
+10451 #245 AttackMove 46 13
+10451 #246 AttackMove 46 13
+10451 #247 AttackMove 46 13
+10451 #249 AttackMove 33 15
+10451 #251 AttackMove 33 15
+10451 #252 AttackMove 33 15
+10451 #253 AttackMove 33 15
+10451 #254 AttackMove 33 15
+10451 #255 AttackMove 28 15
+10451 #257 AttackMove 33 15
+10451 #259 AttackMove 33 15
+10451 #260 AttackMove 33 15
+10451 #261 AttackMove 46 13
+10451 #263 AttackMove 33 15
+10451 #264 AttackMove 46 13
+10451 #265 AttackMove 46 13
+10451 #268 AttackMove 46 13
+10451 #269 AttackMove 46 13
+10451 #270 AttackMove 46 13
+10451 #272 AttackMove 46 13
+10451 #273 AttackMove 46 13
+10451 #274 AttackMove 46 13
+10651 @Harkonnen StartProduction trooper 10
+10651 #175 Attack #277
+10651 #183 Attack #267
+10651 #196 Attack #277
+10651 #198 Attack #277
+10651 #199 AttackMove 46 6
+10651 #200 Attack #267
+10651 #209 AttackMove 46 6
+10651 #210 AttackMove 46 6
+10651 #212 AttackMove 33 16
+10651 #213 AttackMove 46 6
+10651 #215 AttackMove 46 6
+10651 #217 AttackMove 46 6
+10651 #219 AttackMove 33 16
+10651 #220 Attack #277
+10651 #223 Attack #277
+10651 #224 AttackMove 46 6
+10651 #225 Attack #267
+10651 #228 Attack #30
+10651 #229 Attack #30
+10651 #231 AttackMove 46 6
+10651 #233 AttackMove 33 16
+10651 #234 AttackMove 46 6
+10651 #235 AttackMove 46 6
+10651 #237 AttackMove 46 6
+10651 #238 AttackMove 46 6
+10651 #239 AttackMove 46 6
+10651 #241 AttackMove 46 6
+10651 #242 AttackMove 46 6
+10651 #244 AttackMove 46 6
+10651 #245 AttackMove 46 6
+10651 #246 AttackMove 46 6
+10651 #247 AttackMove 46 6
+10651 #249 AttackMove 33 16
+10651 #251 AttackMove 33 16
+10651 #252 AttackMove 33 16
+10651 #253 AttackMove 33 16
+10651 #254 AttackMove 33 16
+10651 #255 AttackMove 33 16
+10651 #257 AttackMove 33 16
+10651 #259 AttackMove 33 16
+10651 #260 AttackMove 33 16
+10651 #261 AttackMove 33 16
+10651 #263 AttackMove 33 16
+10651 #264 AttackMove 33 16
+10651 #265 AttackMove 33 16
+10651 #268 AttackMove 33 16
+10651 #269 AttackMove 33 16
+10651 #270 AttackMove 33 16
+10651 #272 AttackMove 33 16
+10651 #273 AttackMove 33 16
+10651 #274 AttackMove 33 16
+10651 #275 AttackMove 33 16
+10651 #278 AttackMove 33 16
+10651 #279 AttackMove 33 16
+10851 @Harkonnen StartProduction trooper 10
+10851 #199 AttackMove 46 6
+10851 #209 AttackMove 46 6
+10851 #210 AttackMove 46 6
+10851 #212 AttackMove 33 16
+10851 #213 AttackMove 46 6
+10851 #215 AttackMove 46 6
+10851 #217 AttackMove 46 6
+10851 #219 AttackMove 33 16
+10851 #224 AttackMove 46 6
+10851 #228 Attack #30
+10851 #229 Attack #30
+10851 #231 AttackMove 46 6
+10851 #233 AttackMove 33 16
+10851 #234 AttackMove 46 6
+10851 #235 AttackMove 46 6
+10851 #237 AttackMove 46 6
+10851 #238 AttackMove 46 6
+10851 #239 AttackMove 46 6
+10851 #241 AttackMove 46 6
+10851 #242 AttackMove 46 6
+10851 #244 AttackMove 46 6
+10851 #245 AttackMove 46 6
+10851 #246 AttackMove 46 6
+10851 #247 AttackMove 46 6
+10851 #249 AttackMove 46 6
+10851 #251 AttackMove 46 6
+10851 #252 AttackMove 46 6
+10851 #253 AttackMove 33 16
+10851 #254 AttackMove 33 16
+10851 #255 AttackMove 33 16
+10851 #257 AttackMove 33 16
+10851 #259 AttackMove 33 16
+10851 #260 AttackMove 33 16
+10851 #261 AttackMove 33 16
+10851 #263 AttackMove 33 16
+10851 #264 AttackMove 33 16
+10851 #265 AttackMove 33 16
+10851 #268 AttackMove 33 16
+10851 #269 AttackMove 33 16
+10851 #270 AttackMove 33 16
+10851 #272 AttackMove 33 16
+10851 #273 AttackMove 33 16
+10851 #274 AttackMove 33 16
+10851 #275 AttackMove 33 16
+10851 #278 AttackMove 33 16
+10851 #279 AttackMove 33 16
+10851 #280 AttackMove 33 16
+10851 #281 AttackMove 33 16
+10851 #282 AttackMove 33 16
+11051 @Harkonnen StartProduction light_inf 20
+11051 @Harkonnen StartProduction trooper 10
+11051 #199 AttackMove 47 6
+11051 #209 AttackMove 47 6
+11051 #210 AttackMove 47 6
+11051 #212 AttackMove 47 6
+11051 #213 AttackMove 47 6
+11051 #215 AttackMove 47 6
+11051 #217 AttackMove 47 6
+11051 #219 AttackMove 47 6
+11051 #224 AttackMove 47 6
+11051 #228 Attack #30
+11051 #229 Attack #271
+11051 #231 AttackMove 47 6
+11051 #233 AttackMove 33 16
+11051 #234 AttackMove 47 6
+11051 #235 AttackMove 47 6
+11051 #237 AttackMove 47 6
+11051 #238 AttackMove 47 6
+11051 #239 AttackMove 47 6
+11051 #241 AttackMove 47 6
+11051 #242 AttackMove 47 6
+11051 #244 AttackMove 47 6
+11051 #245 AttackMove 47 6
+11051 #246 AttackMove 47 6
+11051 #247 AttackMove 47 6
+11051 #249 AttackMove 47 6
+11051 #251 AttackMove 47 6
+11051 #252 AttackMove 47 6
+11051 #253 AttackMove 47 6
+11051 #254 AttackMove 47 6
+11051 #255 AttackMove 47 6
+11051 #257 AttackMove 33 16
+11051 #259 AttackMove 33 16
+11051 #260 AttackMove 33 16
+11051 #261 AttackMove 33 16
+11051 #263 AttackMove 33 16
+11051 #264 AttackMove 33 16
+11051 #265 AttackMove 33 16
+11051 #268 AttackMove 33 16
+11051 #269 AttackMove 33 16
+11051 #270 AttackMove 33 16
+11051 #272 AttackMove 33 16
+11051 #273 AttackMove 33 16
+11051 #274 AttackMove 33 16
+11051 #275 AttackMove 33 16
+11051 #278 AttackMove 33 16
+11051 #279 AttackMove 33 16
+11051 #280 AttackMove 33 16
+11051 #281 AttackMove 33 16
+11051 #282 AttackMove 33 16
+11051 #284 AttackMove 33 16
+11051 #286 AttackMove 33 16
+11051 #287 AttackMove 33 16
+11251 @Harkonnen StartProduction trooper 10
+11251 #199 AttackMove 34 11
+11251 #209 AttackMove 34 11
+11251 #210 AttackMove 34 11
+11251 #212 AttackMove 34 11
+11251 #213 AttackMove 34 11
+11251 #215 AttackMove 34 11
+11251 #217 AttackMove 34 11
+11251 #219 AttackMove 34 11
+11251 #224 AttackMove 34 11
+11251 #228 Attack #30
+11251 #231 AttackMove 34 11
+11251 #233 AttackMove 34 11
+11251 #234 AttackMove 34 11
+11251 #235 AttackMove 34 11
+11251 #237 AttackMove 34 11
+11251 #238 AttackMove 34 11
+11251 #239 AttackMove 34 11
+11251 #241 AttackMove 34 11
+11251 #242 AttackMove 34 11
+11251 #244 AttackMove 34 11
+11251 #245 AttackMove 34 11
+11251 #246 AttackMove 34 11
+11251 #247 AttackMove 34 11
+11251 #249 AttackMove 34 11
+11251 #251 AttackMove 34 11
+11251 #252 AttackMove 34 11
+11251 #253 AttackMove 34 11
+11251 #254 AttackMove 34 11
+11251 #255 AttackMove 34 11
+11251 #257 AttackMove 34 11
+11251 #259 AttackMove 34 11
+11251 #260 AttackMove 34 11
+11251 #261 AttackMove 33 16
+11251 #263 AttackMove 33 16
+11251 #264 AttackMove 33 16
+11251 #265 AttackMove 33 16
+11251 #268 AttackMove 33 16
+11251 #269 AttackMove 33 16
+11251 #270 AttackMove 33 16
+11251 #272 AttackMove 33 16
+11251 #273 AttackMove 32 16
+11251 #274 AttackMove 32 16
+11251 #275 AttackMove 33 16
+11251 #278 AttackMove 33 16
+11251 #279 AttackMove 33 16
+11251 #280 AttackMove 33 16
+11251 #281 AttackMove 33 16
+11251 #282 AttackMove 33 16
+11251 #284 AttackMove 33 16
+11251 #286 AttackMove 33 16
+11251 #287 AttackMove 33 16
+11251 #288 AttackMove 33 16
+11251 #289 AttackMove 33 16
+11251 #291 AttackMove 33 16
+11451 @Harkonnen StartProduction trooper 10
+11451 #199 AttackMove 34 11
+11451 #209 Attack #271
+11451 #210 Attack #271
+11451 #212 Attack #271
+11451 #213 AttackMove 34 11
+11451 #215 AttackMove 34 11
+11451 #217 AttackMove 34 11
+11451 #219 Attack #271
+11451 #224 AttackMove 34 11
+11451 #231 AttackMove 34 11
+11451 #233 AttackMove 34 11
+11451 #234 Attack #271
+11451 #235 AttackMove 34 11
+11451 #237 AttackMove 34 11
+11451 #238 AttackMove 34 11
+11451 #239 Attack #271
+11451 #241 AttackMove 34 11
+11451 #242 Attack #271
+11451 #244 AttackMove 34 11
+11451 #245 AttackMove 34 11
+11451 #246 Attack #271
+11451 #247 AttackMove 34 11
+11451 #249 AttackMove 34 11
+11451 #251 Attack #271
+11451 #252 Attack #271
+11451 #253 AttackMove 34 11
+11451 #254 Attack #271
+11451 #255 AttackMove 34 11
+11451 #257 AttackMove 34 11
+11451 #259 AttackMove 34 11
+11451 #260 AttackMove 34 11
+11451 #261 AttackMove 34 11
+11451 #263 AttackMove 34 11
+11451 #264 AttackMove 34 11
+11451 #265 AttackMove 33 16
+11451 #268 AttackMove 33 16
+11451 #269 AttackMove 33 16
+11451 #270 AttackMove 33 16
+11451 #272 AttackMove 32 17
+11451 #273 AttackMove 32 17
+11451 #274 AttackMove 32 17
+11451 #275 AttackMove 32 17
+11451 #278 AttackMove 32 17
+11451 #279 AttackMove 32 17
+11451 #280 AttackMove 32 17
+11451 #281 AttackMove 32 17
+11451 #282 AttackMove 32 17
+11451 #284 AttackMove 32 17
+11451 #286 AttackMove 32 17
+11451 #287 AttackMove 32 17
+11451 #288 AttackMove 32 17
+11451 #289 AttackMove 32 17
+11451 #291 AttackMove 32 17
+11451 #292 AttackMove 32 17
+11451 #293 AttackMove 32 17
+11451 #294 AttackMove 32 17
+11451 #296 AttackMove 32 17
+11651 @Harkonnen StartProduction trooper 10
+11651 #199 AttackMove 31 12
+11651 #209 AttackMove 30 6
+11651 #210 Attack #267
+11651 #212 Attack #285
+11651 #213 Attack #285
+11651 #215 Attack #285
+11651 #217 Attack #285
+11651 #219 Attack #267
+11651 #224 Attack #285
+11651 #231 Attack #285
+11651 #233 Attack #285
+11651 #234 AttackMove 30 6
+11651 #235 Attack #285
+11651 #237 Attack #285
+11651 #238 AttackMove 31 12
+11651 #239 Attack #285
+11651 #241 Attack #285
+11651 #242 Attack #267
+11651 #244 Attack #285
+11651 #245 Attack #285
+11651 #246 AttackMove 31 12
+11651 #247 Attack #285
+11651 #249 Attack #285
+11651 #251 AttackMove 30 6
+11651 #252 AttackMove 30 6
+11651 #253 Attack #285
+11651 #254 Attack #285
+11651 #255 Attack #285
+11651 #257 Attack #285
+11651 #259 Attack #285
+11651 #260 Attack #285
+11651 #261 AttackMove 30 6
+11651 #263 AttackMove 30 6
+11651 #264 AttackMove 30 6
+11651 #265 AttackMove 33 15
+11651 #268 AttackMove 33 15
+11651 #269 AttackMove 33 16
+11651 #270 AttackMove 33 15
+11651 #272 AttackMove 33 16
+11651 #273 AttackMove 33 16
+11651 #274 AttackMove 33 16
+11651 #275 AttackMove 32 17
+11651 #278 AttackMove 32 17
+11651 #279 AttackMove 32 17
+11651 #280 AttackMove 32 17
+11651 #281 AttackMove 32 17
+11651 #282 AttackMove 32 17
+11651 #284 AttackMove 32 17
+11651 #286 AttackMove 32 17
+11651 #287 AttackMove 32 17
+11651 #288 AttackMove 32 17
+11651 #289 AttackMove 32 17
+11651 #291 AttackMove 32 17
+11651 #292 AttackMove 32 17
+11651 #293 AttackMove 32 17
+11651 #294 AttackMove 32 17
+11651 #296 AttackMove 32 17
+11651 #298 AttackMove 32 17
+11651 #299 AttackMove 32 17
+11651 #301 AttackMove 32 17
+11851 @Harkonnen StartProduction trooper 10
+11851 #199 Attack #22
+11851 #209 Attack #267
+11851 #210 Attack #267
+11851 #212 Attack #22
+11851 #213 Attack #22
+11851 #217 Attack #29
+11851 #219 Attack #267
+11851 #231 Attack #22
+11851 #233 Attack #22
+11851 #234 Attack #267
+11851 #235 Attack #30
+11851 #237 Attack #30
+11851 #238 Attack #22
+11851 #239 Attack #29
+11851 #241 Attack #30
+11851 #242 Attack #267
+11851 #244 Attack #22
+11851 #245 Attack #22
+11851 #246 Attack #22
+11851 #247 Attack #30
+11851 #249 Attack #29
+11851 #252 Attack #267
+11851 #253 Attack #30
+11851 #254 Attack #30
+11851 #255 Attack #22
+11851 #257 Attack #22
+11851 #259 Attack #30
+11851 #260 Attack #267
+11851 #261 Attack #267
+11851 #263 Attack #267
+11851 #264 Attack #267
+11851 #265 AttackMove 30 6
+11851 #268 AttackMove 30 6
+11851 #269 AttackMove 33 15
+11851 #270 AttackMove 30 6
+11851 #272 AttackMove 33 16
+11851 #273 AttackMove 33 15
+11851 #274 AttackMove 33 15
+11851 #275 AttackMove 33 16
+11851 #278 AttackMove 33 16
+11851 #279 AttackMove 33 16
+11851 #280 AttackMove 32 17
+11851 #281 AttackMove 32 17
+11851 #282 AttackMove 32 17
+11851 #284 AttackMove 32 17
+11851 #286 AttackMove 32 17
+11851 #287 AttackMove 32 17
+11851 #288 AttackMove 32 17
+11851 #289 AttackMove 32 17
+11851 #291 AttackMove 32 17
+11851 #292 AttackMove 32 17
+11851 #293 AttackMove 32 17
+11851 #294 AttackMove 32 17
+11851 #296 AttackMove 32 17
+11851 #298 AttackMove 32 17
+11851 #299 AttackMove 32 17
+11851 #301 AttackMove 32 17
+11851 #302 AttackMove 32 17
+11851 #303 AttackMove 32 17
+11851 #304 AttackMove 32 17
+12051 @Harkonnen StartProduction trooper 10
+12051 #209 Attack #17
+12051 #210 AttackMove 30 11
+12051 #212 Attack #308
+12051 #213 Attack #308
+12051 #217 Attack #308
+12051 #219 Attack #308
+12051 #233 Attack #308
+12051 #234 Attack #17
+12051 #235 Attack #30
+12051 #237 Attack #295
+12051 #239 Attack #308
+12051 #242 Attack #308
+12051 #244 Attack #308
+12051 #245 Attack #308
+12051 #247 Attack #295
+12051 #249 Attack #308
+12051 #252 Attack #17
+12051 #253 Attack #295
+12051 #254 Attack #295
+12051 #255 Attack #308
+12051 #257 Attack #308
+12051 #259 Attack #308
+12051 #260 Attack #308
+12051 #261 Attack #308
+12051 #263 Attack #308
+12051 #264 Attack #17
+12051 #265 Attack #17
+12051 #268 Attack #17
+12051 #269 Attack #295
+12051 #270 Attack #17
+12051 #272 AttackMove 34 15
+12051 #273 AttackMove 34 15
+12051 #274 AttackMove 34 15
+12051 #275 AttackMove 34 15
+12051 #278 AttackMove 34 15
+12051 #279 AttackMove 34 15
+12051 #280 AttackMove 34 15
+12051 #281 AttackMove 34 15
+12051 #282 AttackMove 34 15
+12051 #284 AttackMove 32 16
+12051 #286 AttackMove 32 16
+12051 #287 AttackMove 32 16
+12051 #288 AttackMove 32 16
+12051 #289 AttackMove 32 16
+12051 #291 AttackMove 32 16
+12051 #292 AttackMove 32 16
+12051 #293 AttackMove 32 16
+12051 #294 AttackMove 32 16
+12051 #296 AttackMove 32 16
+12051 #298 AttackMove 32 16
+12051 #299 AttackMove 32 16
+12051 #301 AttackMove 32 16
+12051 #302 AttackMove 34 15
+12051 #303 AttackMove 34 15
+12051 #304 AttackMove 34 15
+12051 #305 AttackMove 34 15
+12051 #307 AttackMove 34 15
+12051 #309 AttackMove 34 15
+12251 @Harkonnen StartProduction light_inf 20
+12251 @Harkonnen StartProduction trooper 10
+12251 #209 Attack #17
+12251 #210 Attack #22
+12251 #212 Attack #22
+12251 #213 Attack #22
+12251 #217 Attack #29
+12251 #219 Attack #22
+12251 #234 Attack #17
+12251 #235 Attack #30
+12251 #237 Attack #30
+12251 #239 Attack #29
+12251 #242 Attack #22
+12251 #244 Attack #22
+12251 #245 Attack #22
+12251 #247 Attack #30
+12251 #249 Attack #29
+12251 #253 Attack #283
+12251 #255 Attack #22
+12251 #257 Attack #22
+12251 #259 Attack #29
+12251 #260 Attack #22
+12251 #261 Attack #22
+12251 #263 Attack #22
+12251 #264 Attack #17
+12251 #265 Attack #17
+12251 #268 Attack #17
+12251 #269 Attack #283
+12251 #270 Attack #17
+12251 #272 Attack #283
+12251 #273 Attack #283
+12251 #274 Attack #283
+12251 #275 AttackMove 34 15
+12251 #278 AttackMove 34 15
+12251 #279 AttackMove 34 15
+12251 #280 AttackMove 34 15
+12251 #281 AttackMove 34 15
+12251 #282 AttackMove 34 15
+12251 #284 AttackMove 34 15
+12251 #286 AttackMove 34 15
+12251 #287 AttackMove 34 15
+12251 #288 AttackMove 32 16
+12251 #289 AttackMove 32 16
+12251 #291 AttackMove 32 16
+12251 #292 AttackMove 32 16
+12251 #293 AttackMove 32 16
+12251 #294 AttackMove 32 16
+12251 #296 AttackMove 32 16
+12251 #298 AttackMove 32 16
+12251 #299 AttackMove 32 16
+12251 #301 AttackMove 32 16
+12251 #302 AttackMove 32 16
+12251 #303 AttackMove 32 16
+12251 #304 AttackMove 32 16
+12251 #305 AttackMove 34 15
+12251 #307 AttackMove 34 15
+12251 #309 AttackMove 34 15
+12251 #310 AttackMove 34 15
+12251 #312 AttackMove 34 15
+12251 #313 AttackMove 34 15
+12451 @Harkonnen StartProduction trooper 10
+12451 #209 Attack #17
+12451 #212 Attack #316
+12451 #213 Attack #316
+12451 #217 Attack #316
+12451 #219 Attack #316
+12451 #234 Attack #17
+12451 #235 Attack #30
+12451 #237 Attack #30
+12451 #239 Attack #316
+12451 #242 Attack #316
+12451 #244 Attack #316
+12451 #245 Attack #316
+12451 #247 Attack #30
+12451 #249 Attack #316
+12451 #253 Attack #30
+12451 #255 Attack #316
+12451 #257 Attack #316
+12451 #259 Attack #316
+12451 #260 Attack #316
+12451 #261 Attack #316
+12451 #263 Attack #316
+12451 #264 Attack #17
+12451 #268 Attack #17
+12451 #269 Attack #30
+12451 #270 Attack #17
+12451 #272 Attack #30
+12451 #273 Attack #30
+12451 #274 Attack #30
+12451 #275 Attack #316
+12451 #278 Attack #30
+12451 #279 Attack #30
+12451 #280 AttackMove 33 15
+12451 #281 AttackMove 33 15
+12451 #282 AttackMove 33 15
+12451 #284 AttackMove 33 15
+12451 #286 AttackMove 33 15
+12451 #287 AttackMove 33 15
+12451 #288 AttackMove 32 16
+12451 #289 AttackMove 32 16
+12451 #291 AttackMove 32 16
+12451 #292 AttackMove 32 16
+12451 #293 AttackMove 32 16
+12451 #294 AttackMove 32 16
+12451 #296 AttackMove 32 16
+12451 #298 AttackMove 32 16
+12451 #299 AttackMove 32 16
+12451 #301 AttackMove 32 16
+12451 #302 AttackMove 32 16
+12451 #303 AttackMove 32 16
+12451 #304 AttackMove 32 16
+12451 #305 AttackMove 32 16
+12451 #307 AttackMove 32 16
+12451 #309 AttackMove 32 16
+12451 #310 AttackMove 32 16
+12451 #312 AttackMove 32 16
+12451 #313 AttackMove 32 16
+12451 #314 AttackMove 32 16
+12451 #315 AttackMove 32 16
+12451 #317 AttackMove 32 16
+12451 #318 AttackMove 32 16
+12651 @Harkonnen StartProduction trooper 10
+12651 #212 Attack #22
+12651 #213 Attack #22
+12651 #217 Attack #29
+12651 #235 Attack #30
+12651 #237 Attack #30
+12651 #239 Attack #29
+12651 #242 Attack #22
+12651 #244 Attack #22
+12651 #245 Attack #22
+12651 #247 Attack #30
+12651 #249 Attack #29
+12651 #253 Attack #30
+12651 #255 Attack #22
+12651 #257 Attack #22
+12651 #259 Attack #29
+12651 #260 Attack #22
+12651 #261 Attack #22
+12651 #264 Attack #18
+12651 #268 Attack #7
+12651 #269 Attack #30
+12651 #272 Attack #30
+12651 #273 Attack #30
+12651 #274 Attack #30
+12651 #275 Attack #22
+12651 #278 Attack #30
+12651 #279 Attack #30
+12651 #280 Attack #30
+12651 #281 Attack #30
+12651 #282 Attack #30
+12651 #284 AttackMove 33 15
+12651 #286 AttackMove 33 15
+12651 #287 AttackMove 33 15
+12651 #288 AttackMove 33 16
+12651 #289 AttackMove 33 16
+12651 #291 AttackMove 33 16
+12651 #292 AttackMove 33 16
+12651 #293 AttackMove 33 16
+12651 #294 AttackMove 33 16
+12651 #296 AttackMove 33 16
+12651 #298 AttackMove 33 16
+12651 #299 AttackMove 33 16
+12651 #301 AttackMove 33 16
+12651 #302 AttackMove 33 16
+12651 #303 AttackMove 32 16
+12651 #304 AttackMove 32 16
+12651 #305 AttackMove 33 16
+12651 #307 AttackMove 33 16
+12651 #309 AttackMove 33 16
+12651 #310 AttackMove 33 16
+12651 #312 AttackMove 33 16
+12651 #313 AttackMove 33 16
+12651 #314 AttackMove 33 16
+12651 #315 AttackMove 33 16
+12651 #317 AttackMove 33 16
+12651 #318 AttackMove 33 16
+12651 #320 AttackMove 33 16
+12651 #321 AttackMove 33 16
+12651 #322 AttackMove 33 16
+12851 @Harkonnen StartProduction trooper 10
+12851 #212 Attack #256
+12851 #213 Attack #256
+12851 #217 Attack #29
+12851 #237 Attack #29
+12851 #239 Attack #29
+12851 #244 Attack #29
+12851 #245 Attack #256
+12851 #249 Attack #29
+12851 #253 Attack #324
+12851 #255 Attack #29
+12851 #257 Attack #29
+12851 #260 Attack #277
+12851 #268 Attack #7
+12851 #269 Attack #324
+12851 #272 Attack #324
+12851 #273 Attack #324
+12851 #274 Attack #319
+12851 #275 Attack #256
+12851 #279 Attack #324
+12851 #280 Attack #324
+12851 #281 Attack #319
+12851 #282 Attack #324
+12851 #284 Attack #324
+12851 #286 Attack #324
+12851 #287 Attack #324
+12851 #288 AttackMove 33 16
+12851 #289 AttackMove 33 16
+12851 #291 AttackMove 33 16
+12851 #292 AttackMove 33 16
+12851 #293 AttackMove 33 16
+12851 #294 AttackMove 33 16
+12851 #296 AttackMove 33 16
+12851 #298 AttackMove 33 16
+12851 #299 AttackMove 33 16
+12851 #301 AttackMove 33 16
+12851 #302 AttackMove 33 16
+12851 #303 AttackMove 33 16
+12851 #304 AttackMove 33 16
+12851 #305 AttackMove 33 16
+12851 #307 AttackMove 33 16
+12851 #309 AttackMove 33 16
+12851 #310 AttackMove 33 16
+12851 #312 AttackMove 33 16
+12851 #313 AttackMove 33 16
+12851 #314 AttackMove 33 16
+12851 #315 AttackMove 33 16
+12851 #317 AttackMove 33 16
+12851 #318 AttackMove 33 16
+12851 #320 AttackMove 33 16
+12851 #321 AttackMove 33 16
+12851 #322 AttackMove 33 16
+12851 #323 AttackMove 33 16
+12851 #325 AttackMove 33 16
+12851 #326 AttackMove 33 16
+13051 @Harkonnen StartProduction trooper 10
+13051 #217 Attack #29
+13051 #237 Attack #29
+13051 #239 Attack #306
+13051 #244 Attack #29
+13051 #245 Attack #306
+13051 #249 Attack #29
+13051 #253 Attack #29
+13051 #257 Attack #306
+13051 #269 Attack #29
+13051 #272 Attack #29
+13051 #273 Attack #29
+13051 #274 Attack #29
+13051 #275 Attack #306
+13051 #279 Attack #29
+13051 #280 Attack #29
+13051 #281 Attack #29
+13051 #282 Attack #29
+13051 #284 Attack #29
+13051 #286 Attack #29
+13051 #287 Attack #29
+13051 #288 AttackMove 31 14
+13051 #289 Attack #29
+13051 #291 Attack #29
+13051 #292 AttackMove 30 9
+13051 #293 AttackMove 30 9
+13051 #294 AttackMove 30 9
+13051 #296 AttackMove 30 9
+13051 #298 AttackMove 31 14
+13051 #299 AttackMove 31 14
+13051 #301 AttackMove 31 14
+13051 #302 AttackMove 31 14
+13051 #303 AttackMove 31 14
+13051 #304 AttackMove 31 14
+13051 #305 AttackMove 31 14
+13051 #307 AttackMove 31 14
+13051 #309 AttackMove 31 14
+13051 #310 AttackMove 31 14
+13051 #312 AttackMove 31 14
+13051 #313 AttackMove 31 14
+13051 #314 AttackMove 31 14
+13051 #315 AttackMove 31 14
+13051 #317 AttackMove 31 14
+13051 #318 AttackMove 31 14
+13051 #320 AttackMove 31 14
+13051 #321 AttackMove 31 14
+13051 #322 AttackMove 31 14
+13051 #323 AttackMove 31 14
+13051 #325 AttackMove 31 14
+13051 #326 AttackMove 31 14
+13051 #327 AttackMove 31 14
+13051 #328 AttackMove 31 14
+13051 #329 AttackMove 31 14
+13251 @Harkonnen StartProduction trooper 10
+13251 #217 Attack #28
+13251 #239 Attack #28
+13251 #244 Attack #28
+13251 #245 Attack #28
+13251 #257 Attack #18
+13251 #269 Attack #28
+13251 #272 Attack #28
+13251 #273 Attack #28
+13251 #274 Attack #28
+13251 #275 Attack #28
+13251 #279 Attack #28
+13251 #280 Attack #28
+13251 #281 Attack #28
+13251 #282 Attack #28
+13251 #284 Attack #28
+13251 #286 Attack #28
+13251 #287 Attack #28
+13251 #288 Attack #28
+13251 #289 Attack #28
+13251 #291 Attack #28
+13251 #292 Attack #18
+13251 #293 Attack #18
+13251 #294 Attack #18
+13251 #296 Attack #18
+13251 #298 AttackMove 28 8
+13251 #299 AttackMove 28 8
+13251 #301 AttackMove 28 8
+13251 #302 AttackMove 29 14
+13251 #303 AttackMove 29 14
+13251 #304 AttackMove 29 14
+13251 #305 AttackMove 29 14
+13251 #307 AttackMove 29 14
+13251 #309 AttackMove 29 14
+13251 #310 AttackMove 29 14
+13251 #312 AttackMove 29 14
+13251 #313 AttackMove 29 14
+13251 #314 AttackMove 29 14
+13251 #315 AttackMove 29 14
+13251 #317 AttackMove 29 14
+13251 #318 AttackMove 29 14
+13251 #320 AttackMove 29 14
+13251 #321 AttackMove 29 14
+13251 #322 AttackMove 29 14
+13251 #323 AttackMove 29 14
+13251 #325 AttackMove 29 14
+13251 #326 AttackMove 29 14
+13251 #327 AttackMove 29 14
+13251 #328 AttackMove 29 14
+13251 #329 AttackMove 29 14
+13251 #330 AttackMove 29 14
+13251 #331 AttackMove 29 14
+13251 #332 AttackMove 29 14
+13451 @Harkonnen StartProduction trooper 10
+13451 #217 Attack #28
+13451 #239 Attack #28
+13451 #244 Attack #28
+13451 #245 Attack #28
+13451 #257 Attack #18
+13451 #269 Attack #28
+13451 #272 Attack #28
+13451 #273 Attack #28
+13451 #274 Attack #28
+13451 #275 Attack #28
+13451 #279 Attack #28
+13451 #280 Attack #28
+13451 #281 Attack #28
+13451 #282 Attack #28
+13451 #284 Attack #28
+13451 #286 Attack #28
+13451 #287 Attack #28
+13451 #288 Attack #28
+13451 #289 Attack #28
+13451 #291 Attack #28
+13451 #292 Attack #18
+13451 #293 Attack #18
+13451 #294 Attack #18
+13451 #296 Attack #18
+13451 #298 Attack #18
+13451 #299 Attack #18
+13451 #301 Attack #18
+13451 #302 AttackMove 28 8
+13451 #303 AttackMove 28 8
+13451 #304 AttackMove 28 8
+13451 #305 AttackMove 29 14
+13451 #307 AttackMove 29 14
+13451 #309 AttackMove 29 14
+13451 #310 AttackMove 29 14
+13451 #312 AttackMove 29 14
+13451 #313 AttackMove 29 14
+13451 #314 AttackMove 29 14
+13451 #315 AttackMove 29 14
+13451 #317 AttackMove 29 14
+13451 #318 AttackMove 29 14
+13451 #320 AttackMove 29 14
+13451 #321 AttackMove 29 14
+13451 #322 AttackMove 29 14
+13451 #323 AttackMove 29 14
+13451 #325 AttackMove 29 14
+13451 #326 AttackMove 29 14
+13451 #327 AttackMove 29 14
+13451 #328 AttackMove 29 14
+13451 #329 AttackMove 29 14
+13451 #330 AttackMove 29 14
+13451 #331 AttackMove 29 14
+13451 #332 AttackMove 29 14
+13451 #333 AttackMove 29 14
+13451 #334 AttackMove 29 14
+13451 #335 AttackMove 29 14
+13651 @Harkonnen StartProduction light_inf 20
+13651 @Harkonnen StartProduction trooper 10
+13651 #217 Attack #18
+13651 #239 Attack #18
+13651 #244 Attack #18
+13651 #245 Attack #18
+13651 #257 Attack #18
+13651 #269 AttackMove 28 8
+13651 #272 AttackMove 28 8
+13651 #273 AttackMove 28 8
+13651 #274 AttackMove 28 8
+13651 #275 Attack #18
+13651 #279 AttackMove 28 8
+13651 #280 Attack #18
+13651 #281 AttackMove 28 8
+13651 #282 AttackMove 28 8
+13651 #284 AttackMove 28 8
+13651 #286 AttackMove 28 8
+13651 #287 Attack #18
+13651 #288 AttackMove 28 8
+13651 #289 AttackMove 28 8
+13651 #291 Attack #18
+13651 #292 Attack #18
+13651 #293 Attack #18
+13651 #294 Attack #18
+13651 #296 Attack #18
+13651 #298 Attack #18
+13651 #299 Attack #18
+13651 #301 Attack #18
+13651 #302 Attack #18
+13651 #303 Attack #18
+13651 #304 Attack #18
+13651 #305 AttackMove 28 8
+13651 #307 AttackMove 28 8
+13651 #309 AttackMove 28 8
+13651 #310 AttackMove 28 8
+13651 #312 AttackMove 28 8
+13651 #313 AttackMove 28 8
+13651 #314 AttackMove 28 8
+13651 #315 AttackMove 28 8
+13651 #317 AttackMove 28 8
+13651 #318 AttackMove 28 8
+13651 #320 AttackMove 28 8
+13651 #321 AttackMove 28 8
+13651 #322 AttackMove 28 8
+13651 #323 AttackMove 28 8
+13651 #325 AttackMove 28 8
+13651 #326 AttackMove 28 8
+13651 #327 AttackMove 28 8
+13651 #328 AttackMove 28 8
+13651 #329 AttackMove 28 8
+13651 #330 AttackMove 28 8
+13651 #331 AttackMove 28 8
+13651 #332 AttackMove 28 8
+13651 #333 AttackMove 28 8
+13651 #334 AttackMove 28 8
+13651 #335 AttackMove 28 8
+13651 #336 AttackMove 28 8
+13651 #337 AttackMove 28 8
+13651 #339 AttackMove 28 8
+13651 #340 AttackMove 28 8
+13851 @Harkonnen StartProduction trooper 10
+13851 #217 AttackMove 28 4
+13851 #239 AttackMove 28 4
+13851 #244 AttackMove 28 4
+13851 #257 AttackMove 28 4
+13851 #269 Attack #7
+13851 #272 Attack #7
+13851 #273 Attack #7
+13851 #274 Attack #7
+13851 #275 AttackMove 28 4
+13851 #279 Attack #7
+13851 #280 AttackMove 28 4
+13851 #281 AttackMove 28 4
+13851 #282 Attack #7
+13851 #284 AttackMove 28 4
+13851 #286 AttackMove 28 4
+13851 #287 AttackMove 28 4
+13851 #288 AttackMove 28 4
+13851 #289 Attack #7
+13851 #291 AttackMove 28 4
+13851 #292 Attack #7
+13851 #293 Attack #7
+13851 #294 Attack #7
+13851 #296 Attack #7
+13851 #298 Attack #7
+13851 #299 Attack #7
+13851 #301 Attack #7
+13851 #302 Attack #7
+13851 #303 Attack #7
+13851 #304 Attack #7
+13851 #305 AttackMove 28 4
+13851 #307 Attack #7
+13851 #309 Attack #7
+13851 #310 AttackMove 28 4
+13851 #312 AttackMove 28 4
+13851 #313 AttackMove 28 4
+13851 #314 AttackMove 28 4
+13851 #315 AttackMove 28 4
+13851 #317 AttackMove 28 4
+13851 #318 AttackMove 28 4
+13851 #320 AttackMove 28 4
+13851 #321 AttackMove 28 4
+13851 #322 AttackMove 28 4
+13851 #323 AttackMove 28 4
+13851 #325 AttackMove 28 4
+13851 #326 AttackMove 28 4
+13851 #327 AttackMove 28 4
+13851 #328 AttackMove 28 4
+13851 #329 AttackMove 28 4
+13851 #330 AttackMove 28 4
+13851 #331 AttackMove 28 4
+13851 #332 AttackMove 28 4
+13851 #333 AttackMove 28 4
+13851 #334 AttackMove 28 4
+13851 #335 AttackMove 28 4
+13851 #336 AttackMove 28 4
+13851 #337 AttackMove 28 4
+13851 #339 AttackMove 28 4
+13851 #340 AttackMove 28 4
+13851 #341 AttackMove 28 4
+13851 #342 AttackMove 28 4
+13851 #343 AttackMove 28 4
+14051 @Harkonnen StartProduction trooper 10
+14051 #217 Attack #7
+14051 #239 Attack #7
+14051 #244 Attack #7
+14051 #257 Attack #7
+14051 #269 Attack #7
+14051 #272 Attack #7
+14051 #273 Attack #7
+14051 #274 Attack #7
+14051 #275 Attack #7
+14051 #279 Attack #7
+14051 #280 Attack #7
+14051 #281 Attack #7
+14051 #282 Attack #7
+14051 #284 Attack #7
+14051 #286 Attack #7
+14051 #287 Attack #7
+14051 #288 Attack #7
+14051 #289 Attack #7
+14051 #291 Attack #7
+14051 #292 Attack #7
+14051 #293 Attack #7
+14051 #294 Attack #7
+14051 #296 Attack #7
+14051 #298 Attack #7
+14051 #299 Attack #7
+14051 #301 Attack #7
+14051 #302 Attack #7
+14051 #303 Attack #7
+14051 #304 Attack #7
+14051 #305 Attack #7
+14051 #307 Attack #7
+14051 #309 Attack #7
+14051 #310 AttackMove 28 4
+14051 #312 Attack #7
+14051 #313 Attack #7
+14051 #314 AttackMove 28 4
+14051 #315 AttackMove 28 4
+14051 #317 AttackMove 28 4
+14051 #318 AttackMove 28 4
+14051 #320 AttackMove 28 4
+14051 #321 AttackMove 28 4
+14051 #322 AttackMove 28 4
+14051 #323 AttackMove 28 4
+14051 #325 AttackMove 28 4
+14051 #326 AttackMove 28 4
+14051 #327 AttackMove 28 4
+14051 #328 AttackMove 28 4
+14051 #329 AttackMove 28 4
+14051 #330 AttackMove 28 4
+14051 #331 AttackMove 28 4
+14051 #332 AttackMove 28 4
+14051 #333 AttackMove 28 4
+14051 #334 AttackMove 28 4
+14051 #335 AttackMove 28 4
+14051 #336 AttackMove 28 4
+14051 #337 AttackMove 28 4
+14051 #339 AttackMove 28 4
+14051 #340 AttackMove 28 4
+14051 #341 AttackMove 28 4
+14051 #342 AttackMove 28 4
+14051 #343 AttackMove 28 4
+14051 #344 AttackMove 28 4
+14051 #345 AttackMove 28 4
+14051 #346 AttackMove 28 4
