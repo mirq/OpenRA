@@ -1845,3 +1845,29 @@ clean boot (power cycles by phonecam, user-approved):
   Rerun results (private traces): 09a-hard / 09a-normal / 09a-easy / 09b-hard identical to C#; 09b-normal / 09b-easy and the gate-40 runs
   from ordos-07-hard on (the first 17 gate-40 runs, ordos-01a .. ordos-06b-easy and harkonnen-01a .. 03a, were "ok" in the main run) were
   NOT rerun: stopped at a machine load average of 25-30 (seven agents), not because of a failure. The sim is untouched (read-only queries).
+- The user removed `~/d2k-content`, `~/d2k-support`, `~/d2k-out*` and wants the game data in the project root, not
+  in the home directory. Restored from `~/openra-amiga-testdata.tar.gz` into `/home/mirek/OpenRA/gamedata/`
+  (`/gamedata/` added to `.git/info/exclude`: never committed; worktrees share it). The bundle's
+  `d2k-support/Content/d2k/v3` held 1160 absolute symlinks into `/home/maria/d2k-content/base` (the PC that made the
+  bundle): every PackBuilder run failed with "BLOXBASE.R16 not found"; relinked relative
+  (`../../../../d2k-content/base/<file>`), also in the agents' `d2k-support-atreides` / `-ordos` copies.
+- Scripts: `run_host_tests.sh`, `run_all_tests.sh`, `make_test_bundle.sh` take the data from `$D2K_DATA`
+  (default: `<main checkout>/gamedata`, found through `git rev-parse --git-common-dir`); logs of run_all_tests go there too.
+- Rebuilt `gamedata/d2k-out`: 47 mission packs (atreides 01a..09b, ordos/harkonnen 01a..09b, the 5 fixture maps) and
+  `ui.pack`, all rc 0. All 7 worktree agents told the new paths (their pack dirs: `gamedata/d2k-out-<name>`).
+- Disk is 95 % full: gate 40 run 6-wide filled it (C# traces of 20000 ticks are GBs each; "No space left on device"
+  aborted 5 C# runs). Run long C# traces one at a time. Host gates 1-39 PASS on c2d5f52ce0; gate 40: 37/42 identical,
+  the 5 aborted runs re-run sequentially.
+- Revert: `rm -r /home/mirek/OpenRA/gamedata` (the bundle stays in ~).
+
+### 2026-12-11 — cached C# reference runs (`native/tests/world/csref.sh`)
+
+- Measured (gate 40, harkonnen-02a win, 10700 ticks, machine under load): C# WorldHarness 15.4 s, native 2.1 s,
+  compare_world 1.9 s, 47 MB trace per side -> the C# reference was ~80 % of the world gates' time.
+- `csref.sh` is a drop-in for `dotnet bin/OpenRA.WorldHarness.dll` (same args / output / exit code). The C# side is
+  frozen, so its trace is a pure function of: the engine + harness assemblies (content hash), mods/d2k + mods/common
+  (content), the support dir (names + sizes), the map, the orders, ticks, nolua. A hit restores the zstd-compressed
+  trace + log from `gamedata/csref/` (0.05 s instead of 13.9 s; byte-identical trace and log); a miss runs the harness
+  and stores only complete runs. Cached data is always C# output, never derived from the native code. `CSREF=off`
+  bypasses it. All 14 harness calls in `run_host_tests.sh` use it.
+- Revert: `rm -r gamedata/csref` (cache) / git revert.
