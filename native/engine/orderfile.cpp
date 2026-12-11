@@ -17,53 +17,62 @@ bool OrderFile::Load(const char* path, const SimWorld& world)
         return false;
     char line[160];
     while (fgets(line, sizeof(line), of))
-    {
-        Order o;
-        memset(&o, 0, sizeof(o));
-        o.target = -1;
-        char targetName[48];
-        if (line[0] == '#' || strncmp(line, "lobby ", 6) == 0) // lobby options: ReadLobbyOptions
-            continue;
-        if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
-            continue;
-        if ((strcmp(o.verb, "Move") == 0 || strcmp(o.verb, "SetRallyPoint") == 0 || strcmp(o.verb, "AttackMove") == 0) &&
-            sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
-            orders_.push_back(o);
-        else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0 ||
-                 strcmp(o.verb, "Stop") == 0 || strcmp(o.verb, "RepairBuilding") == 0 || strcmp(o.verb, "Scatter") == 0) // Stop / RepairBuilding: package D
-
-            orders_.push_back(o);
-        else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0 || strcmp(o.verb, "CaptureActor") == 0 ||
-             strcmp(o.verb, "Repair") == 0 || strcmp(o.verb, "Guard") == 0) &&
-                 sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
-        {
-            // "#<ActorID>": an actor created during the run, resolved when the order is issued
-            o.target = targetName[0] == '#' ? 0 : world.FindMapActor(targetName);
-            o.targetId = targetName[0] == '#' ? atol(targetName + 1) : -1;
-            if (o.target < 0)
-                fprintf(stderr, "orders: no map actor %s\n", targetName);
-            else
-                orders_.push_back(o);
-        }
-        else if ((strcmp(o.verb, "StartProduction") == 0 || strcmp(o.verb, "PauseProduction") == 0 || strcmp(o.verb, "CancelProduction") == 0) &&
-                 sscanf(line, "%ld %47s %23s %47s %d", &o.tick, o.name, o.verb, o.type, &o.x) == 5)
-            orders_.push_back(o);
-        else if (strcmp(o.verb, "PurchaseOrder") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
-            orders_.push_back(o);
-        else if (strcmp(o.verb, "SupportPower") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
-        {
-            // "@<player> SupportPower <key> [<cell x> <cell y>]": the target cell, if any (o.y = -1: none)
-            o.x = o.y = -1;
-            sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y);
-            orders_.push_back(o);
-        }
-        else if (strcmp(o.verb, "PlaceBuilding") == 0 &&
-                 sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y) == 6)
-            orders_.push_back(o);
-        else
-            fprintf(stderr, "orders: unknown order line: %s", line);
-    }
+        AddLine(line, world);
     fclose(of);
+    return true;
+}
+
+// One order line (the file format of orderfile.h); false if it names nothing known or is a comment / lobby line.
+bool OrderFile::AddLine(const char* line, const SimWorld& world)
+{
+    Order o;
+    memset(&o, 0, sizeof(o));
+    o.target = -1;
+    char targetName[48];
+    if (line[0] == '#' || strncmp(line, "lobby ", 6) == 0) // lobby options: ReadLobbyOptions
+        return false;
+    if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
+        return false;
+    if ((strcmp(o.verb, "Move") == 0 || strcmp(o.verb, "SetRallyPoint") == 0 || strcmp(o.verb, "AttackMove") == 0) &&
+        sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
+        orders_.push_back(o);
+    else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0 ||
+             strcmp(o.verb, "Stop") == 0 || strcmp(o.verb, "RepairBuilding") == 0 || strcmp(o.verb, "Scatter") == 0) // Stop / RepairBuilding / Scatter: package D
+        orders_.push_back(o);
+    else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0 || strcmp(o.verb, "CaptureActor") == 0 ||
+         strcmp(o.verb, "Repair") == 0 || strcmp(o.verb, "Guard") == 0) &&
+             sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
+    {
+        // "#<ActorID>": an actor created during the run, resolved when the order is issued
+        o.target = targetName[0] == '#' ? 0 : world.FindMapActor(targetName);
+        o.targetId = targetName[0] == '#' ? atol(targetName + 1) : -1;
+        if (o.target < 0)
+        {
+            fprintf(stderr, "orders: no map actor %s\n", targetName);
+            return false;
+        }
+        orders_.push_back(o);
+    }
+    else if ((strcmp(o.verb, "StartProduction") == 0 || strcmp(o.verb, "PauseProduction") == 0 || strcmp(o.verb, "CancelProduction") == 0) &&
+             sscanf(line, "%ld %47s %23s %47s %d", &o.tick, o.name, o.verb, o.type, &o.x) == 5)
+        orders_.push_back(o);
+    else if (strcmp(o.verb, "PurchaseOrder") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
+        orders_.push_back(o);
+    else if (strcmp(o.verb, "SupportPower") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
+    {
+        // "@<player> SupportPower <key> [<cell x> <cell y>]": the target cell, if any (o.y = -1: none)
+        o.x = o.y = -1;
+        sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y);
+        orders_.push_back(o);
+    }
+    else if (strcmp(o.verb, "PlaceBuilding") == 0 &&
+             sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y) == 6)
+        orders_.push_back(o);
+    else
+    {
+        fprintf(stderr, "orders: unknown order line: %s", line);
+        return false;
+    }
     return true;
 }
 

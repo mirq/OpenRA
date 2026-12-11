@@ -325,6 +325,24 @@ int ActorAttack(lua_State* L)
     return 0;
 }
 
+// UnitStance by name, case-insensitive (Enum.TryParse(ignoreCase)); -1: unknown
+const char* const kStanceNames[4] = { "HoldFire", "ReturnFire", "Defend", "AttackAnything" };
+
+int StanceIndex(const char* v)
+{
+    for (int i = 0; i < 4; ++i)
+    {
+        const char* n = kStanceNames[i];
+        size_t k = 0;
+        for (; v[k] && n[k]; ++k)
+            if ((v[k] | 0x20) != (n[k] | 0x20))
+                break;
+        if (!v[k] && !n[k])
+            return i;
+    }
+    return -1;
+}
+
 // GeneralProperties.Owner setter: if (Self.Owner != value) Self.ChangeOwner(value) (a frame end task)
 int ActorNewIndex(lua_State* L)
 {
@@ -343,6 +361,24 @@ int ActorNewIndex(lua_State* L)
         const int owner = PlayerArg(L, 3);
         if (m->world_.Actors()[size_t(idx)].ownerIndex != owner)
             m->world_.ChangeOwner(idx, owner);
+        return 0;
+    }
+    if (strcmp(k, "Stance") == 0 && idx >= 0)
+    {
+        // GeneralProperties.Stance setter: AutoTarget.SetStance(self, value) (UnitStance, parsed case-insensitively);
+        // nothing for an actor without AutoTarget. The native sim only reads the stance number, and the
+        // INotifyStanceChanged / IActivityNotifyStanceChanged handlers (AttackFollow, Attack) act only when the new
+        // stance is MORE restrictive, so only raising it is ported.
+        const char* v = luaL_checkstring(L, 3);
+        const int stance = StanceIndex(v);
+        if (stance < 0)
+            return luaL_error(L, "Unknown stance type '%s'", v);
+        SimActor& a = m->world_.ActorAt(idx);
+        if (!m->world_.HasAutoTarget(a) || a.stance == stance)
+            return 0;
+        if (stance < a.stance)
+            return luaL_error(L, "Stance: lowering a stance is not ported (INotifyStanceChanged cancels targets)");
+        a.stance = stance;
         return 0;
     }
     return luaL_error(L, "Actor does not define a writable property '%s'", k);
@@ -570,6 +606,14 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorAttack, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
         Closure(L, m, ActorMove, idx);
+    else if (strcmp(k, "Stance") == 0 && !Destroyed(a))
+    {
+        // GeneralProperties.Stance getter: autotarget?.Stance.ToString(): nil without AutoTarget
+        if (m->world_.HasAutoTarget(a) && a.stance >= 0 && a.stance < 4)
+            lua_pushstring(L, kStanceNames[a.stance]);
+        else
+            lua_pushnil(L);
+    }
     else if (strcmp(k, "Health") == 0 && (m->Flags(idx) & MissionScript::F_HEALTH) && !Destroyed(a))
         lua_pushinteger(L, a.hp);
     else if (strcmp(k, "MaxHealth") == 0 && (m->Flags(idx) & MissionScript::F_HEALTH) && !Destroyed(a))

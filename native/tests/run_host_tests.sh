@@ -580,6 +580,28 @@ else
 	echo "NOT RUN (no 01b/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# Harkonnen campaign wins (controllers/harkonnen/ctl.py / ictl.py + <map>.py generate the orders; easy difficulty, the lobby line
+# is in each file): the C# WorldHarness and the native world are identical to the tick shown and C# records "W Harkonnen Won".
+# <mission>:<ticks>; the pack of mission M is $D2K_OUT/harkonnen-M/mission.pack.
+step "43 Harkonnen campaign wins identical to OpenRA, C# says Won"
+if [ -f "$D2K_OUT/harkonnen-03a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for runH in 03a:10900 03b:16000 06b:9000 06a:18100 04:48800 05:44000; do
+		mH=${runH%%:*}; nH=${runH##*:}
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/harkonnen-$mH \
+			native/tests/world/orders-harkonnen-$mH-win.txt $nH $T/harkonnen-cs.trace >$T/harkonnen-cs.log 2>&1 )
+		( cd build/linux && timeout 3600 ./openra_native --simworld --lua --pack "$D2K_OUT/harkonnen-$mH/mission.pack" \
+			--orders ../../tests/world/orders-harkonnen-$mH-win.txt --ticks $nH --trace $T/harkonnen-n.trace >$T/harkonnen-n.log 2>&1 )
+		if cmp=$(python3 tests/world/compare_world.py $T/harkonnen-cs.trace $T/harkonnen-n.trace 2>&1) \
+			&& grep -aq "^W Harkonnen Won" $T/harkonnen-cs.trace; then r="$r$mH: won, identical; "
+		else r="$r$mH: $(echo "$cmp" | head -3 | tr '\n' ' ') (no win or diverged)"; c=FAIL; break; fi
+	done
+	rm -f $T/harkonnen-cs.trace $T/harkonnen-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no harkonnen-03a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 if [ "$CSHARP" = "--csharp" ]; then
 	step "20 C# NUnit baseline"
 	# A user-local SDK 10 where the system one is too old.

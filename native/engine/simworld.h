@@ -1314,6 +1314,7 @@ private:
   public:
     void NukeActivate(int actor, WPos target);                   // [NukePower.Activate] (ActivateNukePower)
     int GrantRevealCondition(int actor, const char* condition, int duration); // [ExternalCondition.GrantCondition] -1: none
+    bool HasAutoTarget(const Actor& a) const { return CombatOf(a).hasAutoTarget; } // [AutoTarget] present (Lua Stance)
     bool HasNuke(const Actor& a) const { return CombatOf(a).nuke; }
     bool HasAirstrike(const Actor& a) const { return CombatOf(a).airstrike; }
     void SendAirstrike(int actor, WPos target, int facing, std::vector<int>* aircraft); // [AirstrikePower.SendAirstrike] facing -1: random

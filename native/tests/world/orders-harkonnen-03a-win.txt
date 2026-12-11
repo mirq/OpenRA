@@ -1,0 +1,1240 @@
+lobby difficulty easy
+# Harkonnen win (controllers/03a.py): base by trial (wind_trap,refinery,barracks,wind_trap,light_factory); units light_inf:10,trike:6,quad:4 queued every 200 ticks; from 5000 every 200 ticks all units attack-move to the enemy actor nearest to them.
+10 @Harkonnen StartProduction wind_trap 1
+225 @Harkonnen PlaceBuilding wind_trap 34 10
+236 @Harkonnen StartProduction refinery 1
+867 @Harkonnen PlaceBuilding refinery 31 8
+878 @Harkonnen StartProduction barracks 1
+1174 @Harkonnen PlaceBuilding barracks 29 12
+1185 @Harkonnen StartProduction wind_trap 1
+1398 @Harkonnen PlaceBuilding wind_trap 28 9
+1409 @Harkonnen StartProduction light_factory 1
+1775 @Harkonnen PlaceBuilding light_factory 36 9
+1786 @Harkonnen StartProduction light_inf 10
+1786 @Harkonnen StartProduction trike 6
+1786 @Harkonnen StartProduction quad 4
+1986 @Harkonnen StartProduction light_inf 10
+1986 @Harkonnen StartProduction quad 4
+2186 @Harkonnen StartProduction trike 6
+2186 @Harkonnen StartProduction quad 4
+2386 @Harkonnen StartProduction quad 4
+2586 @Harkonnen StartProduction light_inf 10
+2586 @Harkonnen StartProduction quad 4
+2786 @Harkonnen StartProduction quad 4
+2986 @Harkonnen StartProduction quad 4
+3186 @Harkonnen StartProduction light_inf 10
+3186 @Harkonnen StartProduction quad 4
+3386 @Harkonnen StartProduction quad 4
+3586 @Harkonnen StartProduction trike 6
+3586 @Harkonnen StartProduction quad 4
+3786 @Harkonnen StartProduction quad 4
+3986 @Harkonnen StartProduction quad 4
+4186 @Harkonnen StartProduction quad 4
+4386 @Harkonnen StartProduction light_inf 10
+4386 @Harkonnen StartProduction quad 4
+4586 @Harkonnen StartProduction quad 4
+4786 @Harkonnen StartProduction quad 4
+4986 @Harkonnen StartProduction quad 4
+5186 @Harkonnen StartProduction quad 4
+5186 #6 AttackMove 36 42
+5186 #7 AttackMove 36 42
+5186 #9 AttackMove 36 42
+5186 #11 AttackMove 36 42
+5186 #12 AttackMove 36 42
+5186 #13 AttackMove 36 42
+5186 #74 AttackMove 36 42
+5186 #76 AttackMove 36 42
+5186 #77 AttackMove 36 42
+5186 #78 AttackMove 36 42
+5186 #79 AttackMove 36 42
+5186 #80 AttackMove 36 42
+5186 #81 AttackMove 36 42
+5186 #83 AttackMove 36 42
+5186 #84 AttackMove 36 42
+5186 #86 AttackMove 36 42
+5186 #87 AttackMove 36 42
+5186 #88 AttackMove 36 42
+5186 #90 AttackMove 36 42
+5186 #91 AttackMove 36 42
+5186 #92 AttackMove 36 42
+5186 #93 AttackMove 36 42
+5186 #96 AttackMove 36 42
+5186 #97 AttackMove 36 42
+5186 #98 AttackMove 36 42
+5186 #99 AttackMove 36 42
+5186 #100 AttackMove 36 42
+5186 #101 AttackMove 36 42
+5186 #102 AttackMove 36 42
+5186 #103 AttackMove 36 42
+5186 #104 AttackMove 36 42
+5186 #105 AttackMove 36 42
+5186 #106 AttackMove 36 42
+5186 #107 AttackMove 36 42
+5186 #108 AttackMove 36 42
+5186 #109 AttackMove 36 42
+5186 #110 AttackMove 36 42
+5186 #111 AttackMove 36 42
+5186 #112 AttackMove 36 42
+5186 #113 AttackMove 36 42
+5186 #114 AttackMove 36 42
+5186 #115 AttackMove 36 42
+5186 #117 AttackMove 36 42
+5186 #118 AttackMove 36 42
+5186 #119 AttackMove 36 42
+5186 #120 AttackMove 36 42
+5186 #121 AttackMove 36 42
+5186 #122 AttackMove 36 42
+5186 #123 AttackMove 36 42
+5186 #124 AttackMove 36 42
+5186 #125 AttackMove 36 42
+5186 #126 AttackMove 36 42
+5186 #127 AttackMove 36 42
+5386 @Harkonnen StartProduction quad 4
+5386 #6 AttackMove 36 42
+5386 #7 AttackMove 36 42
+5386 #9 AttackMove 36 42
+5386 #11 AttackMove 36 42
+5386 #12 AttackMove 36 42
+5386 #13 AttackMove 36 42
+5386 #74 AttackMove 36 42
+5386 #76 AttackMove 36 42
+5386 #77 AttackMove 36 42
+5386 #78 AttackMove 36 42
+5386 #79 AttackMove 36 42
+5386 #80 AttackMove 36 42
+5386 #81 AttackMove 36 42
+5386 #83 AttackMove 36 42
+5386 #84 AttackMove 36 42
+5386 #86 AttackMove 36 42
+5386 #87 AttackMove 36 42
+5386 #88 AttackMove 36 42
+5386 #90 AttackMove 36 42
+5386 #91 AttackMove 36 42
+5386 #92 AttackMove 36 42
+5386 #93 AttackMove 36 42
+5386 #96 AttackMove 36 42
+5386 #97 AttackMove 36 42
+5386 #98 AttackMove 36 42
+5386 #99 AttackMove 36 42
+5386 #100 AttackMove 36 42
+5386 #101 AttackMove 36 42
+5386 #102 AttackMove 36 42
+5386 #103 AttackMove 36 42
+5386 #104 AttackMove 36 42
+5386 #105 AttackMove 36 42
+5386 #106 AttackMove 36 42
+5386 #107 AttackMove 36 42
+5386 #108 AttackMove 36 42
+5386 #109 AttackMove 36 42
+5386 #110 AttackMove 36 42
+5386 #111 AttackMove 36 42
+5386 #112 AttackMove 36 42
+5386 #113 AttackMove 36 42
+5386 #114 AttackMove 36 42
+5386 #115 AttackMove 36 42
+5386 #117 AttackMove 36 42
+5386 #118 AttackMove 36 42
+5386 #119 AttackMove 36 42
+5386 #120 AttackMove 36 42
+5386 #121 AttackMove 36 42
+5386 #122 AttackMove 36 42
+5386 #123 AttackMove 36 42
+5386 #124 AttackMove 36 42
+5386 #125 AttackMove 36 42
+5386 #126 AttackMove 36 42
+5386 #127 AttackMove 36 42
+5586 @Harkonnen StartProduction quad 4
+5586 #6 AttackMove 36 42
+5586 #7 AttackMove 36 42
+5586 #9 AttackMove 36 42
+5586 #11 AttackMove 36 42
+5586 #12 AttackMove 36 42
+5586 #13 AttackMove 36 42
+5586 #74 AttackMove 36 42
+5586 #76 AttackMove 36 42
+5586 #77 AttackMove 36 42
+5586 #78 AttackMove 36 42
+5586 #79 AttackMove 36 42
+5586 #80 AttackMove 36 42
+5586 #81 AttackMove 36 42
+5586 #83 AttackMove 36 42
+5586 #84 AttackMove 36 42
+5586 #86 AttackMove 36 42
+5586 #87 AttackMove 36 42
+5586 #88 AttackMove 36 42
+5586 #90 AttackMove 36 42
+5586 #91 AttackMove 36 42
+5586 #92 AttackMove 36 42
+5586 #93 AttackMove 36 42
+5586 #96 AttackMove 36 42
+5586 #97 AttackMove 36 42
+5586 #98 AttackMove 36 42
+5586 #99 AttackMove 36 42
+5586 #100 AttackMove 36 42
+5586 #101 AttackMove 36 42
+5586 #102 AttackMove 36 42
+5586 #103 AttackMove 36 42
+5586 #104 AttackMove 36 42
+5586 #105 AttackMove 36 42
+5586 #106 AttackMove 36 42
+5586 #107 AttackMove 36 42
+5586 #108 AttackMove 36 42
+5586 #109 AttackMove 36 42
+5586 #110 AttackMove 36 42
+5586 #111 AttackMove 36 42
+5586 #112 AttackMove 36 42
+5586 #113 AttackMove 36 42
+5586 #114 AttackMove 36 42
+5586 #115 AttackMove 36 42
+5586 #117 AttackMove 36 42
+5586 #118 AttackMove 36 42
+5586 #119 AttackMove 36 42
+5586 #120 AttackMove 36 42
+5586 #121 AttackMove 36 42
+5586 #122 AttackMove 36 42
+5586 #123 AttackMove 36 42
+5586 #124 AttackMove 36 42
+5586 #125 AttackMove 36 42
+5586 #126 AttackMove 36 42
+5586 #127 AttackMove 36 42
+5586 #130 AttackMove 36 42
+5786 @Harkonnen StartProduction quad 4
+5786 #6 AttackMove 36 42
+5786 #7 AttackMove 36 42
+5786 #9 AttackMove 36 42
+5786 #11 AttackMove 36 42
+5786 #12 AttackMove 36 42
+5786 #13 AttackMove 36 42
+5786 #74 AttackMove 36 42
+5786 #76 AttackMove 36 42
+5786 #77 AttackMove 36 42
+5786 #78 AttackMove 36 42
+5786 #79 AttackMove 36 42
+5786 #80 AttackMove 36 42
+5786 #81 AttackMove 36 42
+5786 #83 AttackMove 36 42
+5786 #84 AttackMove 36 42
+5786 #86 AttackMove 36 42
+5786 #87 AttackMove 36 42
+5786 #88 AttackMove 36 42
+5786 #90 AttackMove 36 42
+5786 #91 AttackMove 36 42
+5786 #92 AttackMove 36 42
+5786 #93 AttackMove 36 42
+5786 #96 AttackMove 36 42
+5786 #97 AttackMove 36 42
+5786 #98 AttackMove 36 42
+5786 #99 AttackMove 36 42
+5786 #100 AttackMove 36 42
+5786 #101 AttackMove 36 42
+5786 #102 AttackMove 36 42
+5786 #103 AttackMove 36 42
+5786 #104 AttackMove 36 42
+5786 #105 AttackMove 36 42
+5786 #106 AttackMove 36 42
+5786 #107 AttackMove 36 42
+5786 #108 AttackMove 36 42
+5786 #109 AttackMove 36 42
+5786 #110 AttackMove 36 42
+5786 #111 AttackMove 36 42
+5786 #112 AttackMove 36 42
+5786 #113 AttackMove 36 42
+5786 #114 AttackMove 36 42
+5786 #115 AttackMove 36 42
+5786 #117 AttackMove 36 42
+5786 #118 AttackMove 36 42
+5786 #119 AttackMove 36 42
+5786 #120 AttackMove 36 42
+5786 #121 AttackMove 36 42
+5786 #122 AttackMove 36 42
+5786 #123 AttackMove 36 42
+5786 #124 AttackMove 36 42
+5786 #125 AttackMove 36 42
+5786 #126 AttackMove 36 42
+5786 #127 AttackMove 36 42
+5786 #130 AttackMove 36 42
+5786 #131 AttackMove 36 42
+5786 #132 AttackMove 36 42
+5786 #133 AttackMove 36 42
+5786 #134 AttackMove 36 42
+5986 @Harkonnen StartProduction quad 4
+5986 #6 AttackMove 36 42
+5986 #7 AttackMove 36 42
+5986 #9 AttackMove 36 42
+5986 #11 AttackMove 36 42
+5986 #12 AttackMove 36 42
+5986 #13 AttackMove 36 42
+5986 #74 AttackMove 36 42
+5986 #76 AttackMove 36 42
+5986 #77 AttackMove 36 42
+5986 #78 AttackMove 36 42
+5986 #79 AttackMove 36 42
+5986 #80 AttackMove 36 42
+5986 #81 AttackMove 36 42
+5986 #83 AttackMove 36 42
+5986 #84 AttackMove 36 42
+5986 #86 AttackMove 36 42
+5986 #87 AttackMove 36 42
+5986 #88 AttackMove 36 42
+5986 #90 AttackMove 36 42
+5986 #91 AttackMove 36 42
+5986 #92 AttackMove 36 42
+5986 #93 AttackMove 36 42
+5986 #96 AttackMove 36 42
+5986 #97 AttackMove 36 42
+5986 #98 AttackMove 36 42
+5986 #99 AttackMove 36 42
+5986 #100 AttackMove 36 42
+5986 #101 AttackMove 36 42
+5986 #102 AttackMove 36 42
+5986 #103 AttackMove 36 42
+5986 #104 AttackMove 36 42
+5986 #105 AttackMove 36 42
+5986 #106 AttackMove 36 42
+5986 #107 AttackMove 36 42
+5986 #108 AttackMove 36 42
+5986 #109 AttackMove 36 42
+5986 #110 AttackMove 36 42
+5986 #111 AttackMove 36 42
+5986 #112 AttackMove 36 42
+5986 #113 AttackMove 36 42
+5986 #114 AttackMove 36 42
+5986 #115 AttackMove 36 42
+5986 #117 AttackMove 36 42
+5986 #118 AttackMove 36 42
+5986 #119 AttackMove 36 42
+5986 #120 AttackMove 36 42
+5986 #121 AttackMove 36 42
+5986 #122 AttackMove 36 42
+5986 #123 AttackMove 36 42
+5986 #124 AttackMove 36 42
+5986 #125 AttackMove 36 42
+5986 #126 AttackMove 36 42
+5986 #127 AttackMove 36 42
+5986 #130 AttackMove 36 42
+5986 #131 AttackMove 36 42
+5986 #132 AttackMove 36 42
+5986 #133 AttackMove 36 42
+5986 #134 AttackMove 36 42
+5986 #135 AttackMove 36 42
+6186 @Harkonnen StartProduction quad 4
+6186 #6 AttackMove 34 53
+6186 #7 AttackMove 34 53
+6186 #9 AttackMove 34 53
+6186 #11 Attack #22
+6186 #12 AttackMove 34 53
+6186 #13 AttackMove 34 53
+6186 #74 AttackMove 34 53
+6186 #76 AttackMove 40 53
+6186 #77 AttackMove 40 53
+6186 #78 AttackMove 34 53
+6186 #79 AttackMove 34 53
+6186 #80 AttackMove 34 53
+6186 #81 AttackMove 34 53
+6186 #83 AttackMove 34 53
+6186 #84 AttackMove 34 53
+6186 #86 AttackMove 34 53
+6186 #87 AttackMove 34 53
+6186 #88 AttackMove 40 53
+6186 #90 AttackMove 34 53
+6186 #91 AttackMove 34 53
+6186 #92 AttackMove 34 53
+6186 #93 AttackMove 40 53
+6186 #96 AttackMove 34 53
+6186 #97 Attack #22
+6186 #98 AttackMove 34 53
+6186 #99 AttackMove 34 53
+6186 #100 AttackMove 34 53
+6186 #101 AttackMove 34 53
+6186 #102 AttackMove 34 53
+6186 #103 AttackMove 40 53
+6186 #104 AttackMove 34 53
+6186 #105 AttackMove 40 53
+6186 #106 AttackMove 34 53
+6186 #107 Attack #22
+6186 #108 AttackMove 34 53
+6186 #109 AttackMove 34 53
+6186 #110 AttackMove 34 53
+6186 #111 AttackMove 40 53
+6186 #112 AttackMove 34 53
+6186 #113 AttackMove 34 53
+6186 #114 AttackMove 34 53
+6186 #115 AttackMove 40 53
+6186 #117 AttackMove 34 53
+6186 #118 AttackMove 40 53
+6186 #119 AttackMove 34 53
+6186 #120 AttackMove 34 53
+6186 #121 AttackMove 34 53
+6186 #122 AttackMove 34 53
+6186 #123 AttackMove 34 53
+6186 #124 AttackMove 34 53
+6186 #125 AttackMove 34 53
+6186 #126 AttackMove 34 53
+6186 #127 AttackMove 34 53
+6186 #130 AttackMove 34 53
+6186 #131 AttackMove 34 53
+6186 #132 AttackMove 34 53
+6186 #133 AttackMove 34 53
+6186 #134 AttackMove 34 53
+6186 #135 AttackMove 34 53
+6386 @Harkonnen StartProduction quad 4
+6386 #6 Attack #22
+6386 #7 AttackMove 34 53
+6386 #9 AttackMove 34 53
+6386 #11 Attack #22
+6386 #12 Attack #22
+6386 #13 Attack #23
+6386 #74 Attack #22
+6386 #76 Attack #23
+6386 #77 Attack #23
+6386 #78 Attack #22
+6386 #79 Attack #22
+6386 #80 Attack #22
+6386 #81 Attack #22
+6386 #83 Attack #22
+6386 #86 Attack #22
+6386 #87 Attack #23
+6386 #88 Attack #23
+6386 #90 Attack #22
+6386 #91 AttackMove 34 53
+6386 #92 Attack #22
+6386 #93 Attack #23
+6386 #96 Attack #22
+6386 #97 Attack #22
+6386 #98 Attack #22
+6386 #99 Attack #22
+6386 #100 Attack #22
+6386 #101 Attack #22
+6386 #102 AttackMove 34 53
+6386 #103 Attack #23
+6386 #104 Attack #22
+6386 #105 Attack #23
+6386 #106 Attack #23
+6386 #107 Attack #22
+6386 #108 Attack #22
+6386 #109 Attack #22
+6386 #110 Attack #23
+6386 #111 Attack #23
+6386 #112 Attack #23
+6386 #113 Attack #23
+6386 #114 Attack #22
+6386 #115 Attack #23
+6386 #117 Attack #22
+6386 #118 Attack #23
+6386 #119 Attack #22
+6386 #120 Attack #22
+6386 #121 Attack #22
+6386 #122 Attack #22
+6386 #123 Attack #23
+6386 #124 Attack #23
+6386 #125 AttackMove 34 53
+6386 #126 Attack #22
+6386 #127 Attack #22
+6386 #130 AttackMove 34 53
+6386 #131 AttackMove 34 53
+6386 #132 AttackMove 34 53
+6386 #133 AttackMove 34 53
+6386 #134 AttackMove 34 53
+6386 #135 AttackMove 34 53
+6586 @Harkonnen StartProduction quad 4
+6586 #6 Attack #23
+6586 #7 AttackMove 40 53
+6586 #9 AttackMove 40 53
+6586 #11 Attack #23
+6586 #12 Attack #23
+6586 #13 Attack #23
+6586 #74 Attack #23
+6586 #76 Attack #23
+6586 #77 Attack #23
+6586 #78 Attack #23
+6586 #79 Attack #23
+6586 #80 Attack #23
+6586 #81 Attack #23
+6586 #83 Attack #23
+6586 #86 Attack #23
+6586 #87 Attack #23
+6586 #88 Attack #23
+6586 #90 Attack #23
+6586 #91 AttackMove 40 53
+6586 #92 Attack #23
+6586 #93 Attack #23
+6586 #96 Attack #23
+6586 #97 Attack #23
+6586 #98 Attack #23
+6586 #99 Attack #23
+6586 #100 Attack #23
+6586 #101 Attack #23
+6586 #103 Attack #23
+6586 #104 Attack #23
+6586 #105 Attack #23
+6586 #106 Attack #23
+6586 #107 Attack #23
+6586 #108 Attack #23
+6586 #109 Attack #23
+6586 #110 Attack #23
+6586 #111 Attack #23
+6586 #112 Attack #23
+6586 #113 Attack #23
+6586 #114 Attack #23
+6586 #115 Attack #23
+6586 #117 Attack #23
+6586 #118 Attack #23
+6586 #119 Attack #23
+6586 #120 Attack #23
+6586 #121 Attack #23
+6586 #122 Attack #23
+6586 #123 Attack #23
+6586 #124 Attack #23
+6586 #125 AttackMove 40 53
+6586 #126 Attack #23
+6586 #127 Attack #23
+6586 #130 Attack #23
+6586 #131 AttackMove 40 53
+6586 #132 AttackMove 40 53
+6586 #133 AttackMove 40 53
+6586 #134 AttackMove 40 53
+6586 #135 AttackMove 40 53
+6786 @Harkonnen StartProduction light_inf 10
+6786 @Harkonnen StartProduction quad 4
+6786 #6 AttackMove 39 58
+6786 #7 AttackMove 39 58
+6786 #9 AttackMove 24 58
+6786 #11 AttackMove 39 58
+6786 #12 AttackMove 39 58
+6786 #13 AttackMove 39 58
+6786 #74 AttackMove 39 58
+6786 #76 AttackMove 39 58
+6786 #77 AttackMove 39 58
+6786 #78 AttackMove 39 58
+6786 #79 AttackMove 39 58
+6786 #80 AttackMove 39 58
+6786 #81 AttackMove 39 58
+6786 #83 AttackMove 39 58
+6786 #86 AttackMove 39 58
+6786 #87 AttackMove 39 58
+6786 #88 AttackMove 39 58
+6786 #90 AttackMove 39 58
+6786 #91 AttackMove 39 58
+6786 #92 AttackMove 39 58
+6786 #93 AttackMove 39 58
+6786 #96 AttackMove 39 58
+6786 #97 AttackMove 39 58
+6786 #98 AttackMove 39 58
+6786 #99 AttackMove 39 58
+6786 #100 AttackMove 39 58
+6786 #101 AttackMove 39 58
+6786 #103 AttackMove 39 58
+6786 #104 AttackMove 39 58
+6786 #105 AttackMove 39 58
+6786 #106 AttackMove 39 58
+6786 #107 AttackMove 39 58
+6786 #108 AttackMove 39 58
+6786 #109 AttackMove 39 58
+6786 #110 AttackMove 39 58
+6786 #111 AttackMove 39 58
+6786 #112 AttackMove 39 58
+6786 #113 AttackMove 39 58
+6786 #114 AttackMove 39 58
+6786 #115 AttackMove 39 58
+6786 #117 AttackMove 39 58
+6786 #118 AttackMove 39 58
+6786 #119 AttackMove 39 58
+6786 #120 AttackMove 39 58
+6786 #121 AttackMove 39 58
+6786 #122 AttackMove 39 58
+6786 #123 AttackMove 39 58
+6786 #124 AttackMove 39 58
+6786 #125 AttackMove 39 58
+6786 #126 AttackMove 39 58
+6786 #127 AttackMove 39 58
+6786 #130 AttackMove 39 58
+6786 #131 AttackMove 39 58
+6786 #132 AttackMove 24 58
+6786 #133 AttackMove 39 58
+6786 #134 AttackMove 39 58
+6786 #135 AttackMove 39 58
+6786 #148 Attack #139
+6786 #149 AttackMove 26 11
+6986 @Harkonnen StartProduction quad 4
+6986 #6 Attack #165
+6986 #7 AttackMove 42 57
+6986 #9 Attack #165
+6986 #11 Attack #165
+6986 #12 Attack #165
+6986 #13 Attack #165
+6986 #74 Attack #165
+6986 #76 Attack #70
+6986 #77 Attack #164
+6986 #78 Attack #70
+6986 #79 Attack #165
+6986 #80 Attack #165
+6986 #81 Attack #165
+6986 #83 Attack #165
+6986 #86 Attack #165
+6986 #87 Attack #70
+6986 #88 Attack #164
+6986 #90 Attack #165
+6986 #91 Attack #164
+6986 #92 Attack #165
+6986 #93 Attack #165
+6986 #96 Attack #164
+6986 #97 Attack #165
+6986 #98 Attack #164
+6986 #99 Attack #70
+6986 #100 Attack #165
+6986 #101 Attack #165
+6986 #103 Attack #164
+6986 #104 Attack #165
+6986 #105 Attack #165
+6986 #106 Attack #165
+6986 #107 Attack #165
+6986 #108 Attack #165
+6986 #109 Attack #165
+6986 #110 Attack #164
+6986 #111 Attack #165
+6986 #112 Attack #165
+6986 #113 Attack #164
+6986 #114 Attack #164
+6986 #115 Attack #164
+6986 #117 Attack #94
+6986 #119 Attack #164
+6986 #120 Attack #70
+6986 #121 Attack #165
+6986 #122 Attack #164
+6986 #123 Attack #164
+6986 #124 Attack #165
+6986 #125 Attack #68
+6986 #126 Attack #165
+6986 #127 Attack #165
+6986 #130 Attack #165
+6986 #131 Attack #165
+6986 #132 Attack #157
+6986 #133 Attack #165
+6986 #134 Attack #165
+6986 #135 Attack #165
+6986 #148 Attack #142
+6986 #149 Attack #139
+6986 #166 Attack #142
+7186 @Harkonnen StartProduction quad 4
+7186 #6 Attack #136
+7186 #7 Attack #136
+7186 #9 Attack #67
+7186 #11 AttackMove 42 58
+7186 #12 AttackMove 42 58
+7186 #13 Attack #136
+7186 #74 AttackMove 42 58
+7186 #76 Attack #67
+7186 #77 Attack #136
+7186 #79 AttackMove 42 58
+7186 #80 AttackMove 42 58
+7186 #81 Attack #136
+7186 #83 AttackMove 42 58
+7186 #86 AttackMove 42 58
+7186 #88 Attack #136
+7186 #90 AttackMove 42 58
+7186 #91 Attack #162
+7186 #92 AttackMove 42 58
+7186 #93 AttackMove 42 58
+7186 #96 AttackMove 42 58
+7186 #97 AttackMove 42 58
+7186 #98 AttackMove 42 58
+7186 #99 Attack #67
+7186 #100 AttackMove 42 58
+7186 #101 AttackMove 42 58
+7186 #103 Attack #162
+7186 #104 Attack #136
+7186 #105 AttackMove 42 58
+7186 #106 AttackMove 42 58
+7186 #107 AttackMove 42 58
+7186 #108 AttackMove 42 58
+7186 #109 AttackMove 42 58
+7186 #110 AttackMove 42 58
+7186 #112 AttackMove 42 58
+7186 #113 Attack #136
+7186 #114 Attack #136
+7186 #115 Attack #136
+7186 #121 AttackMove 42 58
+7186 #122 Attack #136
+7186 #123 Attack #136
+7186 #124 Attack #67
+7186 #125 Attack #136
+7186 #126 AttackMove 42 58
+7186 #127 AttackMove 42 58
+7186 #130 AttackMove 42 58
+7186 #131 AttackMove 42 58
+7186 #133 AttackMove 42 58
+7186 #134 Attack #136
+7186 #135 AttackMove 42 58
+7186 #148 AttackMove 11 54
+7186 #149 AttackMove 11 54
+7186 #166 AttackMove 11 54
+7186 #168 AttackMove 24 58
+7386 @Harkonnen StartProduction quad 4
+7386 #6 Attack #160
+7386 #7 Attack #156
+7386 #9 Attack #156
+7386 #11 AttackMove 42 58
+7386 #12 Attack #160
+7386 #13 AttackMove 42 58
+7386 #74 AttackMove 42 58
+7386 #76 Attack #156
+7386 #77 AttackMove 42 58
+7386 #79 AttackMove 42 58
+7386 #80 AttackMove 42 58
+7386 #81 Attack #160
+7386 #83 AttackMove 42 58
+7386 #86 AttackMove 42 58
+7386 #88 Attack #160
+7386 #90 AttackMove 42 58
+7386 #91 AttackMove 42 58
+7386 #92 AttackMove 42 58
+7386 #93 AttackMove 42 58
+7386 #96 AttackMove 42 58
+7386 #97 AttackMove 42 58
+7386 #98 AttackMove 42 58
+7386 #99 Attack #156
+7386 #100 AttackMove 42 58
+7386 #101 AttackMove 42 58
+7386 #103 AttackMove 42 58
+7386 #104 AttackMove 42 58
+7386 #105 AttackMove 42 58
+7386 #106 AttackMove 42 58
+7386 #107 AttackMove 42 58
+7386 #108 AttackMove 42 58
+7386 #109 AttackMove 42 58
+7386 #110 AttackMove 42 58
+7386 #112 AttackMove 42 58
+7386 #113 AttackMove 42 58
+7386 #115 Attack #160
+7386 #121 AttackMove 42 58
+7386 #122 AttackMove 42 58
+7386 #123 AttackMove 42 58
+7386 #124 Attack #156
+7386 #125 AttackMove 42 58
+7386 #126 AttackMove 42 58
+7386 #127 AttackMove 42 58
+7386 #130 AttackMove 42 58
+7386 #131 AttackMove 42 58
+7386 #133 AttackMove 42 58
+7386 #134 Attack #160
+7386 #135 AttackMove 42 58
+7386 #148 AttackMove 30 56
+7386 #149 AttackMove 12 55
+7386 #166 AttackMove 30 56
+7386 #168 AttackMove 32 56
+7386 #170 AttackMove 30 56
+7586 @Harkonnen StartProduction quad 4
+7586 #6 Attack #167
+7586 #7 Attack #157
+7586 #9 Attack #157
+7586 #11 Attack #167
+7586 #12 Attack #167
+7586 #13 Attack #167
+7586 #74 Attack #167
+7586 #76 Attack #157
+7586 #77 Attack #167
+7586 #79 Attack #167
+7586 #80 Attack #167
+7586 #81 Attack #167
+7586 #83 Attack #167
+7586 #88 Attack #167
+7586 #90 Attack #167
+7586 #91 Attack #32
+7586 #92 Attack #167
+7586 #93 Attack #167
+7586 #96 Attack #167
+7586 #97 Attack #167
+7586 #98 Attack #167
+7586 #99 Attack #157
+7586 #100 Attack #167
+7586 #101 Attack #167
+7586 #103 Attack #167
+7586 #104 Attack #167
+7586 #105 Attack #167
+7586 #106 Attack #167
+7586 #107 Attack #167
+7586 #108 Attack #167
+7586 #109 Attack #167
+7586 #110 Attack #167
+7586 #112 Attack #167
+7586 #113 Attack #167
+7586 #115 Attack #167
+7586 #121 Attack #167
+7586 #122 Attack #167
+7586 #123 Attack #167
+7586 #125 Attack #32
+7586 #126 Attack #167
+7586 #127 Attack #167
+7586 #130 Attack #167
+7586 #131 Attack #167
+7586 #133 Attack #167
+7586 #134 Attack #167
+7586 #148 AttackMove 31 56
+7586 #149 AttackMove 19 55
+7586 #166 AttackMove 31 56
+7586 #168 AttackMove 31 56
+7586 #170 AttackMove 31 56
+7586 #172 AttackMove 31 56
+7586 #173 AttackMove 22 55
+7786 @Harkonnen StartProduction quad 4
+7786 #6 Attack #32
+7786 #7 Attack #152
+7786 #9 Attack #176
+7786 #11 Attack #73
+7786 #12 Attack #73
+7786 #13 Attack #73
+7786 #74 Attack #73
+7786 #76 Attack #176
+7786 #77 Attack #32
+7786 #79 Attack #73
+7786 #80 Attack #73
+7786 #83 Attack #73
+7786 #90 Attack #73
+7786 #91 Attack #169
+7786 #92 Attack #73
+7786 #93 Attack #73
+7786 #97 Attack #73
+7786 #98 Attack #73
+7786 #99 Attack #176
+7786 #100 Attack #73
+7786 #101 Attack #73
+7786 #104 Attack #73
+7786 #105 Attack #73
+7786 #106 Attack #32
+7786 #107 Attack #73
+7786 #108 Attack #32
+7786 #109 Attack #73
+7786 #110 Attack #169
+7786 #112 Attack #73
+7786 #113 Attack #169
+7786 #121 Attack #32
+7786 #122 Attack #73
+7786 #123 Attack #32
+7786 #126 Attack #169
+7786 #127 Attack #73
+7786 #130 Attack #73
+7786 #131 Attack #73
+7786 #133 Attack #73
+7786 #134 Attack #32
+7786 #148 AttackMove 27 53
+7786 #149 Attack #27
+7786 #166 AttackMove 27 53
+7786 #168 AttackMove 30 54
+7786 #170 AttackMove 27 53
+7786 #172 AttackMove 30 54
+7786 #173 AttackMove 27 53
+7786 #179 AttackMove 27 53
+7986 @Harkonnen StartProduction quad 4
+7986 #6 Attack #32
+7986 #11 Attack #182
+7986 #12 Attack #182
+7986 #13 Attack #182
+7986 #74 Attack #32
+7986 #77 Attack #32
+7986 #79 Attack #182
+7986 #80 Attack #182
+7986 #83 Attack #182
+7986 #90 Attack #182
+7986 #92 Attack #182
+7986 #97 Attack #182
+7986 #98 Attack #182
+7986 #101 Attack #182
+7986 #104 Attack #182
+7986 #105 Attack #182
+7986 #106 Attack #182
+7986 #107 Attack #182
+7986 #109 Attack #182
+7986 #112 Attack #182
+7986 #113 Attack #32
+7986 #123 Attack #32
+7986 #127 Attack #182
+7986 #130 Attack #182
+7986 #131 Attack #182
+7986 #133 Attack #182
+7986 #134 Attack #32
+7986 #148 AttackMove 32 55
+7986 #149 Attack #27
+7986 #166 AttackMove 32 55
+7986 #168 Attack #151
+7986 #170 AttackMove 32 55
+7986 #172 Attack #151
+7986 #173 AttackMove 32 55
+7986 #179 AttackMove 32 55
+8186 @Harkonnen StartProduction quad 4
+8186 #6 Attack #32
+8186 #13 Attack #32
+8186 #74 Attack #32
+8186 #77 Attack #32
+8186 #79 Attack #32
+8186 #80 Attack #32
+8186 #83 Attack #32
+8186 #90 Attack #32
+8186 #92 Attack #32
+8186 #97 Attack #32
+8186 #98 Attack #32
+8186 #101 Attack #32
+8186 #104 Attack #32
+8186 #105 Attack #32
+8186 #106 Attack #32
+8186 #107 Attack #175
+8186 #109 Attack #32
+8186 #112 Attack #32
+8186 #123 Attack #175
+8186 #130 Attack #32
+8186 #131 Attack #32
+8186 #133 Attack #32
+8186 #134 Attack #175
+8186 #148 Attack #153
+8186 #149 Attack #27
+8186 #166 Attack #153
+8186 #168 Attack #153
+8186 #170 AttackMove 33 55
+8186 #172 Attack #154
+8186 #173 AttackMove 33 55
+8186 #179 AttackMove 33 55
+8186 #183 AttackMove 33 55
+8386 @Harkonnen StartProduction trike 6
+8386 @Harkonnen StartProduction quad 4
+8386 #6 Attack #33
+8386 #13 Attack #33
+8386 #74 Attack #33
+8386 #77 Attack #33
+8386 #79 Attack #33
+8386 #80 Attack #33
+8386 #90 Attack #33
+8386 #92 Attack #33
+8386 #97 Attack #181
+8386 #98 Attack #33
+8386 #101 Attack #33
+8386 #105 Attack #33
+8386 #107 Attack #33
+8386 #109 Attack #33
+8386 #112 Attack #181
+8386 #123 Attack #33
+8386 #130 Attack #33
+8386 #131 Attack #33
+8386 #133 Attack #33
+8386 #134 Attack #33
+8386 #149 Attack #180
+8386 #166 Attack #28
+8386 #168 Attack #28
+8386 #170 AttackMove 27 59
+8386 #173 AttackMove 27 59
+8386 #179 AttackMove 24 58
+8386 #183 AttackMove 24 58
+8386 #185 AttackMove 24 58
+8386 #186 AttackMove 24 58
+8586 @Harkonnen StartProduction quad 4
+8586 #6 Attack #33
+8586 #13 Attack #189
+8586 #74 Attack #189
+8586 #77 Attack #33
+8586 #79 Attack #189
+8586 #80 Attack #189
+8586 #90 Attack #189
+8586 #92 Attack #33
+8586 #97 Attack #189
+8586 #98 Attack #189
+8586 #101 Attack #33
+8586 #105 Attack #33
+8586 #107 Attack #184
+8586 #112 Attack #189
+8586 #130 Attack #189
+8586 #131 Attack #189
+8586 #133 Attack #184
+8586 #134 Attack #33
+8586 #149 Attack #27
+8586 #166 Attack #181
+8586 #168 Attack #181
+8586 #170 Attack #28
+8586 #173 Attack #28
+8586 #179 AttackMove 27 59
+8586 #183 AttackMove 24 58
+8586 #185 AttackMove 24 58
+8586 #186 AttackMove 24 58
+8586 #187 AttackMove 24 58
+8786 @Harkonnen StartProduction light_inf 10
+8786 @Harkonnen StartProduction quad 4
+8786 #13 Attack #192
+8786 #74 Attack #192
+8786 #77 Attack #192
+8786 #79 Attack #192
+8786 #80 Attack #192
+8786 #90 Attack #192
+8786 #97 Attack #192
+8786 #98 Attack #192
+8786 #107 Attack #33
+8786 #112 Attack #192
+8786 #131 Attack #192
+8786 #134 Attack #192
+8786 #149 Attack #27
+8786 #166 Attack #188
+8786 #168 Attack #188
+8786 #170 Attack #28
+8786 #173 Attack #28
+8786 #179 Attack #28
+8786 #183 AttackMove 24 58
+8786 #185 AttackMove 24 58
+8786 #186 AttackMove 27 59
+8786 #187 AttackMove 24 58
+8786 #190 AttackMove 24 58
+8786 #191 AttackMove 24 58
+8986 @Harkonnen StartProduction quad 4
+8986 #13 Attack #33
+8986 #74 Attack #33
+8986 #77 Attack #33
+8986 #79 Attack #33
+8986 #80 Attack #33
+8986 #90 Attack #33
+8986 #97 Attack #33
+8986 #98 Attack #33
+8986 #107 Attack #33
+8986 #112 Attack #33
+8986 #131 Attack #33
+8986 #134 Attack #33
+8986 #149 Attack #27
+8986 #166 Attack #33
+8986 #168 Attack #33
+8986 #170 Attack #28
+8986 #173 Attack #28
+8986 #179 Attack #28
+8986 #183 AttackMove 27 59
+8986 #185 AttackMove 24 58
+8986 #186 Attack #28
+8986 #187 AttackMove 24 58
+8986 #190 AttackMove 24 58
+8986 #191 AttackMove 24 58
+8986 #193 AttackMove 24 58
+8986 #194 AttackMove 24 58
+9186 @Harkonnen StartProduction quad 4
+9186 #13 Attack #31
+9186 #74 Attack #31
+9186 #77 Attack #31
+9186 #79 Attack #31
+9186 #80 Attack #31
+9186 #90 Attack #31
+9186 #97 Attack #31
+9186 #98 Attack #31
+9186 #107 Attack #31
+9186 #112 Attack #31
+9186 #131 Attack #31
+9186 #134 Attack #31
+9186 #149 Attack #27
+9186 #166 Attack #31
+9186 #168 Attack #31
+9186 #170 Attack #28
+9186 #173 Attack #28
+9186 #179 Attack #28
+9186 #183 Attack #28
+9186 #185 AttackMove 27 59
+9186 #186 Attack #28
+9186 #187 AttackMove 24 58
+9186 #190 AttackMove 24 58
+9186 #191 AttackMove 24 58
+9186 #193 AttackMove 24 58
+9186 #194 AttackMove 24 58
+9386 @Harkonnen StartProduction quad 4
+9386 #13 Attack #31
+9386 #74 Attack #31
+9386 #77 Attack #31
+9386 #79 Attack #31
+9386 #80 Attack #31
+9386 #90 Attack #31
+9386 #97 Attack #31
+9386 #98 Attack #31
+9386 #107 Attack #31
+9386 #112 Attack #31
+9386 #131 Attack #31
+9386 #134 Attack #31
+9386 #149 Attack #27
+9386 #166 Attack #31
+9386 #168 Attack #31
+9386 #170 Attack #28
+9386 #173 Attack #28
+9386 #179 Attack #28
+9386 #183 Attack #28
+9386 #185 Attack #28
+9386 #186 Attack #28
+9386 #187 AttackMove 27 59
+9386 #190 AttackMove 24 58
+9386 #191 AttackMove 24 58
+9386 #193 AttackMove 24 58
+9386 #194 AttackMove 27 59
+9386 #195 AttackMove 24 58
+9586 @Harkonnen StartProduction quad 4
+9586 #13 Attack #30
+9586 #74 Attack #30
+9586 #77 Attack #30
+9586 #79 Attack #30
+9586 #80 Attack #30
+9586 #90 Attack #30
+9586 #97 Attack #30
+9586 #98 Attack #30
+9586 #107 Attack #30
+9586 #112 Attack #30
+9586 #131 Attack #30
+9586 #134 Attack #30
+9586 #149 Attack #27
+9586 #166 Attack #30
+9586 #168 Attack #30
+9586 #170 Attack #24
+9586 #173 Attack #24
+9586 #179 Attack #24
+9586 #183 Attack #24
+9586 #185 Attack #24
+9586 #186 Attack #24
+9586 #187 Attack #24
+9586 #190 AttackMove 24 58
+9586 #191 AttackMove 24 58
+9586 #193 AttackMove 24 58
+9586 #194 Attack #24
+9586 #195 AttackMove 24 58
+9586 #196 AttackMove 24 58
+9786 @Harkonnen StartProduction quad 4
+9786 #13 Attack #30
+9786 #74 Attack #30
+9786 #77 Attack #30
+9786 #79 Attack #30
+9786 #80 Attack #30
+9786 #90 Attack #30
+9786 #97 Attack #30
+9786 #98 Attack #30
+9786 #107 Attack #30
+9786 #112 Attack #30
+9786 #131 Attack #30
+9786 #134 Attack #30
+9786 #149 Attack #27
+9786 #166 Attack #30
+9786 #168 Attack #30
+9786 #170 Attack #24
+9786 #173 Attack #24
+9786 #179 Attack #24
+9786 #183 Attack #24
+9786 #185 Attack #24
+9786 #186 Attack #24
+9786 #187 Attack #24
+9786 #190 Attack #24
+9786 #191 AttackMove 24 58
+9786 #193 AttackMove 24 58
+9786 #194 Attack #24
+9786 #195 AttackMove 24 58
+9786 #196 AttackMove 24 58
+9786 #197 AttackMove 24 58
+9986 @Harkonnen StartProduction quad 4
+9986 #13 Attack #29
+9986 #74 Attack #29
+9986 #77 Attack #29
+9986 #79 Attack #29
+9986 #80 Attack #29
+9986 #90 Attack #29
+9986 #97 Attack #29
+9986 #98 Attack #29
+9986 #107 Attack #29
+9986 #112 Attack #29
+9986 #131 Attack #29
+9986 #134 Attack #29
+9986 #149 Attack #27
+9986 #166 Attack #29
+9986 #168 Attack #29
+9986 #170 Attack #29
+9986 #173 Attack #29
+9986 #179 Attack #29
+9986 #183 Attack #29
+9986 #185 Attack #29
+9986 #186 Attack #29
+9986 #187 Attack #29
+9986 #190 Attack #29
+9986 #191 Attack #29
+9986 #193 AttackMove 23 62
+9986 #194 Attack #29
+9986 #195 AttackMove 21 60
+9986 #196 AttackMove 21 60
+9986 #197 AttackMove 21 60
+9986 #198 AttackMove 21 60
+9986 #199 AttackMove 21 60
+10186 @Harkonnen StartProduction quad 4
+10186 #13 Attack #29
+10186 #74 Attack #29
+10186 #77 Attack #29
+10186 #79 Attack #29
+10186 #80 Attack #29
+10186 #90 Attack #29
+10186 #97 Attack #29
+10186 #98 Attack #29
+10186 #107 Attack #29
+10186 #112 Attack #29
+10186 #131 Attack #29
+10186 #134 Attack #29
+10186 #149 Attack #27
+10186 #166 Attack #29
+10186 #168 Attack #29
+10186 #170 Attack #29
+10186 #173 Attack #29
+10186 #179 Attack #29
+10186 #183 Attack #29
+10186 #185 Attack #29
+10186 #186 Attack #29
+10186 #187 Attack #29
+10186 #190 Attack #29
+10186 #191 Attack #29
+10186 #193 Attack #29
+10186 #194 Attack #29
+10186 #195 AttackMove 21 60
+10186 #196 AttackMove 21 60
+10186 #197 AttackMove 21 60
+10186 #198 AttackMove 21 60
+10186 #199 AttackMove 21 60
+10186 #200 AttackMove 21 60
+10386 @Harkonnen StartProduction quad 4
+10386 #13 Attack #27
+10386 #97 Attack #27
+10386 #107 Attack #27
+10386 #112 Attack #27
+10386 #131 Attack #27
+10386 #149 Attack #27
+10386 #166 Attack #27
+10386 #168 Attack #27
+10386 #170 Attack #27
+10386 #173 Attack #27
+10386 #179 Attack #27
+10386 #183 Attack #27
+10386 #185 Attack #27
+10386 #186 Attack #27
+10386 #187 Attack #27
+10386 #190 Attack #27
+10386 #191 Attack #27
+10386 #193 Attack #27
+10386 #194 Attack #27
+10386 #195 AttackMove 21 60
+10386 #196 AttackMove 21 60
+10386 #197 AttackMove 21 60
+10386 #198 AttackMove 21 60
+10386 #199 AttackMove 21 60
+10386 #200 AttackMove 21 60
+10586 @Harkonnen StartProduction quad 4
+10586 #13 Attack #27
+10586 #97 Attack #27
+10586 #107 Attack #27
+10586 #112 Attack #27
+10586 #131 Attack #27
+10586 #149 Attack #27
+10586 #166 Attack #27
+10586 #168 Attack #27
+10586 #170 Attack #27
+10586 #173 Attack #27
+10586 #179 Attack #27
+10586 #183 Attack #27
+10586 #185 Attack #27
+10586 #186 Attack #27
+10586 #187 Attack #27
+10586 #190 Attack #27
+10586 #191 Attack #27
+10586 #193 Attack #27
+10586 #194 Attack #27
+10586 #195 Attack #27
+10586 #196 AttackMove 21 60
+10586 #197 AttackMove 21 60
+10586 #198 Attack #27
+10586 #199 AttackMove 21 60
+10586 #200 AttackMove 21 60
+10586 #201 AttackMove 21 60

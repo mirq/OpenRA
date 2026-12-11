@@ -494,6 +494,11 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   (`SimWorld::SoundEvents`, no draw, no trace change); `Sounds` has 16 channels, positional attenuation, instance limit.
   Shortcuts: no fog gating (OpenRA has none), impact sounds without the valid-actor/terrain check, nothing beyond ~70
   cells, `StartBurstReport` unused. WarpOS board run NOT RUN (sound heard on the A4000 not yet checked).
+- 2026-12-12 (wins-harkonnen worktree): **Harkonnen campaign wins 03a, 03b, 04, 05, 06a, 06b** (C# identical, C# records
+  "W Harkonnen Won"; gate step "Harkonnen campaign wins"): controllers in `native/tests/world/controllers/harkonnen/`
+  (ctl.py re-simulating, ictl.py on the interactive `--simworld --interactive` mode from the Ordos worktree). Sim: the Lua actor
+  `Stance` property (harkonnen-04's explosion crate). harkonnen-07 (capture works, the base is overrun by the Atreides / Corrino
+  waves), 08 (defence fails), 09a, 09b (4-5 enemy bases on 130x98 maps): not won, see the log. WarpOS NOT RUN.
 
 - 2026-12-01 session 40 (worktree agent): **Atreides 05 win + capture / sell / repair pad** -- gate 35 now 8 runs: the four
   earlier ones plus `orders-05-win` (engineers capture the Harkonnen barracks 10371, Atreides win 10446), `-starport` (the
