@@ -13,4 +13,4 @@ UP = [('barracks', 'upgrade.barracks'), ('light_factory', 'upgrade.light'), ('he
 ctl.run_mission(MAP, sys.argv[1] if len(sys.argv) > 1 else '/tmp/opencode/%s.txt' % MAP, W, U, maxtick=int(os.environ.get('MAXT', '60000')),
                 header='# %s win (controllers/ctl.py)\n' % MAP.replace('ordos-', 'Ordos '),
                 wave=int(os.environ.get('WAVE', '60')), reinforce=int(os.environ.get('REINF', '25')), unit_gate={'barracks': 1}, upgrades=UP,
-                late_step=200, status_every=3000, rear_items=('silo',), defend_radius=int(os.environ.get('DEF', '0')))
+                late_step=200, status_every=3000, rear_items=('silo',), lat_step=int(os.environ.get('LAT', '3')), lat_only=os.environ.get('LATONLY', '0') == '1', defend_radius=int(os.environ.get('DEF', '0')))

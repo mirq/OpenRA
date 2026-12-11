@@ -166,23 +166,23 @@ def enemies(st, me):
     return out
 
 
-def candidates(cx, cy, radius=28):
-    """Cells around (cx, cy): lattice (spacing 3) first, nearest first, then all other cells."""
+def candidates(cx, cy, radius=28, step=3, only=False):
+    """Cells around (cx, cy): lattice (spacing `step`) first, nearest first, then all other cells (unless `only`)."""
     lat, rest = [], []
     for dy in range(-radius, radius + 1):
         for dx in range(-radius, radius + 1):
             d = dx * dx + dy * dy
-            (lat if (dx % 3 == 0 and dy % 3 == 0) else rest).append((d, cx + dx, cy + dy))
+            (lat if (dx % step == 0 and dy % step == 0) else rest).append((d, cx + dx, cy + dy))
     lat.sort()
     rest.sort()
-    return [(x, y) for d, x, y in lat + rest if x >= 1 and y >= 1]
+    return [(x, y) for d, x, y in lat + ([] if only else rest) if x >= 1 and y >= 1]
 
 
 def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=100, player='Ordos', difficulty='easy',
                 unit_every=200, wave=16, reinforce=6, attack_every=200, unit_gate={'barracks': 1}, header='',
                 verbose=True, stop_after_win=60, attack_start=0, near=7, cap_near=9, upgrades=(), spare=(), capture=None,
                 capture_types=('engineer',), capture_clear=True, ncand=4000, power_margin=40, home_radius=24,
-                extra_hook=None, army_extra=(), defense_dist=7, late_units=(), status_every=1000, backlog=3, rear_items=(), rear_dist=10, starport=None, guard=(), rally_dx=-3, rally_dy=2, defend_radius=0, defend_min=3, breach=True, prefer=(), clear_radius=1000, hold_when=None, stop_units_res=None):
+                extra_hook=None, army_extra=(), defense_dist=7, late_units=(), status_every=1000, backlog=3, rear_items=(), rear_dist=10, lat_step=3, lat_only=False, starport=None, guard=(), rally_dx=-3, rally_dy=2, defend_radius=0, defend_min=3, breach=True, prefer=(), clear_radius=1000, hold_when=None, stop_units_res=None):
     """wanted: [(building type, count)] in priority order; units: [(type, per batch, cap)]; upgrades: [(building, item)]."""
     c = Ctl(mapname, player, difficulty, header)
     me = player
@@ -271,7 +271,7 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                     dx, dy = e0['x'] - cy[0]['x'], e0['y'] - cy[0]['y']
                     dd = max(1.0, (dx * dx + dy * dy) ** 0.5)
                     ccx, ccy = int(ccx - rear_dist * dx / dd), int(ccy - rear_dist * dy / dd)
-            o = place(c, st, t, me, bq[0]['item'], candidates(ccx, ccy)[:ncand])
+            o = place(c, st, t, me, bq[0]['item'], candidates(ccx, ccy, step=lat_step, only=lat_only)[:ncand])
             if o:
                 new.append(o)
                 if verbose:
