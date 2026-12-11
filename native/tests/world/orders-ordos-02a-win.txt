@@ -1,0 +1,376 @@
+# Ordos 02a win (controllers/ctl.py)
+lobby difficulty easy
+40 @Ordos StartProduction wind_trap 1
+280 @Ordos PlaceBuilding wind_trap 19 22
+320 @Ordos StartProduction refinery 1
+960 @Ordos PlaceBuilding refinery 22 22
+1000 @Ordos StartProduction barracks 1
+1320 @Ordos PlaceBuilding barracks 25 25
+1360 @Ordos StartProduction wind_trap 1
+1600 @Ordos PlaceBuilding wind_trap 25 22
+1640 @Ordos StartProduction light_factory 1
+1681 #7 AttackMove 27 40
+1681 #8 AttackMove 27 40
+1681 #9 AttackMove 27 40
+1681 #11 AttackMove 27 40
+1681 #12 AttackMove 27 40
+1681 #13 AttackMove 27 40
+1681 #14 AttackMove 27 40
+1681 #54 AttackMove 27 40
+1681 #55 AttackMove 27 40
+1681 #56 AttackMove 27 40
+1881 #7 AttackMove 27 40
+1881 #8 Attack #17
+1881 #9 AttackMove 27 40
+1881 #11 Attack #17
+1881 #12 Attack #17
+1881 #13 Attack #16
+1881 #14 Attack #16
+1881 #54 AttackMove 27 40
+1881 #55 AttackMove 27 40
+1881 #56 AttackMove 27 40
+2040 @Ordos PlaceBuilding light_factory 22 28
+2080 @Ordos StartProduction refinery 1
+2720 @Ordos PlaceBuilding refinery 22 25
+2760 @Ordos StartProduction wind_trap 1
+2760 @Ordos StartProduction light_inf 2
+2760 @Ordos StartProduction raider 2
+2960 @Ordos StartProduction light_inf 2
+2960 @Ordos StartProduction raider 2
+3160 @Ordos StartProduction light_inf 2
+3160 @Ordos StartProduction raider 2
+3360 @Ordos StartProduction light_inf 2
+3360 @Ordos StartProduction raider 2
+3400 @Ordos PlaceBuilding wind_trap 19 19
+3560 @Ordos StartProduction light_inf 2
+3560 @Ordos StartProduction raider 2
+3641 #11 Attack #20
+3641 #13 Attack #20
+3641 #74 AttackMove 29 42
+3641 #76 AttackMove 29 42
+3641 #79 AttackMove 26 43
+3641 #81 AttackMove 29 42
+3641 #82 AttackMove 26 43
+3641 #83 AttackMove 26 43
+3641 #84 AttackMove 26 43
+3641 #85 AttackMove 29 42
+3760 @Ordos StartProduction light_inf 2
+3760 @Ordos StartProduction raider 2
+3841 #11 Attack #22
+3841 #74 AttackMove 26 43
+3841 #76 AttackMove 26 43
+3841 #79 AttackMove 26 43
+3841 #81 AttackMove 26 43
+3841 #82 Attack #19
+3841 #83 AttackMove 26 43
+3841 #84 AttackMove 26 43
+3841 #85 AttackMove 26 43
+3841 #86 AttackMove 26 43
+3841 #87 AttackMove 26 43
+3841 #88 AttackMove 26 43
+3841 #89 AttackMove 26 43
+3960 @Ordos StartProduction light_inf 2
+3960 @Ordos StartProduction raider 2
+4041 #74 Attack #58
+4041 #76 Attack #58
+4041 #79 Attack #58
+4041 #81 Attack #58
+4041 #82 Attack #19
+4041 #83 Attack #58
+4041 #84 Attack #58
+4041 #85 Attack #58
+4041 #86 AttackMove 31 43
+4041 #87 Attack #58
+4041 #88 AttackMove 31 43
+4041 #89 AttackMove 31 43
+4041 #90 AttackMove 26 43
+4041 #91 AttackMove 26 43
+4041 #92 AttackMove 26 43
+4041 #93 AttackMove 26 43
+4160 @Ordos StartProduction light_inf 2
+4160 @Ordos StartProduction raider 2
+4241 #74 Attack #19
+4241 #76 Attack #22
+4241 #79 Attack #22
+4241 #81 Attack #19
+4241 #84 Attack #22
+4241 #85 Attack #22
+4241 #86 Attack #22
+4241 #87 Attack #22
+4241 #88 Attack #22
+4241 #89 Attack #21
+4241 #90 AttackMove 25 41
+4241 #91 AttackMove 25 41
+4241 #92 Attack #68
+4241 #93 AttackMove 25 41
+4241 #94 AttackMove 25 41
+4241 #95 AttackMove 25 41
+4241 #96 AttackMove 25 41
+4360 @Ordos StartProduction light_inf 2
+4360 @Ordos StartProduction raider 2
+4441 #76 Attack #22
+4441 #79 Attack #22
+4441 #84 Attack #22
+4441 #85 Attack #22
+4441 #86 Attack #22
+4441 #87 Attack #22
+4441 #88 Attack #22
+4441 #89 Attack #21
+4441 #90 Attack #41
+4441 #91 Attack #41
+4441 #93 Attack #43
+4441 #94 AttackMove 26 40
+4441 #95 Attack #43
+4441 #96 AttackMove 26 40
+4441 #97 AttackMove 26 40
+4441 #98 AttackMove 26 40
+4560 @Ordos StartProduction light_inf 2
+4560 @Ordos StartProduction raider 2
+4641 #76 Attack #67
+4641 #84 Attack #22
+4641 #85 Attack #67
+4641 #86 Attack #22
+4641 #87 Attack #22
+4641 #88 Attack #22
+4641 #91 Attack #67
+4641 #94 Attack #67
+4641 #95 Attack #67
+4641 #96 Attack #67
+4641 #97 AttackMove 28 41
+4641 #98 AttackMove 28 41
+4641 #99 AttackMove 28 41
+4641 #100 AttackMove 28 41
+4641 #101 AttackMove 28 41
+4760 @Ordos StartProduction light_inf 2
+4760 @Ordos StartProduction raider 2
+4841 #76 Attack #22
+4841 #84 Attack #22
+4841 #85 Attack #22
+4841 #86 Attack #22
+4841 #87 Attack #22
+4841 #88 Attack #22
+4841 #91 Attack #19
+4841 #94 Attack #19
+4841 #95 Attack #19
+4841 #96 Attack #19
+4841 #97 Attack #19
+4841 #98 Attack #19
+4841 #99 AttackMove 36 42
+4841 #100 AttackMove 26 43
+4841 #101 AttackMove 26 43
+4841 #102 AttackMove 26 43
+4841 #103 AttackMove 26 43
+4841 #105 AttackMove 26 43
+4960 @Ordos StartProduction light_inf 2
+4960 @Ordos StartProduction raider 2
+5041 #76 Attack #19
+5041 #84 Attack #104
+5041 #85 Attack #104
+5041 #86 Attack #104
+5041 #87 Attack #104
+5041 #88 Attack #104
+5041 #91 Attack #19
+5041 #94 Attack #19
+5041 #95 Attack #19
+5041 #96 Attack #19
+5041 #97 Attack #19
+5041 #98 Attack #19
+5041 #99 Attack #23
+5041 #100 Attack #19
+5041 #101 Attack #19
+5041 #102 AttackMove 26 43
+5041 #103 Attack #19
+5041 #105 AttackMove 26 43
+5041 #106 AttackMove 26 43
+5160 @Ordos StartProduction light_inf 2
+5160 @Ordos StartProduction raider 2
+5241 #76 Attack #44
+5241 #84 Attack #23
+5241 #85 Attack #19
+5241 #86 Attack #23
+5241 #87 Attack #23
+5241 #88 Attack #23
+5241 #91 Attack #44
+5241 #94 Attack #44
+5241 #95 Attack #44
+5241 #96 Attack #44
+5241 #97 Attack #44
+5241 #98 Attack #44
+5241 #99 Attack #23
+5241 #100 Attack #44
+5241 #101 Attack #44
+5241 #102 Attack #44
+5241 #103 Attack #44
+5241 #105 Attack #44
+5241 #106 AttackMove 26 41
+5241 #109 AttackMove 26 41
+5241 #110 AttackMove 26 41
+5360 @Ordos StartProduction light_inf 2
+5360 @Ordos StartProduction raider 2
+5441 #76 Attack #19
+5441 #85 Attack #19
+5441 #86 Attack #108
+5441 #87 Attack #23
+5441 #88 Attack #108
+5441 #91 Attack #19
+5441 #94 Attack #19
+5441 #95 Attack #19
+5441 #96 Attack #19
+5441 #97 Attack #19
+5441 #98 Attack #19
+5441 #99 Attack #23
+5441 #100 Attack #19
+5441 #101 Attack #19
+5441 #102 Attack #19
+5441 #103 Attack #19
+5441 #105 Attack #19
+5441 #106 AttackMove 26 43
+5441 #109 AttackMove 26 43
+5441 #110 AttackMove 26 43
+5441 #111 AttackMove 26 43
+5441 #113 AttackMove 26 43
+5441 #115 AttackMove 26 43
+5560 @Ordos StartProduction light_inf 2
+5560 @Ordos StartProduction raider 2
+5641 #76 Attack #26
+5641 #85 Attack #26
+5641 #86 Attack #23
+5641 #87 Attack #23
+5641 #88 Attack #23
+5641 #91 Attack #26
+5641 #94 Attack #26
+5641 #95 AttackMove 27 47
+5641 #96 Attack #26
+5641 #97 Attack #26
+5641 #98 Attack #26
+5641 #99 Attack #23
+5641 #100 Attack #26
+5641 #101 Attack #26
+5641 #102 Attack #26
+5641 #105 Attack #26
+5641 #106 Attack #26
+5641 #109 Attack #26
+5641 #110 Attack #23
+5641 #111 AttackMove 35 45
+5641 #113 AttackMove 35 45
+5641 #115 AttackMove 35 45
+5641 #116 AttackMove 23 46
+5641 #117 AttackMove 23 46
+5760 @Ordos StartProduction light_inf 2
+5760 @Ordos StartProduction raider 2
+5841 #76 Attack #26
+5841 #85 Attack #26
+5841 #86 Attack #118
+5841 #87 Attack #23
+5841 #91 Attack #26
+5841 #94 Attack #26
+5841 #95 Attack #26
+5841 #96 Attack #26
+5841 #97 Attack #26
+5841 #98 Attack #26
+5841 #99 Attack #23
+5841 #100 Attack #26
+5841 #101 Attack #26
+5841 #102 Attack #26
+5841 #105 Attack #26
+5841 #106 Attack #26
+5841 #109 Attack #26
+5841 #110 Attack #118
+5841 #111 Attack #118
+5841 #113 Attack #23
+5841 #115 Attack #118
+5841 #116 AttackMove 27 47
+5841 #117 AttackMove 33 45
+5841 #120 AttackMove 23 46
+5841 #121 AttackMove 23 46
+5960 @Ordos StartProduction light_inf 2
+5960 @Ordos StartProduction raider 2
+6041 #76 Attack #26
+6041 #85 Attack #26
+6041 #87 Attack #27
+6041 #91 Attack #26
+6041 #94 Attack #26
+6041 #95 Attack #26
+6041 #96 Attack #26
+6041 #97 Attack #26
+6041 #98 Attack #26
+6041 #99 Attack #27
+6041 #100 Attack #26
+6041 #101 Attack #26
+6041 #102 Attack #26
+6041 #105 Attack #26
+6041 #106 Attack #26
+6041 #109 Attack #26
+6041 #111 Attack #27
+6041 #113 Attack #27
+6041 #115 Attack #26
+6041 #116 Attack #26
+6041 #117 AttackMove 37 46
+6041 #120 AttackMove 27 47
+6041 #121 AttackMove 27 47
+6041 #122 AttackMove 23 46
+6041 #123 AttackMove 23 46
+6041 #124 AttackMove 23 46
+6041 #126 AttackMove 23 46
+6160 @Ordos StartProduction light_inf 2
+6160 @Ordos StartProduction raider 2
+6241 #76 Attack #24
+6241 #85 Attack #24
+6241 #87 Attack #25
+6241 #91 Attack #24
+6241 #94 Attack #24
+6241 #95 Attack #24
+6241 #96 Attack #24
+6241 #97 Attack #24
+6241 #98 Attack #24
+6241 #99 Attack #25
+6241 #100 Attack #24
+6241 #101 Attack #24
+6241 #102 Attack #24
+6241 #105 Attack #24
+6241 #106 Attack #24
+6241 #109 Attack #24
+6241 #111 Attack #25
+6241 #113 Attack #25
+6241 #115 AttackMove 23 46
+6241 #116 Attack #24
+6241 #117 Attack #25
+6241 #120 AttackMove 40 45
+6241 #121 AttackMove 40 45
+6241 #122 AttackMove 23 46
+6241 #123 Attack #24
+6241 #124 AttackMove 23 46
+6241 #126 AttackMove 23 46
+6360 @Ordos StartProduction light_inf 2
+6360 @Ordos StartProduction raider 2
+6441 #76 Attack #24
+6441 #85 Attack #24
+6441 #87 AttackMove 23 46
+6441 #91 Attack #24
+6441 #94 Attack #24
+6441 #95 Attack #24
+6441 #96 Attack #24
+6441 #97 Attack #24
+6441 #98 Attack #24
+6441 #99 AttackMove 23 46
+6441 #100 Attack #24
+6441 #101 Attack #24
+6441 #102 Attack #24
+6441 #105 Attack #24
+6441 #106 Attack #24
+6441 #109 Attack #24
+6441 #111 AttackMove 23 46
+6441 #113 AttackMove 23 46
+6441 #115 Attack #24
+6441 #116 Attack #24
+6441 #117 AttackMove 23 46
+6441 #120 AttackMove 23 46
+6441 #121 AttackMove 23 46
+6441 #122 AttackMove 23 46
+6441 #123 Attack #24
+6441 #124 AttackMove 23 46
+6441 #126 AttackMove 23 46
+6441 #127 AttackMove 23 46
+6441 #128 AttackMove 23 46
+6441 #129 AttackMove 23 46
+6441 #130 AttackMove 23 46
