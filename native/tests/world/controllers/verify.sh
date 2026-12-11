@@ -7,11 +7,12 @@ M=$1; F=$2; N=$3
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 D2K_DATA=${D2K_DATA:-/home/mirek/OpenRA/gamedata}
 D2K_OUT=${D2K_OUT:-$D2K_DATA/d2k-out-ordos}
-T=/tmp/opencode/ordos-v-$M
 mkdir -p /tmp/opencode
+D=$(mktemp -d /tmp/opencode/ordos-v.XXXXXX)
+T=$D/$M
+trap 'rm -rf $D' EXIT
 cd "$ROOT" || exit 2
 export DOTNET_ROOT=${DOTNET_ROOT:-$HOME/.dotnet10} PATH=$HOME/.dotnet10:$PATH
-rm -f $T-cs.fifo $T-n.fifo $T-cs.trace.gz $T-n.trace.gz
 mkfifo $T-cs.fifo $T-n.fifo
 gzip -1 < $T-cs.fifo > $T-cs.trace.gz &
 G1=$!
@@ -24,4 +25,3 @@ wait $G1 $G2
 python3 native/tests/world/compare_world.py $T-cs.trace.gz $T-n.trace.gz 2>&1 | head -12
 zcat $T-cs.trace.gz | grep "^W " | sort | uniq -c | grep -v Undefined | head -4
 echo "refused/no-actor lines in native log: $(grep -c "refused\|no map actor" $T-n.log)"
-rm -f $T-cs.fifo $T-n.fifo $T-cs.trace.gz $T-n.trace.gz

@@ -18,7 +18,7 @@ TMP = os.environ.get('CTL_TMP', '/tmp/opencode/ordos-ctl')
 os.makedirs(TMP, exist_ok=True)
 
 NOT_ENEMY = ('Neutral', 'Creeps', 'Everyone')
-IGNORE_TYPES = ('wall', 'barb', 'cyard', 'waypoint', 'spicebloom', 'wormspawner', 'crate', 'husk', 'mpspawn', 'smudge')
+IGNORE_TYPES = ('carryall', 'frigate', 'ornithopter', 'wall', 'barb', 'cyard', 'waypoint', 'spicebloom', 'wormspawner', 'crate', 'husk', 'mpspawn', 'smudge')
 NOT_ARMY = ('harvester', 'mcv', 'carryall', 'frigate', 'upgrade', 'sandworm', 'carryall.reinforce')
 
 
