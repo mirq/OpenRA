@@ -115,17 +115,25 @@ class Ctl:
         cy = self.mine(st, ('construction_yard',))
         return cy[0] if cy else None
 
+    BUILDINGS = {'wind_trap', 'refinery', 'barracks', 'light_factory', 'heavy_factory', 'silo', 'outpost', 'construction_yard',
+                 'starport', 'high_tech_factory', 'research_centre', 'repair_pad', 'palace', 'medium_gun_turret',
+                 'large_gun_turret'}
+
     def candidates(self, st, around=None, mindist=2, maxr=14):
+        """Cells around the conyard (maxr) and next to any own building (within 7), nearest to the conyard first."""
         c = around or self.conyard(st)
-        out = []
-        for dx in range(-maxr, maxr + 1):
-            for dy in range(-maxr, maxr + 1):
-                d = max(abs(dx), abs(dy))
-                if d < mindist:
-                    continue
-                out.append((d * 100 + abs(dx) + abs(dy), c.cx + dx, c.cy + dy))
-        out.sort()
-        return [(x, y) for _, x, y in out]
+        seen = {}
+        srcs = [c] if around else [c] + [b for b in self.mine(st, self.BUILDINGS) if b is not c]
+        for i, b in enumerate(srcs):
+            r = maxr if i == 0 else 7
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    x, y = b.cx + dx, b.cy + dy
+                    d = max(abs(x - c.cx), abs(y - c.cy))
+                    if d < mindist or (x, y) in seen:
+                        continue
+                    seen[(x, y)] = d * 100 + abs(x - c.cx) + abs(y - c.cy)
+        return [k for k, _ in sorted(seen.items(), key=lambda kv: kv[1])]
 
     def done_tick(self, item, t0, limit=3000, owner=None):
         """First tick >= t0 at which the player's queue item is done (None: not within limit)."""
@@ -136,7 +144,7 @@ class Ctl:
                     return s.tick
         return None
 
-    def build(self, t, item, mindist=2, maxcand=150, around=None, maxr=14, wait=3000):
+    def build(self, t, item, mindist=2, maxcand=400, around=None, maxr=14, wait=3000):
         """Start `item` at tick t, place it at the first valid cell once done; returns the tick after placing
         (None if it failed). Records the line."""
         self.add(t, '@%s StartProduction %s 1' % (self.player, item))
@@ -218,6 +226,49 @@ class Ctl:
             n += 1
         return n
 
+    base_mode = False
+    prio_types = ('construction_yard', 'heavy_factory', 'light_factory', 'barracks', 'high_tech_factory', 'starport', 'palace')
+
+    def attack_base(self, t, st, targets=None):
+        """Per unit: enemy units within 8 cells -> attack-move onto the nearest one (fight what shoots at us); otherwise the
+        army's common building target (defensive structures within 12 cells of the army's median first, then production
+        buildings, then the nearest building): Attack when in range, else attack-move to its cell."""
+        army = self.army(st)
+        foes = targets if targets is not None else [f for f in self.foes(st) if f.type != 'wall'] or self.foes(st)
+        if not army or not foes:
+            return 0
+        mobile_types = self.army_types | {'fremen', 'nsfremen', 'sardaukar', 'mpsardaukar', 'harvester', 'raider', 'engineer', 'saboteur'}
+        mobile = [f for f in foes if f.type in mobile_types and f.type != 'harvester']
+        bld = [f for f in foes if f.type not in mobile_types]
+        xs = sorted(a.x for a in army); ys = sorted(a.y for a in army)
+        mx, my = xs[len(xs) // 2], ys[len(ys) // 2]
+        def d2(f): return (f.x - mx) ** 2 + (f.y - my) ** 2
+        tgt = None
+        if bld:
+            near = sorted(bld, key=d2)
+            turrets = [f for f in near if f.type in self.defender_types and d2(f) < (12 * 1024) ** 2]
+            prios = [f for f in near if f.type in self.prio_types]
+            tgt = turrets[0] if turrets else (prios[0] if prios and d2(prios[0]) < (30 * 1024) ** 2 else near[0])
+        n = 0
+        for a in army:
+            best = None
+            for f in mobile:
+                d = (f.x - a.x) ** 2 + (f.y - a.y) ** 2
+                if d < (8 * 1024) ** 2 and (best is None or d < best[0]):
+                    best = (d, f)
+            if best:
+                self.add(t, '#%d AttackMove %d %d' % (a.id, best[1].cx, best[1].cy)); n += 1
+            elif tgt is not None:
+                if (tgt.x - a.x) ** 2 + (tgt.y - a.y) ** 2 <= (self.attack_range * 1024) ** 2:
+                    self.add(t, '#%d Attack #%d' % (a.id, tgt.id))
+                else:
+                    self.add(t, '#%d AttackMove %d %d' % (a.id, tgt.cx, tgt.cy))
+                n += 1
+            elif mobile:
+                f = min(mobile, key=d2)
+                self.add(t, '#%d AttackMove %d %d' % (a.id, f.cx, f.cy)); n += 1
+        return n
+
     defender_types = {'medium_gun_turret', 'large_gun_turret', 'gun_turret', 'rocket_turret'}
 
     def won(self, err_or_state):
@@ -250,7 +301,7 @@ def parse_trace(path, keep=None):
                 cur.cash[' '.join(p[1:-5])] = tuple(int(v) for v in p[-5:])
             elif k == 'Q':
                 p = line.split()
-                cur.queues.append((p[1], p[2], p[3], int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8])))
+                cur.queues.append((' '.join(p[1:-7]), p[-7], p[-6], int(p[-5]), int(p[-4]), int(p[-3]), int(p[-2]), int(p[-1])))
             elif k == 'W':
                 p = line.split()
                 cur.wins[' '.join(p[1:-1])] = p[-1]
@@ -291,7 +342,8 @@ def _drive(self, t, tmax, produce, step=200, attack_from=0, attack_types=None, t
                     self.add(t, '#%d AttackMove %d %d' % (a.id, stage[0], stage[1]))
                     n += 1
         if phase == 'assault':
-            n = (self.attack_focus(t, st, targets=targets_fn(st) if targets_fn else None) if self.focus else
+            n = (self.attack_base(t, st, targets=targets_fn(st) if targets_fn else None) if self.base_mode else
+                 self.attack_focus(t, st, targets=targets_fn(st) if targets_fn else None) if self.focus else
                  self.attack_all(t, st, types=attack_types, targets=targets_fn(st) if targets_fn else None))
         if not quiet:
             print('  t=%d %s cash=%s army=%d foes=%d orders=%d' % (t, phase, st.cash.get(self.player, ('?',))[0], len(army),
@@ -305,21 +357,45 @@ Ctl.drive = _drive
 
 
 def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_until=None, attack_types=None,
-         out=None, targets_fn=None, gap=10, **drive_kw):
+         out=None, targets_fn=None, gap=10, power_margin=None, **drive_kw):
     """Typical controller: base by trial, `units` ({item: count} queued every `step` ticks from prod_from),
     attack orders from attack_from. Writes native/tests/world/orders-harkonnen-<map>-win.txt on a win."""
     cfg = eval(os.environ.get('CFG', '{}'))      # experiments: CFG="{'units': {...}, 'min_army': 80}"
     builds = cfg.pop('builds', builds); units = cfg.pop('units', units); attack_from = cfg.pop('attack_from', attack_from)
     tmax = cfg.pop('tmax', tmax); step = cfg.pop('step', step); prod_from = cfg.pop('prod_from', prod_from)
-    c.focus = cfg.pop('focus', c.focus); c.attack_range = cfg.pop('attack_range', c.attack_range)
+    c.focus = cfg.pop('focus', c.focus); c.base_mode = cfg.pop('base_mode', c.base_mode); c.attack_range = cfg.pop('attack_range', c.attack_range)
+    power_margin = cfg.pop('power_margin', power_margin)
     drive_kw.update(cfg)
     c.army_types = set(attack_types or ['light_inf', 'trooper', 'trike', 'quad', 'combat_tank_h', 'siege_tank',
                                          'missile_tank', 'devastator', 'sardaukar', 'mpsardaukar', 'fremen'])
     t = 10
+    st0, _ = c.now(2)
+    if c.conyard(st0) is None:                    # an MCV start: deploy it (Transforms), wait for the construction yard
+        mcv = c.mine(st0, ('mcv',))
+        if not mcv:
+            print('FAIL: no construction yard and no mcv')
+            return None
+        c.add(10, '#%d DeployTransform' % mcv[0].id)
+        for tt in range(60, 1500, 20):
+            stx, _ = c.now(tt)
+            if c.conyard(stx) is not None:
+                t = tt + 10
+                break
+        else:
+            print('FAIL: the mcv did not deploy')
+            return None
+        print('  mcv deployed, conyard at tick', t)
     for b in builds:
         if isinstance(b, str) and b.startswith('upgrade.'):     # an Upgrade-queue item: no placement
             c.add(t, '@%s StartProduction %s 1' % (c.player, b))
             continue
+        if power_margin is not None and (b if isinstance(b, str) else b[0]) != 'wind_trap':
+            st0, _ = c.now(t + 1)
+            pv = st0.cash.get(c.player, (0, 0, 0, 0, 0))
+            if pv[3] < pv[4] + power_margin:          # not enough power for the next building: a wind trap first
+                nt0 = c.build(t, 'wind_trap')
+                if nt0 is not None:
+                    t = nt0 + gap
         if isinstance(b, tuple):
             nt = c.build(t, b[0], **b[1])
             b = b[0]
