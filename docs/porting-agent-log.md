@@ -1708,3 +1708,71 @@ clean boot (power cycles by phonecam, user-approved):
   Re-sent, `sync` on the Pi, md5 matched, the missing files extracted. Board check:
   `Execute Start` in `Work:OpenRA-D2k` → main menu, "42 campaign missions", AHI open,
   0 late sim; Esc quit, rc 0.
+
+## 2026-12-12 -- wins-harkonnen worktree: Harkonnen campaign wins 03a 03b 04 05 06a 06b
+
+Worktree `/home/mirek/.local/share/opencode/worktree/5afb1a/wins-harkonnen`, branch `wins-harkonnen` (detached start f7ac6f2ff0).
+Packs in `/home/mirek/OpenRA/gamedata/d2k-out-harkonnen/harkonnen-<map>/` (PackBuilder from this tree, nothing changed in it).
+
+**Result per mission** (easy difficulty, lobby line in each order file; ticks = C# WorldHarness identical to native for the whole run,
+and the C# trace records `W Harkonnen Won`):
+
+| mission | order file | gate ticks | C# Won at | controller |
+|---|---|---|---|---|
+| 03a | orders-harkonnen-03a-win.txt | 10900 | 10591 | harkonnen/03a.py (ctl.py) |
+| 03b | orders-harkonnen-03b-win.txt | 16000 | 14116 | harkonnen/03b.py |
+| 06b | orders-harkonnen-06b-win.txt | 9000 | 8722 | harkonnen/06b.py |
+| 06a | orders-harkonnen-06a-win.txt | 18100 | 17714 | harkonnen/06a.py |
+| 04 | orders-harkonnen-04-win.txt | 48800 | 48609 | harkonnen/04.py (ictl.py) |
+| 05 | orders-harkonnen-05-win.txt | 44000 | 43570 | harkonnen/05.py (ictl.py) |
+
+Not won: 07, 08, 09a, 09b (reasons below). Gate step "Harkonnen campaign wins" (end of `run_host_tests.sh`) runs the six.
+
+**Win conditions read from the Lua** (this decided what was feasible): 03a/03b/04/05 need the enemy factions annihilated
+(`HasNoRequiredUnits`; 04: Atreides + Fremen; 05: both Ordos bases + Corrino). **06a and 06b only need the Ordos starport dead or
+captured** (`DestroyStarport` is the only Harkonnen primary objective; the `OrdosKilled` flag only shows a message): an early
+strike force (06b, 30 units at tick 6000) or a staged strike from the north-west that avoids the four gate turrets (06a) wins.
+08's only primary objective is the Ordos; 07 needs the capture of AConYard2 + Atreides (2 bases) + Corrino; 09a/09b five / four bases.
+
+**Controllers** (`native/tests/world/controllers/harkonnen/`): `ctl.py` (re-runs the native world from tick 0 per look; base
+by trial: StartProduction, wait for the Q line "done", PlaceBuilding candidates bisected on "a new building appeared" because
+PlaceBuilding is queued without a validity check; MCV: move to a free cell then DeployTransform, since deploying where units block
+aborts natively -- ClearBlockersOrders is not ported), `ictl.py` (one native process in the Ordos worktree's interactive mode,
+`canplace` for the placement, 5 s per full 50000-tick experiment instead of minutes), `sweep.sh`/`sweep2.sh` (CFG dict sweeps),
+`verify.sh` (C# via csref.sh through gzip FIFOs vs native, compare_world.py, "W Harkonnen Won"), diag/timeline/geom/nearby (analysis).
+Strategy knobs (ctl.py `main`): builds, `units` queued per step, `stage` cell, `min_army`, `base_mode` (units fight what is within 8 cells,
+else attack the army's common building target: defences within 12 cells first), `turret_first`, `final_type`, `defend`
+(attack-move onto enemies near own buildings), `power_margin`. What mattered: (1) harvesters give only ~0.35 cash/tick; a
+production queue is the throughput limit (light_inf 62 ticks, trooper 150, tank 432), so use infantry + vehicle queues together and
+keep power up; (2) `AttackMove` does not make units shoot buildings, `Attack #id` does, but an Attack on a not-yet-seen target is
+cancelled (same in C#); (3) the AI trickles into an army parked at home, so home defence + a late 120-unit staged assault
+(04: tick 28000, 05: 29758) beats the 20-30 unit attacks that all failed; (4) never order an Attack on air actors (native keeps
+the activity, C# cancels it: a known edge divergence, not fixed); (5) harvesters are not targets for base_mode until nothing else is
+left (04 needed this).
+
+**Sim / tooling changes** (nothing in C#; the sim part is small and separated):
+- `native/script/mission.cpp` (ActorNewIndex / Index) + `engine/simworld.h` `HasAutoTarget`: Lua actor property `Stance`
+  (GeneralProperties.Stance get/set; only raising a stance is ported, lowering raises a Lua error). harkonnen-04's
+  `ExplosionCrate` script sets the Fremen ambush squad to `AttackAnything`; before this the native world stopped at 16229
+  ("Actor does not define a writable property 'Stance'"). Exercised by the 04 win (parity identical to 48800).
+- `native/engine/orderfile.{h,cpp}`, `native/main.cpp`: taken verbatim from the Ordos worktree (commit e6c5949922): `--interactive`
+  mode, `OrderFile::AddLine`, `canplace`.
+- `run_host_tests.sh`: the lead's current script + step "Harkonnen campaign wins"; `native/tests/world/csref.sh` from the lead.
+- Not taken (the lead merges them): the Turreted quaternion fix (7c649f4611), PackBuilder Transforms targets, AutoTarget.Damaged fix.
+  All six win files passed C# parity without them; rerun after the merge.
+
+**Not won, reasons.**
+- 07: the capture works (engineer + 10 units clear the Atreides small base's yard, owner Harkonnen at tick 1450; controller
+  `harkonnen/07.py`), a base is built there, but from tick ~9000 Atreides main + Corrino waves (sardaukar, sonic tanks, combat tanks,
+  missile tanks) overrun the 30-35 defenders; LOST at 19478. Needs far stronger early defence than this policy has.
+- 08: three hostile AIs (Ordos, Atreides-aligned, mercenaries); every variant (tank / trooper mixes, 2-4 refineries, home defence)
+  loses its base between tick 16000 and 35000 before an assault is possible; income stays at two harvesters. A Death Hand route
+  (palace 1600 + research centre + outpost + upgrade.heavy; charge 7500 ticks) was not tried.
+- 09a / 09b: four and five enemy bases on a 130x98 map, no construction yard at the start of 09b (needs an MCV from the heavy
+  factory + repair pad); not attempted beyond reading the Lua and the map geometry.
+- Native vs C# edge found on the way: `Attack` on an air actor that the attacker's weapons cannot hit (carryall.reinforce): C#
+  cancels the current activity, native keeps it (SimWorld::IssueAttackAt / TargetValidFor). Not fixed (no fixture needs it).
+
+Reproduce: `export D2K_OUT=/home/mirek/OpenRA/gamedata/d2k-out-harkonnen`; `python3 native/tests/world/controllers/harkonnen/04.py`
+(writes the order file), `native/tests/world/controllers/harkonnen/verify.sh 04 48800`.
+WarpOS: NOT RUN for any of these. Disk: traces were piped through gzip; no multi-GB traces kept.
