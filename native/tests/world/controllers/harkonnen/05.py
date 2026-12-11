@@ -2,9 +2,9 @@
 """harkonnen-05 win: destroy the Ordos (main + small base) and the Corrino (harkonnen05.lua)."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ctl import *
+from ictl import *
 
-c = Ctl('05', difficulty='easy', enemies=['Ordos Main Base', 'Ordos Small Base', 'Corrino'])
+c = ICtl('05', difficulty='easy', enemies=['Ordos Main Base', 'Ordos Small Base', 'Corrino'])
 c.attack_range = 6
 c.base_mode = True
 

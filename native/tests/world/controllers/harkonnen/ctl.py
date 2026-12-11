@@ -227,6 +227,32 @@ class Ctl:
         return n
 
     base_mode = False
+    defend_on = False
+
+    def defend(self, t, st):
+        """Home defence (waiting phase): enemy mobile units within 14 cells of any own building / harvester -> every army
+        unit within 45 cells of the nearest such enemy attack-moves onto it."""
+        assets = self.mine(st, self.BUILDINGS | {'harvester'})
+        if not assets:
+            return 0
+        mobile = [f for f in self.foes(st) if f.type not in ('wall',) and f.type not in self.BUILDINGS and f.type != 'harvester'
+                  and f.type not in ('sietch', 'upgrade')]
+        n = 0
+        thr = None
+        cy = self.conyard(st) or assets[0]
+        for f in mobile:
+            if any(max(abs(f.cx - a.cx), abs(f.cy - a.cy)) <= 14 for a in assets):
+                d = (f.cx - cy.cx) ** 2 + (f.cy - cy.cy) ** 2
+                if thr is None or d < thr[0]:
+                    thr = (d, f)
+        if thr is None:
+            return 0
+        f = thr[1]
+        for a in self.army(st):
+            if max(abs(a.cx - f.cx), abs(a.cy - f.cy)) <= 45:
+                self.add(t, '#%d AttackMove %d %d' % (a.id, f.cx, f.cy))
+                n += 1
+        return n
     turret_first = False
     final_type = None
     prio_types = ('construction_yard', 'heavy_factory', 'light_factory', 'barracks', 'high_tech_factory', 'starport', 'palace')
@@ -242,6 +268,8 @@ class Ctl:
         mobile_types = self.army_types | {'fremen', 'nsfremen', 'sardaukar', 'mpsardaukar', 'harvester', 'raider', 'engineer', 'saboteur'}
         mobile = [f for f in foes if f.type in mobile_types and f.type != 'harvester']
         bld = [f for f in foes if f.type not in mobile_types]
+        if not bld and not mobile:                     # only harvesters left: hunt them
+            mobile = [f for f in foes if f.type == 'harvester']
         xs = sorted(a.x for a in army); ys = sorted(a.y for a in army)
         mx, my = xs[len(xs) // 2], ys[len(ys) // 2]
         def d2(f): return (f.x - mx) ** 2 + (f.y - my) ** 2
@@ -383,7 +411,7 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
     cfg = eval(os.environ.get('CFG', '{}'))      # experiments: CFG="{'units': {...}, 'min_army': 80}"
     builds = cfg.pop('builds', builds); units = cfg.pop('units', units); attack_from = cfg.pop('attack_from', attack_from)
     tmax = cfg.pop('tmax', tmax); step = cfg.pop('step', step); prod_from = cfg.pop('prod_from', prod_from)
-    c.focus = cfg.pop('focus', c.focus); c.base_mode = cfg.pop('base_mode', c.base_mode); c.turret_first = cfg.pop('turret_first', c.turret_first); c.final_type = cfg.pop('final_type', c.final_type); c.attack_range = cfg.pop('attack_range', c.attack_range)
+    c.focus = cfg.pop('focus', c.focus); c.base_mode = cfg.pop('base_mode', c.base_mode); c.defend_on = cfg.pop('defend', c.defend_on); c.turret_first = cfg.pop('turret_first', c.turret_first); c.final_type = cfg.pop('final_type', c.final_type); c.attack_range = cfg.pop('attack_range', c.attack_range)
     power_margin = cfg.pop('power_margin', power_margin)
     drive_kw.update(cfg)
     c.army_types = set(attack_types or ['light_inf', 'trooper', 'trike', 'quad', 'combat_tank_h', 'siege_tank',
@@ -398,19 +426,19 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
         m0 = mcv[0]
         found = None
         # deploying where the mcv stands aborts natively when units block the footprint (ClearBlockersOrders is not
-        # ported): move it to a free cell first (trial over the cells around), then deploy
+        # ported): move it to a free cell first (trial over the cells around, on a plain re-running Ctl), then deploy
+        probe = c if not hasattr(c, 'cmd') else Ctl(c.map, difficulty=c.head[0].split()[-1], player=c.player)
         offs = [(dx, dy) for r in (0, 3, 4, 5, 6) for dx in range(-r, r + 1) for dy in range(-r, r + 1) if max(abs(dx), abs(dy)) == r]
         for dx, dy in offs:
-            c.lines = [l for l in c.lines if l[0] > 10 or False]
-            c.lines = []
+            probe.lines = []
             if (dx, dy) != (0, 0):
-                c.add(10, '#%d Move %d %d' % (m0.id, m0.cx + dx, m0.cy + dy))
+                probe.add(10, '#%d Move %d %d' % (m0.id, m0.cx + dx, m0.cy + dy))
             td = 10 if (dx, dy) == (0, 0) else 10 + 40 + 40 * max(abs(dx), abs(dy))
-            c.add(td, '#%d DeployTransform' % m0.id)
+            probe.add(td, '#%d DeployTransform' % m0.id)
             try:
                 for tt in range(td + 40, td + 1500, 20):
-                    stx, _ = c.now(tt)
-                    if c.conyard(stx) is not None:
+                    stx, _ = probe.now(tt)
+                    if probe.conyard(stx) is not None:
                         found = tt + 10
                         break
             except IndexError:
@@ -420,7 +448,12 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
         if not found:
             print('FAIL: the mcv did not deploy')
             return None
+        if probe is not c:
+            for tt, ss in list(probe.lines):
+                c.add(tt, ss)
         t = found
+        if hasattr(c, 'cmd'):
+            c.run_to(t)
         print('  mcv deployed, conyard at tick', t)
     for b in builds:
         if isinstance(b, str) and b.startswith('upgrade.'):     # an Upgrade-queue item: no placement
@@ -455,6 +488,13 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
         return out
     w = c.drive(t, tmax, produce, step=step, attack_from=attack_from, attack_types=None, targets_fn=targets_fn, **drive_kw)
     print('WIN at', w)
+    if w is None:
+        try:
+            stf, _ = c.now(c.tick if hasattr(c, 'cmd') else tmax)
+            import collections
+            print('  left: ' + str(dict(collections.Counter((f.owner, f.type) for f in c.foes(stf) if f.type != 'wall'))))
+        except Exception as e:
+            print('  (no final state: %s)' % e)
     if w is not None:
         out = out or os.path.join(NATIVE, 'tests', 'world', 'orders-harkonnen-%s-win%s.txt' % (c.map, ('-' + c.tag) if c.tag else ''))
         c.lines = [(tt, s) for tt, s in c.lines if tt <= w + 1]

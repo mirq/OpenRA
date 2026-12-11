@@ -1001,6 +1001,54 @@ int RunD2kSpritesMode(int argc, char** argv)
 // M5 real-content scene: reduced palette + per-player banks. Loads a PackBuilder `d2kmap banks`
 // pack (terrain map + remapped tiles + SPR8 sprites + SLA2 layout) through LiveScene and writes
 // the static view (frame 50 = scroll 100,50) for comparison with the C# expected frame.
+// Order-file controllers (native/tests/world/controllers): --simworld --interactive --pack P --trace OUT [--lua] [--orders F].
+// One sim pass; commands on stdin, each answered by "ok" (flushed):
+//   "order <order-file line>"            adds an order (same format as an order file, its tick not yet reached)
+//   "run N"                              runs until N ticks are done; the trace of tick N-1 is written to OUT
+//   "canplace <player> <type> <x> <y>"   prints 1 / 0 (CanPlaceBuilding: terrain, footprint, base distance)
+//   "quit"
+static int RunSimWorldInteractive(SimWorld& world, OrderFile& orders, const char* tracePath)
+{
+    char line[256];
+    long cur = 0;
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    while (fgets(line, sizeof(line), stdin))
+    {
+        if (strncmp(line, "order ", 6) == 0)
+            orders.AddLine(line + 6, world);
+        else if (strncmp(line, "run ", 4) == 0)
+        {
+            const long n = atol(line + 4);
+            for (; cur < n; ++cur)
+            {
+                orders.Apply(world, cur);
+                world.Tick();
+                if (cur == n - 1)
+                {
+                    FILE* tf = fopen(tracePath, "w");
+                    if (!tf)
+                        return 1;
+                    world.WriteTrace(tf, int(cur));
+                    fclose(tf);
+                }
+            }
+        }
+        else if (strncmp(line, "canplace ", 9) == 0)
+        {
+            char player[48], type[48];
+            int x = 0, y = 0;
+            if (sscanf(line + 9, "%47s %47s %d %d", player, type, &x, &y) == 4)
+                printf("%d\n", world.CanPlaceBuilding(world.PlayerIndex(player), type, CPos::Make(x, y, 0)) ? 1 : 0);
+        }
+        else if (strncmp(line, "quit", 4) == 0)
+            break;
+        printf("ok\n");
+        fflush(stdout);
+        fflush(stderr);
+    }
+    return 0;
+}
+
 // World parity (plan P4): --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT.
 // Same order file and trace format as native/tests/world/csharp (OpenRA.WorldHarness).
 int RunSimWorldMode(int argc, char** argv)
@@ -1009,10 +1057,14 @@ int RunSimWorldMode(int argc, char** argv)
     const char* ordersPath = NULL;
     const char* tracePath = NULL;
     long ticks = 0, traceFrom = 0;
-    bool lua = false;
+    bool lua = false, interactive = false;
     for (int i = 1; i < argc; ++i)
+    {
         if (strcmp(argv[i], "--lua") == 0)
             lua = true; // plan P7: the mission script (default off: the P4..P6 parity runs are nolua)
+        else if (strcmp(argv[i], "--interactive") == 0)
+            interactive = true; // order-file controllers: commands on stdin (RunSimWorldInteractive)
+    }
     for (int i = 1; i + 1 < argc; ++i)
     {
         if (strcmp(argv[i], "--pack") == 0)
@@ -1026,6 +1078,8 @@ int RunSimWorldMode(int argc, char** argv)
         else if (strcmp(argv[i], "--trace-from") == 0)
             traceFrom = atol(argv[++i]); // order-file generators: only the last ticks are read
     }
+    if (interactive && packPath && tracePath)
+        ticks = 1, ordersPath = ordersPath ? ordersPath : "/dev/null";
     if (!packPath || !ordersPath || !tracePath || ticks <= 0)
     {
         fprintf(stderr, "usage: --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT [--trace-from T] [--lua]\n");
@@ -1047,6 +1101,12 @@ int RunSimWorldMode(int argc, char** argv)
     OrderFile orders;
     if (!orders.Load(ordersPath, world))
         fprintf(stderr, "simworld: cannot read %s\n", ordersPath);
+    if (interactive)
+    {
+        const int rc = RunSimWorldInteractive(world, orders, tracePath);
+        StopWaker();
+        return rc;
+    }
     FILE* tf = fopen(tracePath, "w");
     if (!tf)
     {
