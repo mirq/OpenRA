@@ -21,7 +21,18 @@ enum KeyCode
     KEY_RIGHT = 5,
     KEY_RETURN = 6,
     KEY_SPACE = 7,
-    KEY_COUNT = 8
+    // package D (controls): letters, digits, Tab, Help (the Amiga keyboard has no Home) and the modifiers.
+    // Letters and digits are contiguous: KEY_A + (c - 'a'), KEY_0 + (c - '0').
+    KEY_A = 8,
+    KEY_Z = KEY_A + 25,
+    KEY_0 = KEY_Z + 1,
+    KEY_9 = KEY_0 + 9,
+    KEY_TAB = KEY_9 + 1,
+    KEY_HELP,
+    KEY_SHIFT,
+    KEY_CTRL,
+    KEY_ALT,
+    KEY_COUNT
 };
 
 enum MouseButton

@@ -27,7 +27,18 @@ enum CursorId
     CURSOR_MOVE_BLOCKED = 19,
     CURSOR_ATTACK = 20,
     CURSOR_GENERIC_BLOCKED = 21,
-    CURSOR_COUNT = 22
+    // package D: optional (a pack without them draws the default pointer there)
+    CURSOR_ENTER = 22,
+    CURSOR_ENTER_BLOCKED = 23,
+    CURSOR_GUARD = 24,
+    CURSOR_CAPTURE = 25,
+    CURSOR_DEPLOY = 26,
+    CURSOR_DEPLOY_BLOCKED = 27,
+    CURSOR_SELL = 28,
+    CURSOR_SELL_BLOCKED = 29,
+    CURSOR_REPAIR = 30,
+    CURSOR_REPAIR_BLOCKED = 31,
+    CURSOR_COUNT = 32
 };
 
 class CursorSet

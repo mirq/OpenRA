@@ -1977,3 +1977,61 @@ clean boot (power cycles by phonecam, user-approved):
   (C# WithHarvestOverlay.Harvested ignores the event while it plays), ornithopter rotors ran on one global phase (now per
   actor from its first draw), dock / dock-loop / worm overlay sprites ignored the facing stride (no-op for d2k's 1-facing
   sequences). Not done: shadow of the carried unit, constants shared with harvest.cpp, a rendering smoke test in the rig.
+## 2026-12-11 — package D agent (worktree ui-chrome, branch `ui-chrome`): UI chrome + controls
+
+**What** (all in `native/game/ui_chrome.cpp` + `controls.cpp`, hooks in `game.cpp`, "package D" block in `game.h`):
+- Pack entry `chromeart` (`CHR1`, PackBuilder `D2kChromeArt.cs`, one call line in `D2kMap.cs` after `AddSpice`): images from
+  mods/d2k/sequences (pips groups / pip-empty / pip-green, rank, allyrepair, overlay build-valid / -invalid / -unsafe, the four
+  support power icons) and per actor type the `Selectable` Bounds / DecorationBounds (OpenRA.Mods.Common/Traits/Interactable.cs)
+  and the decorations the type has (WithDecoration RANK, WithBuildingRepairDecoration, WithTextDecoration PRIMARY,
+  WithStoresResourcesPipsDecoration / WithResourceStoragePipsDecoration, WithSpriteControlGroupDecoration). Every mission pack
+  must be rebuilt (an old pack still loads: no decorations, sprite-rectangle bounds, tinted placement, text power buttons).
+  Also: `cur.*` gained enter / enter-blocked / guard / capture / deploy / deploy-blocked / sell / sell-blocked / repair /
+  repair-blocked (D2kCursors; optional in `CursorSet::Load`), ui.pack gained `order-repair|sell[-disabled|-active]`
+  (D2kUi.Images) and `Ui::kPanels` the missing `prod-starport[-disabled]` (the Starport tab never showed its icon) + those.
+- **Rendering**: `SelectionBounds` (Selectable bounds for hits, DecorationBounds for the box / bars / decorations; sprite
+  rectangle where the rules give none); `DrawChromeAnnotations` after the shroud (selection box + health bar + decorations: rank
+  chevrons / elite, repair wrench, PRIMARY text, harvester / silo pips, control group digit); `DrawFrozenActors` (FrozenActorLayer,
+  enemy buildings seen once, under the fog, drawn with the actor's sprite now = shortcut); `DrawPlacement` (D2kActorPreview
+  PlaceBuildingPreview: valid / unsafe footprint tiles under a 65 % dithered building preview, invalid ones over it, per
+  cell via `SimWorld::PlacementCellType`); support power icons 60x48 at (10,10) with the charge clock and READY / mm:ss text
+  (SupportPowersWidget); cursors: move-blocked (outside the map / explored impassable cell, Mobile.MoveOrderTargeter),
+  sell / repair / guard / deploy / capture.
+- **Controls** (key table in the report below): hotkeys, armed order modes (Sell, Repair, Guard, Attack-move; Esc or right
+  click cancels), the sidebar Repair / Sell buttons, control groups, select-all / same-type, double click / Ctrl-click same
+  type, Shift click toggles / box adds, capture by right click, Ctrl-click force fire, Alt-click force move, production
+  palette: Shift-click batch of 5, right click hold / cancel (Ctrl: whole queue), left click resumes a held item, "ON HOLD".
+  Every order is a `PendingOrder` (kinds from `ORDER_STOP`) and reaches the sim at `OrderTick` through `ExecuteChromeOrder` ->
+  the same `Issue*` functions as the replays.
+- **Sim glue** (`SimWorld::IssueStop / IssueScatter / IssueGuard / PauseProduction / PlacementCellType / PlacementChecksUnsafe /
+  PlacementPos / SellSafe`, defined in `controls.cpp`, declared in one block in `simworld.h`): Stop = `a.current->Cancel`
+  (Mobile / AttackBase), Scatter = `Nudge(self)`, Guard = the script's `actor.Guard` activity, PauseProduction =
+  ProductionQueue.PauseProduction. **Gate 41** (`orders-02a-ui.txt`, new verbs Stop / Scatter / Guard / RepairBuilding /
+  PauseProduction / CancelProduction in `orderfile.cpp` and the harness `Program.cs`): 1800 ticks of Atreides 02a with Lua,
+  identical to OpenRA.
+- **Platform input**: `KeyCode` gained A..Z, 0..9, Tab, Help (the Amiga keyboard has no Home), Shift / Ctrl / Alt, in the SDL
+  table (`input_sdl.cpp`) and the WarpOS rawkey table (`input_wos.cpp`: digits 0x01..0x0A, letter rows 0x10.. 0x20.. 0x31..,
+  Tab 0x42, Help 0x5F, Shift 0x60/61, Ctrl 0x63, Alt 0x64/65). Scripted input: `key [ctrl+][shift+][alt+]NAME`, `mod
+  ctrl|shift|alt down|up` (test-environment doc).
+- **Not done / shortcuts**: PowerDown (X) and the powerdown decoration -- not ported in the sim; stances (Alt+A/S/D/F);
+  Ground-target force fire (the sim has no such order); sell of buildings whose sale the sim does not port (`SellSafe`:
+  refinery / repair pad / starport, or a SpawnActorsOnSell type the pack does not have -- in 01a a conyard sale would stop the
+  game, so the UI refuses it); the stardecoration (upgrade star), the carryall pickup indicator, move-rough / attack-move
+  cursors (the attackmove cursor is in another .shp: the attack cursor is used); Home key (Help instead); F1..F12 production
+  slots, Tab / Ctrl+Tab building cycling, "last event" jump (Space); frozen actors cannot be targeted / selected, their sprite is
+  the current one; "base" for H = construction yard by type name; `Q` approximates Selectable.Priority by "has a weapon".
+- **Outside the repo**: packs in `/home/mirek/OpenRA/gamedata/d2k-out-ui-chrome` (all 46 mission packs + ui.pack rebuilt with this
+  tree; `rebuild_all.sh` there). A scratch HOME with symlinks (`d2k-support`, `.dotnet10`, `.nuget`, `amiga`) and an isolated copy of
+  `run_host_tests.sh` (private /tmp dir) were used for the gates; nothing running is left behind. An earlier private support dir
+  and `~/d2k-out-ui-chrome` were removed. Revert: delete those dirs.
+- **Results (package D)**: `native/tests/run_host_tests.sh --csharp` on this tree with `D2K_OUT=/home/mirek/OpenRA/gamedata/d2k-out-ui-chrome`
+  (an isolated copy of the script, private temp dir): 1-41 all PASS (gate 2 Linux build 0 warnings; gate 3 WarpOS build + ET_REL;
+  27-40 sim parity with C# unchanged; new gate 41 UI orders; 20 NUnit 509 / 0 / 2). `make -f Makefile.wos` builds, only the known
+  libstdc++ linker note. Reported per gate: C# baseline PASS, Linux parity PASS, WarpOS parity NOT RUN, board NOT RUN.
+  The run_host_tests.sh private-temp-dir change of commit 61c06ce692 was re-applied by hand (the cherry-pick conflicted with this
+  branch's older script) -- the merge of the two is mechanical (`/tmp/opencode/` -> `$T/`). csref.sh not used.
+- Screenshots (Linux, SDL dummy, scripted input): `/home/mirek/OpenRA/gamedata/d2k-out-ui-chrome/shots/` 01 selection boxes + bars
+  (infantry decoration bounds), 02 control group digits + move-blocked cursor, 03 batch of 5 + ON HOLD, 04 placement overlay
+  (valid / unsafe tiles), 05 frozen Harkonnen construction yard under fog (02a), 06 sell mode, 07 support power icon with timer
+  (08 fixture), 08 harvester pips, 09 repair mode wrench cursor. Not shown: rank chevrons, PRIMARY text, repair wrench animation
+  (code runs, no own veteran / selected primary / damaged building was on screen), capture (no engineer scenario scripted).

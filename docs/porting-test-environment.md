@@ -280,7 +280,8 @@ Run >NIL: PI0:openra/oraN --data RAM:
 Settings go to `PROGDIR:openra.ini`; on PI0: they are saved but not read back (PPC reads from
 PI0: fail), so test persistence from a real disk. Test aids for unattended runs (both targets):
 `--input FILE` (scripted mouse/keys: `<frame> move X Y`, `<frame> down|up left|right`,
-`<frame> key esc|up|down|left|right|return`) and `--shot N FILE` (palette + pixels of frame N).
+`<frame> key esc|up|down|left|right|return|space|tab|help|a..z|0..9` with optional `ctrl+` `shift+` `alt+` prefixes for that
+frame, `<frame> mod ctrl|shift|alt down|up` for a modifier held across frames (ctrl-click); package D) and `--shot N FILE` (palette + pixels of frame N).
 
 Open question: right after a screen change, board screenshots twice showed the top ~45 rows
 from the previous screen for a few seconds (later captures were right). Either the capture tool

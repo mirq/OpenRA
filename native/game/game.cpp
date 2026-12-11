@@ -290,6 +290,9 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         unitArt_.clear();
         LogLine("game: unit art unreadable; units are drawn without their animations");
     }
+    if (!LoadChromeArt(pack))
+        LogLine("game: chrome art missing; no decorations, sprite-rectangle selection bounds, tinted placement");
+    ResetControls();
     clock_.clear();
     {
         const int ce = pack.FindEntry("clockart");
@@ -525,10 +528,11 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
 {
     if (screen_ == PLAYING)
     {
-        if (in.keyPressed[KEY_ESCAPE])
+        if (in.keyPressed[KEY_ESCAPE] && !CancelChromeMode())
             screen_ = PAUSE;
         else
         {
+            ControlsFrame(in); // package D: hotkeys
             camera_.Update(in, mission_->WorldW(), mission_->WorldH(), kMapViewW, kH, settings_.Scroll(), kW);
             if (camera_.cursor == CURSOR_DEFAULT && in.mouseSeen && in.mouseX < kMapViewW)
                 camera_.cursor = OrderCursor(in);
@@ -568,6 +572,8 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
             else if (in.mouseReleased[MOUSE_RIGHT])
                 powerTarget_.clear();
         }
+        else if (pd_.mode != MODE_NONE)
+            ModeClick(in); // package D: an armed sell / repair / guard / attack-move order
         else if (!placing_.empty())
         {
             // PlaceBuildingOrderGenerator: left click places (when it fits), right click gives up.
@@ -599,9 +605,11 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     mission_->DrawTerrainAt(fb, camera_.x, camera_.y);
     DrawSpice(fb);
     DrawBibs(fb);
+    DrawFrozenActors(fb); // package D
     DrawActors(fb);
     DrawEffects(fb);
     DrawShroud(fb);
+    DrawChromeAnnotations(fb); // package D: selection boxes, bars, decorations
     if (!placing_.empty() && in.mouseX < kMapViewW)
         DrawPlacement(fb, in);
     DrawSidebar(in, fb);
@@ -656,7 +664,7 @@ void Game::SimTick()
         if (o.kind == ORDER_RALLY)
             world_->SetRallyPoint(o.actor, o.cell);
         else if (o.kind == ORDER_PRODUCE)
-            world_->StartProduction(localIndex_, o.type.c_str(), 1);
+            world_->StartProduction(localIndex_, o.type.c_str(), o.target > 0 ? o.target : 1); // Shift: a batch of 5
         else if (o.kind == ORDER_PURCHASE)
             world_->PurchaseOrder(localIndex_, o.type.c_str()); // PurchaseWidgetLogic: the starport delivery
         else if (o.kind == ORDER_POWER)
@@ -671,6 +679,8 @@ void Game::SimTick()
             if (world_->CanDeployTransform(o.actor))
                 world_->DeployTransform(o.actor, false);
         }
+        else if (o.kind >= ORDER_STOP)
+            ExecuteChromeOrder(o); // package D
         else if (o.target >= 0)
             world_->IssueAttackAt(o.actor, o.target, false);
         else
@@ -1129,30 +1139,10 @@ void Game::DrawSidebar(InputState& in, FrameBuffer& fb)
     }
     if (productionTab_ >= 0 && productionTab_ < tabCount && tabEnabled[productionTab_])
         DrawProduction(in, fb, x0 + 39, py + 1, queueOf[productionTab_], productionTab_ == 0);
+    DrawOrderButtons(in, fb, x0); // package D: Repair and Sell
 }
 
-// SupportPowersWidget (the D2k palette at the map's top left): one button per power of the local player, its
-// charge in percent or READY. shortcut: text buttons, not the powers' icons.
-static const int kPowerX = 4, kPowerY = 40, kPowerW = 128, kPowerH = 24;
-
-int Game::PowerButtonAt(int x, int y) const
-{
-    if (!world_ || localIndex_ < 0 || x < kPowerX || x >= kPowerX + kPowerW || y < kPowerY)
-        return -1;
-    const int i = (y - kPowerY) / (kPowerH + 4);
-    return i < world_->SupportPowerCount(localIndex_) && (y - kPowerY) % (kPowerH + 4) < kPowerH ? i : -1;
-}
-
-static const char* PowerLabel(const std::string& key)
-{
-    if (key == "NukePowerInfoOrder")
-        return "Death Hand";
-    if (key == "ProduceActorPower.Fremen")
-        return "Fremen";
-    if (key == "ProduceActorPower.Saboteur")
-        return "Saboteur";
-    return key.c_str();
-}
+// SupportPowersWidget: the power buttons, their art and PowerButtonAt are in game/ui_chrome.cpp (package D).
 
 void Game::PowerClicked(int i)
 {
@@ -1174,26 +1164,6 @@ void Game::PowerClicked(int i)
     o.kind = ORDER_POWER;
     o.type = key;
     orders_.push_back(o);
-}
-
-void Game::DrawSupportPowers(FrameBuffer& fb)
-{
-    for (int i = 0; localIndex_ >= 0 && i < world_->SupportPowerCount(localIndex_); ++i)
-    {
-        std::string key;
-        int left = 0, total = 0;
-        bool ready = false, targeted = false;
-        if (!world_->SupportPowerAt(localIndex_, i, &key, &left, &total, &ready, &targeted))
-            continue;
-        const int y = kPowerY + i * (kPowerH + 4);
-        ui_.Panel(fb, "dialog", kPowerX, y, kPowerW, kPowerH);
-        char text[64];
-        if (ready)
-            snprintf(text, sizeof(text), "%s %s", PowerLabel(key), powerTarget_ == key ? "..." : "READY");
-        else
-            snprintf(text, sizeof(text), "%s %d%%", PowerLabel(key), total > 0 ? (total - left) * 100 / total : 0);
-        ui_.Text(fb, FONT_BOLD, text, kPowerX, y + 4, ready ? COLOUR_WHITE : COLOUR_GREY, ALIGN_CENTER, kPowerW);
-    }
 }
 
 // ProductionPaletteWidget (IconSize 58x48, IconMargin 2,0): the Building queue's buildable items,
@@ -1255,6 +1225,9 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
         if (any && first.done)
             ui_.Text(fb, FONT_BOLD, ui_.Str("productionpalette-sidebar-production-palette.ready", "READY"), ix,
                      iy + 16, COLOUR_WHITE, ALIGN_CENTER, 58);
+        if (any && first.paused && !first.done) // ProductionPaletteWidget's HoldText
+            ui_.Text(fb, FONT_BOLD, ui_.Str("productionpalette-sidebar-production-palette.hold", "ON HOLD"), ix, iy + 16,
+                     COLOUR_WHITE, ALIGN_CENTER, 58);
         if (count > 1 || ordered > 0)
         {
             char text[12];
@@ -1266,11 +1239,14 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
         {
             if (any && first.done && buildings)
                 placing_ = items[i];
+            else if (any && first.paused)
+                QueueOrder(ORDER_PAUSEPROD, -1, 0, CPos::Make(0, 0, 0), items[i].c_str()); // resume an item on hold
             else
             {
                 PendingOrder o;
                 o.tick = SimWorld::OrderTick(simTick_);
-                o.actor = o.target = -1;
+                o.actor = -1;
+                o.target = in.Active(KEY_SHIFT) ? 5 : -1; // Shift: a batch of 5
                 o.cell = CPos::Make(0, 0, 0);
                 o.kind = ORDER_PRODUCE;
                 o.type = items[i];
@@ -1280,6 +1256,9 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
                                                                                                     : "Building");
             }
         }
+        else if (in.mouseReleased[MOUSE_RIGHT] && in.mouseX >= ix && in.mouseX < ix + 58 && in.mouseY >= iy &&
+                 in.mouseY < iy + 48 && rightX_ >= ix && rightX_ < ix + 58)
+            ProductionRightClick(queue, items[i], in.Active(KEY_CTRL), in.Active(KEY_SHIFT)); // package D: hold / cancel
     }
     // The starport (PurchaseWidgetLogic): the fourth row holds the Purchase button, or the delivery's countdown.
     if (world_->QueueIsBulk(localIndex_, queue))
@@ -1308,28 +1287,6 @@ void Game::DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int q
     }
 }
 
-// PlaceBuildingOrderGenerator's footprint preview: every tile of the building at the cell under
-// the pointer, checkered green where the building fits, red where it does not.
-// shortcut: checkered tint instead of D2k's build-valid / build-invalid overlay sprites.
-void Game::DrawPlacement(FrameBuffer& fb, const InputState& in)
-{
-    std::vector<CVec> tiles;
-    if (!world_->BuildingTiles(placing_.c_str(), &tiles))
-        return;
-    const int cx = (in.mouseX + camera_.x) / 32, cy = (in.mouseY + camera_.y) / 32;
-    const CPos cell = CPos::Make(cx + world_->BoundsX(), cy + world_->BoundsY(), 0);
-    const bool ok = world_->CanPlaceBuilding(localIndex_, placing_.c_str(), cell);
-    const uint8_t colour = ok ? Ui::NearestColour(fb, 50, 205, 50) : Ui::NearestColour(fb, 255, 0, 0);
-    for (size_t t = 0; t < tiles.size(); ++t)
-    {
-        const int x0 = (cx + tiles[t].x) * 32 - camera_.x, y0 = (cy + tiles[t].y) * 32 - camera_.y;
-        for (int y = 0; y < 32; ++y)
-            for (int x = (y & 1); x < 32; x += 2)
-                if (x0 + x >= 0 && x0 + x < kMapViewW && y0 + y >= 0 && y0 + y < kH)
-                    fb.pixels[size_t(y0 + y) * fb.width + x0 + x] = colour;
-    }
-}
-
 void Game::DrawActors(FrameBuffer& fb)
 {
     // Back to front by world y, as OpenRA sorts renderables.
@@ -1347,7 +1304,6 @@ void Game::DrawActors(FrameBuffer& fb)
         }
     // Player colour banks in the order the mission palette was built (PackBuilder D2kMission).
     static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
-    const uint8_t white = ui_.Colour(COLOUR_WHITE);
     for (size_t o = 0; o < order.size(); ++o)
     {
         const SimWorld::Actor& a = actors[order[o]];
@@ -1393,69 +1349,8 @@ void Game::DrawActors(FrameBuffer& fb)
             const SpriteFrame& t = mission_->Sprites().frames[tf[size_t(FacingIndex(world_->TurretFacing(a), int(tf.size())))]];
             BlitSprite(fb, t.pixels, t.w, t.h, x - f.ox + t.ox, y - f.oy + t.oy, lut);
         }
-        if (unitSelected_[order[o]])
-        {
-            // Selection brackets: 4 px corners around the sprite.
-            for (int c = 0; c < 4; ++c)
-                for (int d = 0; d < 4; ++d)
-                {
-                    const int px[4] = { x + d, x + w - 1 - d, x + d, x + w - 1 - d };
-                    const int py[4] = { y, y, y + h - 1, y + h - 1 };
-                    const int qx[4] = { x, x + w - 1, x, x + w - 1 };
-                    const int qy[4] = { y + d, y + d, y + h - 1 - d, y + h - 1 - d };
-                    if (px[c] >= 0 && px[c] < fb.width && py[c] >= 0 && py[c] < fb.height)
-                        fb.pixels[size_t(py[c]) * fb.width + px[c]] = white;
-                    if (qx[c] >= 0 && qx[c] < fb.width && qy[c] >= 0 && qy[c] < fb.height)
-                        fb.pixels[size_t(qy[c]) * fb.width + qx[c]] = white;
-                }
-            DrawHealthBar(fb, a, x, y, w);
-        }
+        // selection box, bars and decorations: DrawChromeAnnotations (package D)
     }
-}
-
-void Game::Select(const InputState& in)
-{
-    const std::vector<SimWorld::Actor>& actors = world_->Actors();
-    const bool box = abs(in.mouseX - pressX_) > 4 || abs(in.mouseY - pressY_) > 4;
-    const int x0 = pressX_ < in.mouseX ? pressX_ : in.mouseX, x1 = pressX_ ^ in.mouseX ^ x0;
-    const int y0 = pressY_ < in.mouseY ? pressY_ : in.mouseY, y1 = pressY_ ^ in.mouseY ^ y0;
-    // shortcut: hit test on the sprite rectangle, not OpenRA's HitShape / selection bounds.
-    // A click picks the own unit under the pointer, else an own building (Selectable buildings);
-    // a box picks units only (OpenRA's selection prefers units).
-    int clicked = -1, clickedBuilding = -1;
-    for (size_t i = 0; i < actors.size(); ++i)
-    {
-        int x, y, w, h;
-        if (actors[i].owner != localPlayer_ || !ActorRect(actors[i], &x, &y, &w, &h))
-            continue;
-        if (!box && in.mouseX >= x && in.mouseX < x + w && in.mouseY >= y && in.mouseY < y + h)
-        {
-            if (actors[i].mobileType >= 0)
-                clicked = int(i);
-            else
-                clickedBuilding = int(i);
-        }
-    }
-    if (clicked < 0)
-        clicked = clickedBuilding;
-    for (size_t i = 0; i < actors.size(); ++i)
-    {
-        int x, y, w, h;
-        bool pick = false;
-        if (box && actors[i].owner == localPlayer_ && actors[i].mobileType >= 0 && ActorRect(actors[i], &x, &y, &w, &h))
-        {
-            const int cx = x + w / 2, cy = y + h / 2;
-            pick = cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
-        }
-        unitSelected_[i] = box ? pick : int(i) == clicked;
-    }
-    // The first selected unit answers (OpenRA voices the selection once).
-    for (size_t i = 0; i < actors.size(); ++i)
-        if (unitSelected_[i])
-        {
-            sounds_.PlayVoice(actors[i].type, actors[i].owner, "Select");
-            break;
-        }
 }
 
 void Game::OrderMove(const InputState& in)
@@ -1512,6 +1407,8 @@ void Game::OrderMove(const InputState& in)
             orders_.push_back(o);
             continue;
         }
+        if (ModifiedUnitOrder(in, int(i), hover, enemy, cx, cy)) // package D: force fire / move, capture
+            continue;
         // Units that cannot attack ignore an attack click, as OpenRA's targeters offer them none.
         const bool attack = enemy && world_->HasAttack(actors[i]);
         if (!attack && (enemy || actors[i].mobileType < 0))
@@ -1529,23 +1426,6 @@ void Game::OrderMove(const InputState& in)
     }
 }
 
-int Game::ActorUnderMouse(const InputState& in) const
-{
-    const std::vector<SimWorld::Actor>& actors = world_->Actors();
-    int best = -1;
-    for (size_t i = 0; i < actors.size(); ++i)
-    {
-        int x, y, w, h;
-        // shortcut: the sprite rectangle, not OpenRA's HitShape / selection bounds.
-        if (!ActorRect(actors[i], &x, &y, &w, &h) || in.mouseX < x || in.mouseX >= x + w || in.mouseY < y ||
-            in.mouseY >= y + h)
-            continue;
-        if (best < 0 || actors[i].pos.y >= actors[size_t(best)].pos.y) // drawn last = on top
-            best = int(i);
-    }
-    return best;
-}
-
 bool Game::IsEnemy(const SimWorld::Actor& a) const
 {
     // shortcut: player relationships as 01a sets them (everyone but Neutral is hostile to us).
@@ -1554,7 +1434,7 @@ bool Game::IsEnemy(const SimWorld::Actor& a) const
 
 bool Game::Seen(const SimWorld::Actor& a) const
 {
-    // shortcut: frozen actors (enemy buildings under fog) are not drawn yet; 01a has none.
+    // (frozen actors: DrawFrozenActors, package D)
     return localIndex_ < 0 || world_->CanBeViewedByPlayer(a, localIndex_);
 }
 
@@ -2461,27 +2341,6 @@ void Game::DrawShroud(FrameBuffer& fb)
                 DrawShroudSprite(fb, shroudSprites_[0][size_t(variant * shroudPerVariant_ + edgeToSprite_[shroud])],
                                  x0, y0);
         }
-}
-
-int Game::OrderCursor(const InputState& in)
-{
-    const std::vector<SimWorld::Actor>& actors = world_->Actors();
-    bool any = false, armed = false;
-    for (size_t i = 0; i < actors.size(); ++i)
-        if (unitSelected_[i] && actors[i].inWorld)
-        {
-            any = true;
-            armed = armed || world_->HasAttack(actors[i]);
-        }
-    const int hover = ActorUnderMouse(in);
-    if (hover >= 0 && actors[size_t(hover)].owner == localPlayer_ && actors[size_t(hover)].mobileType >= 0)
-        return CURSOR_SELECT;
-    if (!any)
-        return CURSOR_DEFAULT;
-    if (hover >= 0 && IsEnemy(actors[size_t(hover)]))
-        return armed ? int(CURSOR_ATTACK) : int(CURSOR_GENERIC_BLOCKED);
-    // shortcut: no move-blocked check against the terrain under the pointer yet.
-    return CURSOR_MOVE;
 }
 
 void Game::PauseMenu(InputState& in, FrameBuffer& fb)

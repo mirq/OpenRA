@@ -23,7 +23,22 @@ KeyCode InputScancodeToKey(SDL_Scancode sc)
         case SDL_SCANCODE_RETURN:
         case SDL_SCANCODE_KP_ENTER: return KEY_RETURN;
         case SDL_SCANCODE_SPACE: return KEY_SPACE;
-        default: return KEY_NONE;
+        case SDL_SCANCODE_TAB: return KEY_TAB;
+        case SDL_SCANCODE_HOME:
+        case SDL_SCANCODE_HELP: return KEY_HELP;
+        case SDL_SCANCODE_LSHIFT:
+        case SDL_SCANCODE_RSHIFT: return KEY_SHIFT;
+        case SDL_SCANCODE_LCTRL:
+        case SDL_SCANCODE_RCTRL: return KEY_CTRL;
+        case SDL_SCANCODE_LALT:
+        case SDL_SCANCODE_RALT: return KEY_ALT;
+        case SDL_SCANCODE_0: return KEY_0;
+        default:
+            if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z)
+                return KeyCode(KEY_A + (sc - SDL_SCANCODE_A));
+            if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9)
+                return KeyCode(KEY_0 + 1 + (sc - SDL_SCANCODE_1));
+            return KEY_NONE;
     }
 }
 

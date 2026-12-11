@@ -30,7 +30,34 @@ static KeyCode RawkeyToKey(uint8_t rawkey)
         case 0x4D: return KEY_DOWN;
         case 0x4E: return KEY_RIGHT;
         case 0x4F: return KEY_LEFT;
-        default:   return KEY_NONE;
+        case 0x42: return KEY_TAB;
+        case 0x5F: return KEY_HELP;
+        case 0x60:
+        case 0x61: return KEY_SHIFT;
+        case 0x63: return KEY_CTRL;
+        case 0x64:
+        case 0x65: return KEY_ALT;
+        case 0x0A: return KEY_0;
+        default:
+            // Digits 1..9 are rawkeys 0x01..0x09; the letters sit in three rows of the keyboard.
+            if (rawkey >= 0x01 && rawkey <= 0x09)
+                return KeyCode(KEY_0 + rawkey);
+            if (rawkey >= 0x10 && rawkey <= 0x19)
+            {
+                static const char row[] = "qwertyuiop";
+                return KeyCode(KEY_A + (row[rawkey - 0x10] - 'a'));
+            }
+            if (rawkey >= 0x20 && rawkey <= 0x28)
+            {
+                static const char row[] = "asdfghjkl";
+                return KeyCode(KEY_A + (row[rawkey - 0x20] - 'a'));
+            }
+            if (rawkey >= 0x31 && rawkey <= 0x37)
+            {
+                static const char row[] = "zxcvbnm";
+                return KeyCode(KEY_A + (row[rawkey - 0x31] - 'a'));
+            }
+            return KEY_NONE;
     }
 }
 

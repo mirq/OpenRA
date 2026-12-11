@@ -429,6 +429,23 @@ public:
     // for its owner's cash, then leaves by the pad's rally point). CanRepairAt: a damaged unit that lists the host type.
     bool CanRepairAt(const Actor& a, const Actor& host) const;
     bool IssueRepairAt(int index, int host);
+    // ---- package D (game/controls.cpp): orders of the UI's hotkeys and production palette, and the placement
+    // preview's per-cell state. All resolved before Tick(), like the others.
+    //  IssueStop: the "Stop" order (Mobile / AttackBase: self.CancelActivity()); IssueGuard: Guard.GuardTarget on a
+    //  Guardable actor (AttackMoveActivity following it; not queued); PauseProduction: ProductionQueue.PauseProduction
+    //  (the first queued item of that type); PlacementCellType: PlaceBuildingOrderGenerator's footprint cell: 0 valid,
+    //  1 invalid (not buildable or too far from the base), 2 valid but "unsafe" (D2kActorPreviewPlaceBuildingPreview:
+    //  Rock without concrete while the player lacks global-auto-concrete); PlacementPos: the placed centre.
+    bool IssueStop(int index);
+    bool IssueScatter(int index);  // Mobile "Scatter": QueueActivity(false, new Nudge(self)) -- a step to an adjacent cell
+    bool IssueGuard(int index, int target);
+    bool PauseProduction(int player, const char* type, bool paused);
+    int PlacementCellType(int player, const char* type, CPos topLeft, CPos cell, bool checkUnsafe) const;
+    bool PlacementChecksUnsafe(int player) const; // the player lacks global-auto-concrete (evaluate once per frame)
+    bool PlacementPos(const char* type, CPos topLeft, WPos* pos) const;
+    // CanSell and selling does not reach an unported path (INotifySold not modelled; a SpawnActorsOnSell type the pack does
+    // not have): the UI offers only those, a refused sale would stop the game.
+    bool SellSafe(const Actor& a) const;
     void HealActor(Actor& a, int healer, int hp);
     bool TakeCashPublic(int player, int amount) { return TakeCash(player, amount); }
     bool CanCapture(const Actor& captor, const Actor& t) const;

@@ -114,7 +114,9 @@ bool Ui::Load(const char* packPath, char* err, size_t errLen)
         "sidebar-button-disabled", "insignia-atreides", "insignia-ordos", "insignia-harkonnen", "power-normal",
         "power-critical", "prod-building", "prod-building-disabled", "prod-upgrade", "prod-upgrade-disabled",
         "prod-infantry", "prod-infantry-disabled", "prod-vehicle", "prod-vehicle-disabled", "prod-armor",
-        "prod-armor-disabled", "prod-aircraft", "prod-aircraft-disabled"
+        "prod-armor-disabled", "prod-aircraft", "prod-aircraft-disabled", "prod-starport", "prod-starport-disabled",
+        // package D: the Repair / Sell buttons
+        "order-repair", "order-repair-disabled", "order-repair-active", "order-sell", "order-sell-disabled", "order-sell-active"
     };
     const int panelNames = int(sizeof(kPanels) / sizeof(kPanels[0]));
 

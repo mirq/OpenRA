@@ -130,6 +130,10 @@ namespace OpenRA.WorldHarness
 						var player = world.Players.First(p => p.InternalName == o[1][1..]).PlayerActor;
 						if (o[2] == "StartProduction")
 							world.IssueOrder(Order.StartProduction(player, o[3], int.Parse(o[4])));
+						else if (o[2] == "PauseProduction") // ProductionPaletteWidget: Order.PauseProduction(queue actor, item, hold)
+							world.IssueOrder(Order.PauseProduction(player, o[3], int.Parse(o[4]) != 0));
+						else if (o[2] == "CancelProduction")
+							world.IssueOrder(Order.CancelProduction(player, o[3], int.Parse(o[4])));
 						else if (o[2] == "PurchaseOrder") // PurchaseWidgetLogic (the starport's Purchase button)
 							world.IssueOrder(new Order("PurchaseOrder", player, false) { TargetString = o[3] });
 						else if (o[2] == "SupportPower") // SupportPowerManager: ProduceActorPower's order (no target), SelectGenericPowerTarget's
@@ -152,7 +156,13 @@ namespace OpenRA.WorldHarness
 					// "#<ActorID>" names an actor created during the run (a delivered harvester, a husk).
 					Actor ActorRef(string n) => n.StartsWith('#') ? world.GetActorById(uint.Parse(n[1..])) : mapActors[n];
 					var subject = ActorRef(o[1]);
-					if (o[2] is "PrimaryProducer" or "Sell" or "DeployTransform")
+					if (o[2] == "RepairBuilding") // RepairOrderGenerator: the local player's order on the building
+					{
+						world.IssueOrder(new Order("RepairBuilding", subject.Owner.PlayerActor, Target.FromActor(subject), false));
+						continue;
+					}
+
+					if (o[2] is "PrimaryProducer" or "Sell" or "DeployTransform" or "Stop" or "Scatter")
 					{
 						// PrimaryBuilding's deploy order / SellOrderGenerator's order / Transforms' deploy order (no target)
 						world.IssueOrder(new Order(o[2], subject, false));
@@ -160,7 +170,7 @@ namespace OpenRA.WorldHarness
 					}
 
 					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.
-					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" or "Repair" ? Target.FromActor(ActorRef(o[3]))
+					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" or "Repair" or "Guard" ? Target.FromActor(ActorRef(o[3]))
 						: Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4])));
 					world.IssueOrder(new Order(o[2], subject, target, false));
 				}
