@@ -105,7 +105,7 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
                 : strcmp(o.verb, "SupportPower") == 0              ? world.SupportPowerOrder(player, o.type, o.y >= 0, CPos::Make(o.x, o.y, 0))
                                                                    : world.PlaceBuilding(player, o.type, CPos::Make(o.x, o.y, 0));
             if (!ok)
-                fprintf(stderr, "orders: %s %s %s refused\n", o.name, o.verb, o.type);
+                fprintf(stderr, "orders: %s %s %s refused (tick %ld cell %d %d)\n", o.name, o.verb, o.type, o.tick, o.x, o.y);
             continue;
         }
         const int subject = o.name[0] == '#' ? world.FindActorById(uint32_t(atol(o.name + 1))) : world.FindMapActor(o.name);
