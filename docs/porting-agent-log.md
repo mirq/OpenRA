@@ -1838,3 +1838,20 @@ clean boot (power cycles by phonecam, user-approved):
 - Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-ui-effects` (rebuilt packs + `run/` symlink dir used for the screenshots); scratch
   scripts only in the session scratchpad. Revert: `rm -r` the directory.
 
+
+### 2026-12-11 — game data moved into the project (`gamedata/`)
+
+- The user removed `~/d2k-content`, `~/d2k-support`, `~/d2k-out*` and wants the game data in the project root, not
+  in the home directory. Restored from `~/openra-amiga-testdata.tar.gz` into `/home/mirek/OpenRA/gamedata/`
+  (`/gamedata/` added to `.git/info/exclude`: never committed; worktrees share it). The bundle's
+  `d2k-support/Content/d2k/v3` held 1160 absolute symlinks into `/home/maria/d2k-content/base` (the PC that made the
+  bundle): every PackBuilder run failed with "BLOXBASE.R16 not found"; relinked relative
+  (`../../../../d2k-content/base/<file>`), also in the agents' `d2k-support-atreides` / `-ordos` copies.
+- Scripts: `run_host_tests.sh`, `run_all_tests.sh`, `make_test_bundle.sh` take the data from `$D2K_DATA`
+  (default: `<main checkout>/gamedata`, found through `git rev-parse --git-common-dir`); logs of run_all_tests go there too.
+- Rebuilt `gamedata/d2k-out`: 47 mission packs (atreides 01a..09b, ordos/harkonnen 01a..09b, the 5 fixture maps) and
+  `ui.pack`, all rc 0. All 7 worktree agents told the new paths (their pack dirs: `gamedata/d2k-out-<name>`).
+- Disk is 95 % full: gate 40 run 6-wide filled it (C# traces of 20000 ticks are GBs each; "No space left on device"
+  aborted 5 C# runs). Run long C# traces one at a time. Host gates 1-39 PASS on c2d5f52ce0; gate 40: 37/42 identical,
+  the 5 aborted runs re-run sequentially.
+- Revert: `rm -r /home/mirek/OpenRA/gamedata` (the bundle stays in ~).

@@ -11,6 +11,9 @@
 #
 # Never regenerates expected files (PORTING-TESTS.md rule 1). The emulated
 # WarpOS run is separate: native/tools/emu/wos_parity.sh.
+# Game data (never in git; /gamedata/ is in .git/info/exclude): the main checkout's gamedata/, shared by worktrees.
+D2K_DATA="${D2K_DATA:-$(cd "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)/gamedata}"
+export D2K_DATA
 
 set -u
 NATIVE=$(cd "$(dirname "$0")/.." && pwd)
@@ -100,7 +103,7 @@ cmp -s /tmp/opencode/sprite.out tests/sprite/sprite-expected.bin && ok "40 frame
 
 # Real Dune 2000 content is never in the repo: this gate runs only when a pack built from the
 # user's own copy exists (PackBuilder d2kmap ... -> $D2K_OUT/a01a.pack + a01a.render).
-D2K_OUT="${D2K_OUT:-$HOME/d2k-out}"
+D2K_OUT="${D2K_OUT:-$D2K_DATA/d2k-out}"
 step "15 M3 real D2k map render, Linux"
 if [ -f "$D2K_OUT/a01a.pack" ] && [ -f "$D2K_OUT/a01a.render" ]; then
 	( cd build/linux && timeout 60 ./openra_native --d2krender --pack "$D2K_OUT/a01a.pack" --out /tmp/opencode/d2k.out >/dev/null 2>&1 )
@@ -157,11 +160,11 @@ fi
 # count on every tick. Needs the support dir, a mission pack with the "combat" + "shroud" entries, the built
 # harness (dotnet build -c Release native/tests/world/csharp/WorldHarness.csproj).
 step "27 01a world (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-01a 400" "orders-01a-combat 1000" "orders-01a-attack 800" "orders-01a-fog 800"; do
 		o=${run% *}; n=${run#* }
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-01a \
 			native/tests/world/$o.txt $n /tmp/opencode/world-cs.trace nolua >/tmp/opencode/world-cs.log 2>&1 )
 		( cd build/linux && timeout 120 ./openra_native --simworld --pack "$D2K_OUT/mission.pack" \
 			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/world-n.trace >/tmp/opencode/world-n.log 2>&1 )
@@ -178,8 +181,8 @@ fi
 # P/Q/R trace lines: cash and power, queue items, resource cells). Needs a mission pack with the
 # "economy" (ECO1) and "combat" (CMB2) entries.
 step "28 01a base building 4000 ticks identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
-	( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-01a \
 		native/tests/world/orders-01a-base.txt 4000 /tmp/opencode/base-cs.trace nolua >/tmp/opencode/base-cs.log 2>&1 )
 	( cd build/linux && timeout 300 ./openra_native --simworld --pack "$D2K_OUT/mission.pack" \
 		--orders ../../tests/world/orders-01a-base.txt --ticks 4000 --trace /tmp/opencode/base-n.trace >/tmp/opencode/base-n.log 2>&1 )
@@ -200,11 +203,11 @@ fi
 # FireWarheadsOnDeath), the Atreides lose at 459. Needs a mission pack
 # with the "script" and "creeps" entries.
 step "29 01a with Lua (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-01a-lua 3000" "orders-01a-win 4990" "orders-01a-lose 1000" "orders-01a-long 20000"; do
 		o=${run% *}; n=${run#* }
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-01a \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-01a \
 			native/tests/world/$o.txt $n /tmp/opencode/lua-cs.trace >/tmp/opencode/lua-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/mission.pack" \
 			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/lua-n.trace >/tmp/opencode/lua-n.log 2>&1 )
@@ -222,14 +225,14 @@ fi
 # shrapnel (orders-01a-tworef); the carryall's landing search and holding pattern (orders-01a-carryall);
 # Atreides 01b with its own pack ($D2K_OUT/01b/mission.pack: base, husk, veterancy; orders-01b-rest).
 step "30 01a / 01b rest of a game (6 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-01a-veteran 3000 01a" "orders-01a-husk 3500 01a" "orders-01a-crush 3800 01a" \
 		"orders-01a-tworef 7000 01a" "orders-01a-carryall 3600 01a" "orders-01b-rest 4500 01b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
 		p="$D2K_OUT/mission.pack"; [ "$m" = 01b ] && p="$D2K_OUT/01b/mission.pack"
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
 			native/tests/world/$o.txt $n /tmp/opencode/rest-cs.trace >/tmp/opencode/rest-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$p" \
 			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/rest-n.trace >/tmp/opencode/rest-n.log 2>&1 )
@@ -251,13 +254,13 @@ fi
 # a crate pickup (Crate.OnCrush: the selection shares of every crate action, GiveCash).
 # Needs $D2K_OUT/02a/mission.pack and $D2K_OUT/02b/mission.pack (PackBuilder d2kmap ... atreides-02a / 02b).
 step "31 02a / 02b with Lua (7 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/02b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/02b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-02a-prod 20000 02a" "orders-02a-win 12500 02a" "orders-02a-lose 13000 02a" "orders-02a-crate 3000 02a" \
 		"orders-02b-prod 20000 02b" "orders-02b-win 11500 02b" "orders-02b-lose 13000 02b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
 			native/tests/world/$o.txt $n /tmp/opencode/m02-cs.trace >/tmp/opencode/m02-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
 			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m02-n.trace >/tmp/opencode/m02-n.log 2>&1 )
@@ -278,13 +281,13 @@ fi
 # 03a also debris and crates (crate_explosion, a carryall.debris force-fired: crate + debris.large).
 # Needs $D2K_OUT/03a/mission.pack and $D2K_OUT/03b/mission.pack (PackBuilder d2kmap ... atreides-03a / 03b).
 step "32 03a / 03b with Lua (7 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-03a-prod 20000 03a" "orders-03a-win 7500 03a" "orders-03a-lose 13800 03a" "orders-03a-debris 5000 03a" \
 		"orders-03b-prod 20000 03b" "orders-03b-win 6500 03b" "orders-03b-lose 16500 03b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
 			native/tests/world/$o.txt $n /tmp/opencode/m03-cs.trace >/tmp/opencode/m03-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
 			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m03-n.trace >/tmp/opencode/m03-n.log 2>&1 )
@@ -303,12 +306,12 @@ fi
 # stream), the always-ticking ResourceMapBotModule, UnloadCargo's blocked exits (03a hard); 03b's
 # HarvesterDebris.Deploy() (Transforms -> sandworm.script, WithMakeAnimation pausing its Mobile).
 step "33 03a / 03b difficulties + debris transform (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/03a/mission.pack" ] && [ -f "$D2K_OUT/03b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run in "orders-03a-normal 14000 03a" "orders-03a-hard 16000 03a" "orders-03b-normal 20000 03b" "orders-03b-debris 9000 03b"; do
 		set -- $run
 		o=$1; n=$2; m=$3
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m \
 			native/tests/world/$o.txt $n /tmp/opencode/m33-cs.trace >/tmp/opencode/m33-cs.log 2>&1 )
 		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/$m/mission.pack" \
 			--orders ../../tests/world/$o.txt --ticks $n --trace /tmp/opencode/m33-n.trace >/tmp/opencode/m33-n.log 2>&1 )
@@ -328,11 +331,11 @@ fi
 # reinforcements, the fremen leaving the sietch), Actor.Create (upgrade.barracks, invisibleBlocker), frigate debris.
 # Runs: production (easy, 20000), win (easy, 15500: won 15244), lose (easy), normal, hard. Needs $D2K_OUT/04/mission.pack (PackBuilder d2kmap ... atreides-04).
 step "34 04 with Lua (5 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/04/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/04/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run04 in orders-04-prod:20000 orders-04-win:15500 orders-04-lose:16000 orders-04-normal:16000 orders-04-hard:9500; do
 		o04=${run04%%:*}; n04=${run04##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-04 \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-04 \
 			native/tests/world/$o04.txt $n04 /tmp/opencode/m34-cs.trace >/tmp/opencode/m34-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/04/mission.pack" \
 			--orders ../../tests/world/$o04.txt --ticks $n04 --trace /tmp/opencode/m34-n.trace >/tmp/opencode/m34-n.log 2>&1 )
@@ -355,12 +358,12 @@ fi
 # Sellable, make animation backwards, SpawnActorsOnSell), repair (1500: Repairable / Resupply at the repair pad).
 # Needs $D2K_OUT/05/mission.pack (PackBuilder d2kmap ... atreides-05).
 step "35 05 with Lua (8 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/05/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/05/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run05 in orders-05-prod:20000 orders-05-lose:8500 orders-05-normal:20000 orders-05-hard:20000 orders-05-win:10500 \
 		orders-05-starport:9500 orders-05-sell:1200 orders-05-repair:1500; do
 		o05=${run05%%:*}; n05=${run05##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-05 \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-05 \
 			native/tests/world/$o05.txt $n05 /tmp/opencode/m35-cs.trace >/tmp/opencode/m35-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/05/mission.pack" \
 			--orders ../../tests/world/$o05.txt --ticks $n05 --trace /tmp/opencode/m35-n.trace >/tmp/opencode/m35-n.log 2>&1 )
@@ -380,12 +383,12 @@ fi
 # (AttackTurreted paused by build-incomplete), the rocket turret paused at low power (06b), the campaign bot above easy.
 # Needs $D2K_OUT/06a|06b/mission.pack (PackBuilder d2kmap ... atreides-06a / 06b). 06a win: not at parity yet.
 step "36 06a / 06b with Lua (8 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -f "$D2K_OUT/06b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/06a/mission.pack" ] && [ -f "$D2K_OUT/06b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run06 in orders-06a-prod:16000:06a orders-06a-lose:12000:06a orders-06a-normal:9000:06a orders-06a-hard:6000:06a \
 		orders-06b-hard:6000:06b orders-06b-normal:13500:06b orders-06b-easy:9000:06b orders-06b-prod:12000:06b; do
 		o06=${run06%%:*}; rest06=${run06#*:}; n06=${rest06%%:*}; m06=${rest06##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m06 \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m06 \
 			native/tests/world/$o06.txt $n06 /tmp/opencode/m36-cs.trace >/tmp/opencode/m36-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m06/mission.pack" \
 			--orders ../../tests/world/$o06.txt --ticks $n06 --trace /tmp/opencode/m36-n.trace >/tmp/opencode/m36-n.log 2>&1 )
@@ -402,11 +405,11 @@ fi
 # devastator in the pack (its deploy / meltdown not ported: never ordered), long voice entry names.
 # Needs $D2K_OUT/07/mission.pack (PackBuilder d2kmap ... atreides-07).
 step "37 07 with Lua (4 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/07/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/07/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run07 in orders-07-attack:12000 orders-07-hard:12000 orders-07-normal:12500 orders-07-easy:9000; do
 		o07=${run07%%:*}; n07=${run07##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-07 \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-07 \
 			native/tests/world/$o07.txt $n07 /tmp/opencode/m37-cs.trace >/tmp/opencode/m37-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/07/mission.pack" \
 			--orders ../../tests/world/$o07.txt --ticks $n07 --trace /tmp/opencode/m37-n.trace >/tmp/opencode/m37-n.log 2>&1 )
@@ -424,11 +427,11 @@ fi
 # Mobile (carryall pickup lock) as an immovable blocker of the hierarchical path finder (the saboteur: gate 40's
 # atreides-08-sab fixture).
 step "38 08 with Lua (3 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/08/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/08/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run08 in orders-08-hard:7000 orders-08-normal:12500 orders-08-easy:9000; do
 		o08=${run08%%:*}; n08=${run08##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-08 \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-08 \
 			native/tests/world/$o08.txt $n08 /tmp/opencode/m38-cs.trace >/tmp/opencode/m38-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/08/mission.pack" \
 			--orders ../../tests/world/$o08.txt --ticks $n08 --trace /tmp/opencode/m38-n.trace >/tmp/opencode/m38-n.log 2>&1 )
@@ -446,11 +449,11 @@ fi
 # (ResourceMapModule values no resource type: "spice" vs "Spice", BOT2) and its starport rally point (the bulk queue's
 # locomotors, ECO8), the Death Hand (NukePower / NukeLaunch / FireCluster, CMB8) in the normal runs (12500 ticks).
 step "39 09a / 09b with Lua (6 runs) identical to OpenRA"
-if [ -f "$D2K_OUT/09a/mission.pack" ] && [ -f "$D2K_OUT/09b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/09a/mission.pack" ] && [ -f "$D2K_OUT/09b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run09 in 09a-hard:9900 09a-normal:12500 09a-easy:9900 09b-hard:9900 09b-normal:12500 09b-easy:9900; do
 		n09=${run09##*:}; run09=${run09%%:*}; m09=${run09%%-*}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$m09 \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$m09 \
 			native/tests/world/orders-$run09.txt $n09 /tmp/opencode/m39-cs.trace >/tmp/opencode/m39-cs.log 2>&1 )
 		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m09/mission.pack" \
 			--orders ../../tests/world/orders-$run09.txt --ticks $n09 --trace /tmp/opencode/m39-n.trace >/tmp/opencode/m39-n.log 2>&1 )
@@ -479,7 +482,7 @@ fi
 # the nearest Atreides actor until the Atreides fall.
 # harkonnen-02b / ordos-02b / ordos-03b-win (genbase2.py): base by trial, production every 200 ticks, waves of 32 units.
 step "40 Ordos / Harkonnen with Lua identical to OpenRA"
-if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
 	for run40 in ordos-01a:easy:5000 ordos-01b:hard:5100 ordos-02a:hard:6800 ordos-02b:hard:6000 ordos-03a:hard:5600 \
 		ordos-03b:hard:8000 ordos-04:hard:9000 ordos-05:hard:8000 ordos-06a:hard:3500 ordos-06b:hard:7600 ordos-06b:easy:6000 \
@@ -493,7 +496,7 @@ if [ -f "$D2K_OUT/ordos-01a/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -
 		harkonnen-02a:win:10700 harkonnen-02b:win:20510 ordos-02b:win:13110 ordos-03b:win:18310; do
 		m40=${run40%%:*}; rest40=${run40#*:}; d40=${rest40%%:*}; n40=${rest40##*:}
 		map40=mods/d2k/maps/$m40; [ -d tests/world/maps/$m40 ] && map40=native/tests/world/maps/$m40 # parity fixture maps
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" $map40 \
+		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$D2K_DATA/d2k-support" $map40 \
 			native/tests/world/orders-$m40-$d40.txt $n40 /tmp/opencode/m40-cs.trace >/tmp/opencode/m40-cs.log 2>&1 )
 		( cd build/linux && timeout 1800 ./openra_native --simworld --lua --pack "$D2K_OUT/$m40/mission.pack" \
 			--orders ../../tests/world/orders-$m40-$d40.txt --ticks $n40 --trace /tmp/opencode/m40-n.trace >/tmp/opencode/m40-n.log 2>&1 )
@@ -522,9 +525,9 @@ g++ -O1 -Wall -I. engine/camera.cpp tests/camera/camera_test.cpp -o /tmp/opencod
 	&& /tmp/opencode/camtest >/dev/null 2>&1 && ok "edge, drag, keys, blocked cursor" || bad
 
 step "23 mission pack sprites == OpenRA's source frames"
-if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$HOME/d2k-support/Content/d2k/v3/DATA.R16" ]; then
+if [ -f "$D2K_OUT/mission.pack" ] && [ -f "$D2K_DATA/d2k-support/Content/d2k/v3/DATA.R16" ]; then
 	r=$(python3 tests/mission/check_sprites.py "$D2K_OUT/mission.pack" "$D2K_OUT/mission.palette.map" \
-		"$HOME/d2k-support/Content/d2k/v3/DATA.R16" 2>&1) && ok "$r" || bad "$r"
+		"$D2K_DATA/d2k-support/Content/d2k/v3/DATA.R16" 2>&1) && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no mission pack / support dir)"
 fi
