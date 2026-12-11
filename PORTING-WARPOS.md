@@ -465,6 +465,12 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   IsDelivering / IsRepairingUnit`, `engine/renderq.cpp`, `capture.cpp`): no behaviour change, traces identical. **Every
   mission pack must be rebuilt** (old packs load, buildings are drawn as before; +1.4..2.8 MB per pack). Not done: WithIdleAnimation
   (sandworm, not a building), WithColoredOverlay@husk, powerdown. WarpOS board run NOT RUN.
+- 2026-12-11 (mid agent, worktree ui-units): **render package C: unit animations** -- `uart.<type>` (`UAR1`, PackBuilder
+  `D2kUnitArt.cs`) drawn by `Game::DrawUnitBody` (`native/game/render_units.cpp`): infantry run / shoot / prone / idle
+  (WithInfantryBody.cs, state read from the sim's own port), harvester dock / dock-loop / harvest puff, ornithopter rotor,
+  WithShadow for aircraft, cloak alpha, sandworm mouth / sand + make animation. Sim untouched; **every mission pack must be
+  rebuilt** (+4.2 % size). Shortcuts: dithered translucency; worm lightning and muzzle flashes left out; worm / cloak /
+  harvest puff not yet seen on screen. WarpOS board run NOT RUN.
 
 - 2026-12-11 (lead): **building bibs + idle overlays** -- `bib.<type>` (`BIB1`) and `ovl.<type>` (`OVL1`) pack entries
   (PackBuilder D2kImages), drawn by Game::DrawBibs / DrawOverlays (WithBuildingBib.cs, WithIdleOverlay.cs): the refinery /
