@@ -1796,3 +1796,45 @@ clean boot (power cycles by phonecam, user-approved):
   sim ticks, no crash: atreides-01a 8.8 s, 02a 28.6, 02b 25.2, 03a 19.0, 03b 19.6, 05 47.4; harkonnen-01a 12.5, 01b 9.9,
   02a 32.0, 02b 75.4; ordos-01a 10.2, 01b 12.2, 02b 43.6, 03b 89.5. atreides-04: no win (the stale orders-04-win, known
   since the log entries above; handed to the Atreides worktree agent). Board: NOT RUN.
+
+## 2026-12-11 — package B: combat effects (projectiles, impacts, smoke, fire, sand trail)
+
+- Reference (cited in the code): `OpenRA.Mods.Common/Projectiles/Bullet.cs` (Image looped, Shadow, TrailImage every TrailInterval
+  ticks after TrailDelay at the position of `ticks - TrailDelay`, ContrailLength), `Missile.cs` (image facing = Yaw(move.X,
+  move.Y - move.Z), trail at `pos - 3 * move / 2`), `GravityBomb.cs`, `Warheads/CreateEffectWarhead.cs` (one of Explosions with
+  LocalRandom at the impact, ExplosionPalette / UsePlayerPalette, ForceDisplayAtGroundLevel), `Traits/Render/FloatingSpriteEmitter.cs` +
+  `Effects/FloatingSprite.cs` (Duration / ResetOnDamaged / SpawnFrequency / Lifetime / Speed / Gravity / TurnRate / RandomRate),
+  `WithDamageOverlay.cs` (the sim already runs its state machine), `LeavesTrails.cs`, `mods/d2k/rules/defaults.yaml ^VehicleHusk`
+  (`WithIdleOverlay@Burns`, `GrantRandomCondition decoration1..3`), `Effects/SpriteEffect.cs`.
+- Sim (additive, cosmetic only; `engine/simworld.h` block "package B"): `ProjectileViews()` (read-only copy of the Bullet / Missile /
+  GravityBomb effects: id, kind, weapon, owner, pos / lastPos / source / target), `ImpactEvents()` (weapon, owner, position per
+  WeaponInfo.Impact, capped at 256, reserved once, cleared in Tick; one added call each in `WeaponImpact` and `TickInstantHit`),
+  `FxDamageState()`, and `Actor::randomCondition` (GrantRandomCondition's pick, which was drawn and thrown away; write-only).
+  No random draw, no state read back: all trace gates unchanged.
+- PackBuilder `D2kEffectArt.cs` (one call after `AddSpice` in `D2kMap.cs`, before the sprites are written): `fxw.<weapon>` for every
+  weapon reachable from the mission's actor types / templates / husks / player actors (string fields of trait infos, then the
+  warheads' weapons) that has a projectile image or a CreateEffect explosion; `fxa.<type>` for emitters (RequiresCondition parsed:
+  `heavy-damage`, `<faction>VFX`, `decorationN || ...`, `!build-incomplete`), WithDamageOverlay (faction-gated), husk burns, LeavesTrails;
+  `fxf` (player -> faction group). Format in the file header. Sprites: RGBA frames go to the nearest base slot (as the death art),
+  Additive art leaves dark pixels transparent, Subtractive (smoke) is stored as a darkening level 0..7, so the 8-bit screen darkens
+  through a LUT. A projectile / trail with several Sequences (a SharedRandom draw) aborts the build (d2k has none). Pack growth: about
+  +4 KB of entries and 10-200 sprites per mission (harkonnen-02a 6.82 -> 7.12 MB, atreides-05 11.5 MB).
+- Game `game/render_effects.cpp` (new; hooks in `game.cpp`: `FxLoad` at mission start, `FxTick` after `SpawnDeaths`, `FxDraw(false)` before
+  and `FxDraw(true)` after the actors; one `continue` in `SpawnDeaths`): fixed pool of 384 effects, 64 tracked projectiles (trail
+  countdown and contrail history), per actor emitter state in a vector grown with the actor list. Explosions come from the sim's impact
+  events (all CreateEffect warheads; FireWarheadsOnDeath's explosion now comes from there too, so the death art's kind-2 effect is skipped
+  when the effect art is loaded). Particles are only spawned near the screen; everything is drawn only where the local player sees the
+  cell (FogObscures). Own xorshift LCG stands in for LocalRandom.
+- Shortcuts (written reasons): no ImpactActors / terrain validity check for explosions (the sim's kind-2 warheads do not carry it; same as the
+  impact sounds); ZOffset only splits "under the actors" (sand trail, shadows) from "over"; Additive art drawn opaque (Additive with Alpha:
+  stippled), Alpha art stippled by alpha, no real colour blending on the 8-bit screen; a Missile's trail also spawns in its Freefall
+  state; contrail = fading dotted line, not removed-projectile ContrailFader; WithDamageOverlay needs the actor's creation faction (taken
+  from the owner at first sight); emitter phase from first sight. Left out: WithMuzzleOverlay (no d2k rule has one), WithAttackOverlay
+  (worm mouth / sand), SonicBlast and NukeLaunch art, research_centre's `heavy-damage` damage overlay (condition not parsed).
+- Verification (Linux, SDL dummy, replays with `--fast 1 --shot`): harkonnen-02a, ordos-03b, atreides-05 -- rocket / cannon shells in flight with
+  trails, hit explosions, building explosions, flames on the damaged barracks, husk fire and smoke, sand trail; screenshots in the lead's
+  hand-over. Cost: `--fast 1` 12000 ticks of ordos-03b 8.32 s without effect art vs 8.20 s with (draw ~0.7 ms avg per frame either way),
+  peak 80 live effects (pool 384). Per-frame work on PPC is the pool loop + the tracked projectiles; no OS calls added.
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-ui-effects` (rebuilt packs + `run/` symlink dir used for the screenshots); scratch
+  scripts only in the session scratchpad. Revert: `rm -r` the directory.
+

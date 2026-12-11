@@ -485,6 +485,7 @@ namespace OpenRA.PackBuilder
 					D2kImages.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, imageEntries);
 					D2kShroudArt.Add(world, spriteMap, LoadPaletteRgb(contentDir), imageEntries);
 					D2kImages.AddSpice(world, spriteMap, indexMap, palette, imageEntries);
+					D2kEffectArt.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, imageEntries); // package B
 					imageEntries.Add(("concreteart", 0x434F4E31, ConcreteArt(world, contentDir, indexMap)));
 					imageEntries.Add(("radar", 0x52445231, RadarArt(world, palette)));
 				}

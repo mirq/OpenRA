@@ -283,6 +283,7 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
 {
     const Weapon& w = weapons_[size_t(weapon)];
     EmitSound(SOUND_IMPACT, weapon, pos); // cosmetic: the warheads' ImpactSounds (SoundEvents)
+    EmitImpactFx(weapon, pos, firedBy); // package B
     // firepower modifiers: the armament's (rank) for its projectiles, else 100% (PackBuilder)
     const std::vector<int> modifiers = damageModifiers ? *damageModifiers : std::vector<int>();
     for (size_t i = 0; i < w.warheads.size(); ++i)

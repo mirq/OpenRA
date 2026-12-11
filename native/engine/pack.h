@@ -58,6 +58,10 @@ namespace openra_port {
 #define PACK_TYPE_ECO10 0x45434F41u // 'ECOA' (ECO10: the support powers; ECO9: the BulkProductionQueue (starport), ProductionBulkAirdrop; ECO8: bulk queue locomotors; economy, base building, all production queues, load deliveries, concrete prerequisites; ECO5: unexported producible types; ECO6: aircraft carrier fields, AutoCarryable; ECO7: building make animation, Sellable; PackBuilder D2kEconomy)
 #define PACK_TYPE_SHR2 0x53485232u // 'SHR2' (shroud / fog rules, PackBuilder D2kShroud)
 #define PACK_TYPE_BOT2 0x424F5432u // 'BOT2' (the campaign bot's conditional base builder, PackBuilder D2kBot)
+// package B (combat effects, PackBuilder D2kEffectArt)
+#define PACK_TYPE_FXW1 0x46585731u // 'FXW1' ("fxw.<weapon>": projectile in flight, trail, impact explosions)
+#define PACK_TYPE_FXA1 0x46584131u // 'FXA1' ("fxa.<type>": FloatingSpriteEmitter, WithDamageOverlay, husk fire)
+#define PACK_TYPE_FXF1 0x46584631u // 'FXF1' ("fxf": player -> faction group for the VFX conditions)
 
 class PackFile
 {

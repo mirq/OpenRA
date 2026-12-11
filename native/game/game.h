@@ -37,6 +37,18 @@ struct GameSettings
     ScrollSettings Scroll() const;
 };
 
+// package B: the effect art and pool (render_effects.cpp)
+struct FxArt;
+struct FxPool;
+struct FxHolder
+{
+    FxHolder() : art(NULL), pool(NULL) {}
+    ~FxHolder();
+    bool Active() const; // effect art loaded: impacts draw their explosions (render_effects.cpp)
+    FxArt* art;
+    FxPool* pool;
+};
+
 class Game
 {
 public:
@@ -214,6 +226,15 @@ private:
     std::vector<std::vector<int> > bibSprites_;
     std::vector<Effect> effects_;
     std::vector<bool> wasInWorld_;
+    // package B: combat effects (game/render_effects.cpp): projectiles in flight, trails, impact explosions,
+    // FloatingSpriteEmitter smoke, WithDamageOverlay fire, husk fire. Cosmetic: reads the sim, never feeds it.
+    bool FxParse(const PackFile& pack);
+    bool FxLoad(const PackFile& pack);        // at mission start (art "fxw.*" / "fxa.*" / "fxf")
+    void FxTick();                            // after each sim tick (after SpawnDeaths)
+    void FxDraw(FrameBuffer& fb, bool over);  // over == false: shadows, sand trails (before the actors); true: the rest
+    void FxDrawEffects(FrameBuffer& fb, bool under);
+    FxHolder fx_;
+    // end package B
     // ProductionPaletteWidget's clock ("clockart"): per frame w, h and coverage.
     struct ClockFrame { int w, h; std::vector<uint8_t> mask; };
     std::vector<ClockFrame> clock_;

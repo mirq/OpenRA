@@ -376,8 +376,9 @@ void SimWorld::InitUnitFields(Actor& a, bool created)
     }
     if (created && u.husk)
         a.current = Own(a, new DragAndCrushActivity()); // Husk.Created: QueueActivity(DragAndCrush)
+    a.randomCondition = -1;
     if (created && u.randomConditions > 0)
-        sharedRandom_.Next(u.randomConditions); // GrantRandomCondition.Created: Conditions.Random(SharedRandom)
+        a.randomCondition = sharedRandom_.Next(u.randomConditions); // GrantRandomCondition.Created: Conditions.Random(SharedRandom)
 }
 
 // The modifier list of `kind` (MOD_DAMAGE..MOD_INACCURACY) for the actor's level and damage state

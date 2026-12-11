@@ -2168,6 +2168,7 @@ void SimWorld::TickInstantHit(InstantHit& p)
     const WPos pos = p.target.pos; // terrain target (InstantHit always targets a position here)
     const std::vector<int> modifiers = p.damageModifiers; // copy: the impact may add effects
     EmitSound(SOUND_IMPACT, p.weapon, pos); // WeaponInfo.Impact (cosmetic: the warheads' ImpactSounds)
+    EmitImpactFx(p.weapon, pos, p.firedBy); // package B
     for (size_t i = 0; i < w.warheads.size(); ++i)
         if (w.warheads[i].kind == 1)
             SpreadDamage(w, w.warheads[i], pos, p.firedBy, modifiers);
@@ -2891,6 +2892,7 @@ void SimWorld::EmitSound(int kind, int weapon, WPos pos)
 void SimWorld::Tick()
 {
     soundEvents_.clear();
+    impactFx_.clear(); // package B
     ApplyBotOrders(worldTick_, 0x7FFFFFFFL); // the bot's orders not run by OrderFile::Apply (the game)
     if (script_)
         ReserveScriptActors();

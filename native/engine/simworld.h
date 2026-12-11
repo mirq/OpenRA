@@ -299,6 +299,7 @@ struct SimActor
     std::vector<int> captors; // CaptureManager.currentCaptors (HashSet: insertion order)
     bool beingCaptured;  // CaptureManager.BeingCaptured (until the frame end of a capture)
     bool buildIncomplete; // WithMakeAnimation's build-incomplete (a runtime building's make animation, a sale's reverse)
+    int randomCondition = -1; // package B: GrantRandomCondition.Created's pick for a husk (write only; decoration1..3)
 };
 
 // One production queue item as the UI shows it (ProductionQueue.ProductionItem).
@@ -397,6 +398,35 @@ public:
     const std::vector<SoundEvent>& SoundEvents() const { return soundEvents_; }
     int WeaponCount() const { return int(weapons_.size()); }
     const char* WeaponName(int i) const { return weapons_[size_t(i)].name.c_str(); }
+    // ---- package B (combat effects; cosmetic: write-only for the simulation, no random draw, no state read back) ----
+    // Impacts of the last Tick (WeaponInfo.Impact: the CreateEffect warheads' explosions) with the shooter's owner,
+    // and a read-only view of the projectiles in flight (Bullet kind 1, Missile 2, GravityBomb 5).
+    struct ImpactFx { int weapon, owner; WPos pos; };
+    const std::vector<ImpactFx>& ImpactEvents() const { return impactFx_; }
+    struct ProjectileView
+    {
+        uint32_t id;           // CreepEffect.seq: stable while the projectile flies
+        int kind, weapon, owner;
+        int angle, ticks, length; // Bullet: LaunchAngle, flight ticks so far / total
+        WPos pos, lastPos, source, target;
+    };
+    int ProjectileViews(ProjectileView* out, int max) const
+    {
+        int n = 0;
+        for (size_t i = 0; i < creepEffects_.size() && n < max; ++i)
+        {
+            const CreepEffect& c = creepEffects_[i];
+            if (c.removed || (c.kind != 1 && c.kind != 2 && c.kind != 5))
+                continue;
+            ProjectileView& v = out[n++];
+            v.id = c.seq; v.kind = c.kind; v.weapon = c.weapon; v.owner = SourceOwner(c.firedBy);
+            v.angle = c.angle; v.ticks = c.ticks; v.length = c.length;
+            v.pos = c.pos; v.lastPos = c.lastPos; v.source = c.source; v.target = c.target;
+        }
+        return n;
+    }
+    int FxDamageState(const Actor& a) const { return DamageStateOf(a); } // DamageState bit (1 undamaged .. 16 critical, 32 dead)
+    // ---- end package B ----
     // An "Attack" (or "ForceAttack") order for the map actor `mapName` on the actor at index
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);
@@ -1554,6 +1584,16 @@ private:
     std::vector<Weapon> weapons_;
     std::vector<SoundEvent> soundEvents_; // write only; capped (kMaxSoundEvents), reserved once
     void EmitSound(int kind, int weapon, WPos pos);
+    std::vector<ImpactFx> impactFx_;      // package B: write only, capped (256), cleared by Tick
+    void EmitImpactFx(int weapon, WPos pos, int firedBy)
+    {
+        if (impactFx_.capacity() < 256)
+            impactFx_.reserve(256);
+        if (impactFx_.size() >= 256)
+            return;
+        ImpactFx e = { weapon, SourceOwner(firedBy), pos };
+        impactFx_.push_back(e);
+    }
     std::vector<InstantHit> effects_;
     ActorMap map_;
     World world_;
