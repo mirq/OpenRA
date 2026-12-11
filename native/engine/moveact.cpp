@@ -60,6 +60,27 @@ WVec RotateYaw(const WVec& v, WAngle yaw)
                       int32_t((lx * m13 + ly * m23 + lz * m33) / m44));
 }
 
+// WRot.FromYaw(local).Rotate(WRot.FromYaw(outer)).Yaw: Turreted.WorldOrientation composes the turret's LocalOrientation with
+// the body's by quaternion product (WRot.Rotate), whose integer rounding can land a unit or two off local + outer
+// (and so on the other side of a quantization step). WRot.None operands return the other one exactly.
+WAngle ComposeYaw(WAngle local, WAngle outer)
+{
+    if (local.angle == 0)
+        return outer;
+    if (outer.angle == 0)
+        return local;
+    // yaw-only quaternions: (0, 0, Sin(-yaw/2), Cos(-yaw/2)) (WRot constructor, cr = cp = 1024, sr = sp = 0)
+    const WAngle ql = WAngle::Make(-local.angle / 2), qo = WAngle::Make(-outer.angle / 2);
+    const int64_t zt = ql.Sin(), wt = ql.Cos(), zr = qo.Sin(), wr = qo.Cos();
+    const int32_t rz = int32_t((wr * zt + zr * wt) / 1024);
+    const int32_t rw = int32_t((wr * wt - zr * zt) / 1024);
+    // QuaternionToEuler: yaw = -ArcTan(2 * (w * z), lsq - 2 * z * z)
+    const int32_t lsq = rz * rz + rw * rw;
+    const int32_t sycp = 2 * (rw * rz);
+    const int32_t cycp = lsq - 2 * (rz * rz);
+    return WAngle::Make(-WAngle::ArcTan(sycp, cycp).angle);
+}
+
 // WVec.Rotate(new WRot(roll, pitch, yaw)): the WRot constructor's quaternion, WRot.AsMatrix, WVec.Rotate (Missile).
 WVec RotateEuler(const WVec& v, WAngle roll, WAngle pitch, WAngle yaw)
 {

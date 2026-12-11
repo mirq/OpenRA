@@ -187,6 +187,7 @@ class Gen:
                 break
             hq = [s.cell(a) for a in s.of(p).values() if a[0] in ('construction_yard',)]
             hq = hq[0] if hq else c['stage']
+            stage = (hq[0] + c['stage_off'][0], hq[1] + c['stage_off'][1]) if c.get('stage_off') else c['stage']
             foes = [(i, s.cell(a)) for i, a in s.actors.items()
                     if a[1] in enemies and a[0] not in c.get('ignore_targets', ('wall',))]
             if not foes:
@@ -210,8 +211,8 @@ class Gen:
                         self.lines.append((t, '#%d Attack #%d' % (i, tid)))
                     else:
                         self.lines.append((t, '#%d AttackMove %d %d' % (i, tgt[0], tgt[1])))
-                elif (m[0] - c['stage'][0]) ** 2 + (m[1] - c['stage'][1]) ** 2 > 36 and not a[6]:
-                    self.lines.append((t, '#%d Move %d %d' % (i, c['stage'][0], c['stage'][1])))
+                elif (m[0] - stage[0]) ** 2 + (m[1] - stage[1]) ** 2 > 36 and not a[6]:
+                    self.lines.append((t, '#%d Move %d %d' % (i, stage[0], stage[1])))
             t += every
         return won
 

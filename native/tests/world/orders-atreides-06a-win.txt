@@ -1,0 +1,3424 @@
+# Atreides 06a easy win on the real map (genbase.py): the mcv deploys, a base is built (cells as orders-06a-prod.txt),
+# combat tanks are queued, then the army attack-moves on the nearest enemy actor every 200 ticks.
+lobby difficulty easy
+10 AMCV DeployTransform
+20 @Atreides StartProduction wind_trap 1
+232 @Atreides PlaceBuilding wind_trap 28 76
+241 @Atreides StartProduction refinery 1
+871 @Atreides PlaceBuilding refinery 25 75
+880 @Atreides StartProduction wind_trap 1
+1093 @Atreides PlaceBuilding wind_trap 30 79
+1102 @Atreides StartProduction barracks 1
+1397 @Atreides PlaceBuilding barracks 37 77
+1406 @Atreides StartProduction light_factory 1
+1770 @Atreides PlaceBuilding light_factory 39 75
+1779 @Atreides StartProduction wind_trap 1
+1800 @Atreides StartProduction trooper 10
+1990 @Atreides PlaceBuilding wind_trap 35 79
+1999 @Atreides StartProduction heavy_factory 1
+2754 @Atreides PlaceBuilding heavy_factory 26 78
+2763 @Atreides StartProduction wind_trap 1
+3388 @Atreides PlaceBuilding wind_trap 39 78
+3397 @Atreides StartProduction refinery 1
+3700 @Atreides StartProduction upgrade.heavy 1
+3710 @Atreides StartProduction combat_tank_a 30
+3800 @Atreides StartProduction quad 5
+4000 @Atreides StartProduction trooper 20
+4027 @Atreides PlaceBuilding refinery 41 78
+4036 @Atreides StartProduction wind_trap 1
+4249 @Atreides PlaceBuilding wind_trap 42 75
+4258 @Atreides StartProduction wind_trap 1
+4471 @Atreides PlaceBuilding wind_trap 41 72
+4476 #243 Move 34 74
+4676 #260 Move 34 74
+5076 #264 Move 34 74
+5476 #269 Move 34 74
+6076 #282 Move 34 74
+6476 #154 AttackMove 30 65
+6476 #155 AttackMove 42 69
+6476 #156 AttackMove 30 65
+6476 #157 AttackMove 30 65
+6476 #159 AttackMove 42 69
+6476 #160 AttackMove 30 65
+6476 #161 AttackMove 42 69
+6476 #162 AttackMove 42 69
+6476 #163 AttackMove 42 69
+6476 #243 AttackMove 42 69
+6476 #260 AttackMove 42 69
+6476 #264 AttackMove 42 69
+6476 #269 AttackMove 42 69
+6476 #282 AttackMove 42 69
+6476 #285 AttackMove 30 65
+6676 #154 AttackMove 31 68
+6676 #155 AttackMove 41 70
+6676 #156 AttackMove 31 68
+6676 #157 AttackMove 31 68
+6676 #159 AttackMove 41 70
+6676 #160 AttackMove 31 68
+6676 #161 AttackMove 41 70
+6676 #162 AttackMove 41 70
+6676 #163 AttackMove 41 70
+6676 #243 AttackMove 41 70
+6676 #260 AttackMove 31 68
+6676 #264 AttackMove 41 70
+6676 #269 AttackMove 41 70
+6676 #282 AttackMove 41 70
+6676 #285 AttackMove 30 67
+6876 #154 Move 34 74
+6876 #155 Move 34 74
+6876 #162 Move 34 74
+6876 #286 Move 34 74
+7076 #154 AttackMove 30 64
+7076 #155 AttackMove 30 64
+7076 #156 AttackMove 30 64
+7076 #157 AttackMove 30 64
+7076 #159 AttackMove 30 64
+7076 #160 AttackMove 30 64
+7076 #161 AttackMove 30 64
+7076 #162 AttackMove 30 64
+7076 #163 AttackMove 30 64
+7076 #243 AttackMove 30 64
+7076 #260 AttackMove 30 64
+7076 #264 AttackMove 30 64
+7076 #269 AttackMove 30 64
+7076 #282 AttackMove 30 64
+7076 #285 AttackMove 30 64
+7076 #286 AttackMove 30 64
+7276 #154 AttackMove 27 64
+7276 #155 AttackMove 27 64
+7276 #156 AttackMove 27 64
+7276 #157 AttackMove 27 64
+7276 #159 AttackMove 43 68
+7276 #160 AttackMove 27 64
+7276 #161 AttackMove 43 68
+7276 #162 AttackMove 27 64
+7276 #163 AttackMove 27 64
+7276 #243 AttackMove 27 64
+7276 #260 AttackMove 27 64
+7276 #264 AttackMove 27 64
+7276 #269 AttackMove 43 68
+7276 #282 AttackMove 27 64
+7276 #285 AttackMove 27 64
+7276 #286 AttackMove 27 64
+7476 #154 AttackMove 43 68
+7476 #155 AttackMove 43 68
+7476 #156 AttackMove 43 68
+7476 #157 AttackMove 43 68
+7476 #159 AttackMove 43 70
+7476 #160 AttackMove 43 68
+7476 #161 AttackMove 43 68
+7476 #162 AttackMove 43 68
+7476 #163 AttackMove 43 68
+7476 #243 AttackMove 43 68
+7476 #260 AttackMove 43 68
+7476 #264 AttackMove 43 68
+7476 #282 AttackMove 43 68
+7476 #285 AttackMove 43 68
+7476 #286 AttackMove 43 68
+7476 #291 AttackMove 43 70
+7676 #154 AttackMove 43 70
+7676 #155 AttackMove 43 70
+7676 #156 AttackMove 43 70
+7676 #157 AttackMove 43 70
+7676 #159 AttackMove 43 70
+7676 #160 AttackMove 43 70
+7676 #161 AttackMove 43 70
+7676 #162 AttackMove 43 70
+7676 #163 AttackMove 43 70
+7676 #243 AttackMove 43 70
+7676 #260 AttackMove 43 70
+7676 #264 AttackMove 43 70
+7676 #282 AttackMove 43 70
+7676 #285 AttackMove 43 70
+7676 #286 AttackMove 43 70
+7676 #291 AttackMove 43 70
+7876 #154 AttackMove 27 64
+7876 #155 AttackMove 27 64
+7876 #156 AttackMove 27 64
+7876 #157 AttackMove 27 64
+7876 #159 AttackMove 27 64
+7876 #160 AttackMove 27 64
+7876 #161 AttackMove 27 64
+7876 #162 AttackMove 27 64
+7876 #163 AttackMove 27 64
+7876 #243 AttackMove 27 64
+7876 #260 AttackMove 27 64
+7876 #264 AttackMove 27 64
+7876 #282 AttackMove 27 64
+7876 #285 AttackMove 27 64
+7876 #286 AttackMove 27 64
+7876 #291 AttackMove 27 64
+8076 #154 AttackMove 29 66
+8076 #155 AttackMove 29 66
+8076 #156 AttackMove 29 66
+8076 #157 AttackMove 29 66
+8076 #159 AttackMove 29 66
+8076 #160 AttackMove 29 66
+8076 #161 AttackMove 29 66
+8076 #162 AttackMove 29 66
+8076 #163 AttackMove 29 66
+8076 #243 AttackMove 29 66
+8076 #260 AttackMove 29 66
+8076 #264 AttackMove 29 66
+8076 #282 AttackMove 29 66
+8076 #285 AttackMove 29 66
+8076 #286 AttackMove 29 66
+8076 #291 AttackMove 29 66
+8076 #294 AttackMove 27 66
+8276 #154 Move 34 74
+8276 #155 Move 34 74
+8276 #156 Move 34 74
+8276 #157 Move 34 74
+8276 #160 Move 34 74
+8276 #161 Move 34 74
+8276 #163 Move 34 74
+8276 #243 Move 34 74
+8276 #264 Move 34 74
+8276 #285 Move 34 74
+8276 #286 Move 34 74
+8476 #159 Move 34 74
+8476 #162 Move 34 74
+8476 #260 Move 34 74
+8476 #282 Move 34 74
+8476 #291 Move 34 74
+8476 #294 Move 34 74
+8476 #299 Move 34 74
+9076 #304 Move 34 74
+9276 #154 AttackMove 20 55
+9276 #155 AttackMove 20 55
+9276 #156 AttackMove 20 55
+9276 #157 AttackMove 20 55
+9276 #159 AttackMove 20 55
+9276 #160 AttackMove 20 55
+9276 #161 AttackMove 20 55
+9276 #162 AttackMove 20 55
+9276 #163 AttackMove 20 55
+9276 #243 AttackMove 20 55
+9276 #260 AttackMove 20 55
+9276 #264 AttackMove 20 55
+9276 #282 AttackMove 20 55
+9276 #285 AttackMove 20 55
+9276 #286 AttackMove 20 55
+9276 #291 AttackMove 20 55
+9276 #294 AttackMove 20 55
+9276 #299 AttackMove 20 55
+9276 #304 AttackMove 20 55
+9276 #306 AttackMove 20 55
+9276 #307 AttackMove 20 55
+9276 #308 AttackMove 20 55
+9276 #309 AttackMove 20 55
+9276 #310 AttackMove 20 55
+9276 #311 AttackMove 20 55
+9276 #312 AttackMove 20 55
+9476 #154 AttackMove 28 60
+9476 #155 AttackMove 28 60
+9476 #156 AttackMove 28 60
+9476 #157 AttackMove 28 60
+9476 #159 AttackMove 28 60
+9476 #160 AttackMove 28 60
+9476 #161 AttackMove 28 60
+9476 #162 AttackMove 28 60
+9476 #163 AttackMove 28 60
+9476 #243 AttackMove 28 60
+9476 #260 AttackMove 28 60
+9476 #264 AttackMove 28 60
+9476 #282 AttackMove 28 60
+9476 #285 AttackMove 28 60
+9476 #286 AttackMove 28 60
+9476 #291 AttackMove 28 60
+9476 #294 AttackMove 28 60
+9476 #299 AttackMove 28 60
+9476 #304 AttackMove 28 60
+9476 #306 AttackMove 28 60
+9476 #307 AttackMove 28 60
+9476 #308 AttackMove 28 60
+9476 #309 AttackMove 28 60
+9476 #310 AttackMove 28 60
+9476 #311 AttackMove 28 60
+9476 #312 AttackMove 28 60
+9476 #317 AttackMove 28 60
+9676 #154 AttackMove 30 57
+9676 #155 AttackMove 30 57
+9676 #156 AttackMove 30 57
+9676 #157 AttackMove 30 57
+9676 #159 AttackMove 30 57
+9676 #160 AttackMove 30 57
+9676 #161 AttackMove 30 57
+9676 #162 AttackMove 30 57
+9676 #243 AttackMove 30 57
+9676 #260 AttackMove 30 57
+9676 #264 AttackMove 30 57
+9676 #282 AttackMove 30 57
+9676 #285 AttackMove 30 57
+9676 #286 AttackMove 30 57
+9676 #291 AttackMove 30 57
+9676 #294 AttackMove 30 57
+9676 #299 AttackMove 30 57
+9676 #304 AttackMove 30 57
+9676 #306 AttackMove 30 57
+9676 #307 AttackMove 30 57
+9676 #308 AttackMove 30 57
+9676 #309 AttackMove 30 57
+9676 #310 AttackMove 30 57
+9676 #311 AttackMove 30 57
+9676 #312 AttackMove 30 57
+9676 #317 AttackMove 30 57
+9876 #154 AttackMove 29 52
+9876 #155 AttackMove 29 52
+9876 #156 AttackMove 29 52
+9876 #157 AttackMove 29 52
+9876 #159 AttackMove 29 52
+9876 #160 AttackMove 29 52
+9876 #161 AttackMove 29 52
+9876 #162 AttackMove 29 52
+9876 #243 AttackMove 29 52
+9876 #260 AttackMove 29 52
+9876 #264 AttackMove 29 52
+9876 #282 AttackMove 29 52
+9876 #285 AttackMove 29 52
+9876 #286 AttackMove 29 52
+9876 #291 AttackMove 29 52
+9876 #294 AttackMove 29 52
+9876 #299 AttackMove 29 52
+9876 #304 AttackMove 29 52
+9876 #306 AttackMove 29 52
+9876 #307 AttackMove 29 52
+9876 #308 AttackMove 29 52
+9876 #309 AttackMove 29 52
+9876 #310 AttackMove 29 52
+9876 #311 AttackMove 29 52
+9876 #312 AttackMove 29 52
+9876 #317 AttackMove 29 52
+9876 #318 AttackMove 29 52
+10076 #154 AttackMove 24 51
+10076 #155 AttackMove 24 51
+10076 #156 AttackMove 24 51
+10076 #157 AttackMove 24 51
+10076 #159 AttackMove 24 51
+10076 #160 AttackMove 24 51
+10076 #161 AttackMove 24 51
+10076 #162 AttackMove 24 51
+10076 #243 AttackMove 24 51
+10076 #260 AttackMove 24 51
+10076 #264 AttackMove 24 51
+10076 #282 AttackMove 24 51
+10076 #285 AttackMove 24 51
+10076 #286 AttackMove 24 51
+10076 #291 AttackMove 24 51
+10076 #294 AttackMove 24 51
+10076 #299 AttackMove 24 51
+10076 #304 AttackMove 24 51
+10076 #306 AttackMove 24 51
+10076 #307 AttackMove 24 51
+10076 #308 AttackMove 24 51
+10076 #309 AttackMove 24 51
+10076 #310 AttackMove 24 51
+10076 #311 AttackMove 24 51
+10076 #312 AttackMove 24 51
+10076 #317 AttackMove 24 51
+10076 #318 AttackMove 24 51
+10276 #154 AttackMove 18 56
+10276 #155 AttackMove 18 56
+10276 #156 AttackMove 18 56
+10276 #157 AttackMove 18 56
+10276 #159 AttackMove 18 56
+10276 #160 AttackMove 18 56
+10276 #161 AttackMove 18 56
+10276 #162 AttackMove 18 56
+10276 #243 AttackMove 18 56
+10276 #260 AttackMove 18 56
+10276 #264 AttackMove 18 56
+10276 #282 AttackMove 18 56
+10276 #285 AttackMove 18 56
+10276 #286 AttackMove 18 56
+10276 #291 AttackMove 18 56
+10276 #294 AttackMove 18 56
+10276 #299 AttackMove 18 56
+10276 #304 AttackMove 18 56
+10276 #306 AttackMove 18 56
+10276 #307 AttackMove 18 56
+10276 #308 AttackMove 18 56
+10276 #309 AttackMove 18 56
+10276 #310 AttackMove 18 56
+10276 #311 AttackMove 18 56
+10276 #312 AttackMove 18 56
+10276 #317 AttackMove 18 56
+10276 #318 AttackMove 18 56
+10276 #322 AttackMove 18 56
+10476 #154 AttackMove 33 63
+10476 #155 AttackMove 33 63
+10476 #156 AttackMove 33 63
+10476 #157 AttackMove 33 63
+10476 #159 AttackMove 33 63
+10476 #160 AttackMove 33 63
+10476 #161 AttackMove 33 63
+10476 #162 AttackMove 33 63
+10476 #243 AttackMove 33 63
+10476 #260 AttackMove 33 63
+10476 #264 AttackMove 33 63
+10476 #282 AttackMove 33 63
+10476 #285 AttackMove 33 63
+10476 #286 AttackMove 33 63
+10476 #291 AttackMove 33 63
+10476 #294 AttackMove 33 63
+10476 #299 AttackMove 33 63
+10476 #304 AttackMove 33 63
+10476 #306 AttackMove 33 63
+10476 #307 AttackMove 33 63
+10476 #308 AttackMove 33 63
+10476 #309 AttackMove 33 63
+10476 #310 AttackMove 33 63
+10476 #311 AttackMove 33 63
+10476 #312 AttackMove 33 63
+10476 #317 AttackMove 33 63
+10476 #318 AttackMove 33 63
+10476 #322 AttackMove 33 63
+10676 #154 AttackMove 37 60
+10676 #155 AttackMove 37 60
+10676 #156 AttackMove 37 60
+10676 #157 AttackMove 37 60
+10676 #159 AttackMove 37 60
+10676 #160 AttackMove 37 60
+10676 #161 AttackMove 37 60
+10676 #162 AttackMove 37 60
+10676 #243 AttackMove 37 60
+10676 #260 AttackMove 37 60
+10676 #264 AttackMove 37 60
+10676 #282 AttackMove 37 60
+10676 #285 AttackMove 37 60
+10676 #286 AttackMove 37 60
+10676 #291 AttackMove 37 60
+10676 #294 AttackMove 37 60
+10676 #299 AttackMove 37 60
+10676 #304 AttackMove 37 60
+10676 #306 AttackMove 37 60
+10676 #307 AttackMove 37 60
+10676 #308 AttackMove 37 60
+10676 #309 AttackMove 37 60
+10676 #310 AttackMove 37 60
+10676 #311 AttackMove 37 60
+10676 #312 AttackMove 37 60
+10676 #317 AttackMove 37 60
+10676 #318 AttackMove 37 60
+10676 #322 AttackMove 37 60
+10876 #154 AttackMove 33 36
+10876 #155 AttackMove 33 36
+10876 #156 AttackMove 33 36
+10876 #157 AttackMove 33 36
+10876 #159 AttackMove 33 36
+10876 #160 AttackMove 33 36
+10876 #161 AttackMove 33 36
+10876 #162 AttackMove 33 36
+10876 #243 AttackMove 33 36
+10876 #260 AttackMove 33 36
+10876 #264 AttackMove 33 36
+10876 #282 AttackMove 33 36
+10876 #285 AttackMove 33 36
+10876 #286 AttackMove 33 36
+10876 #291 AttackMove 33 36
+10876 #294 AttackMove 33 36
+10876 #299 AttackMove 33 36
+10876 #304 AttackMove 33 36
+10876 #306 AttackMove 33 36
+10876 #307 AttackMove 33 36
+10876 #308 AttackMove 33 36
+10876 #309 AttackMove 33 36
+10876 #310 AttackMove 33 36
+10876 #311 AttackMove 33 36
+10876 #312 AttackMove 33 36
+10876 #317 AttackMove 33 36
+10876 #318 AttackMove 33 36
+10876 #322 AttackMove 33 36
+10876 #327 AttackMove 33 36
+11076 #154 AttackMove 18 39
+11076 #155 AttackMove 18 39
+11076 #156 AttackMove 18 39
+11076 #157 AttackMove 18 39
+11076 #159 AttackMove 18 39
+11076 #160 AttackMove 18 39
+11076 #161 AttackMove 18 39
+11076 #162 AttackMove 18 39
+11076 #243 AttackMove 18 39
+11076 #260 AttackMove 18 39
+11076 #264 AttackMove 18 39
+11076 #282 AttackMove 18 39
+11076 #285 AttackMove 18 39
+11076 #286 AttackMove 18 39
+11076 #291 AttackMove 18 39
+11076 #294 AttackMove 18 39
+11076 #299 AttackMove 18 39
+11076 #304 AttackMove 18 39
+11076 #306 AttackMove 18 39
+11076 #307 AttackMove 18 39
+11076 #308 AttackMove 18 39
+11076 #309 AttackMove 18 39
+11076 #310 AttackMove 18 39
+11076 #311 AttackMove 18 39
+11076 #312 AttackMove 18 39
+11076 #317 AttackMove 18 39
+11076 #318 AttackMove 18 39
+11076 #322 AttackMove 18 39
+11076 #327 AttackMove 18 39
+11276 #154 AttackMove 20 44
+11276 #155 AttackMove 20 44
+11276 #156 AttackMove 20 44
+11276 #157 AttackMove 20 44
+11276 #159 AttackMove 20 44
+11276 #160 AttackMove 20 44
+11276 #161 AttackMove 20 44
+11276 #162 AttackMove 20 44
+11276 #243 AttackMove 20 44
+11276 #260 AttackMove 20 44
+11276 #264 AttackMove 20 44
+11276 #282 AttackMove 20 44
+11276 #285 AttackMove 20 44
+11276 #286 AttackMove 20 44
+11276 #291 AttackMove 20 44
+11276 #294 AttackMove 20 44
+11276 #299 AttackMove 20 44
+11276 #304 AttackMove 20 44
+11276 #306 AttackMove 20 44
+11276 #307 AttackMove 20 44
+11276 #308 AttackMove 20 44
+11276 #309 AttackMove 20 44
+11276 #310 AttackMove 20 44
+11276 #311 AttackMove 20 44
+11276 #312 AttackMove 20 44
+11276 #317 AttackMove 20 44
+11276 #318 AttackMove 20 44
+11276 #322 AttackMove 20 44
+11276 #327 AttackMove 20 44
+11476 #154 AttackMove 21 36
+11476 #155 AttackMove 21 36
+11476 #156 AttackMove 21 36
+11476 #157 AttackMove 21 36
+11476 #159 AttackMove 21 36
+11476 #160 AttackMove 21 36
+11476 #161 AttackMove 21 36
+11476 #162 AttackMove 21 36
+11476 #243 AttackMove 21 36
+11476 #260 AttackMove 21 36
+11476 #264 AttackMove 21 36
+11476 #282 AttackMove 21 36
+11476 #285 AttackMove 21 36
+11476 #286 AttackMove 21 36
+11476 #291 AttackMove 21 36
+11476 #294 AttackMove 21 36
+11476 #299 AttackMove 21 36
+11476 #304 AttackMove 21 36
+11476 #306 AttackMove 21 36
+11476 #307 AttackMove 21 36
+11476 #308 AttackMove 21 36
+11476 #309 AttackMove 21 36
+11476 #310 AttackMove 21 36
+11476 #311 AttackMove 21 36
+11476 #312 AttackMove 21 36
+11476 #317 AttackMove 21 36
+11476 #318 AttackMove 21 36
+11476 #322 AttackMove 21 36
+11476 #327 AttackMove 21 36
+11676 #154 AttackMove 19 40
+11676 #155 AttackMove 19 40
+11676 #156 AttackMove 19 40
+11676 #157 AttackMove 19 40
+11676 #159 AttackMove 19 40
+11676 #160 AttackMove 19 40
+11676 #161 AttackMove 19 40
+11676 #260 AttackMove 19 40
+11676 #264 AttackMove 19 40
+11676 #282 AttackMove 19 40
+11676 #285 AttackMove 19 40
+11676 #286 AttackMove 19 40
+11676 #291 AttackMove 19 40
+11676 #294 AttackMove 19 40
+11676 #299 AttackMove 19 40
+11676 #304 AttackMove 19 40
+11676 #306 AttackMove 19 40
+11676 #307 AttackMove 19 40
+11676 #308 AttackMove 19 40
+11676 #309 AttackMove 19 40
+11676 #310 AttackMove 19 40
+11676 #311 AttackMove 19 40
+11676 #312 AttackMove 19 40
+11676 #317 AttackMove 19 40
+11676 #318 AttackMove 19 40
+11676 #322 AttackMove 19 40
+11676 #327 AttackMove 19 40
+11676 #337 AttackMove 19 40
+11876 #155 AttackMove 18 39
+11876 #156 AttackMove 18 39
+11876 #157 AttackMove 18 39
+11876 #159 AttackMove 18 39
+11876 #160 AttackMove 18 39
+11876 #260 AttackMove 18 39
+11876 #264 AttackMove 18 39
+11876 #282 AttackMove 18 39
+11876 #285 AttackMove 18 39
+11876 #286 AttackMove 18 39
+11876 #291 AttackMove 18 39
+11876 #294 AttackMove 18 39
+11876 #299 AttackMove 18 39
+11876 #304 AttackMove 18 39
+11876 #306 AttackMove 18 39
+11876 #307 AttackMove 18 39
+11876 #308 AttackMove 18 39
+11876 #309 AttackMove 18 39
+11876 #310 AttackMove 18 39
+11876 #311 AttackMove 18 39
+11876 #312 AttackMove 18 39
+11876 #317 AttackMove 18 39
+11876 #318 AttackMove 18 39
+11876 #322 AttackMove 18 39
+11876 #327 AttackMove 18 39
+11876 #337 AttackMove 18 39
+12076 #155 AttackMove 19 38
+12076 #156 AttackMove 19 38
+12076 #157 AttackMove 19 38
+12076 #159 AttackMove 19 38
+12076 #160 AttackMove 19 38
+12076 #260 AttackMove 19 38
+12076 #264 AttackMove 19 38
+12076 #282 AttackMove 19 38
+12076 #285 AttackMove 19 38
+12076 #286 AttackMove 19 38
+12076 #291 AttackMove 19 38
+12076 #299 AttackMove 19 38
+12076 #304 AttackMove 19 38
+12076 #306 AttackMove 19 38
+12076 #307 AttackMove 19 38
+12076 #308 AttackMove 19 38
+12076 #309 AttackMove 19 38
+12076 #310 AttackMove 19 38
+12076 #311 AttackMove 19 38
+12076 #312 AttackMove 19 38
+12076 #317 AttackMove 19 38
+12076 #318 AttackMove 19 38
+12076 #322 AttackMove 19 38
+12076 #327 AttackMove 19 38
+12076 #337 AttackMove 19 38
+12076 #340 AttackMove 19 38
+12276 #155 AttackMove 26 38
+12276 #156 AttackMove 26 38
+12276 #157 AttackMove 26 38
+12276 #159 AttackMove 26 38
+12276 #160 AttackMove 26 38
+12276 #260 AttackMove 26 38
+12276 #264 AttackMove 26 38
+12276 #282 AttackMove 26 38
+12276 #285 AttackMove 26 38
+12276 #286 AttackMove 26 38
+12276 #291 AttackMove 26 38
+12276 #299 AttackMove 26 38
+12276 #304 AttackMove 26 38
+12276 #306 AttackMove 26 38
+12276 #307 AttackMove 26 38
+12276 #308 AttackMove 26 38
+12276 #309 AttackMove 26 38
+12276 #310 AttackMove 26 38
+12276 #311 AttackMove 26 38
+12276 #312 AttackMove 26 38
+12276 #317 AttackMove 26 38
+12276 #318 AttackMove 26 38
+12276 #322 AttackMove 26 38
+12276 #327 AttackMove 26 38
+12276 #337 AttackMove 26 38
+12276 #340 AttackMove 26 38
+12476 #155 AttackMove 25 38
+12476 #156 AttackMove 25 38
+12476 #157 AttackMove 25 38
+12476 #159 AttackMove 25 38
+12476 #160 AttackMove 25 38
+12476 #260 AttackMove 25 38
+12476 #264 AttackMove 25 38
+12476 #282 AttackMove 25 38
+12476 #285 AttackMove 25 38
+12476 #286 AttackMove 25 38
+12476 #291 AttackMove 25 38
+12476 #299 AttackMove 25 38
+12476 #304 AttackMove 25 38
+12476 #306 AttackMove 25 38
+12476 #307 AttackMove 25 38
+12476 #308 AttackMove 25 38
+12476 #309 AttackMove 25 38
+12476 #310 AttackMove 25 38
+12476 #311 AttackMove 25 38
+12476 #312 AttackMove 25 38
+12476 #318 AttackMove 25 38
+12476 #322 AttackMove 25 38
+12476 #327 AttackMove 25 38
+12476 #337 AttackMove 25 38
+12476 #340 AttackMove 25 38
+12676 #155 AttackMove 23 33
+12676 #156 AttackMove 23 33
+12676 #157 AttackMove 23 33
+12676 #159 AttackMove 23 33
+12676 #160 AttackMove 23 33
+12676 #260 AttackMove 23 33
+12676 #264 AttackMove 23 33
+12676 #282 AttackMove 23 33
+12676 #285 AttackMove 23 33
+12676 #286 AttackMove 23 33
+12676 #291 AttackMove 23 33
+12676 #299 AttackMove 23 33
+12676 #304 AttackMove 23 33
+12676 #306 AttackMove 23 33
+12676 #307 AttackMove 23 33
+12676 #308 AttackMove 23 33
+12676 #309 AttackMove 23 33
+12676 #310 AttackMove 23 33
+12676 #311 AttackMove 23 33
+12676 #312 AttackMove 23 33
+12676 #318 AttackMove 23 33
+12676 #322 AttackMove 23 33
+12676 #327 AttackMove 23 33
+12676 #337 AttackMove 23 33
+12676 #340 AttackMove 23 33
+12876 #155 AttackMove 29 23
+12876 #156 AttackMove 29 23
+12876 #157 AttackMove 29 23
+12876 #159 AttackMove 29 23
+12876 #160 AttackMove 29 23
+12876 #260 AttackMove 29 23
+12876 #264 AttackMove 29 23
+12876 #282 AttackMove 29 23
+12876 #285 AttackMove 29 23
+12876 #286 AttackMove 29 23
+12876 #291 AttackMove 29 23
+12876 #299 AttackMove 29 23
+12876 #304 AttackMove 29 23
+12876 #306 AttackMove 29 23
+12876 #307 AttackMove 29 23
+12876 #308 AttackMove 29 23
+12876 #309 AttackMove 29 23
+12876 #310 AttackMove 29 23
+12876 #311 AttackMove 29 23
+12876 #312 AttackMove 29 23
+12876 #318 AttackMove 29 23
+12876 #322 AttackMove 29 23
+12876 #327 AttackMove 29 23
+12876 #337 AttackMove 29 23
+12876 #340 AttackMove 29 23
+13076 #155 AttackMove 30 28
+13076 #156 AttackMove 30 28
+13076 #157 AttackMove 30 28
+13076 #159 AttackMove 30 28
+13076 #160 AttackMove 30 28
+13076 #260 AttackMove 30 28
+13076 #264 AttackMove 30 28
+13076 #282 AttackMove 30 28
+13076 #285 AttackMove 30 28
+13076 #286 AttackMove 30 28
+13076 #291 AttackMove 30 28
+13076 #299 AttackMove 30 28
+13076 #304 AttackMove 30 28
+13076 #306 AttackMove 30 28
+13076 #307 AttackMove 30 28
+13076 #308 AttackMove 30 28
+13076 #309 AttackMove 30 28
+13076 #310 AttackMove 30 28
+13076 #311 AttackMove 30 28
+13076 #312 AttackMove 30 28
+13076 #318 AttackMove 30 28
+13076 #322 AttackMove 30 28
+13076 #327 AttackMove 30 28
+13076 #337 AttackMove 30 28
+13076 #340 AttackMove 30 28
+13076 #348 AttackMove 30 28
+13276 #155 AttackMove 29 20
+13276 #156 AttackMove 29 20
+13276 #157 AttackMove 29 20
+13276 #159 AttackMove 29 20
+13276 #160 AttackMove 29 20
+13276 #260 AttackMove 29 20
+13276 #264 AttackMove 29 20
+13276 #282 AttackMove 29 20
+13276 #285 AttackMove 29 20
+13276 #286 AttackMove 29 20
+13276 #291 AttackMove 29 20
+13276 #299 AttackMove 29 20
+13276 #304 AttackMove 29 20
+13276 #306 AttackMove 29 20
+13276 #307 AttackMove 29 20
+13276 #308 AttackMove 29 20
+13276 #309 AttackMove 29 20
+13276 #310 AttackMove 29 20
+13276 #311 AttackMove 29 20
+13276 #312 AttackMove 29 20
+13276 #318 AttackMove 29 20
+13276 #322 AttackMove 29 20
+13276 #327 AttackMove 29 20
+13276 #337 AttackMove 29 20
+13276 #340 AttackMove 29 20
+13276 #348 AttackMove 29 20
+13476 #155 AttackMove 35 28
+13476 #156 AttackMove 35 28
+13476 #157 AttackMove 35 28
+13476 #159 AttackMove 35 28
+13476 #160 AttackMove 35 28
+13476 #260 AttackMove 35 28
+13476 #264 AttackMove 35 28
+13476 #282 AttackMove 35 28
+13476 #285 AttackMove 35 28
+13476 #286 AttackMove 35 28
+13476 #291 AttackMove 35 28
+13476 #299 AttackMove 35 28
+13476 #304 AttackMove 35 28
+13476 #306 AttackMove 35 28
+13476 #307 AttackMove 35 28
+13476 #308 AttackMove 35 28
+13476 #309 AttackMove 35 28
+13476 #310 AttackMove 35 28
+13476 #311 AttackMove 35 28
+13476 #312 AttackMove 35 28
+13476 #318 AttackMove 35 28
+13476 #322 AttackMove 35 28
+13476 #327 AttackMove 35 28
+13476 #337 AttackMove 35 28
+13476 #340 AttackMove 35 28
+13476 #348 AttackMove 35 28
+13476 #350 AttackMove 35 28
+13676 #155 AttackMove 34 27
+13676 #156 AttackMove 34 27
+13676 #157 AttackMove 34 27
+13676 #159 AttackMove 34 27
+13676 #160 AttackMove 34 27
+13676 #260 AttackMove 34 27
+13676 #264 AttackMove 34 27
+13676 #285 AttackMove 34 27
+13676 #286 AttackMove 34 27
+13676 #291 AttackMove 34 27
+13676 #299 AttackMove 34 27
+13676 #304 AttackMove 34 27
+13676 #306 AttackMove 34 27
+13676 #307 AttackMove 34 27
+13676 #308 AttackMove 34 27
+13676 #309 AttackMove 34 27
+13676 #310 AttackMove 34 27
+13676 #311 AttackMove 34 27
+13676 #312 AttackMove 34 27
+13676 #318 AttackMove 34 27
+13676 #322 AttackMove 34 27
+13676 #327 AttackMove 34 27
+13676 #337 AttackMove 34 27
+13676 #340 AttackMove 34 27
+13676 #348 AttackMove 34 27
+13676 #350 AttackMove 34 27
+13876 #155 AttackMove 35 22
+13876 #156 AttackMove 35 22
+13876 #157 AttackMove 35 22
+13876 #159 AttackMove 35 22
+13876 #160 AttackMove 35 22
+13876 #260 AttackMove 35 22
+13876 #264 AttackMove 35 22
+13876 #285 AttackMove 35 22
+13876 #286 AttackMove 35 22
+13876 #291 AttackMove 35 22
+13876 #299 AttackMove 35 22
+13876 #304 AttackMove 35 22
+13876 #306 AttackMove 35 22
+13876 #307 AttackMove 35 22
+13876 #308 AttackMove 35 22
+13876 #309 AttackMove 35 22
+13876 #310 AttackMove 35 22
+13876 #311 AttackMove 35 22
+13876 #312 AttackMove 35 22
+13876 #318 AttackMove 35 22
+13876 #322 AttackMove 35 22
+13876 #327 AttackMove 35 22
+13876 #337 AttackMove 35 22
+13876 #340 AttackMove 35 22
+13876 #348 AttackMove 35 22
+13876 #350 AttackMove 35 22
+14076 #155 AttackMove 35 22
+14076 #156 AttackMove 35 22
+14076 #157 AttackMove 35 22
+14076 #159 AttackMove 35 22
+14076 #160 AttackMove 35 22
+14076 #260 AttackMove 35 22
+14076 #264 AttackMove 35 22
+14076 #285 AttackMove 35 22
+14076 #286 AttackMove 35 22
+14076 #291 AttackMove 35 22
+14076 #299 AttackMove 35 22
+14076 #304 AttackMove 35 22
+14076 #306 AttackMove 35 22
+14076 #307 AttackMove 35 22
+14076 #308 AttackMove 35 22
+14076 #309 AttackMove 35 22
+14076 #310 AttackMove 35 22
+14076 #311 AttackMove 35 22
+14076 #312 AttackMove 35 22
+14076 #318 AttackMove 35 22
+14076 #322 AttackMove 35 22
+14076 #327 AttackMove 35 22
+14076 #337 AttackMove 35 22
+14076 #340 AttackMove 35 22
+14076 #348 AttackMove 35 22
+14076 #350 AttackMove 35 22
+14076 #361 AttackMove 35 22
+14276 #155 AttackMove 35 22
+14276 #156 AttackMove 35 22
+14276 #157 AttackMove 35 22
+14276 #159 AttackMove 35 22
+14276 #160 AttackMove 35 22
+14276 #260 AttackMove 35 22
+14276 #264 AttackMove 35 22
+14276 #285 AttackMove 35 22
+14276 #286 AttackMove 35 22
+14276 #291 AttackMove 35 22
+14276 #299 AttackMove 35 22
+14276 #304 AttackMove 35 22
+14276 #306 AttackMove 35 22
+14276 #307 AttackMove 35 22
+14276 #308 AttackMove 35 22
+14276 #309 AttackMove 35 22
+14276 #310 AttackMove 35 22
+14276 #311 AttackMove 35 22
+14276 #312 AttackMove 35 22
+14276 #318 AttackMove 35 22
+14276 #322 AttackMove 35 22
+14276 #327 AttackMove 35 22
+14276 #337 AttackMove 35 22
+14276 #340 AttackMove 35 22
+14276 #348 AttackMove 35 22
+14276 #350 AttackMove 35 22
+14276 #361 AttackMove 35 22
+14476 #155 AttackMove 35 22
+14476 #156 AttackMove 35 22
+14476 #157 AttackMove 35 22
+14476 #159 AttackMove 35 22
+14476 #160 AttackMove 35 22
+14476 #260 AttackMove 35 22
+14476 #264 AttackMove 35 22
+14476 #285 AttackMove 35 22
+14476 #286 AttackMove 35 22
+14476 #291 AttackMove 35 22
+14476 #299 AttackMove 35 22
+14476 #304 AttackMove 35 22
+14476 #306 AttackMove 35 22
+14476 #307 AttackMove 35 22
+14476 #308 AttackMove 35 22
+14476 #309 AttackMove 35 22
+14476 #310 AttackMove 35 22
+14476 #311 AttackMove 35 22
+14476 #312 AttackMove 35 22
+14476 #318 AttackMove 35 22
+14476 #322 AttackMove 35 22
+14476 #327 AttackMove 35 22
+14476 #337 AttackMove 35 22
+14476 #340 AttackMove 35 22
+14476 #348 AttackMove 35 22
+14476 #350 AttackMove 35 22
+14476 #361 AttackMove 35 22
+14476 #367 AttackMove 35 22
+14676 #155 AttackMove 35 22
+14676 #156 AttackMove 35 22
+14676 #157 AttackMove 35 22
+14676 #159 AttackMove 35 22
+14676 #160 AttackMove 35 22
+14676 #260 AttackMove 35 22
+14676 #264 AttackMove 35 22
+14676 #285 AttackMove 35 22
+14676 #286 AttackMove 35 22
+14676 #291 AttackMove 35 22
+14676 #299 AttackMove 35 22
+14676 #304 AttackMove 35 22
+14676 #306 AttackMove 35 22
+14676 #307 AttackMove 35 22
+14676 #308 AttackMove 35 22
+14676 #309 AttackMove 35 22
+14676 #310 AttackMove 35 22
+14676 #311 AttackMove 35 22
+14676 #312 AttackMove 35 22
+14676 #318 AttackMove 35 22
+14676 #322 AttackMove 35 22
+14676 #327 AttackMove 35 22
+14676 #337 AttackMove 35 22
+14676 #340 AttackMove 35 22
+14676 #348 AttackMove 35 22
+14676 #350 AttackMove 35 22
+14676 #361 AttackMove 35 22
+14676 #367 AttackMove 35 22
+14876 #155 AttackMove 35 28
+14876 #156 AttackMove 35 28
+14876 #157 AttackMove 35 28
+14876 #159 AttackMove 35 28
+14876 #160 AttackMove 35 28
+14876 #260 AttackMove 35 28
+14876 #264 AttackMove 35 28
+14876 #285 AttackMove 35 28
+14876 #286 AttackMove 35 28
+14876 #291 AttackMove 35 28
+14876 #299 AttackMove 35 28
+14876 #304 AttackMove 35 28
+14876 #306 AttackMove 35 28
+14876 #307 AttackMove 35 28
+14876 #308 AttackMove 35 28
+14876 #309 AttackMove 35 28
+14876 #310 AttackMove 35 28
+14876 #311 AttackMove 35 28
+14876 #312 AttackMove 35 28
+14876 #318 AttackMove 35 28
+14876 #322 AttackMove 35 28
+14876 #327 AttackMove 35 28
+14876 #337 AttackMove 35 28
+14876 #340 AttackMove 35 28
+14876 #348 AttackMove 35 28
+14876 #350 AttackMove 35 28
+14876 #361 AttackMove 35 28
+14876 #367 AttackMove 35 28
+15076 #155 AttackMove 35 22
+15076 #156 AttackMove 35 22
+15076 #157 AttackMove 35 22
+15076 #159 AttackMove 35 22
+15076 #160 AttackMove 35 22
+15076 #264 AttackMove 35 22
+15076 #285 AttackMove 35 22
+15076 #286 AttackMove 35 22
+15076 #291 AttackMove 35 22
+15076 #299 AttackMove 35 22
+15076 #304 AttackMove 35 22
+15076 #306 AttackMove 35 22
+15076 #307 AttackMove 35 22
+15076 #308 AttackMove 35 22
+15076 #309 AttackMove 35 22
+15076 #311 AttackMove 35 22
+15076 #312 AttackMove 35 22
+15076 #318 AttackMove 35 22
+15076 #322 AttackMove 35 22
+15076 #327 AttackMove 35 22
+15076 #337 AttackMove 35 22
+15076 #340 AttackMove 35 22
+15076 #348 AttackMove 35 22
+15076 #350 AttackMove 35 22
+15076 #361 AttackMove 35 22
+15076 #367 AttackMove 35 22
+15076 #377 AttackMove 35 22
+15276 #155 AttackMove 35 22
+15276 #156 AttackMove 35 22
+15276 #157 AttackMove 35 22
+15276 #159 AttackMove 35 22
+15276 #160 AttackMove 35 22
+15276 #264 AttackMove 35 22
+15276 #285 AttackMove 35 22
+15276 #286 AttackMove 35 22
+15276 #291 AttackMove 35 22
+15276 #299 AttackMove 35 22
+15276 #304 AttackMove 35 22
+15276 #306 AttackMove 35 22
+15276 #307 AttackMove 35 22
+15276 #308 AttackMove 35 22
+15276 #309 AttackMove 35 22
+15276 #311 AttackMove 35 22
+15276 #312 AttackMove 35 22
+15276 #318 AttackMove 35 22
+15276 #322 AttackMove 35 22
+15276 #327 AttackMove 35 22
+15276 #337 AttackMove 35 22
+15276 #340 AttackMove 35 22
+15276 #348 AttackMove 35 22
+15276 #350 AttackMove 35 22
+15276 #361 AttackMove 35 22
+15276 #367 AttackMove 35 22
+15276 #377 AttackMove 35 22
+15476 #155 AttackMove 35 22
+15476 #156 AttackMove 35 22
+15476 #157 AttackMove 35 22
+15476 #159 AttackMove 35 22
+15476 #160 AttackMove 35 22
+15476 #264 AttackMove 35 22
+15476 #285 AttackMove 35 22
+15476 #286 AttackMove 35 22
+15476 #291 AttackMove 35 22
+15476 #299 AttackMove 35 22
+15476 #304 AttackMove 35 22
+15476 #306 AttackMove 35 22
+15476 #307 AttackMove 35 22
+15476 #308 AttackMove 35 22
+15476 #309 AttackMove 35 22
+15476 #311 AttackMove 35 22
+15476 #312 AttackMove 35 22
+15476 #318 AttackMove 35 22
+15476 #322 AttackMove 35 22
+15476 #327 AttackMove 35 22
+15476 #337 AttackMove 35 22
+15476 #340 AttackMove 35 22
+15476 #348 AttackMove 35 22
+15476 #350 AttackMove 35 22
+15476 #361 AttackMove 35 22
+15476 #367 AttackMove 35 22
+15476 #377 AttackMove 35 22
+15676 #155 AttackMove 35 22
+15676 #156 AttackMove 35 22
+15676 #157 AttackMove 35 22
+15676 #159 AttackMove 35 22
+15676 #160 AttackMove 35 22
+15676 #264 AttackMove 35 22
+15676 #285 AttackMove 35 22
+15676 #286 AttackMove 35 22
+15676 #291 AttackMove 35 22
+15676 #299 AttackMove 35 22
+15676 #304 AttackMove 35 22
+15676 #306 AttackMove 35 22
+15676 #307 AttackMove 35 22
+15676 #308 AttackMove 35 22
+15676 #309 AttackMove 35 22
+15676 #311 AttackMove 35 22
+15676 #312 AttackMove 35 22
+15676 #318 AttackMove 35 22
+15676 #322 AttackMove 35 22
+15676 #327 AttackMove 35 22
+15676 #337 AttackMove 35 22
+15676 #340 AttackMove 35 22
+15676 #348 AttackMove 35 22
+15676 #350 AttackMove 35 22
+15676 #361 AttackMove 35 22
+15676 #367 AttackMove 35 22
+15676 #377 AttackMove 35 22
+15676 #383 AttackMove 35 22
+15876 #155 AttackMove 35 22
+15876 #156 AttackMove 35 22
+15876 #157 AttackMove 35 22
+15876 #159 AttackMove 35 22
+15876 #160 AttackMove 35 22
+15876 #264 AttackMove 35 22
+15876 #285 AttackMove 35 22
+15876 #286 AttackMove 35 22
+15876 #291 AttackMove 35 22
+15876 #299 AttackMove 35 22
+15876 #304 AttackMove 35 22
+15876 #306 AttackMove 35 22
+15876 #307 AttackMove 35 22
+15876 #308 AttackMove 35 22
+15876 #309 AttackMove 35 22
+15876 #311 AttackMove 35 22
+15876 #312 AttackMove 35 22
+15876 #318 AttackMove 35 22
+15876 #322 AttackMove 35 22
+15876 #327 AttackMove 35 22
+15876 #337 AttackMove 35 22
+15876 #340 AttackMove 35 22
+15876 #348 AttackMove 35 22
+15876 #350 AttackMove 35 22
+15876 #361 AttackMove 35 22
+15876 #367 AttackMove 35 22
+15876 #377 AttackMove 35 22
+15876 #383 AttackMove 35 22
+16076 #155 AttackMove 35 22
+16076 #156 AttackMove 35 22
+16076 #157 AttackMove 35 22
+16076 #159 AttackMove 35 22
+16076 #160 AttackMove 35 22
+16076 #264 AttackMove 35 22
+16076 #285 AttackMove 35 22
+16076 #286 AttackMove 35 22
+16076 #291 AttackMove 35 22
+16076 #299 AttackMove 35 22
+16076 #304 AttackMove 35 22
+16076 #306 AttackMove 35 22
+16076 #307 AttackMove 35 22
+16076 #308 AttackMove 35 22
+16076 #309 AttackMove 35 22
+16076 #311 AttackMove 35 22
+16076 #312 AttackMove 35 22
+16076 #318 AttackMove 35 22
+16076 #322 AttackMove 35 22
+16076 #327 AttackMove 35 22
+16076 #337 AttackMove 35 22
+16076 #340 AttackMove 35 22
+16076 #348 AttackMove 35 22
+16076 #350 AttackMove 35 22
+16076 #361 AttackMove 35 22
+16076 #367 AttackMove 35 22
+16076 #377 AttackMove 35 22
+16076 #383 AttackMove 35 22
+16276 #155 AttackMove 35 22
+16276 #156 AttackMove 35 22
+16276 #157 AttackMove 35 22
+16276 #159 AttackMove 35 22
+16276 #160 AttackMove 35 22
+16276 #264 AttackMove 35 22
+16276 #285 AttackMove 35 22
+16276 #286 AttackMove 35 22
+16276 #291 AttackMove 35 22
+16276 #299 AttackMove 35 22
+16276 #307 AttackMove 35 22
+16276 #308 AttackMove 35 22
+16276 #309 AttackMove 35 22
+16276 #311 AttackMove 35 22
+16276 #312 AttackMove 35 22
+16276 #318 AttackMove 35 22
+16276 #322 AttackMove 35 22
+16276 #327 AttackMove 35 22
+16276 #337 AttackMove 35 22
+16276 #340 AttackMove 35 22
+16276 #348 AttackMove 35 22
+16276 #350 AttackMove 35 22
+16276 #361 AttackMove 35 22
+16276 #367 AttackMove 35 22
+16276 #377 AttackMove 35 22
+16276 #383 AttackMove 35 22
+16276 #393 AttackMove 35 22
+16476 #155 AttackMove 36 22
+16476 #156 AttackMove 36 22
+16476 #157 AttackMove 36 22
+16476 #159 AttackMove 36 22
+16476 #160 AttackMove 36 22
+16476 #264 AttackMove 36 22
+16476 #285 AttackMove 36 22
+16476 #286 AttackMove 36 22
+16476 #291 AttackMove 36 22
+16476 #299 AttackMove 36 22
+16476 #307 AttackMove 36 22
+16476 #308 AttackMove 36 22
+16476 #309 AttackMove 36 22
+16476 #311 AttackMove 36 22
+16476 #312 AttackMove 36 22
+16476 #318 AttackMove 36 22
+16476 #322 AttackMove 36 22
+16476 #327 AttackMove 36 22
+16476 #337 AttackMove 36 22
+16476 #340 AttackMove 36 22
+16476 #348 AttackMove 36 22
+16476 #350 AttackMove 36 22
+16476 #361 AttackMove 36 22
+16476 #367 AttackMove 36 22
+16476 #377 AttackMove 36 22
+16476 #383 AttackMove 36 22
+16476 #393 AttackMove 36 22
+16676 #155 AttackMove 27 25
+16676 #156 AttackMove 27 25
+16676 #157 AttackMove 27 25
+16676 #159 AttackMove 27 25
+16676 #160 AttackMove 27 25
+16676 #264 AttackMove 27 25
+16676 #285 AttackMove 27 25
+16676 #286 AttackMove 27 25
+16676 #291 AttackMove 27 25
+16676 #299 AttackMove 27 25
+16676 #307 AttackMove 27 25
+16676 #308 AttackMove 27 25
+16676 #309 AttackMove 27 25
+16676 #311 AttackMove 27 25
+16676 #312 AttackMove 27 25
+16676 #318 AttackMove 27 25
+16676 #322 AttackMove 27 25
+16676 #327 AttackMove 27 25
+16676 #337 AttackMove 27 25
+16676 #340 AttackMove 27 25
+16676 #348 AttackMove 27 25
+16676 #350 AttackMove 27 25
+16676 #361 AttackMove 27 25
+16676 #367 AttackMove 27 25
+16676 #377 AttackMove 27 25
+16676 #383 AttackMove 27 25
+16676 #393 AttackMove 27 25
+16676 #401 AttackMove 27 25
+16876 #155 AttackMove 26 23
+16876 #156 AttackMove 26 23
+16876 #157 AttackMove 26 23
+16876 #159 AttackMove 26 23
+16876 #160 AttackMove 26 23
+16876 #264 AttackMove 26 23
+16876 #285 AttackMove 26 23
+16876 #286 AttackMove 26 23
+16876 #291 AttackMove 26 23
+16876 #299 AttackMove 26 23
+16876 #307 AttackMove 26 23
+16876 #308 AttackMove 26 23
+16876 #309 AttackMove 26 23
+16876 #311 AttackMove 26 23
+16876 #312 AttackMove 26 23
+16876 #318 AttackMove 26 23
+16876 #322 AttackMove 26 23
+16876 #327 AttackMove 26 23
+16876 #337 AttackMove 26 23
+16876 #340 AttackMove 26 23
+16876 #348 AttackMove 26 23
+16876 #350 AttackMove 26 23
+16876 #361 AttackMove 26 23
+16876 #367 AttackMove 26 23
+16876 #377 AttackMove 26 23
+16876 #383 AttackMove 26 23
+16876 #393 AttackMove 26 23
+16876 #401 AttackMove 26 23
+17076 #155 AttackMove 31 18
+17076 #156 AttackMove 31 18
+17076 #157 AttackMove 31 18
+17076 #159 AttackMove 31 18
+17076 #160 AttackMove 31 18
+17076 #264 AttackMove 31 18
+17076 #285 AttackMove 31 18
+17076 #286 AttackMove 31 18
+17076 #291 AttackMove 31 18
+17076 #299 AttackMove 31 18
+17076 #307 AttackMove 31 18
+17076 #308 AttackMove 31 18
+17076 #309 AttackMove 31 18
+17076 #311 AttackMove 31 18
+17076 #312 AttackMove 31 18
+17076 #318 AttackMove 31 18
+17076 #322 AttackMove 31 18
+17076 #327 AttackMove 31 18
+17076 #337 AttackMove 31 18
+17076 #340 AttackMove 31 18
+17076 #348 AttackMove 31 18
+17076 #350 AttackMove 31 18
+17076 #361 AttackMove 31 18
+17076 #377 AttackMove 31 18
+17076 #383 AttackMove 31 18
+17076 #393 AttackMove 31 18
+17076 #401 AttackMove 31 18
+17276 #155 AttackMove 27 19
+17276 #156 AttackMove 27 19
+17276 #157 AttackMove 27 19
+17276 #159 AttackMove 27 19
+17276 #160 AttackMove 27 19
+17276 #264 AttackMove 27 19
+17276 #285 AttackMove 27 19
+17276 #291 AttackMove 27 19
+17276 #299 AttackMove 27 19
+17276 #307 AttackMove 27 19
+17276 #308 AttackMove 27 19
+17276 #309 AttackMove 27 19
+17276 #311 AttackMove 27 19
+17276 #312 AttackMove 27 19
+17276 #318 AttackMove 27 19
+17276 #322 AttackMove 27 19
+17276 #327 AttackMove 27 19
+17276 #337 AttackMove 27 19
+17276 #340 AttackMove 27 19
+17276 #348 AttackMove 27 19
+17276 #350 AttackMove 27 19
+17276 #361 AttackMove 27 19
+17276 #377 AttackMove 27 19
+17276 #383 AttackMove 27 19
+17276 #393 AttackMove 27 19
+17276 #401 AttackMove 27 19
+17476 #155 AttackMove 29 18
+17476 #156 AttackMove 29 18
+17476 #157 AttackMove 29 18
+17476 #159 AttackMove 29 18
+17476 #160 AttackMove 29 18
+17476 #264 AttackMove 29 18
+17476 #285 AttackMove 29 18
+17476 #299 AttackMove 29 18
+17476 #307 AttackMove 29 18
+17476 #308 AttackMove 29 18
+17476 #309 AttackMove 29 18
+17476 #311 AttackMove 29 18
+17476 #312 AttackMove 29 18
+17476 #318 AttackMove 29 18
+17476 #322 AttackMove 29 18
+17476 #327 AttackMove 29 18
+17476 #337 AttackMove 29 18
+17476 #340 AttackMove 29 18
+17476 #348 AttackMove 29 18
+17476 #350 AttackMove 29 18
+17476 #361 AttackMove 29 18
+17476 #377 AttackMove 29 18
+17476 #383 AttackMove 29 18
+17476 #393 AttackMove 29 18
+17476 #401 AttackMove 29 18
+17476 #414 AttackMove 29 18
+17676 #155 AttackMove 36 22
+17676 #156 AttackMove 36 22
+17676 #157 AttackMove 36 22
+17676 #159 AttackMove 36 22
+17676 #160 AttackMove 36 22
+17676 #264 AttackMove 36 22
+17676 #285 AttackMove 36 22
+17676 #299 AttackMove 36 22
+17676 #307 AttackMove 36 22
+17676 #308 AttackMove 36 22
+17676 #309 AttackMove 36 22
+17676 #311 AttackMove 36 22
+17676 #312 AttackMove 36 22
+17676 #318 AttackMove 36 22
+17676 #322 AttackMove 36 22
+17676 #327 AttackMove 36 22
+17676 #337 AttackMove 36 22
+17676 #340 AttackMove 36 22
+17676 #348 AttackMove 36 22
+17676 #350 AttackMove 36 22
+17676 #361 AttackMove 36 22
+17676 #377 AttackMove 36 22
+17676 #383 AttackMove 36 22
+17676 #393 AttackMove 36 22
+17676 #401 AttackMove 36 22
+17676 #414 AttackMove 36 22
+17876 #155 AttackMove 36 22
+17876 #156 AttackMove 36 22
+17876 #157 AttackMove 36 22
+17876 #159 AttackMove 36 22
+17876 #160 AttackMove 36 22
+17876 #264 AttackMove 36 22
+17876 #285 AttackMove 36 22
+17876 #299 AttackMove 36 22
+17876 #307 AttackMove 36 22
+17876 #308 AttackMove 36 22
+17876 #309 AttackMove 36 22
+17876 #311 AttackMove 36 22
+17876 #312 AttackMove 36 22
+17876 #318 AttackMove 36 22
+17876 #322 AttackMove 36 22
+17876 #327 AttackMove 36 22
+17876 #337 AttackMove 36 22
+17876 #340 AttackMove 36 22
+17876 #348 AttackMove 36 22
+17876 #350 AttackMove 36 22
+17876 #361 AttackMove 36 22
+17876 #377 AttackMove 36 22
+17876 #383 AttackMove 36 22
+17876 #393 AttackMove 36 22
+17876 #401 AttackMove 36 22
+17876 #414 AttackMove 36 22
+17876 #424 AttackMove 36 22
+18076 #155 AttackMove 36 22
+18076 #156 AttackMove 36 22
+18076 #157 AttackMove 36 22
+18076 #159 AttackMove 36 22
+18076 #160 AttackMove 36 22
+18076 #264 AttackMove 36 22
+18076 #285 AttackMove 36 22
+18076 #299 AttackMove 36 22
+18076 #307 AttackMove 36 22
+18076 #308 AttackMove 36 22
+18076 #309 AttackMove 36 22
+18076 #311 AttackMove 36 22
+18076 #312 AttackMove 36 22
+18076 #318 AttackMove 36 22
+18076 #322 AttackMove 36 22
+18076 #327 AttackMove 36 22
+18076 #337 AttackMove 36 22
+18076 #340 AttackMove 36 22
+18076 #348 AttackMove 36 22
+18076 #350 AttackMove 36 22
+18076 #361 AttackMove 36 22
+18076 #377 AttackMove 36 22
+18076 #383 AttackMove 36 22
+18076 #393 AttackMove 36 22
+18076 #401 AttackMove 36 22
+18076 #414 AttackMove 36 22
+18076 #424 AttackMove 36 22
+18276 #155 AttackMove 36 22
+18276 #156 AttackMove 36 22
+18276 #157 AttackMove 36 22
+18276 #159 AttackMove 36 22
+18276 #160 AttackMove 36 22
+18276 #264 AttackMove 36 22
+18276 #285 AttackMove 36 22
+18276 #299 AttackMove 36 22
+18276 #307 AttackMove 36 22
+18276 #308 AttackMove 36 22
+18276 #309 AttackMove 36 22
+18276 #311 AttackMove 36 22
+18276 #312 AttackMove 36 22
+18276 #318 AttackMove 36 22
+18276 #322 AttackMove 36 22
+18276 #327 AttackMove 36 22
+18276 #337 AttackMove 36 22
+18276 #340 AttackMove 36 22
+18276 #348 AttackMove 36 22
+18276 #350 AttackMove 36 22
+18276 #361 AttackMove 36 22
+18276 #377 AttackMove 36 22
+18276 #383 AttackMove 36 22
+18276 #393 AttackMove 36 22
+18276 #401 AttackMove 36 22
+18276 #414 AttackMove 36 22
+18276 #424 AttackMove 36 22
+18476 #155 AttackMove 26 67
+18476 #156 AttackMove 26 67
+18476 #157 AttackMove 26 67
+18476 #159 AttackMove 26 67
+18476 #160 AttackMove 26 67
+18476 #264 AttackMove 26 67
+18476 #285 AttackMove 26 67
+18476 #299 AttackMove 26 67
+18476 #307 AttackMove 26 67
+18476 #308 AttackMove 26 67
+18476 #309 AttackMove 26 67
+18476 #311 AttackMove 26 67
+18476 #312 AttackMove 26 67
+18476 #318 AttackMove 26 67
+18476 #322 AttackMove 26 67
+18476 #327 AttackMove 26 67
+18476 #337 AttackMove 26 67
+18476 #340 AttackMove 26 67
+18476 #348 AttackMove 26 67
+18476 #350 AttackMove 26 67
+18476 #361 AttackMove 26 67
+18476 #377 AttackMove 26 67
+18476 #383 AttackMove 26 67
+18476 #393 AttackMove 26 67
+18476 #401 AttackMove 26 67
+18476 #414 AttackMove 26 67
+18476 #424 AttackMove 26 67
+18476 #437 AttackMove 26 67
+18676 #155 AttackMove 26 68
+18676 #156 AttackMove 26 68
+18676 #157 AttackMove 26 68
+18676 #159 AttackMove 26 68
+18676 #160 AttackMove 26 68
+18676 #264 AttackMove 26 68
+18676 #285 AttackMove 26 68
+18676 #299 AttackMove 26 68
+18676 #307 AttackMove 26 68
+18676 #308 AttackMove 26 68
+18676 #309 AttackMove 26 68
+18676 #311 AttackMove 26 68
+18676 #312 AttackMove 26 68
+18676 #318 AttackMove 26 68
+18676 #322 AttackMove 26 68
+18676 #327 AttackMove 26 68
+18676 #337 AttackMove 26 68
+18676 #340 AttackMove 26 68
+18676 #348 AttackMove 26 68
+18676 #350 AttackMove 26 68
+18676 #361 AttackMove 26 68
+18676 #377 AttackMove 26 68
+18676 #383 AttackMove 26 68
+18676 #393 AttackMove 26 68
+18676 #401 AttackMove 26 68
+18676 #414 AttackMove 26 68
+18676 #424 AttackMove 26 68
+18676 #437 AttackMove 24 71
+18876 #155 AttackMove 25 72
+18876 #156 AttackMove 25 72
+18876 #157 AttackMove 25 72
+18876 #159 AttackMove 25 72
+18876 #160 AttackMove 25 72
+18876 #264 AttackMove 25 72
+18876 #285 AttackMove 25 72
+18876 #299 AttackMove 25 72
+18876 #307 AttackMove 25 72
+18876 #308 AttackMove 25 72
+18876 #309 AttackMove 25 72
+18876 #311 AttackMove 25 72
+18876 #312 AttackMove 25 72
+18876 #318 AttackMove 25 72
+18876 #322 AttackMove 25 72
+18876 #327 AttackMove 25 72
+18876 #337 AttackMove 25 72
+18876 #340 AttackMove 25 72
+18876 #348 AttackMove 25 72
+18876 #350 AttackMove 25 72
+18876 #361 AttackMove 25 72
+18876 #377 AttackMove 25 72
+18876 #383 AttackMove 25 72
+18876 #393 AttackMove 25 72
+18876 #401 AttackMove 25 72
+18876 #414 AttackMove 25 72
+18876 #424 AttackMove 25 72
+18876 #437 AttackMove 24 73
+19076 #155 AttackMove 25 73
+19076 #156 AttackMove 24 73
+19076 #157 AttackMove 25 73
+19076 #159 AttackMove 25 73
+19076 #160 AttackMove 25 73
+19076 #264 AttackMove 25 73
+19076 #285 AttackMove 25 73
+19076 #299 AttackMove 25 73
+19076 #307 AttackMove 25 73
+19076 #308 AttackMove 25 73
+19076 #309 AttackMove 24 73
+19076 #311 AttackMove 25 73
+19076 #312 AttackMove 25 73
+19076 #318 AttackMove 25 73
+19076 #322 AttackMove 24 73
+19076 #327 AttackMove 25 73
+19076 #337 AttackMove 25 73
+19076 #340 AttackMove 25 73
+19076 #348 AttackMove 25 73
+19076 #350 AttackMove 25 73
+19076 #361 AttackMove 25 73
+19076 #377 AttackMove 24 73
+19076 #393 AttackMove 25 73
+19076 #401 AttackMove 25 73
+19076 #414 AttackMove 25 73
+19076 #424 AttackMove 25 73
+19076 #445 AttackMove 24 74
+19276 #155 AttackMove 24 73
+19276 #156 AttackMove 24 73
+19276 #157 AttackMove 25 73
+19276 #159 AttackMove 24 73
+19276 #160 AttackMove 25 73
+19276 #264 AttackMove 25 73
+19276 #285 AttackMove 25 73
+19276 #299 AttackMove 25 73
+19276 #307 AttackMove 24 73
+19276 #308 AttackMove 25 73
+19276 #309 AttackMove 25 73
+19276 #311 AttackMove 24 73
+19276 #312 AttackMove 24 73
+19276 #318 AttackMove 25 73
+19276 #322 AttackMove 25 73
+19276 #327 AttackMove 25 73
+19276 #337 AttackMove 25 73
+19276 #340 AttackMove 25 73
+19276 #348 AttackMove 24 73
+19276 #350 AttackMove 25 73
+19276 #361 AttackMove 24 73
+19276 #377 AttackMove 25 73
+19276 #393 AttackMove 25 73
+19276 #401 AttackMove 25 73
+19276 #414 AttackMove 25 73
+19276 #424 AttackMove 25 73
+19276 #445 AttackMove 24 73
+19476 #155 AttackMove 36 22
+19476 #156 AttackMove 36 22
+19476 #157 AttackMove 36 22
+19476 #159 AttackMove 36 22
+19476 #160 AttackMove 36 22
+19476 #264 AttackMove 36 22
+19476 #285 AttackMove 36 22
+19476 #299 AttackMove 36 22
+19476 #307 AttackMove 36 22
+19476 #308 AttackMove 36 22
+19476 #309 AttackMove 36 22
+19476 #311 AttackMove 36 22
+19476 #312 AttackMove 36 22
+19476 #318 AttackMove 36 22
+19476 #322 AttackMove 36 22
+19476 #327 AttackMove 36 22
+19476 #337 AttackMove 36 22
+19476 #340 AttackMove 36 22
+19476 #348 AttackMove 36 22
+19476 #350 AttackMove 36 22
+19476 #361 AttackMove 36 22
+19476 #377 AttackMove 36 22
+19476 #393 AttackMove 36 22
+19476 #401 AttackMove 36 22
+19476 #414 AttackMove 36 22
+19476 #424 AttackMove 36 22
+19476 #445 AttackMove 36 22
+19676 #155 AttackMove 36 23
+19676 #156 AttackMove 36 23
+19676 #157 AttackMove 36 23
+19676 #159 AttackMove 36 23
+19676 #160 AttackMove 36 23
+19676 #264 AttackMove 36 23
+19676 #285 AttackMove 36 23
+19676 #299 AttackMove 36 23
+19676 #307 AttackMove 36 23
+19676 #308 AttackMove 36 23
+19676 #309 AttackMove 36 23
+19676 #311 AttackMove 36 23
+19676 #312 AttackMove 36 23
+19676 #318 AttackMove 36 23
+19676 #322 AttackMove 36 23
+19676 #327 AttackMove 36 23
+19676 #337 AttackMove 36 23
+19676 #340 AttackMove 36 23
+19676 #348 AttackMove 36 23
+19676 #350 AttackMove 36 23
+19676 #361 AttackMove 36 23
+19676 #377 AttackMove 36 23
+19676 #393 AttackMove 36 23
+19676 #401 AttackMove 36 23
+19676 #414 AttackMove 36 23
+19676 #424 AttackMove 36 23
+19676 #445 AttackMove 36 23
+19676 #454 AttackMove 36 23
+19876 #155 AttackMove 36 23
+19876 #156 AttackMove 36 23
+19876 #157 AttackMove 36 23
+19876 #159 AttackMove 36 23
+19876 #160 AttackMove 36 23
+19876 #264 AttackMove 36 23
+19876 #285 AttackMove 36 23
+19876 #299 AttackMove 36 23
+19876 #307 AttackMove 36 23
+19876 #308 AttackMove 36 23
+19876 #309 AttackMove 36 23
+19876 #311 AttackMove 36 23
+19876 #312 AttackMove 36 23
+19876 #318 AttackMove 36 23
+19876 #322 AttackMove 36 23
+19876 #327 AttackMove 36 23
+19876 #337 AttackMove 36 23
+19876 #340 AttackMove 36 23
+19876 #348 AttackMove 36 23
+19876 #350 AttackMove 36 23
+19876 #361 AttackMove 36 23
+19876 #377 AttackMove 36 23
+19876 #393 AttackMove 36 23
+19876 #401 AttackMove 36 23
+19876 #414 AttackMove 36 23
+19876 #424 AttackMove 36 23
+19876 #445 AttackMove 36 23
+19876 #454 AttackMove 36 23
+20076 #155 AttackMove 25 23
+20076 #156 AttackMove 25 23
+20076 #157 AttackMove 25 23
+20076 #159 AttackMove 25 23
+20076 #160 AttackMove 25 23
+20076 #264 AttackMove 25 23
+20076 #285 AttackMove 25 23
+20076 #299 AttackMove 25 23
+20076 #307 AttackMove 25 23
+20076 #308 AttackMove 25 23
+20076 #309 AttackMove 25 23
+20076 #311 AttackMove 25 23
+20076 #312 AttackMove 25 23
+20076 #318 AttackMove 25 23
+20076 #322 AttackMove 25 23
+20076 #327 AttackMove 25 23
+20076 #337 AttackMove 25 23
+20076 #340 AttackMove 25 23
+20076 #348 AttackMove 25 23
+20076 #350 AttackMove 25 23
+20076 #361 AttackMove 25 23
+20076 #377 AttackMove 25 23
+20076 #393 AttackMove 25 23
+20076 #401 AttackMove 25 23
+20076 #414 AttackMove 25 23
+20076 #424 AttackMove 25 23
+20076 #445 AttackMove 25 23
+20076 #454 AttackMove 25 23
+20276 #155 AttackMove 23 23
+20276 #156 AttackMove 23 23
+20276 #157 AttackMove 23 23
+20276 #159 AttackMove 23 23
+20276 #264 AttackMove 23 23
+20276 #285 AttackMove 23 23
+20276 #299 AttackMove 23 23
+20276 #307 AttackMove 23 23
+20276 #308 AttackMove 23 23
+20276 #309 AttackMove 23 23
+20276 #311 AttackMove 23 23
+20276 #312 AttackMove 23 23
+20276 #318 AttackMove 23 23
+20276 #322 AttackMove 23 23
+20276 #327 AttackMove 23 23
+20276 #337 AttackMove 23 23
+20276 #340 AttackMove 23 23
+20276 #348 AttackMove 23 23
+20276 #350 AttackMove 23 23
+20276 #361 AttackMove 23 23
+20276 #377 AttackMove 23 23
+20276 #393 AttackMove 23 23
+20276 #401 AttackMove 23 23
+20276 #414 AttackMove 23 23
+20276 #424 AttackMove 23 23
+20276 #445 AttackMove 23 23
+20276 #454 AttackMove 23 23
+20476 #155 AttackMove 34 22
+20476 #156 AttackMove 34 22
+20476 #157 AttackMove 34 22
+20476 #159 AttackMove 34 22
+20476 #264 AttackMove 34 22
+20476 #285 AttackMove 34 22
+20476 #299 AttackMove 34 22
+20476 #307 AttackMove 34 22
+20476 #308 AttackMove 34 22
+20476 #309 AttackMove 34 22
+20476 #311 AttackMove 34 22
+20476 #312 AttackMove 34 22
+20476 #318 AttackMove 34 22
+20476 #322 AttackMove 34 22
+20476 #327 AttackMove 34 22
+20476 #337 AttackMove 34 22
+20476 #340 AttackMove 34 22
+20476 #348 AttackMove 34 22
+20476 #350 AttackMove 34 22
+20476 #361 AttackMove 34 22
+20476 #377 AttackMove 34 22
+20476 #393 AttackMove 34 22
+20476 #401 AttackMove 34 22
+20476 #414 AttackMove 34 22
+20476 #424 AttackMove 34 22
+20476 #445 AttackMove 34 22
+20476 #454 AttackMove 34 22
+20676 #155 AttackMove 29 20
+20676 #156 AttackMove 29 20
+20676 #157 AttackMove 29 20
+20676 #159 AttackMove 29 20
+20676 #264 AttackMove 29 20
+20676 #285 AttackMove 29 20
+20676 #299 AttackMove 29 20
+20676 #307 AttackMove 29 20
+20676 #308 AttackMove 29 20
+20676 #309 AttackMove 29 20
+20676 #311 AttackMove 29 20
+20676 #312 AttackMove 29 20
+20676 #322 AttackMove 29 20
+20676 #327 AttackMove 29 20
+20676 #337 AttackMove 29 20
+20676 #340 AttackMove 29 20
+20676 #348 AttackMove 29 20
+20676 #350 AttackMove 29 20
+20676 #361 AttackMove 29 20
+20676 #377 AttackMove 29 20
+20676 #393 AttackMove 29 20
+20676 #401 AttackMove 29 20
+20676 #414 AttackMove 29 20
+20676 #424 AttackMove 29 20
+20676 #445 AttackMove 29 20
+20676 #454 AttackMove 29 20
+20876 #155 AttackMove 33 27
+20876 #156 AttackMove 33 27
+20876 #157 AttackMove 33 27
+20876 #159 AttackMove 33 27
+20876 #264 AttackMove 33 27
+20876 #285 AttackMove 33 27
+20876 #299 AttackMove 33 27
+20876 #308 AttackMove 33 27
+20876 #309 AttackMove 33 27
+20876 #311 AttackMove 33 27
+20876 #312 AttackMove 33 27
+20876 #322 AttackMove 33 27
+20876 #327 AttackMove 33 27
+20876 #337 AttackMove 33 27
+20876 #340 AttackMove 33 27
+20876 #348 AttackMove 33 27
+20876 #350 AttackMove 33 27
+20876 #361 AttackMove 33 27
+20876 #377 AttackMove 33 27
+20876 #393 AttackMove 33 27
+20876 #401 AttackMove 33 27
+20876 #414 AttackMove 33 27
+20876 #424 AttackMove 33 27
+20876 #445 AttackMove 33 27
+20876 #454 AttackMove 33 27
+21076 #155 AttackMove 36 22
+21076 #156 AttackMove 36 22
+21076 #157 AttackMove 36 22
+21076 #159 AttackMove 36 22
+21076 #264 AttackMove 36 22
+21076 #285 AttackMove 36 22
+21076 #299 AttackMove 36 22
+21076 #308 AttackMove 36 22
+21076 #309 AttackMove 36 22
+21076 #311 AttackMove 36 22
+21076 #312 AttackMove 36 22
+21076 #322 AttackMove 36 22
+21076 #327 AttackMove 36 22
+21076 #337 AttackMove 36 22
+21076 #340 AttackMove 36 22
+21076 #348 AttackMove 36 22
+21076 #350 AttackMove 36 22
+21076 #361 AttackMove 36 22
+21076 #377 AttackMove 36 22
+21076 #393 AttackMove 36 22
+21076 #401 AttackMove 36 22
+21076 #414 AttackMove 36 22
+21076 #424 AttackMove 36 22
+21076 #445 AttackMove 36 22
+21076 #454 AttackMove 36 22
+21276 #155 AttackMove 36 22
+21276 #156 AttackMove 36 22
+21276 #157 AttackMove 36 22
+21276 #159 AttackMove 36 22
+21276 #264 AttackMove 36 22
+21276 #285 AttackMove 36 22
+21276 #299 AttackMove 36 22
+21276 #308 AttackMove 36 22
+21276 #309 AttackMove 36 22
+21276 #311 AttackMove 36 22
+21276 #312 AttackMove 36 22
+21276 #322 AttackMove 36 22
+21276 #327 AttackMove 36 22
+21276 #337 AttackMove 36 22
+21276 #340 AttackMove 36 22
+21276 #348 AttackMove 36 22
+21276 #350 AttackMove 36 22
+21276 #361 AttackMove 36 22
+21276 #377 AttackMove 36 22
+21276 #393 AttackMove 36 22
+21276 #401 AttackMove 36 22
+21276 #414 AttackMove 36 22
+21276 #424 AttackMove 36 22
+21276 #445 AttackMove 36 22
+21276 #454 AttackMove 36 22
+21476 #155 AttackMove 36 22
+21476 #156 AttackMove 36 22
+21476 #157 AttackMove 36 22
+21476 #159 AttackMove 36 22
+21476 #264 AttackMove 36 22
+21476 #285 AttackMove 36 22
+21476 #299 AttackMove 36 22
+21476 #308 AttackMove 36 22
+21476 #309 AttackMove 36 22
+21476 #311 AttackMove 36 22
+21476 #312 AttackMove 36 22
+21476 #322 AttackMove 36 22
+21476 #327 AttackMove 36 22
+21476 #337 AttackMove 36 22
+21476 #340 AttackMove 36 22
+21476 #348 AttackMove 36 22
+21476 #350 AttackMove 36 22
+21476 #361 AttackMove 36 22
+21476 #377 AttackMove 36 22
+21476 #393 AttackMove 36 22
+21476 #401 AttackMove 36 22
+21476 #414 AttackMove 36 22
+21476 #424 AttackMove 36 22
+21476 #445 AttackMove 36 22
+21476 #454 AttackMove 36 22
+21676 #155 AttackMove 36 22
+21676 #156 AttackMove 36 22
+21676 #157 AttackMove 36 22
+21676 #159 AttackMove 36 22
+21676 #264 AttackMove 36 22
+21676 #285 AttackMove 36 22
+21676 #299 AttackMove 36 22
+21676 #308 AttackMove 36 22
+21676 #309 AttackMove 36 22
+21676 #311 AttackMove 36 22
+21676 #312 AttackMove 36 22
+21676 #322 AttackMove 36 22
+21676 #327 AttackMove 36 22
+21676 #337 AttackMove 36 22
+21676 #340 AttackMove 36 22
+21676 #348 AttackMove 36 22
+21676 #350 AttackMove 36 22
+21676 #361 AttackMove 36 22
+21676 #377 AttackMove 36 22
+21676 #393 AttackMove 36 22
+21676 #401 AttackMove 36 22
+21676 #414 AttackMove 36 22
+21676 #424 AttackMove 36 22
+21676 #445 AttackMove 36 22
+21676 #454 AttackMove 36 22
+21876 #155 AttackMove 36 22
+21876 #156 AttackMove 36 22
+21876 #157 AttackMove 36 22
+21876 #159 AttackMove 36 22
+21876 #264 AttackMove 36 22
+21876 #285 AttackMove 36 22
+21876 #299 AttackMove 36 22
+21876 #308 AttackMove 36 22
+21876 #309 AttackMove 36 22
+21876 #311 AttackMove 36 22
+21876 #312 AttackMove 36 22
+21876 #322 AttackMove 36 22
+21876 #327 AttackMove 36 22
+21876 #337 AttackMove 36 22
+21876 #340 AttackMove 36 22
+21876 #348 AttackMove 36 22
+21876 #350 AttackMove 36 22
+21876 #361 AttackMove 36 22
+21876 #377 AttackMove 36 22
+21876 #393 AttackMove 36 22
+21876 #401 AttackMove 36 22
+21876 #414 AttackMove 36 22
+21876 #424 AttackMove 36 22
+21876 #445 AttackMove 36 22
+21876 #454 AttackMove 36 22
+22076 #155 AttackMove 36 22
+22076 #156 AttackMove 36 22
+22076 #157 AttackMove 36 22
+22076 #159 AttackMove 36 22
+22076 #264 AttackMove 36 22
+22076 #285 AttackMove 36 22
+22076 #299 AttackMove 36 22
+22076 #308 AttackMove 36 22
+22076 #309 AttackMove 36 22
+22076 #311 AttackMove 36 22
+22076 #312 AttackMove 36 22
+22076 #322 AttackMove 36 22
+22076 #327 AttackMove 36 22
+22076 #337 AttackMove 36 22
+22076 #340 AttackMove 36 22
+22076 #348 AttackMove 36 22
+22076 #350 AttackMove 36 22
+22076 #361 AttackMove 36 22
+22076 #377 AttackMove 36 22
+22076 #393 AttackMove 36 22
+22076 #401 AttackMove 36 22
+22076 #414 AttackMove 36 22
+22076 #445 AttackMove 36 22
+22076 #454 AttackMove 36 22
+22276 #155 AttackMove 36 22
+22276 #156 AttackMove 36 22
+22276 #157 AttackMove 36 22
+22276 #159 AttackMove 36 22
+22276 #264 AttackMove 36 22
+22276 #285 AttackMove 36 22
+22276 #299 AttackMove 36 22
+22276 #308 AttackMove 36 22
+22276 #309 AttackMove 36 22
+22276 #311 AttackMove 36 22
+22276 #312 AttackMove 36 22
+22276 #322 AttackMove 36 22
+22276 #327 AttackMove 36 22
+22276 #337 AttackMove 36 22
+22276 #340 AttackMove 36 22
+22276 #348 AttackMove 36 22
+22276 #350 AttackMove 36 22
+22276 #377 AttackMove 36 22
+22276 #393 AttackMove 36 22
+22276 #401 AttackMove 36 22
+22276 #414 AttackMove 36 22
+22276 #445 AttackMove 36 22
+22276 #454 AttackMove 36 22
+22476 #155 AttackMove 36 22
+22476 #156 AttackMove 36 22
+22476 #157 AttackMove 36 22
+22476 #159 AttackMove 36 22
+22476 #264 AttackMove 36 22
+22476 #285 AttackMove 36 22
+22476 #299 AttackMove 36 22
+22476 #308 AttackMove 36 22
+22476 #309 AttackMove 36 22
+22476 #311 AttackMove 36 22
+22476 #312 AttackMove 36 22
+22476 #322 AttackMove 36 22
+22476 #327 AttackMove 36 22
+22476 #337 AttackMove 36 22
+22476 #340 AttackMove 36 22
+22476 #348 AttackMove 36 22
+22476 #350 AttackMove 36 22
+22476 #377 AttackMove 36 22
+22476 #393 AttackMove 36 22
+22476 #401 AttackMove 36 22
+22476 #414 AttackMove 36 22
+22476 #445 AttackMove 36 22
+22476 #454 AttackMove 36 22
+22676 #155 AttackMove 36 22
+22676 #156 AttackMove 36 22
+22676 #157 AttackMove 36 22
+22676 #159 AttackMove 36 22
+22676 #264 AttackMove 36 22
+22676 #285 AttackMove 36 22
+22676 #299 AttackMove 36 22
+22676 #308 AttackMove 36 22
+22676 #309 AttackMove 36 22
+22676 #311 AttackMove 36 22
+22676 #312 AttackMove 36 22
+22676 #322 AttackMove 36 22
+22676 #327 AttackMove 36 22
+22676 #337 AttackMove 36 22
+22676 #340 AttackMove 36 22
+22676 #348 AttackMove 36 22
+22676 #350 AttackMove 36 22
+22676 #377 AttackMove 36 22
+22676 #393 AttackMove 36 22
+22676 #401 AttackMove 36 22
+22676 #414 AttackMove 36 22
+22676 #445 AttackMove 36 22
+22676 #454 AttackMove 36 22
+22876 #155 AttackMove 36 22
+22876 #156 AttackMove 36 22
+22876 #157 AttackMove 36 22
+22876 #159 AttackMove 36 22
+22876 #264 AttackMove 36 22
+22876 #285 AttackMove 36 22
+22876 #299 AttackMove 36 22
+22876 #308 AttackMove 36 22
+22876 #309 AttackMove 36 22
+22876 #311 AttackMove 36 22
+22876 #312 AttackMove 36 22
+22876 #322 AttackMove 36 22
+22876 #327 AttackMove 36 22
+22876 #337 AttackMove 36 22
+22876 #340 AttackMove 36 22
+22876 #348 AttackMove 36 22
+22876 #350 AttackMove 36 22
+22876 #377 AttackMove 36 22
+22876 #393 AttackMove 36 22
+22876 #401 AttackMove 36 22
+22876 #414 AttackMove 36 22
+22876 #445 AttackMove 36 22
+22876 #454 AttackMove 36 22
+23076 #155 AttackMove 36 22
+23076 #156 AttackMove 36 22
+23076 #157 AttackMove 36 22
+23076 #159 AttackMove 36 22
+23076 #264 AttackMove 36 22
+23076 #285 AttackMove 36 22
+23076 #299 AttackMove 36 22
+23076 #308 AttackMove 36 22
+23076 #309 AttackMove 36 22
+23076 #311 AttackMove 36 22
+23076 #312 AttackMove 36 22
+23076 #322 AttackMove 36 22
+23076 #327 AttackMove 36 22
+23076 #337 AttackMove 36 22
+23076 #340 AttackMove 36 22
+23076 #348 AttackMove 36 22
+23076 #350 AttackMove 36 22
+23076 #377 AttackMove 36 22
+23076 #393 AttackMove 36 22
+23076 #401 AttackMove 36 22
+23076 #414 AttackMove 36 22
+23076 #445 AttackMove 36 22
+23076 #454 AttackMove 36 22
+23276 #155 AttackMove 36 22
+23276 #156 AttackMove 36 22
+23276 #157 AttackMove 36 22
+23276 #159 AttackMove 36 22
+23276 #264 AttackMove 36 22
+23276 #285 AttackMove 36 22
+23276 #299 AttackMove 36 22
+23276 #308 AttackMove 36 22
+23276 #309 AttackMove 36 22
+23276 #311 AttackMove 36 22
+23276 #312 AttackMove 36 22
+23276 #322 AttackMove 36 22
+23276 #327 AttackMove 36 22
+23276 #337 AttackMove 36 22
+23276 #340 AttackMove 36 22
+23276 #348 AttackMove 36 22
+23276 #350 AttackMove 36 22
+23276 #377 AttackMove 36 22
+23276 #393 AttackMove 36 22
+23276 #401 AttackMove 36 22
+23276 #414 AttackMove 36 22
+23276 #445 AttackMove 36 22
+23276 #454 AttackMove 36 22
+23476 #155 AttackMove 36 22
+23476 #156 AttackMove 36 22
+23476 #157 AttackMove 36 22
+23476 #159 AttackMove 36 22
+23476 #264 AttackMove 36 22
+23476 #285 AttackMove 36 22
+23476 #299 AttackMove 36 22
+23476 #308 AttackMove 36 22
+23476 #309 AttackMove 36 22
+23476 #311 AttackMove 36 22
+23476 #312 AttackMove 36 22
+23476 #322 AttackMove 36 22
+23476 #327 AttackMove 36 22
+23476 #337 AttackMove 36 22
+23476 #340 AttackMove 36 22
+23476 #348 AttackMove 36 22
+23476 #350 AttackMove 36 22
+23476 #377 AttackMove 36 22
+23476 #393 AttackMove 36 22
+23476 #401 AttackMove 36 22
+23476 #414 AttackMove 36 22
+23476 #445 AttackMove 36 22
+23476 #454 AttackMove 36 22
+23676 #155 AttackMove 36 22
+23676 #156 AttackMove 36 22
+23676 #157 AttackMove 36 22
+23676 #159 AttackMove 36 22
+23676 #264 AttackMove 36 22
+23676 #285 AttackMove 36 22
+23676 #299 AttackMove 36 22
+23676 #308 AttackMove 36 22
+23676 #309 AttackMove 36 22
+23676 #311 AttackMove 36 22
+23676 #312 AttackMove 36 22
+23676 #322 AttackMove 36 22
+23676 #327 AttackMove 36 22
+23676 #337 AttackMove 36 22
+23676 #340 AttackMove 36 22
+23676 #348 AttackMove 36 22
+23676 #350 AttackMove 36 22
+23676 #377 AttackMove 36 22
+23676 #393 AttackMove 36 22
+23676 #401 AttackMove 36 22
+23676 #414 AttackMove 36 22
+23676 #445 AttackMove 36 22
+23676 #454 AttackMove 36 22
+23876 #155 AttackMove 36 22
+23876 #156 AttackMove 36 22
+23876 #157 AttackMove 36 22
+23876 #159 AttackMove 36 22
+23876 #264 AttackMove 36 22
+23876 #285 AttackMove 36 22
+23876 #299 AttackMove 36 22
+23876 #308 AttackMove 36 22
+23876 #309 AttackMove 36 22
+23876 #311 AttackMove 36 22
+23876 #312 AttackMove 36 22
+23876 #322 AttackMove 36 22
+23876 #327 AttackMove 36 22
+23876 #337 AttackMove 36 22
+23876 #340 AttackMove 36 22
+23876 #348 AttackMove 36 22
+23876 #350 AttackMove 36 22
+23876 #377 AttackMove 36 22
+23876 #393 AttackMove 36 22
+23876 #401 AttackMove 36 22
+23876 #414 AttackMove 36 22
+23876 #445 AttackMove 36 22
+23876 #454 AttackMove 36 22
+24000 #155 AttackMove 46 79
+24000 #156 AttackMove 46 79
+24000 #157 AttackMove 46 79
+24000 #159 AttackMove 46 79
+24000 #264 AttackMove 46 79
+24000 #285 AttackMove 46 79
+24000 #299 AttackMove 46 79
+24000 #308 AttackMove 46 79
+24000 #309 AttackMove 46 79
+24000 #311 AttackMove 46 79
+24000 #312 AttackMove 46 79
+24000 #322 AttackMove 46 79
+24000 #327 AttackMove 46 79
+24000 #337 AttackMove 46 79
+24000 #340 AttackMove 46 79
+24000 #348 AttackMove 46 79
+24000 #350 AttackMove 46 79
+24000 #377 AttackMove 46 79
+24000 #393 AttackMove 46 79
+24000 #401 AttackMove 46 79
+24000 #414 AttackMove 46 79
+24000 #445 AttackMove 46 79
+24000 #454 AttackMove 46 79
+24300 #155 AttackMove 46 79
+24300 #156 AttackMove 46 79
+24300 #157 AttackMove 46 79
+24300 #159 AttackMove 46 79
+24300 #264 AttackMove 46 79
+24300 #285 AttackMove 46 79
+24300 #299 AttackMove 46 79
+24300 #308 AttackMove 46 79
+24300 #309 AttackMove 46 79
+24300 #311 AttackMove 46 79
+24300 #312 AttackMove 46 79
+24300 #322 AttackMove 46 79
+24300 #327 AttackMove 46 79
+24300 #337 AttackMove 46 79
+24300 #340 AttackMove 46 79
+24300 #348 AttackMove 46 79
+24300 #350 AttackMove 46 79
+24300 #377 AttackMove 46 79
+24300 #393 AttackMove 46 79
+24300 #401 AttackMove 46 79
+24300 #414 AttackMove 46 79
+24300 #445 AttackMove 46 79
+24300 #454 AttackMove 46 79
+24600 #155 AttackMove 46 79
+24600 #156 AttackMove 46 79
+24600 #157 AttackMove 46 79
+24600 #159 AttackMove 46 79
+24600 #264 AttackMove 46 79
+24600 #285 AttackMove 46 79
+24600 #299 AttackMove 46 79
+24600 #308 AttackMove 46 79
+24600 #309 AttackMove 46 79
+24600 #311 AttackMove 46 79
+24600 #312 AttackMove 46 79
+24600 #322 AttackMove 46 79
+24600 #327 AttackMove 46 79
+24600 #337 AttackMove 46 79
+24600 #340 AttackMove 46 79
+24600 #348 AttackMove 46 79
+24600 #350 AttackMove 46 79
+24600 #377 AttackMove 46 79
+24600 #393 AttackMove 46 79
+24600 #401 AttackMove 46 79
+24600 #414 AttackMove 46 79
+24600 #445 AttackMove 46 79
+24600 #454 AttackMove 46 79
+24900 #155 AttackMove 46 79
+24900 #156 AttackMove 46 79
+24900 #157 AttackMove 46 79
+24900 #159 AttackMove 46 79
+24900 #264 AttackMove 46 79
+24900 #285 AttackMove 46 79
+24900 #299 AttackMove 46 79
+24900 #308 AttackMove 46 79
+24900 #309 AttackMove 46 79
+24900 #311 AttackMove 46 79
+24900 #312 AttackMove 46 79
+24900 #322 AttackMove 46 79
+24900 #327 AttackMove 46 79
+24900 #337 AttackMove 46 79
+24900 #340 AttackMove 46 79
+24900 #348 AttackMove 46 79
+24900 #350 AttackMove 46 79
+24900 #377 AttackMove 46 79
+24900 #393 AttackMove 46 79
+24900 #401 AttackMove 46 79
+24900 #414 AttackMove 46 79
+24900 #445 AttackMove 46 79
+24900 #454 AttackMove 46 79
+25200 #155 AttackMove 46 80
+25200 #156 AttackMove 46 80
+25200 #157 AttackMove 46 80
+25200 #159 AttackMove 46 80
+25200 #264 AttackMove 46 80
+25200 #285 AttackMove 46 80
+25200 #299 AttackMove 46 80
+25200 #308 AttackMove 46 80
+25200 #309 AttackMove 46 80
+25200 #311 AttackMove 46 80
+25200 #312 AttackMove 46 80
+25200 #322 AttackMove 46 80
+25200 #327 AttackMove 46 80
+25200 #337 AttackMove 46 80
+25200 #340 AttackMove 46 80
+25200 #348 AttackMove 46 80
+25200 #350 AttackMove 46 80
+25200 #377 AttackMove 46 80
+25200 #393 AttackMove 46 80
+25200 #401 AttackMove 46 80
+25200 #414 AttackMove 46 80
+25200 #445 AttackMove 46 80
+25200 #454 AttackMove 46 80
+25500 #155 AttackMove 51 43
+25500 #156 AttackMove 51 43
+25500 #157 AttackMove 51 43
+25500 #159 AttackMove 51 43
+25500 #264 AttackMove 51 43
+25500 #285 AttackMove 51 43
+25500 #299 AttackMove 51 43
+25500 #308 AttackMove 51 43
+25500 #309 AttackMove 51 43
+25500 #311 AttackMove 51 43
+25500 #312 AttackMove 51 43
+25500 #322 AttackMove 51 43
+25500 #327 AttackMove 51 43
+25500 #337 AttackMove 51 43
+25500 #340 AttackMove 51 43
+25500 #348 AttackMove 51 43
+25500 #350 AttackMove 51 43
+25500 #377 AttackMove 51 43
+25500 #393 AttackMove 51 43
+25500 #401 AttackMove 51 43
+25500 #414 AttackMove 51 43
+25500 #445 AttackMove 51 43
+25500 #454 AttackMove 51 43
+25800 #155 AttackMove 51 43
+25800 #156 AttackMove 51 43
+25800 #157 AttackMove 51 43
+25800 #159 AttackMove 51 43
+25800 #264 AttackMove 51 43
+25800 #285 AttackMove 51 43
+25800 #299 AttackMove 51 43
+25800 #308 AttackMove 51 43
+25800 #309 AttackMove 51 43
+25800 #311 AttackMove 51 43
+25800 #312 AttackMove 51 43
+25800 #322 AttackMove 51 43
+25800 #327 AttackMove 51 43
+25800 #337 AttackMove 51 43
+25800 #340 AttackMove 51 43
+25800 #348 AttackMove 51 43
+25800 #350 AttackMove 51 43
+25800 #377 AttackMove 51 43
+25800 #393 AttackMove 51 43
+25800 #401 AttackMove 51 43
+25800 #414 AttackMove 51 43
+25800 #445 AttackMove 51 43
+25800 #454 AttackMove 51 43
+26100 #155 AttackMove 49 34
+26100 #156 AttackMove 49 34
+26100 #157 AttackMove 49 34
+26100 #159 AttackMove 49 34
+26100 #264 AttackMove 49 34
+26100 #285 AttackMove 49 34
+26100 #299 AttackMove 49 34
+26100 #308 AttackMove 49 34
+26100 #309 AttackMove 49 34
+26100 #311 AttackMove 49 34
+26100 #312 AttackMove 49 34
+26100 #322 AttackMove 49 34
+26100 #327 AttackMove 49 34
+26100 #337 AttackMove 49 34
+26100 #340 AttackMove 49 34
+26100 #348 AttackMove 49 34
+26100 #350 AttackMove 49 34
+26100 #377 AttackMove 49 34
+26100 #393 AttackMove 49 34
+26100 #401 AttackMove 49 34
+26100 #414 AttackMove 49 34
+26100 #445 AttackMove 49 34
+26100 #454 AttackMove 49 34
+26400 #155 AttackMove 49 34
+26400 #156 AttackMove 49 34
+26400 #157 AttackMove 49 34
+26400 #159 AttackMove 49 34
+26400 #264 AttackMove 49 34
+26400 #285 Attack #172
+26400 #299 AttackMove 49 34
+26400 #308 AttackMove 49 34
+26400 #309 AttackMove 49 34
+26400 #311 AttackMove 49 34
+26400 #312 AttackMove 49 34
+26400 #322 Attack #172
+26400 #327 AttackMove 49 34
+26400 #337 AttackMove 49 34
+26400 #340 Attack #172
+26400 #348 AttackMove 49 34
+26400 #350 AttackMove 49 34
+26400 #377 AttackMove 49 34
+26400 #393 AttackMove 49 34
+26400 #401 AttackMove 49 34
+26400 #414 Attack #172
+26400 #445 AttackMove 49 34
+26400 #454 AttackMove 49 34
+26700 #155 AttackMove 49 34
+26700 #156 AttackMove 49 34
+26700 #157 AttackMove 49 34
+26700 #159 AttackMove 49 34
+26700 #264 AttackMove 49 34
+26700 #285 Attack #172
+26700 #299 AttackMove 49 34
+26700 #308 Attack #172
+26700 #309 AttackMove 49 34
+26700 #311 AttackMove 49 34
+26700 #312 Attack #172
+26700 #322 Attack #172
+26700 #327 AttackMove 49 34
+26700 #337 AttackMove 49 34
+26700 #348 Attack #172
+26700 #350 AttackMove 49 34
+26700 #377 AttackMove 49 34
+26700 #393 AttackMove 49 34
+26700 #401 AttackMove 49 34
+26700 #414 Attack #172
+26700 #445 AttackMove 49 34
+26700 #454 Attack #172
+27000 #155 AttackMove 50 17
+27000 #156 AttackMove 50 17
+27000 #157 AttackMove 50 17
+27000 #159 AttackMove 50 17
+27000 #264 AttackMove 50 17
+27000 #285 AttackMove 50 17
+27000 #299 AttackMove 50 17
+27000 #308 AttackMove 50 17
+27000 #309 AttackMove 50 17
+27000 #311 AttackMove 50 17
+27000 #312 AttackMove 50 17
+27000 #322 AttackMove 50 17
+27000 #327 AttackMove 50 17
+27000 #337 AttackMove 50 17
+27000 #348 AttackMove 50 17
+27000 #350 AttackMove 50 17
+27000 #377 AttackMove 50 17
+27000 #393 AttackMove 50 17
+27000 #401 AttackMove 50 17
+27000 #414 AttackMove 50 17
+27000 #445 AttackMove 50 17
+27000 #454 AttackMove 50 17
+27300 #155 AttackMove 21 69
+27300 #156 AttackMove 21 69
+27300 #157 AttackMove 21 69
+27300 #159 AttackMove 21 69
+27300 #264 AttackMove 21 69
+27300 #285 AttackMove 21 69
+27300 #299 AttackMove 21 69
+27300 #308 AttackMove 21 69
+27300 #309 AttackMove 21 69
+27300 #311 AttackMove 21 69
+27300 #312 AttackMove 21 69
+27300 #322 AttackMove 21 69
+27300 #327 AttackMove 21 69
+27300 #337 AttackMove 21 69
+27300 #348 AttackMove 21 69
+27300 #350 AttackMove 21 69
+27300 #377 AttackMove 21 69
+27300 #393 AttackMove 21 69
+27300 #401 AttackMove 21 69
+27300 #414 AttackMove 21 69
+27300 #445 AttackMove 21 69
+27300 #454 AttackMove 21 69
+27600 #155 AttackMove 24 74
+27600 #156 AttackMove 27 75
+27600 #157 AttackMove 27 75
+27600 #159 AttackMove 24 74
+27600 #264 AttackMove 24 74
+27600 #285 AttackMove 24 74
+27600 #299 AttackMove 24 74
+27600 #308 AttackMove 24 74
+27600 #309 AttackMove 27 75
+27600 #311 AttackMove 24 74
+27600 #312 AttackMove 27 75
+27600 #322 AttackMove 27 75
+27600 #327 AttackMove 24 74
+27600 #337 AttackMove 24 74
+27600 #348 AttackMove 24 74
+27600 #350 AttackMove 24 74
+27600 #377 AttackMove 24 74
+27600 #393 AttackMove 24 74
+27600 #401 AttackMove 24 74
+27600 #414 AttackMove 27 75
+27600 #445 AttackMove 27 75
+27600 #454 AttackMove 24 74
+27900 #155 AttackMove 26 76
+27900 #156 AttackMove 27 76
+27900 #157 AttackMove 27 76
+27900 #159 AttackMove 26 76
+27900 #264 AttackMove 26 76
+27900 #285 AttackMove 26 76
+27900 #299 AttackMove 26 76
+27900 #308 AttackMove 26 76
+27900 #309 AttackMove 27 76
+27900 #311 AttackMove 26 76
+27900 #312 AttackMove 27 76
+27900 #322 AttackMove 27 76
+27900 #327 AttackMove 26 76
+27900 #337 AttackMove 26 76
+27900 #348 AttackMove 26 76
+27900 #350 AttackMove 26 76
+27900 #377 AttackMove 26 76
+27900 #393 AttackMove 26 76
+27900 #401 AttackMove 26 76
+27900 #414 AttackMove 27 76
+27900 #445 AttackMove 26 76
+27900 #454 AttackMove 26 76
+28200 #155 AttackMove 29 78
+28200 #156 AttackMove 29 78
+28200 #157 AttackMove 29 78
+28200 #159 AttackMove 29 78
+28200 #264 AttackMove 29 78
+28200 #285 AttackMove 29 78
+28200 #299 AttackMove 29 78
+28200 #308 AttackMove 29 78
+28200 #309 AttackMove 29 78
+28200 #311 AttackMove 29 78
+28200 #312 AttackMove 29 78
+28200 #322 AttackMove 29 78
+28200 #327 AttackMove 29 78
+28200 #337 AttackMove 29 78
+28200 #348 AttackMove 29 78
+28200 #350 AttackMove 29 78
+28200 #377 AttackMove 29 78
+28200 #393 AttackMove 29 78
+28200 #401 AttackMove 29 78
+28200 #414 AttackMove 29 78
+28200 #445 AttackMove 29 78
+28200 #454 AttackMove 29 78
+28500 #155 AttackMove 29 14
+28500 #156 AttackMove 29 14
+28500 #157 AttackMove 29 14
+28500 #159 AttackMove 29 14
+28500 #264 AttackMove 29 14
+28500 #285 AttackMove 29 14
+28500 #299 AttackMove 29 14
+28500 #308 AttackMove 29 14
+28500 #309 AttackMove 29 14
+28500 #311 AttackMove 29 14
+28500 #312 AttackMove 29 14
+28500 #322 AttackMove 29 14
+28500 #327 AttackMove 29 14
+28500 #337 AttackMove 29 14
+28500 #348 AttackMove 29 14
+28500 #350 AttackMove 29 14
+28500 #377 AttackMove 29 14
+28500 #393 AttackMove 29 14
+28500 #401 AttackMove 29 14
+28500 #414 AttackMove 29 14
+28500 #445 AttackMove 29 14
+28500 #454 AttackMove 29 14
+28800 #155 AttackMove 29 14
+28800 #156 AttackMove 29 14
+28800 #157 AttackMove 29 14
+28800 #159 AttackMove 29 14
+28800 #264 AttackMove 29 14
+28800 #285 AttackMove 29 14
+28800 #299 AttackMove 29 14
+28800 #308 AttackMove 29 14
+28800 #309 AttackMove 29 14
+28800 #311 AttackMove 29 14
+28800 #312 AttackMove 29 14
+28800 #322 AttackMove 29 14
+28800 #327 AttackMove 29 14
+28800 #337 AttackMove 29 14
+28800 #348 AttackMove 29 14
+28800 #350 AttackMove 29 14
+28800 #377 AttackMove 29 14
+28800 #393 AttackMove 29 14
+28800 #401 AttackMove 29 14
+28800 #414 AttackMove 29 14
+28800 #445 AttackMove 29 14
+28800 #454 AttackMove 29 14
+29100 #155 AttackMove 29 14
+29100 #156 AttackMove 29 14
+29100 #157 AttackMove 29 14
+29100 #159 AttackMove 29 14
+29100 #264 AttackMove 29 14
+29100 #285 AttackMove 29 14
+29100 #299 AttackMove 29 14
+29100 #308 AttackMove 29 14
+29100 #309 AttackMove 29 14
+29100 #311 AttackMove 29 14
+29100 #312 AttackMove 29 14
+29100 #322 AttackMove 29 14
+29100 #327 AttackMove 29 14
+29100 #337 AttackMove 29 14
+29100 #348 AttackMove 29 14
+29100 #350 AttackMove 29 14
+29100 #377 AttackMove 29 14
+29100 #393 AttackMove 29 14
+29100 #401 AttackMove 29 14
+29100 #414 AttackMove 29 14
+29100 #445 AttackMove 29 14
+29100 #454 AttackMove 29 14
+29400 #155 AttackMove 29 14
+29400 #156 AttackMove 29 14
+29400 #157 AttackMove 29 14
+29400 #159 AttackMove 29 14
+29400 #264 AttackMove 29 14
+29400 #285 AttackMove 29 14
+29400 #299 AttackMove 29 14
+29400 #308 AttackMove 29 14
+29400 #309 AttackMove 29 14
+29400 #311 AttackMove 29 14
+29400 #312 Attack #87
+29400 #322 AttackMove 29 14
+29400 #327 AttackMove 29 14
+29400 #337 AttackMove 29 14
+29400 #348 AttackMove 29 14
+29400 #350 AttackMove 29 14
+29400 #377 AttackMove 29 14
+29400 #393 AttackMove 29 14
+29400 #401 AttackMove 29 14
+29400 #414 AttackMove 29 14
+29400 #445 AttackMove 29 14
+29400 #454 AttackMove 29 14
+29700 #155 AttackMove 27 14
+29700 #156 AttackMove 27 14
+29700 #157 AttackMove 27 14
+29700 #159 AttackMove 27 14
+29700 #264 AttackMove 27 14
+29700 #285 AttackMove 27 14
+29700 #299 AttackMove 27 14
+29700 #308 AttackMove 27 14
+29700 #309 AttackMove 27 14
+29700 #311 Attack #435
+29700 #312 Attack #435
+29700 #322 AttackMove 27 14
+29700 #327 AttackMove 27 14
+29700 #337 AttackMove 27 14
+29700 #350 Attack #435
+29700 #377 AttackMove 27 14
+29700 #393 AttackMove 27 14
+29700 #401 AttackMove 27 14
+29700 #414 AttackMove 27 14
+29700 #445 AttackMove 27 14
+29700 #454 Attack #435
+30000 #155 AttackMove 29 14
+30000 #156 Attack #87
+30000 #157 AttackMove 29 14
+30000 #159 Attack #87
+30000 #264 Attack #87
+30000 #285 Attack #87
+30000 #299 AttackMove 29 14
+30000 #308 AttackMove 29 14
+30000 #309 AttackMove 29 14
+30000 #311 Attack #87
+30000 #312 Attack #87
+30000 #322 Attack #87
+30000 #327 Attack #87
+30000 #337 AttackMove 29 14
+30000 #350 Attack #87
+30000 #377 Attack #87
+30000 #393 Attack #87
+30000 #401 Attack #87
+30000 #414 AttackMove 29 14
+30000 #445 Attack #87
+30000 #454 Attack #87
+30300 #155 AttackMove 33 14
+30300 #156 Attack #88
+30300 #157 Attack #88
+30300 #159 Attack #88
+30300 #264 Attack #88
+30300 #285 Attack #88
+30300 #299 AttackMove 33 14
+30300 #308 Attack #88
+30300 #309 Attack #88
+30300 #311 Attack #88
+30300 #312 AttackMove 33 14
+30300 #322 Attack #88
+30300 #327 Attack #88
+30300 #337 AttackMove 33 14
+30300 #350 Attack #88
+30300 #377 Attack #88
+30300 #393 Attack #88
+30300 #401 Attack #88
+30300 #414 AttackMove 33 14
+30300 #445 Attack #88
+30300 #454 Attack #88
+30600 #155 AttackMove 29 10
+30600 #156 Attack #54
+30600 #157 AttackMove 29 10
+30600 #159 Attack #54
+30600 #264 AttackMove 29 10
+30600 #285 AttackMove 29 10
+30600 #299 Attack #54
+30600 #308 Attack #54
+30600 #309 AttackMove 29 10
+30600 #311 AttackMove 29 10
+30600 #312 Attack #54
+30600 #322 Attack #54
+30600 #327 AttackMove 29 10
+30600 #337 AttackMove 29 10
+30600 #350 Attack #54
+30600 #377 AttackMove 29 10
+30600 #393 Attack #54
+30600 #401 Attack #54
+30600 #414 AttackMove 29 10
+30600 #445 Attack #54
+30600 #454 AttackMove 29 10
+30900 #155 Attack #55
+30900 #156 Attack #55
+30900 #157 AttackMove 31 10
+30900 #159 Attack #55
+30900 #264 AttackMove 31 10
+30900 #285 Attack #55
+30900 #299 Attack #55
+30900 #308 Attack #55
+30900 #309 Attack #55
+30900 #311 Attack #55
+30900 #312 Attack #55
+30900 #322 Attack #55
+30900 #327 Attack #55
+30900 #337 Attack #55
+30900 #350 Attack #55
+30900 #377 Attack #55
+30900 #393 Attack #55
+30900 #401 Attack #55
+30900 #414 Attack #55
+30900 #445 Attack #55
+30900 #454 AttackMove 31 10
+31200 #155 Attack #56
+31200 #156 Attack #56
+31200 #157 Attack #56
+31200 #159 AttackMove 33 10
+31200 #264 AttackMove 33 10
+31200 #285 Attack #56
+31200 #299 Attack #56
+31200 #308 Attack #56
+31200 #309 Attack #56
+31200 #311 Attack #56
+31200 #312 Attack #56
+31200 #322 AttackMove 33 10
+31200 #327 Attack #56
+31200 #337 Attack #56
+31200 #350 Attack #56
+31200 #377 Attack #56
+31200 #393 AttackMove 33 10
+31200 #401 AttackMove 33 10
+31200 #414 Attack #56
+31200 #445 Attack #56
+31200 #454 Attack #56
+31500 #155 AttackMove 37 14
+31500 #156 Attack #89
+31500 #157 Attack #89
+31500 #159 AttackMove 37 14
+31500 #264 AttackMove 37 14
+31500 #285 AttackMove 37 14
+31500 #299 Attack #89
+31500 #308 AttackMove 37 14
+31500 #309 AttackMove 37 14
+31500 #311 AttackMove 37 14
+31500 #312 Attack #89
+31500 #322 AttackMove 37 14
+31500 #327 AttackMove 37 14
+31500 #337 AttackMove 37 14
+31500 #350 AttackMove 37 14
+31500 #377 Attack #89
+31500 #393 AttackMove 37 14
+31500 #401 Attack #89
+31500 #414 Attack #89
+31500 #445 AttackMove 37 14
+31500 #454 Attack #89
+31800 #155 Attack #48
+31800 #156 Attack #48
+31800 #157 Attack #48
+31800 #159 Attack #48
+31800 #264 Attack #48
+31800 #285 AttackMove 37 9
+31800 #299 AttackMove 37 9
+31800 #308 AttackMove 37 9
+31800 #309 AttackMove 37 9
+31800 #311 Attack #48
+31800 #312 AttackMove 37 9
+31800 #322 Attack #48
+31800 #327 Attack #48
+31800 #337 Attack #48
+31800 #350 Attack #48
+31800 #377 AttackMove 37 9
+31800 #393 Attack #48
+31800 #401 Attack #48
+31800 #414 AttackMove 37 9
+31800 #445 AttackMove 37 9
+31800 #454 AttackMove 37 9
+32100 #155 AttackMove 42 13
+32100 #156 AttackMove 42 13
+32100 #157 AttackMove 42 13
+32100 #159 Attack #77
+32100 #264 Attack #77
+32100 #285 Attack #77
+32100 #299 AttackMove 42 13
+32100 #308 Attack #77
+32100 #309 Attack #77
+32100 #311 AttackMove 42 13
+32100 #312 Attack #77
+32100 #322 AttackMove 42 13
+32100 #327 Attack #77
+32100 #337 AttackMove 42 13
+32100 #350 AttackMove 42 13
+32100 #377 AttackMove 42 13
+32100 #393 Attack #77
+32100 #401 AttackMove 42 13
+32100 #414 AttackMove 42 13
+32100 #445 Attack #77
+32100 #454 AttackMove 42 13
+32400 #155 Attack #49
+32400 #156 Attack #49
+32400 #157 Attack #49
+32400 #159 AttackMove 42 9
+32400 #264 Attack #49
+32400 #285 Attack #49
+32400 #299 AttackMove 42 9
+32400 #308 Attack #49
+32400 #309 Attack #49
+32400 #311 Attack #49
+32400 #312 Attack #49
+32400 #322 Attack #49
+32400 #327 AttackMove 42 9
+32400 #337 Attack #49
+32400 #350 AttackMove 42 9
+32400 #393 AttackMove 42 9
+32400 #401 AttackMove 42 9
+32400 #414 AttackMove 42 9
+32400 #445 Attack #49
+32400 #454 Attack #49
+32700 #155 AttackMove 45 70
+32700 #156 AttackMove 45 70
+32700 #157 AttackMove 45 70
+32700 #159 AttackMove 45 70
+32700 #264 AttackMove 45 70
+32700 #285 AttackMove 45 70
+32700 #308 AttackMove 45 70
+32700 #309 AttackMove 45 70
+32700 #311 AttackMove 45 70
+32700 #312 AttackMove 45 70
+32700 #322 AttackMove 45 70
+32700 #327 AttackMove 45 70
+32700 #337 AttackMove 45 70
+32700 #350 AttackMove 45 70
+32700 #393 AttackMove 45 70
+32700 #401 AttackMove 45 70
+32700 #414 AttackMove 45 70
+32700 #445 AttackMove 45 70
+32700 #454 AttackMove 45 70
+33000 #155 AttackMove 43 71
+33000 #156 AttackMove 43 71
+33000 #157 AttackMove 43 71
+33000 #159 AttackMove 43 71
+33000 #264 AttackMove 43 71
+33000 #285 AttackMove 43 71
+33000 #308 AttackMove 43 71
+33000 #309 AttackMove 43 71
+33000 #311 AttackMove 43 71
+33000 #312 AttackMove 43 71
+33000 #322 AttackMove 43 71
+33000 #327 AttackMove 43 71
+33000 #337 AttackMove 43 71
+33000 #350 AttackMove 43 71
+33000 #393 AttackMove 43 71
+33000 #401 AttackMove 43 71
+33000 #414 AttackMove 43 71
+33000 #445 AttackMove 43 71
+33000 #454 AttackMove 43 71
+33300 #155 AttackMove 41 72
+33300 #156 AttackMove 41 72
+33300 #157 AttackMove 41 72
+33300 #159 AttackMove 41 72
+33300 #264 AttackMove 41 72
+33300 #285 AttackMove 41 72
+33300 #308 AttackMove 41 72
+33300 #309 AttackMove 41 72
+33300 #311 AttackMove 41 72
+33300 #312 AttackMove 41 72
+33300 #322 AttackMove 41 72
+33300 #327 AttackMove 41 72
+33300 #337 AttackMove 41 72
+33300 #350 AttackMove 41 72
+33300 #393 AttackMove 41 72
+33300 #401 AttackMove 41 72
+33300 #414 AttackMove 41 72
+33300 #445 AttackMove 41 72
+33300 #454 AttackMove 41 72
+33600 #155 AttackMove 39 74
+33600 #156 AttackMove 39 74
+33600 #157 AttackMove 39 74
+33600 #159 AttackMove 39 74
+33600 #264 AttackMove 39 74
+33600 #285 AttackMove 39 74
+33600 #308 AttackMove 39 74
+33600 #309 AttackMove 39 74
+33600 #311 AttackMove 39 74
+33600 #312 AttackMove 39 74
+33600 #322 AttackMove 39 74
+33600 #327 AttackMove 39 74
+33600 #337 AttackMove 39 74
+33600 #350 AttackMove 39 74
+33600 #393 AttackMove 39 74
+33600 #401 AttackMove 39 74
+33600 #414 AttackMove 39 74
+33600 #445 AttackMove 39 74
+33600 #454 AttackMove 39 74
+33900 #155 AttackMove 41 74
+33900 #156 AttackMove 41 74
+33900 #157 AttackMove 41 74
+33900 #159 AttackMove 41 74
+33900 #264 AttackMove 41 74
+33900 #285 AttackMove 41 74
+33900 #308 AttackMove 41 74
+33900 #309 AttackMove 41 74
+33900 #311 AttackMove 41 74
+33900 #312 AttackMove 41 74
+33900 #322 AttackMove 41 74
+33900 #327 AttackMove 41 74
+33900 #337 AttackMove 41 74
+33900 #350 AttackMove 41 74
+33900 #393 AttackMove 41 74
+33900 #401 AttackMove 41 74
+33900 #414 AttackMove 41 74
+33900 #445 AttackMove 41 74
+33900 #454 AttackMove 41 74
+34200 #155 AttackMove 45 17
+34200 #156 AttackMove 45 17
+34200 #157 AttackMove 45 17
+34200 #159 AttackMove 45 17
+34200 #264 AttackMove 45 17
+34200 #285 AttackMove 45 17
+34200 #308 AttackMove 45 17
+34200 #309 AttackMove 45 17
+34200 #311 AttackMove 45 17
+34200 #312 AttackMove 45 17
+34200 #322 AttackMove 45 17
+34200 #327 AttackMove 45 17
+34200 #337 AttackMove 45 17
+34200 #350 AttackMove 45 17
+34200 #393 AttackMove 45 17
+34200 #401 AttackMove 45 17
+34200 #414 AttackMove 45 17
+34200 #445 AttackMove 45 17
+34200 #454 AttackMove 45 17
+34500 #155 AttackMove 45 17
+34500 #156 AttackMove 45 17
+34500 #157 AttackMove 45 17
+34500 #159 AttackMove 45 17
+34500 #264 AttackMove 45 17
+34500 #285 AttackMove 45 17
+34500 #308 AttackMove 45 17
+34500 #309 AttackMove 45 17
+34500 #311 AttackMove 45 17
+34500 #312 AttackMove 45 17
+34500 #322 AttackMove 45 17
+34500 #327 AttackMove 45 17
+34500 #337 AttackMove 45 17
+34500 #350 AttackMove 45 17
+34500 #393 AttackMove 45 17
+34500 #401 AttackMove 45 17
+34500 #414 AttackMove 45 17
+34500 #445 AttackMove 45 17
+34500 #454 AttackMove 45 17
+34800 #155 AttackMove 13 15
+34800 #156 AttackMove 13 15
+34800 #157 AttackMove 13 15
+34800 #159 AttackMove 13 15
+34800 #264 AttackMove 13 15
+34800 #285 AttackMove 13 15
+34800 #308 AttackMove 13 15
+34800 #309 AttackMove 13 15
+34800 #311 AttackMove 13 15
+34800 #312 AttackMove 13 15
+34800 #322 AttackMove 13 15
+34800 #327 AttackMove 13 15
+34800 #337 AttackMove 13 15
+34800 #350 AttackMove 13 15
+34800 #393 AttackMove 13 15
+34800 #401 AttackMove 13 15
+34800 #414 AttackMove 13 15
+34800 #445 AttackMove 13 15
+34800 #454 AttackMove 13 15
+35100 #155 AttackMove 12 16
+35100 #156 AttackMove 12 16
+35100 #157 AttackMove 12 16
+35100 #159 AttackMove 12 16
+35100 #264 AttackMove 12 16
+35100 #285 AttackMove 12 16
+35100 #308 AttackMove 12 16
+35100 #309 AttackMove 12 16
+35100 #311 AttackMove 12 16
+35100 #312 AttackMove 12 16
+35100 #322 AttackMove 12 16
+35100 #327 AttackMove 12 16
+35100 #337 Attack #217
+35100 #350 AttackMove 12 16
+35100 #393 AttackMove 12 16
+35100 #401 AttackMove 12 16
+35100 #414 AttackMove 12 16
+35100 #445 AttackMove 12 16
+35100 #454 AttackMove 12 16
+35400 #155 AttackMove 13 17
+35400 #156 Attack #371
+35400 #157 Attack #371
+35400 #159 Attack #371
+35400 #264 Attack #371
+35400 #285 Attack #371
+35400 #308 Attack #371
+35400 #309 AttackMove 13 17
+35400 #311 Attack #371
+35400 #312 AttackMove 13 17
+35400 #322 AttackMove 13 17
+35400 #327 AttackMove 13 17
+35400 #350 Attack #371
+35400 #393 AttackMove 13 17
+35400 #401 Attack #371
+35400 #414 AttackMove 13 17
+35400 #445 Attack #371
+35400 #454 Attack #371
+35700 #155 AttackMove 14 14
+35700 #156 Attack #481
+35700 #157 Attack #481
+35700 #159 AttackMove 14 14
+35700 #264 Attack #481
+35700 #308 Attack #481
+35700 #309 AttackMove 14 14
+35700 #311 AttackMove 14 14
+35700 #312 AttackMove 14 14
+35700 #322 Attack #481
+35700 #327 AttackMove 14 14
+35700 #350 Attack #481
+35700 #393 AttackMove 14 14
+35700 #401 Attack #481
+35700 #414 Attack #481
+35700 #445 Attack #481
+35700 #454 AttackMove 14 14
+36000 #155 AttackMove 13 14
+36000 #156 Attack #195
+36000 #157 Attack #195
+36000 #159 AttackMove 13 14
+36000 #264 Attack #195
+36000 #308 Attack #195
+36000 #309 AttackMove 13 14
+36000 #311 AttackMove 13 14
+36000 #312 AttackMove 13 14
+36000 #322 Attack #195
+36000 #327 AttackMove 13 14
+36000 #350 Attack #195
+36000 #393 AttackMove 13 14
+36000 #401 Attack #195
+36000 #414 Attack #195
+36000 #445 AttackMove 13 14
+36000 #454 AttackMove 13 14
+36300 #155 AttackMove 12 10
+36300 #156 AttackMove 12 10
+36300 #157 AttackMove 12 10
+36300 #159 AttackMove 12 10
+36300 #264 AttackMove 12 10
+36300 #309 AttackMove 12 10
+36300 #311 AttackMove 12 10
+36300 #312 AttackMove 12 10
+36300 #322 AttackMove 12 10
+36300 #327 Attack #191
+36300 #350 AttackMove 12 10
+36300 #393 AttackMove 12 10
+36300 #401 AttackMove 12 10
+36300 #414 AttackMove 12 10
+36300 #445 AttackMove 12 10
+36300 #454 AttackMove 12 10
+36600 #155 Attack #60
+36600 #156 Attack #60
+36600 #157 AttackMove 9 11
+36600 #159 Attack #60
+36600 #264 Attack #60
+36600 #309 AttackMove 9 11
+36600 #311 Attack #60
+36600 #312 AttackMove 9 11
+36600 #322 Attack #60
+36600 #327 AttackMove 9 11
+36600 #350 Attack #60
+36600 #393 AttackMove 9 11
+36600 #401 AttackMove 9 11
+36600 #414 Attack #60
+36600 #445 AttackMove 9 11
+36600 #454 AttackMove 9 11
+36900 #155 Attack #60
+36900 #156 Attack #60
+36900 #157 Attack #60
+36900 #159 Attack #60
+36900 #264 Attack #60
+36900 #309 Attack #60
+36900 #311 Attack #60
+36900 #312 Attack #60
+36900 #322 Attack #60
+36900 #327 Attack #60
+36900 #350 Attack #60
+36900 #393 Attack #60
+36900 #401 Attack #60
+36900 #414 Attack #60
+36900 #445 AttackMove 9 11
+36900 #454 Attack #60
+37200 #155 Attack #164
+37200 #156 Attack #164
+37200 #157 Attack #164
+37200 #159 Attack #164
+37200 #264 Attack #164
+37200 #309 Attack #164
+37200 #311 AttackMove 10 7
+37200 #312 Attack #164
+37200 #322 Attack #164
+37200 #327 Attack #164
+37200 #350 Attack #164
+37200 #393 Attack #164
+37200 #401 Attack #164
+37200 #414 Attack #164
+37200 #445 AttackMove 10 7
+37200 #454 AttackMove 10 7
+37500 #155 AttackMove 10 4
+37500 #156 AttackMove 10 4
+37500 #157 AttackMove 10 4
+37500 #159 AttackMove 10 4
+37500 #264 AttackMove 10 4
+37500 #309 AttackMove 10 4
+37500 #311 AttackMove 10 4
+37500 #312 AttackMove 10 4
+37500 #322 AttackMove 10 4
+37500 #327 AttackMove 10 4
+37500 #350 Attack #10
+37500 #393 AttackMove 10 4
+37500 #401 AttackMove 10 4
+37500 #414 Attack #10
+37500 #445 Attack #10
+37500 #454 AttackMove 10 4
+37800 #155 AttackMove 6 9
+37800 #156 Attack #198
+37800 #159 Attack #198
+37800 #264 Attack #198
+37800 #309 Attack #198
+37800 #311 Attack #198
+37800 #312 Attack #198
+37800 #322 Attack #198
+37800 #327 Attack #198
+37800 #350 Attack #198
+37800 #393 Attack #198
+37800 #401 Attack #198
+37800 #414 Attack #198
+37800 #445 Attack #198
+37800 #454 Attack #198
+38100 #155 Attack #10
+38100 #156 Attack #10
+38100 #159 Attack #10
+38100 #264 AttackMove 10 4
+38100 #309 Attack #10
+38100 #311 Attack #10
+38100 #312 AttackMove 10 4
+38100 #322 AttackMove 10 4
+38100 #327 Attack #10
+38100 #350 Attack #10
+38100 #393 Attack #10
+38100 #401 Attack #10
+38100 #414 Attack #10
+38100 #445 Attack #10
+38100 #454 Attack #10
+38400 #155 Attack #11
+38400 #156 Attack #11
+38400 #159 Attack #11
+38400 #264 AttackMove 12 4
+38400 #309 AttackMove 12 4
+38400 #311 Attack #11
+38400 #312 Attack #11
+38400 #322 Attack #11
+38400 #327 Attack #11
+38400 #350 Attack #11
+38400 #393 Attack #11
+38400 #401 Attack #11
+38400 #414 Attack #11
+38400 #445 Attack #11
+38400 #454 Attack #11
+38700 #155 Attack #9
+38700 #156 AttackMove 4 4
+38700 #159 AttackMove 4 4
+38700 #264 AttackMove 4 4
+38700 #309 AttackMove 4 4
+38700 #311 AttackMove 4 4
+38700 #312 Attack #9
+38700 #322 Attack #9
+38700 #327 AttackMove 4 4
+38700 #350 AttackMove 4 4
+38700 #393 Attack #9
+38700 #401 AttackMove 4 4
+38700 #414 Attack #9
+38700 #445 AttackMove 4 4
+38700 #454 Attack #9
+39000 #155 AttackMove 42 5
+39000 #156 AttackMove 42 5
+39000 #159 AttackMove 42 5
+39000 #264 AttackMove 42 5
+39000 #309 AttackMove 42 5
+39000 #311 AttackMove 42 5
+39000 #312 AttackMove 42 5
+39000 #322 AttackMove 42 5
+39000 #327 AttackMove 42 5
+39000 #350 AttackMove 42 5
+39000 #393 AttackMove 42 5
+39000 #401 AttackMove 42 5
+39000 #414 AttackMove 42 5
+39000 #445 AttackMove 42 5
+39000 #454 AttackMove 42 5
+39300 #155 AttackMove 42 5
+39300 #156 AttackMove 42 5
+39300 #159 AttackMove 42 5
+39300 #264 AttackMove 42 5
+39300 #309 AttackMove 42 5
+39300 #311 AttackMove 42 5
+39300 #312 AttackMove 42 5
+39300 #322 AttackMove 42 5
+39300 #327 AttackMove 42 5
+39300 #350 AttackMove 42 5
+39300 #393 AttackMove 42 5
+39300 #401 AttackMove 42 5
+39300 #414 AttackMove 42 5
+39300 #445 AttackMove 42 5
+39300 #454 AttackMove 42 5
+39600 #155 AttackMove 42 5
+39600 #156 Attack #20
+39600 #159 AttackMove 42 5
+39600 #264 Attack #20
+39600 #309 AttackMove 42 5
+39600 #311 AttackMove 42 5
+39600 #312 Attack #20
+39600 #322 Attack #20
+39600 #327 AttackMove 42 5
+39600 #350 Attack #20
+39600 #393 AttackMove 42 5
+39600 #401 AttackMove 42 5
+39600 #414 AttackMove 42 5
+39600 #445 AttackMove 42 5
+39600 #454 Attack #20
+39900 #155 AttackMove 49 4
+39900 #156 AttackMove 49 4
+39900 #159 AttackMove 49 4
+39900 #264 AttackMove 49 4
+39900 #309 AttackMove 49 4
+39900 #311 AttackMove 49 4
+39900 #312 AttackMove 49 4
+39900 #322 AttackMove 49 4
+39900 #327 AttackMove 49 4
+39900 #350 AttackMove 49 4
+39900 #393 AttackMove 49 4
+39900 #401 AttackMove 49 4
+39900 #414 AttackMove 49 4
+39900 #445 AttackMove 49 4
+39900 #454 AttackMove 49 4
+40200 #155 Attack #14
+40200 #156 AttackMove 49 4
+40200 #159 AttackMove 49 4
+40200 #264 Attack #14
+40200 #309 AttackMove 49 4
+40200 #311 Attack #14
+40200 #312 Attack #14
+40200 #322 Attack #14
+40200 #327 Attack #14
+40200 #350 Attack #14
+40200 #393 AttackMove 49 4
+40200 #401 Attack #14
+40200 #414 Attack #14
+40200 #445 Attack #14
+40200 #454 Attack #14
+40500 #155 AttackMove 52 4
+40500 #156 AttackMove 52 4
+40500 #159 Attack #15
+40500 #264 AttackMove 52 4
+40500 #309 AttackMove 52 4
+40500 #311 AttackMove 52 4
+40500 #312 Attack #15
+40500 #322 Attack #15
+40500 #327 Attack #15
+40500 #350 Attack #15
+40500 #393 AttackMove 52 4
+40500 #401 Attack #15
+40500 #414 AttackMove 52 4
+40500 #445 Attack #15
+40500 #454 Attack #15
+40800 #155 AttackMove 54 4
+40800 #156 Attack #16
+40800 #159 Attack #16
+40800 #264 AttackMove 54 4
+40800 #309 AttackMove 54 4
+40800 #311 Attack #16
+40800 #312 Attack #16
+40800 #322 AttackMove 54 4
+40800 #327 Attack #16
+40800 #350 Attack #16
+40800 #393 Attack #16
+40800 #401 AttackMove 54 4
+40800 #414 Attack #16
+40800 #445 AttackMove 54 4
+40800 #454 Attack #16
+41100 #155 Attack #17
+41100 #156 Attack #17
+41100 #159 AttackMove 56 4
+41100 #264 Attack #17
+41100 #309 AttackMove 56 4
+41100 #311 Attack #17
+41100 #312 AttackMove 56 4
+41100 #322 Attack #17
+41100 #327 AttackMove 56 4
+41100 #350 AttackMove 56 4
+41100 #393 Attack #17
+41100 #401 Attack #17
+41100 #414 Attack #17
+41100 #445 AttackMove 56 4
+41100 #454 AttackMove 56 4
+41400 #155 AttackMove 62 8
+41400 #156 AttackMove 62 8
+41400 #159 AttackMove 62 8
+41400 #264 AttackMove 62 8
+41400 #309 AttackMove 62 8
+41400 #311 AttackMove 62 8
+41400 #312 AttackMove 62 8
+41400 #322 AttackMove 62 8
+41400 #327 AttackMove 62 8
+41400 #350 Attack #44
+41400 #393 AttackMove 62 8
+41400 #401 AttackMove 62 8
+41400 #414 AttackMove 62 8
+41400 #445 AttackMove 62 8
+41400 #454 AttackMove 62 8
+41700 #155 Attack #44
+41700 #156 Attack #44
+41700 #159 Attack #44
+41700 #264 Attack #44
+41700 #309 Attack #44
+41700 #311 Attack #44
+41700 #312 Attack #44
+41700 #322 Attack #44
+41700 #327 Attack #44
+41700 #350 Attack #44
+41700 #393 Attack #44
+41700 #401 Attack #44
+41700 #414 Attack #44
+41700 #445 Attack #44
+41700 #454 Attack #44
+42000 #155 AttackMove 63 5
+42000 #156 Attack #25
+42000 #159 Attack #25
+42000 #264 Attack #25
+42000 #309 AttackMove 63 5
+42000 #311 Attack #25
+42000 #312 AttackMove 63 5
+42000 #322 Attack #25
+42000 #327 Attack #25
+42000 #350 Attack #25
+42000 #393 AttackMove 63 5
+42000 #401 Attack #25
+42000 #414 Attack #25
+42000 #445 Attack #25
+42000 #454 Attack #25
+42300 #155 AttackMove 66 8
+42300 #156 Attack #45
+42300 #159 Attack #45
+42300 #264 Attack #45
+42300 #309 Attack #45
+42300 #311 Attack #45
+42300 #312 Attack #45
+42300 #322 Attack #45
+42300 #327 Attack #45
+42300 #350 AttackMove 66 8
+42300 #393 Attack #45
+42300 #401 AttackMove 66 8
+42300 #414 AttackMove 66 8
+42300 #445 AttackMove 66 8
+42300 #454 Attack #45
+42600 #155 AttackMove 60 16
+42600 #156 AttackMove 60 16
+42600 #159 Attack #95
+42600 #264 AttackMove 60 16
+42600 #309 AttackMove 60 16
+42600 #311 AttackMove 60 16
+42600 #312 AttackMove 60 16
+42600 #322 AttackMove 60 16
+42600 #327 AttackMove 60 16
+42600 #350 AttackMove 60 16
+42600 #393 AttackMove 60 16
+42600 #401 AttackMove 60 16
+42600 #414 AttackMove 60 16
+42600 #445 AttackMove 60 16
+42600 #454 Attack #95
+42900 #155 Attack #95
+42900 #156 Attack #95
+42900 #159 Attack #95
+42900 #264 AttackMove 60 16
+42900 #309 Attack #95
+42900 #311 AttackMove 60 16
+42900 #312 AttackMove 60 16
+42900 #322 Attack #95
+42900 #327 Attack #95
+42900 #350 AttackMove 60 16
+42900 #393 AttackMove 60 16
+42900 #401 AttackMove 60 16
+42900 #414 AttackMove 60 16
+42900 #445 Attack #95
+42900 #454 Attack #95
+43200 #155 Attack #94
+43200 #156 Attack #94
+43200 #159 AttackMove 55 16
+43200 #264 AttackMove 55 16
+43200 #309 AttackMove 55 16
+43200 #311 AttackMove 55 16
+43200 #312 Attack #94
+43200 #322 AttackMove 55 16
+43200 #327 Attack #94
+43200 #350 AttackMove 55 16
+43200 #393 Attack #94
+43200 #401 AttackMove 55 16
+43200 #414 AttackMove 55 16
+43200 #445 Attack #94
+43200 #454 AttackMove 55 16
+43500 #155 AttackMove 50 17
+43500 #156 AttackMove 50 17
+43500 #159 AttackMove 50 17
+43500 #264 AttackMove 50 17
+43500 #309 AttackMove 50 17
+43500 #311 AttackMove 50 17
+43500 #312 AttackMove 50 17
+43500 #322 AttackMove 50 17
+43500 #327 AttackMove 50 17
+43500 #350 Attack #103
+43500 #393 AttackMove 50 17
+43500 #401 AttackMove 50 17
+43500 #414 AttackMove 50 17
+43500 #445 AttackMove 50 17
+43500 #454 AttackMove 50 17
+43800 #155 Attack #103
+43800 #156 Attack #103
+43800 #159 Attack #103
+43800 #264 Attack #103
+43800 #309 Attack #103
+43800 #311 Attack #103
+43800 #312 Attack #103
+43800 #322 Attack #103
+43800 #327 Attack #103
+43800 #350 Attack #103
+43800 #393 Attack #103
+43800 #401 Attack #103
+43800 #414 Attack #103
+43800 #445 Attack #103
+43800 #454 Attack #103
+44100 #155 AttackMove 45 17
+44100 #156 AttackMove 45 17
+44100 #159 AttackMove 45 17
+44100 #264 AttackMove 45 17
+44100 #309 AttackMove 45 17
+44100 #311 AttackMove 45 17
+44100 #312 AttackMove 45 17
+44100 #322 AttackMove 45 17
+44100 #327 AttackMove 45 17
+44100 #350 AttackMove 45 17
+44100 #393 AttackMove 45 17
+44100 #401 Attack #102
+44100 #414 AttackMove 45 17
+44100 #445 Attack #102
+44100 #454 Attack #102
+44400 #155 Attack #102
+44400 #156 Attack #102
+44400 #159 Attack #102
+44400 #264 Attack #102
+44400 #309 AttackMove 45 17
+44400 #311 Attack #102
+44400 #312 Attack #102
+44400 #322 Attack #102
+44400 #327 Attack #102
+44400 #350 Attack #102
+44400 #393 Attack #102
+44400 #401 Attack #102
+44400 #414 Attack #102
+44400 #445 Attack #102
+44400 #454 Attack #102
