@@ -2427,7 +2427,8 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
         Actor& att = actors_[size_t(attacker >= 0 ? attacker : victim.index)];
         // ActiveAttackBases.Any(a => a.HasAnyValidWeapons(attackerAsTarget)); AppearsFriendlyTo
         bool validWeapon = false;
-        for (int k = 0; k < ArmCount(victim) && HasAttack(victim) && attacker >= 0 && att.inWorld && !validWeapon; ++k)
+        // (Target.Type: a dead attacker -- killed earlier in the frame, still in the world until its frame end task -- is Invalid)
+        for (int k = 0; k < ArmCount(victim) && HasAttack(victim) && attacker >= 0 && att.inWorld && !att.isDead && !validWeapon; ++k)
         {
             const Weapon& w = ArmWeapon(victim, k);
             validWeapon = WeaponValidAgainst(*this, CombatOf(actors_[size_t(attacker)]).targetTypes, attacker == victim.index,

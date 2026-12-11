@@ -17,11 +17,11 @@ gzip -1 < $T-cs.fifo > $T-cs.trace.gz &
 G1=$!
 gzip -1 < $T-n.fifo > $T-n.trace.gz &
 G2=$!
-dotnet bin/OpenRA.WorldHarness.dll "${D2K_SUPPORT:-$D2K_DATA/d2k-support-ordos}" mods/d2k/maps/$M "$F" "$N" $T-cs.fifo >$T-cs.log 2>&1
+D2K_DATA=$D2K_DATA native/tests/world/csref.sh "${D2K_SUPPORT:-$D2K_DATA/d2k-support-ordos}" mods/d2k/maps/$M "$F" "$N" $T-cs.fifo >$T-cs.log 2>&1
 ( cd native/build/linux && ./openra_native --simworld --lua --pack "$D2K_OUT/$M/mission.pack" --orders "$ROOT/$F" --ticks "$N" \
 	--trace $T-n.fifo >$T-n.log 2>&1 )
 wait $G1 $G2
-python3 native/tests/world/compare_world.py $T-cs.trace.gz $T-n.trace.gz 2>&1 | tail -5
+python3 native/tests/world/compare_world.py $T-cs.trace.gz $T-n.trace.gz 2>&1 | head -12
 zcat $T-cs.trace.gz | grep "^W " | sort | uniq -c | grep -v Undefined | head -4
 echo "refused/no-actor lines in native log: $(grep -c "refused\|no map actor" $T-n.log)"
 rm -f $T-cs.fifo $T-n.fifo $T-cs.trace.gz $T-n.trace.gz

@@ -182,13 +182,14 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                 unit_every=200, wave=16, reinforce=6, attack_every=200, unit_gate={'barracks': 1}, header='',
                 verbose=True, stop_after_win=60, attack_start=0, near=7, cap_near=9, upgrades=(), spare=(), capture=None,
                 capture_types=('engineer',), capture_clear=True, ncand=4000, power_margin=40, home_radius=24,
-                extra_hook=None, army_extra=(), defense_dist=7, late_units=(), status_every=1000, backlog=3, breach=True, prefer=()):
+                extra_hook=None, army_extra=(), defense_dist=7, late_units=(), status_every=1000, backlog=3, rear_items=(), rear_dist=10, breach=True, prefer=(), clear_radius=1000, hold_when=None, stop_units_res=None):
     """wanted: [(building type, count)] in priority order; units: [(type, per batch, cap)]; upgrades: [(building, item)]."""
     c = Ctl(mapname, player, difficulty, header)
     me = player
     t = step
     new = []
-    last_unit = last_att = last_cap = -10 ** 9
+    last_unit = last_att = last_cap = last_mcv = -10 ** 9
+    mcv_target = None
     up_seen, up_last = set(), {}
     started = None        # (item, owned count before, tick) of the last StartProduction on the building queue
     cooldown = {}
@@ -198,7 +199,12 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
     army_names = set(u[0] for u in units) | set(army_extra) | ARMY_TYPES
     army_names -= set(capture_types) | set(NOT_ARMY)
     while t <= maxtick:
-        st, kept = c.settle(t, new)
+        try:
+            st, kept = c.settle(t, new)
+        except RuntimeError:
+            c.write()
+            print('native process died after tick %d; orders so far in %s' % (c.tick, c.file))
+            raise
         new = []
         if any(v in ('Won', 'Lost') for v in st.won.values()):
             if won_at is None:
@@ -216,8 +222,25 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
         cy = [a for a in mine if a['type'] == 'construction_yard']
         if verbose and t - status_last >= status_every:
             status_last = t
-            print('  [%d] cash=%d res=%d pw=%s/%s own=%s' % (t, pl['cash'], pl['res'], pl['pp'], pl['pd'],
+            print('  [%d] cash=%d res=%d/%d pw=%s/%s own=%s' % (t, pl['cash'], pl['res'], pl['cap'], pl['pp'], pl['pd'],
                   dict(sorted((k, v) for k, v in cnt.items() if k not in ('wall',)))))
+        # --- an mcv drives to the nearest cell where its construction yard fits (Transforms Offset -1,-1), then deploys
+        mcvs = [a for a in mine if a['type'] == 'mcv']
+        if not cy and mcvs and t - last_mcv >= 100:
+            a = mcvs[0]
+            ax_, ay_ = cell(a)
+            if mcv_target is None:
+                spots = sorted((((x - ax_) ** 2 + (y - ay_) ** 2), x, y) for x in range(ax_ - 14, ax_ + 15) for y in range(ay_ - 14, ay_ + 15))
+                for d, x, y in spots:
+                    if x >= 2 and y >= 2 and c.can_place('construction_yard', x - 1, y - 1):
+                        mcv_target = (x, y)
+                        break
+            if mcv_target is not None:
+                last_mcv = t
+                if (ax_, ay_) == mcv_target:
+                    new.append((t, '#%d DeployTransform' % a['id']))
+                else:
+                    new.append((t, '#%d Move %d %d' % (a['id'], mcv_target[0], mcv_target[1])))
         # --- base building
         bq = [q for q in st.queues if q['owner'] == me and q['qtype'] in ('Building', 'Defense')]
         if started and not bq and cnt[started[0]] <= started[1] and t - started[2] > 5:
@@ -237,6 +260,14 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                     dx, dy = e0['x'] - cy[0]['x'], e0['y'] - cy[0]['y']
                     dd = max(1.0, (dx * dx + dy * dy) ** 0.5)
                     ccx, ccy = int(ccx + defense_dist * dx / dd), int(ccy + defense_dist * dy / dd)
+            if bq[0]['item'] in rear_items:
+                # silos etc. go behind the base: away from the nearest enemy building
+                eb = [e for e in enemies(st, me) if e['type'] not in ARMY_TYPES and e['type'] != 'harvester']
+                if eb:
+                    e0 = min(eb, key=lambda e: (e['x'] - cy[0]['x']) ** 2 + (e['y'] - cy[0]['y']) ** 2)
+                    dx, dy = e0['x'] - cy[0]['x'], e0['y'] - cy[0]['y']
+                    dd = max(1.0, (dx * dx + dy * dy) ** 0.5)
+                    ccx, ccy = int(ccx - rear_dist * dx / dd), int(ccy - rear_dist * dy / dd)
             o = place(c, st, t, me, bq[0]['item'], candidates(ccx, ccy)[:ncand])
             if o:
                 new.append(o)
@@ -268,7 +299,7 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                 up_last[item] = t
                 new.append((t, '@%s StartProduction %s 1' % (me, item)))
         # --- unit production
-        if t - last_unit >= unit_every and all(cnt[b] >= n for b, n in unit_gate.items()):
+        if t - last_unit >= unit_every and all(cnt[b] >= n for b, n in unit_gate.items()) and not (stop_units_res is not None and pl['res'] >= stop_units_res):
             last_unit = t
             qcount = collections.Counter(q['item'] for q in st.queues if q['owner'] == me)
             for u, n, cap in units:
@@ -294,6 +325,8 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
         if t >= attack_start and launch:
             sent |= set(a['id'] for a in home)
         go = [a for a in army if a['id'] in sent]
+        if hold_when and hold_when(cnt, st):
+            go = []
         if go and t - last_att >= attack_every:
             last_att = t
             en = [e for e in enemies(st, me) if (e['owner'], e['type']) not in spare]
@@ -301,7 +334,8 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                 en = [e for e in en if e['owner'] in prefer] or en
             if capture:
                 tgs = [a for a in st.actors.values() if (a['owner'], a['type']) == capture]
-                others = [e for e in en if e['owner'] == capture[0]]
+                others = [e for e in en if e['owner'] == capture[0] and tgs and
+                          (e['x'] - tgs[0]['x']) ** 2 + (e['y'] - tgs[0]['y']) ** 2 < (clear_radius * 1024) ** 2]
                 if tgs and not others and breach:
                     # only the capture target is left: walls within 4 cells of it are shot down so the engineers can enter
                     en = [a for a in st.actors.values() if a['owner'] == capture[0] and a['type'] == 'wall' and
@@ -320,7 +354,8 @@ def run_mission(mapname, out, wanted, units, maxtick=40000, step=40, late_step=1
                         new.append((t + 1, '#%d AttackMove %d %d' % (a['id'], tx, ty)))
         if capture and go:
             tg = [a for a in st.actors.values() if (a['owner'], a['type']) == capture]
-            others = [e for e in enemies(st, me) if e['owner'] == capture[0] and (e['owner'], e['type']) != capture]
+            others = [e for e in enemies(st, me) if e['owner'] == capture[0] and (e['owner'], e['type']) != capture and
+                      (not tg or (e['x'] - tg[0]['x']) ** 2 + (e['y'] - tg[0]['y']) ** 2 < (clear_radius * 1024) ** 2)]
             eng = [a for a in mine if a['type'] in capture_types]
             if tg and eng and (not capture_clear or not others) and t - last_cap >= 100:
                 last_cap = t
