@@ -228,11 +228,14 @@ class Ctl:
 
     base_mode = False
     defend_on = False
+    defend_harv = True
+    defend_radius = 14
+    defend_reach = 45
 
     def defend(self, t, st):
         """Home defence (waiting phase): enemy mobile units within 14 cells of any own building / harvester -> every army
         unit within 45 cells of the nearest such enemy attack-moves onto it."""
-        assets = self.mine(st, self.BUILDINGS | {'harvester'})
+        assets = self.mine(st, self.BUILDINGS | ({'harvester'} if self.defend_harv else set()))
         if not assets:
             return 0
         mobile = [f for f in self.foes(st) if f.type not in ('wall',) and f.type not in self.BUILDINGS and f.type != 'harvester'
@@ -241,7 +244,7 @@ class Ctl:
         thr = None
         cy = self.conyard(st) or assets[0]
         for f in mobile:
-            if any(max(abs(f.cx - a.cx), abs(f.cy - a.cy)) <= 14 for a in assets):
+            if any(max(abs(f.cx - a.cx), abs(f.cy - a.cy)) <= self.defend_radius for a in assets):
                 d = (f.cx - cy.cx) ** 2 + (f.cy - cy.cy) ** 2
                 if thr is None or d < thr[0]:
                     thr = (d, f)
@@ -249,7 +252,7 @@ class Ctl:
             return 0
         f = thr[1]
         for a in self.army(st):
-            if max(abs(a.cx - f.cx), abs(a.cy - f.cy)) <= 45:
+            if max(abs(a.cx - f.cx), abs(a.cy - f.cy)) <= self.defend_reach:
                 self.add(t, '#%d AttackMove %d %d' % (a.id, f.cx, f.cy))
                 n += 1
         return n
@@ -411,7 +414,7 @@ def main(c, builds, units, attack_from, tmax, step=200, prod_from=None, prod_unt
     cfg = eval(os.environ.get('CFG', '{}'))      # experiments: CFG="{'units': {...}, 'min_army': 80}"
     builds = cfg.pop('builds', builds); units = cfg.pop('units', units); attack_from = cfg.pop('attack_from', attack_from)
     tmax = cfg.pop('tmax', tmax); step = cfg.pop('step', step); prod_from = cfg.pop('prod_from', prod_from)
-    c.focus = cfg.pop('focus', c.focus); c.base_mode = cfg.pop('base_mode', c.base_mode); c.defend_on = cfg.pop('defend', c.defend_on); c.turret_first = cfg.pop('turret_first', c.turret_first); c.final_type = cfg.pop('final_type', c.final_type); c.attack_range = cfg.pop('attack_range', c.attack_range)
+    c.focus = cfg.pop('focus', c.focus); c.base_mode = cfg.pop('base_mode', c.base_mode); c.defend_on = cfg.pop('defend', c.defend_on); c.defend_harv = cfg.pop('defend_harv', c.defend_harv); c.defend_radius = cfg.pop('defend_radius', c.defend_radius); c.defend_reach = cfg.pop('defend_reach', c.defend_reach); c.turret_first = cfg.pop('turret_first', c.turret_first); c.final_type = cfg.pop('final_type', c.final_type); c.attack_range = cfg.pop('attack_range', c.attack_range)
     power_margin = cfg.pop('power_margin', power_margin)
     drive_kw.update(cfg)
     c.army_types = set(attack_types or ['light_inf', 'trooper', 'trike', 'quad', 'combat_tank_h', 'siege_tank',
