@@ -279,6 +279,11 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         overlayArt_.clear();
         LogLine("game: overlay art unreadable; buildings are drawn without their overlays");
     }
+    if (!LoadUnitArt(pack)) // package C
+    {
+        unitArt_.clear();
+        LogLine("game: unit art unreadable; units are drawn without their animations");
+    }
     clock_.clear();
     {
         const int ce = pack.FindEntry("clockart");
@@ -1365,7 +1370,7 @@ void Game::DrawActors(FrameBuffer& fb)
             BlitSprite(fb, g.pixels, g.w, g.h, x - f.ox + g.ox, y - f.oy + g.oy + 128 * 32 / 1024, lut);
         }
         BuildPlayerLutRange(bank, 240, 16, 128, lut);
-        BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+        DrawUnitBody(fb, order[o], f, x, y, lut); // package C: frame by state, shadow, cloak, harvest / worm overlays
         DrawOverlays(fb, order[o], x, y, f, lut);
         const int turret = order[o] < turretImage_.size() ? turretImage_[order[o]] : -1;
         if (turret >= 0 && world_->TurretFacing(a) >= 0)

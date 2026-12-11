@@ -236,6 +236,20 @@ private:
     bool fullShroudBlack_;                          // the full shroud sprite is all level 0
     uint8_t barColour_[3][4];                  // health bar slots per colour (palette generation)
     uint32_t barCacheGen_;
+    // package C: unit animations (render_units.cpp; PackBuilder D2kUnitArt "uart.<type>" UAR1). Per type its
+    // animations by role (UnitRole in render_units.cpp), each facings x length sprites; per actor the view state
+    // that makes cosmetic phases (run cycle, harvest puff, worm mouth) start where OpenRA's Animation starts them.
+    struct UnitAnimArt { int tickMs, facings, length; std::vector<int> sprites; };
+    struct UnitArtInfo { std::string type; int flags; std::vector<UnitAnimArt> anims; int role[24]; };
+    struct UnitView { int art, state; long stateStart; int contents; long harvestStart; bool wormWas; long wormStart; };
+    bool LoadUnitArt(const PackFile& pack);
+    // The actor's body at (x, y) = ActorRect's top-left of its stand sprite `stand`: frame by animation state,
+    // WithShadow, cloak translucency, then the harvest / attack overlays. A plain BlitSprite for actors without art.
+    void DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand, int x, int y, const uint8_t* lut);
+    std::vector<UnitArtInfo> unitArt_;
+    std::vector<UnitView> unitView_;           // per world actor, grown on demand
+    uint8_t shadowLut_[256];                   // palette index -> 45 % brightness (WithShadow's 55 % black)
+    uint32_t shadowLutGen_;
     int pressX_, pressY_;                     // where the left / right button went down
     int rightX_, rightY_;
     Camera camera_;

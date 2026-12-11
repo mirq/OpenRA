@@ -219,6 +219,7 @@ namespace OpenRA.PackBuilder
 			}
 
 			Console.WriteLine($"  idle overlays: {overlays} types");
+			D2kUnitArt.Add(deathTypes, world, faction, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, spriteOf, entries); // package C
 			entries.Add(("clockart", TypeCLK1, ClockArt(spriteMap)));
 			foreach (var (image, data) in images)
 				entries.Add(("img." + image, TypeIMG1, data));

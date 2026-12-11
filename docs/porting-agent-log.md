@@ -1796,3 +1796,56 @@ clean boot (power cycles by phonecam, user-approved):
   sim ticks, no crash: atreides-01a 8.8 s, 02a 28.6, 02b 25.2, 03a 19.0, 03b 19.6, 05 47.4; harkonnen-01a 12.5, 01b 9.9,
   02a 32.0, 02b 75.4; ordos-01a 10.2, 01b 12.2, 02b 43.6, 03b 89.5. atreides-04: no win (the stale orders-04-win, known
   since the log entries above; handed to the Atreides worktree agent). Board: NOT RUN.
+
+## 2026-12-11 — package C: unit animations (infantry, harvester, aircraft shadow, cloak, worm), worktree ui-units
+
+- Scope: cosmetic only. The simulation is untouched (no file under `native/engine/` besides the one `pack.h` type
+  define): everything is read from public `SimActor` fields the sim already maintains for its WithInfantryBody port
+  (`wibState`, `anim.frame`, `idleSequence`, `isProne`, `body`, `bodyAfterKind`, `dockedClient`, `harvContents`,
+  `wormAttacking`, `mobilePaused`, `pos.z`) and `SimWorld::Cloaked`. So no new accessor block was needed in simworld.h.
+- PackBuilder `D2kUnitArt.cs` (new; called by one line at the end of `D2kImages.Add`): `uart.<type>` (`UAR1`, layout in the
+  file header) for every actor type of the mission (initial + runtime types): per role an animation of facings x frames
+  sprites (`SequenceSet.GetSprite(frame, facing)`), plus flags WithShadow / Cloak / WithInfantryBody. Roles: infantry
+  stand / run / attack (DefaultAttackSequence) and the TakeCover prone variants (NormalizeInfantrySequence with
+  `ProneSequencePrefix`), idle0..7 (IdleSequences); harvester dock / dock-loop (WithDockingAnimation) and harvest
+  (WithHarvestOverlay, read by reflection: the class is internal); two WithAttackOverlays (sandworm mouth / sand);
+  a multi-frame WithFacingSpriteBody body (ornithopter's rotor, 3 frames x 32 facings). Pack growth: all mission
+  packs 446.3 -> 465.0 MB (+4.2 %); per mission +0.23 .. +0.59 MB (harkonnen-02a 6.82 -> 7.05 MB, ordos-06a 10.56 -> 11.08,
+  largest harkonnen-09a +592 KB). `D2kImages` / the other PackBuilder files are untouched. **Every pack must be rebuilt**
+  (an old pack loads and draws as before: `LoadUnitArt` finds no entries).
+- Game: `native/game/render_units.cpp` (new; `SRC_PORTABLE += game/render_units.cpp` on its own line in both makefiles),
+  declarations in one `// package C` block in `game.h`, hooks in `game.cpp`: one `LoadUnitArt(pack)` call at mission start
+  (all-or-nothing, logs and clears on a bad entry) and the body blit in `DrawActors` replaced by
+  `DrawUnitBody(fb, index, stand, x, y, lut)` (everything else in DrawActors unchanged). Per actor a `UnitView` (grown on
+  demand, resolved once by type); per frame work = a few branches and table reads, no allocation, no OS call.
+- Behaviour (reference files cited in the code header): infantry draw run (cycle counted from the state change, 40 ms per
+  sim tick against the sequence tick), shoot / throw (the sim's own `anim.frame`), prone stand / run / shoot while
+  TakeCover is prone, and the idle animation the sim already chose with SharedRandom (`wibState` 4, `idleSequence`,
+  `anim.frame`); harvester dock forwards, undock backwards, dock-loop while it is its host's `dockedClient`, harvest
+  puff on every increase of the contents; ornithopter rotor; WithShadow (carryall, ornithopter, frigate, aircraft husks)
+  at ground level (`pos.z`), darkening the map through a 45 % brightness palette map built once per palette change;
+  Cloak.ModifyRender alpha 0.55 for a cloaked actor the local player can see (hidden ones were already skipped through
+  `CanBeViewedByPlayer`); sandworm mouth + sand played once from the start of an attack, `sandworm.script`'s make
+  animation (mouth sequence at `Actor::body.frame` while its Mobile is paused).
+- Shortcuts (8-bit screen, no blending): translucency (cloak 0.55, harvest / sand Alpha 0.5) is a screen-space
+  checkerboard; RGBA frames (worm) use the nearest base slot as the other RGBA art does; the infantry stand frame's
+  offset is used for selection brackets / hit tests (the run / shoot frames only differ by a few px). Left out: the worm's
+  WithIdleAnimation lightning (random sequence replacing the body, uses the cosmetic RNG), WithMuzzleOverlay (not in this
+  package), the cloak transition fade (OpenRA draws a decloaking unit opaque too, `remainingTime > 0`). Not present in d2k
+  rules (checked by grep over mods/d2k): WithMoveAnimation, WithAttackAnimation, WithDeployAnimation (the mcv deploy is
+  a Transform), WithResupplyAnimation, damage variants of bodies / turrets (no `damaged-*` / `critical-*` vehicle or
+  infantry sequences), so nothing to draw for them.
+- Verified (Linux, SDL dummy, `--fast 1`, packs in `gamedata/d2k-out-ui-units`): harkonnen-02a ticks 1200..1221 (idle poses),
+  3876..3909 (Atreides infantry running, Harkonnen infantry prone and shooting with muzzle flash); atreides-03b 2040..2070
+  (harvester docking and unloading at the refinery); harkonnen-02a 2340..2400 (carryall shadow at altitude 2160 -> 171);
+  ordos-08-orni (as `ordos-08`) 19075..19081 (ornithopter rotors spinning + shadows). NOT seen on screen: the worm mouth /
+  sand (its attacks happen outside the visible map in the available replays), cloak (no stealth raider in the fixtures),
+  harvest puff (only the code path). Screenshots were in the agent scratchpad (not committed).
+- Gates (Linux, packs rebuilt into `/home/mirek/OpenRA/gamedata/d2k-out-ui-units` after the data move; private temp dir copy of
+  `run_host_tests.sh`, since concurrent runs clobbered `/tmp/opencode`): `--csharp` all 40 PASS (36 in the run; 15 / 16 / 17 / 19
+  need the old M3 fixture packs, run by hand against `d2k-out` fixtures: PASS), incl. 2 (Linux build 0 warnings), 3 (WarpOS
+  build + ET_REL), 40 (45 runs identical to C#). WarpOS parity / board run: NOT RUN.
+- Outside the repo: packs rebuilt into `gamedata/d2k-out-ui-units` (copy of `~/d2k-out/mission.palette(.map)` first; ui.pack
+  rebuilt there too); scratch data dirs and screenshots in the session scratchpad. Revert: `rm -r /home/mirek/OpenRA/gamedata/d2k-out-ui-units`.
+  Trap: a 0-byte `mission.palette` in a pack dir (left by an interrupted batch) makes `d2kmap` die with an unhandled
+  IndexOutOfRange at the start of `RunBanks`; recopy the palette.
