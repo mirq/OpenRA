@@ -279,6 +279,12 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         overlayArt_.clear();
         LogLine("game: overlay art unreadable; buildings are drawn without their overlays");
     }
+    if (!LoadBuildingArt(pack)) // package A
+    {
+        bldArt_.clear();
+        bld_.clear();
+        LogLine("game: building art unreadable; buildings are drawn without make / damaged art");
+    }
     clock_.clear();
     {
         const int ce = pack.FindEntry("clockart");
@@ -330,6 +336,7 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     readyTypes_.clear();
     displayCash_ = localIndex_ >= 0 ? world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_) : 0;
     simTick_ = 0;
+    BuildingsTick(); // package A: the tick-0 buildings get their art before the first frame
     camera_.x = 100;
     camera_.y = 50;
     {
@@ -708,6 +715,7 @@ void Game::SimTick()
     UpdateShroudEdges(false);
     UpdateSpice(false);
     SyncActors();
+    BuildingsTick(); // package A
     PlayCombatSounds(); // before SpawnDeaths: it sets the listener the death voices use
     SpawnDeaths();
     // Media.PlaySpeechNotification: the script's speech for the local player (or everyone).
@@ -1365,10 +1373,13 @@ void Game::DrawActors(FrameBuffer& fb)
             BlitSprite(fb, g.pixels, g.w, g.h, x - f.ox + g.ox, y - f.oy + g.oy + 128 * 32 / 1024, lut);
         }
         BuildPlayerLutRange(bank, 240, 16, 128, lut);
-        BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
-        DrawOverlays(fb, order[o], x, y, f, lut);
+        if (!DrawBuildingBody(fb, order[o], x, y, f, lut)) // package A
+        {
+            BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+            DrawOverlays(fb, order[o], x, y, f, lut);
+        }
         const int turret = order[o] < turretImage_.size() ? turretImage_[order[o]] : -1;
-        if (turret >= 0 && world_->TurretFacing(a) >= 0)
+        if (turret >= 0 && world_->TurretFacing(a) >= 0 && !a.buildIncomplete) // package A: WithSpriteTurret needs !build-incomplete
         {
             // WithSpriteTurret: the turret sprite over the body at the actor's position (body x/y minus the body offset).
             const std::vector<int>& tf = images_[size_t(turret)];

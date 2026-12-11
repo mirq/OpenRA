@@ -583,6 +583,20 @@ public:
     enum { ANIM_NONE = 0, ANIM_STAND = 1 };
 
     int WorldTick() const { return worldTick_; }
+
+    // package A (building rendering): read-only queries for the render traits (engine/renderq.cpp, capture.cpp); they
+    // change nothing.
+    //   BuildingMakeFrame: the frame of the "make" sequence the body shows while buildIncomplete (WithMakeAnimation
+    //     Forward / Reverse; a reversed sale plays the frames backwards: *reverse), -1 when the body is not in make.
+    //   IsProducingAt: WithProductionOverlay's IsProducing (a started, unpaused item in an enabled queue of `queueType`
+    //     whose MostLikelyProducer is `a`); MostLikelyProducer: ClassicProductionQueue's producer order, -1 none.
+    //   IsDelivering: INotifyDelivery (a starport's airdrop transport of the owner is under way).
+    //   IsRepairingUnit: WithRepairOverlay (a unit is being repaired at the pad now).
+    int BuildingMakeFrame(const Actor& a, bool* reverse) const;
+    bool IsProducingAt(const Actor& a, const char* queueType) const;
+    int MostLikelyProducer(int player, const char* queueType) const;
+    bool IsDelivering(const Actor& a) const;
+    bool IsRepairingUnit(const Actor& pad) const;
     MersenneTwister& SharedRandom() { return sharedRandom_; }
     Actor& ActorAt(int index) { return actors_[size_t(index)]; }
 

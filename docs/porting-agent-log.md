@@ -1825,3 +1825,51 @@ clean boot (power cycles by phonecam, user-approved):
   and stores only complete runs. Cached data is always C# output, never derived from the native code. `CSREF=off`
   bypasses it. All 14 harness calls in `run_host_tests.sh` use it.
 - Revert: `rm -r gamedata/csref` (cache) / git revert.
+## 2026-12-11 — mid agent (worktree ui-buildings): render package A, building rendering
+
+- Reference (cited in the code): `OpenRA.Mods.Common/Traits/Render/WithMakeAnimation.cs` + `WithSpriteBody.cs` (the body plays the
+  "make" sequence while `build-incomplete`; a sale plays it backwards, `Reverse`), `RenderSprites.NormalizeSequence` (damage-state
+  variants `scuffed- / scratched- / damaged- / critical-`), `OpenRA.Mods.D2k/Traits/Render/WithCrumbleOverlay.cs`,
+  `WithBuildingPlacedOverlay.cs`, `WithProductionOverlay.cs`, `WithDockedOverlay.cs`, `OpenRA.Mods.D2k/.../WithDeliveryOverlay.cs`,
+  `WithRepairOverlay.cs`, `WithSupportPowerActivationOverlay.cs`, `WithDamageOverlay.cs`, `Modifiers/WithColoredOverlay.cs`;
+  conditions from `mods/d2k/rules/{defaults,structures}.yaml` (`^Building`, `^DisableOnLowPower`, `^DamagedBuildingEffects`).
+- PackBuilder: new `D2kBuildingArt.cs`, one line in `D2kImages.Add`. Entry `bld.<image>` (`BLD1`, layout in the file header) per building
+  image of the tick-0 actors (their own owner's faction image) and the runtime types (local faction image): body variants by damage
+  state, make variants, up to 8 overlay layers (kind / flags / queue / variants), the WithDamageOverlay sprites in the order of the
+  sim's `overlays[i]`, the low-power tint. A tiny condition evaluator (`GrantConditionOnFaction`, `GrantConditionOnDamageState`,
+  `!build-incomplete`, never-granted names = false) decides per faction; other terms leave the layer out with a note. Make / crumble /
+  placed art is only written for the local player's images and runtime types (an enemy's map-start building never plays them
+  unless sold or captured): saves ~1 MB per pack. Pack growth per mission pack: +0.6 .. 2.8 MB (atreides-01a +0.6, 02a +1.4,
+  05 +1.5, 08 fixtures +2.3).
+- Sim (read-only, no draw, no state): `SimWorld::BuildingMakeFrame / IsProducingAt / MostLikelyProducer / IsDelivering` in the new
+  `engine/renderq.cpp`, `IsRepairingUnit` at the end of `engine/capture.cpp` (`ResupplyActivity::Repairing/HostIndex`). Declared in one
+  block marked `// package A` in `engine/simworld.h`; the new pack type `PACK_TYPE_BLD1` in `engine/pack.h`.
+- Game: everything in the new `game/render_buildings.cpp` (declarations in one `// package A` block in `game.h`); `game.cpp` has four
+  hooks (LoadBuildingArt after LoadOverlayArt, `BuildingsTick()` after `SyncActors()` in SimTick, `DrawBuildingBody` in DrawActors, and
+  `&& !a.buildIncomplete` on the turret draw: WithSpriteTurret needs `!build-incomplete`). Per frame a building costs a few comparisons
+  and the blits; the conditions are polled once per sim tick for the actors that have art only (resolved once per actor).
+- Shortcuts: animation phases of looping overlays (production counts from tick 0; docked / delivery / repair from the tick their
+  condition began; OpenRA restarts the repair overlay on each ResupplyTick); the support-power overlay starts when one of the owner's
+  powers stops being ready; the placed overlay also fires for a deployed mcv's new yard (not distinguishable from a placed building);
+  no powerdown (sim does not model `ToggleConditionOnOrder`), only low power darkens (the 000000B4 tint is a darkening LUT through
+  the framebuffer palette's nearest colours); additive art (the fire) is drawn opaque over its non-dark pixels (the fire sprites arrive
+  quantised through the mission palette: it looks darker red than OpenRA's additive blend); no ZOffset sorting of overlays; the
+  production overlay may blink off for one tick between two queue items (as the sim's queue does). Left out: WithIdleAnimation (the
+  sandworm's lightning, not a building), WithColoredOverlay@husk, WithBuildingRepairDecoration (decoration: package D),
+  WithMakeOverlay (unused in d2k), the other building traits (decorations, pips).
+- Linux visual checks (screenshots in the agent scratchpad `shots/`; `--fast 10`, `--shot FRAME`): atreides-02a orders-02a-win: the
+  wind trap rises through its make frames (rubble -> building), crumble pieces after it; the conyard crane overlay is logged at the
+  placement; the factory welding sparks while producing; the refinery smoke while the harvester unloads (2162-2323). atreides-01a
+  orders-01a-lose: damaged conyard (scuffed art) with fire. Tint: forced on for a look (refinery darkened with overlays), then removed.
+  Transition traces (temporary LogLine): repair pad 350-406 (05 repair), starport delivery 1564-1712 and repair pad (08 port fixture),
+  palace Death Hand 7606-7626 (harkonnen-08-nuke fixture).
+- Outside the repo: packs in `~/d2k-out-ui-buildings` (all packs of `~/d2k-out` rebuilt with this tree, by a scratchpad script; revert:
+  `rm -r ~/d2k-out-ui-buildings`); the agent scratchpad data dir with symlinks. Nothing installed.
+- Gates (`run_host_tests.sh --csharp`, D2K_OUT = this tree's rebuilt packs in `gamedata/d2k-out-ui-buildings`, a private copy of the
+  script with the new `gamedata` paths): 1-38 and 20-25 PASS (Linux build 0 warnings, WarpOS build + ET_REL, every world gate identical
+  to C#); 39 / 40 lost runs to Tracebacks in compare_world.py because `/tmp/opencode/m39-*.trace` / `m40-*.trace` are shared by every
+  agent's gate run (clobbered traces): the remaining runs of 39 / 40 were rerun with private trace files (see the report). Trap: the
+  shared trace paths of gates 39 / 40 collide when several agents run them at once. WarpOS parity / board run: NOT RUN.
+  Rerun results (private traces): 09a-hard / 09a-normal / 09a-easy / 09b-hard identical to C#; 09b-normal / 09b-easy and the gate-40 runs
+  from ordos-07-hard on (the first 17 gate-40 runs, ordos-01a .. ordos-06b-easy and harkonnen-01a .. 03a, were "ok" in the main run) were
+  NOT rerun: stopped at a machine load average of 25-30 (seven agents), not because of a failure. The sim is untouched (read-only queries).

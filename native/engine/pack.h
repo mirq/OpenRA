@@ -45,6 +45,8 @@ namespace openra_port {
 #define PACK_TYPE_CLK1 0x434C4B31u // 'CLK1' (production clock frames)
 #define PACK_TYPE_BIB1 0x42494231u // 'BIB1' (WithBuildingBib art of a building type, PackBuilder D2kImages)
 #define PACK_TYPE_OVL1 0x4F564C31u // 'OVL1' (WithIdleOverlay art of a type, PackBuilder D2kImages)
+// package A (building rendering):
+#define PACK_TYPE_BLD1 0x424C4431u // 'BLD1' (make / damaged / overlay art of a building image, PackBuilder D2kBuildingArt)
 #define PACK_TYPE_RDR1 0x52445231u // 'RDR1' (radar colours, PackBuilder D2kMap RadarArt)
 #define PACK_TYPE_VOI1 0x564F4931u // 'VOI1' (a unit's voice clips, PackBuilder D2kSounds)
 #define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)

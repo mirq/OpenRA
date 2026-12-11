@@ -238,6 +238,43 @@ private:
     uint32_t barCacheGen_;
     int pressX_, pressY_;                     // where the left / right button went down
     int rightX_, rightY_;
+    // package A: building rendering (game/render_buildings.cpp; PackBuilder D2kBuildingArt "bld.<image>"): the make
+    // animation, damaged body art, the building overlays, WithDamageOverlay's fire and the low-power darkening.
+    struct BldVarSet { int tickMs; std::vector<OverlayVariant> variants; };
+    struct BldLayer { int kind, flags; std::string queue; BldVarSet vars; };
+    struct BldDamage { std::vector<int> frames[3]; }; // Start, Loop, End
+    struct BldArt
+    {
+        std::string image;
+        bool hasBody, hasMake, colored;
+        BldVarSet body, make;
+        std::vector<BldLayer> layers;
+        std::vector<BldDamage> damage;
+        int tintAlpha;
+    };
+    struct BldActor
+    {
+        int art;                 // bldArt_ index, -1 none
+        bool wasIncomplete;
+        uint32_t active;         // per layer: playing / visible now
+        uint32_t powerReady;     // kind 7: the owner's support powers that were ready
+        long start[8];           // per layer: the tick its animation started
+    };
+    bool LoadBuildingArt(const PackFile& pack);
+    void BuildingsTick();                    // after each sim tick: the overlay conditions (read-only sim queries)
+    // Draws the building's body (make frame / damaged art) and all its overlays at the idle frame's position
+    // (x, y); false when the actor has no building art (the caller draws it as before).
+    bool DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const SpriteFrame& idle, uint8_t* lut);
+    int BuildingArtOf(size_t index) const { return index < bld_.size() ? bld_[index].art : -1; }
+    std::vector<BldArt> bldArt_;
+    std::vector<BldActor> bld_;              // per world actor
+    std::vector<size_t> bldList_;            // the actors with art
+    std::vector<std::pair<uint32_t, int> > bldById_;     // tick-0 actor id -> bldArt_
+    std::vector<std::pair<std::string, int> > bldByType_; // runtime type -> bldArt_
+    std::string bldKey_;
+    uint8_t bldTint_[256];
+    uint32_t bldTintGen_;
+    int bldTintAlpha_;
     Camera camera_;
     GameSettings settings_;
     Screen screen_;

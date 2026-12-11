@@ -15,6 +15,7 @@
 // "icon.<type>"  ICN1  u16 w, u16 h, w*h palette indices: the production icon (Buildable.Icon)
 // "bib.<type>"   BIB1  WithBuildingBib (OpenRA.Mods.Cnc/Traits/Render/WithBuildingBib.cs), see BibArt
 // "ovl.<type>"   OVL1  WithIdleOverlay (OpenRA.Mods.Common/Traits/Render/WithIdleOverlay.cs), see OverlayArt
+// "bld.<image>"  BLD1  make / damaged / overlay art of a building image (package A), see D2kBuildingArt.cs
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -219,6 +220,7 @@ namespace OpenRA.PackBuilder
 			}
 
 			Console.WriteLine($"  idle overlays: {overlays} types");
+			D2kBuildingArt.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, spriteOf, actors, templateTypes, faction, entries); // package A
 			entries.Add(("clockart", TypeCLK1, ClockArt(spriteMap)));
 			foreach (var (image, data) in images)
 				entries.Add(("img." + image, TypeIMG1, data));
