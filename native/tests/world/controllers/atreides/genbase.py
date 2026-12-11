@@ -172,6 +172,7 @@ class Gen:
         t = max(c['attack_from_min'] if 'attack_from_min' in c else 0, self.last_place + 5)
         won = None
         attacking = False
+        sent = set()
         if self.resume:
             t = self.resume
             attacking = True
@@ -200,20 +201,34 @@ class Gen:
             cells = [s.cell(a) for a in mine.values()]
             cx = sum(q[0] for q in cells) // len(cells)
             cy = sum(q[1] for q in cells) // len(cells)
+            wave = c.get('wave')
+            staged = [i for i in mine if i not in sent]
+            launch = bool(wave) and attacking and not threats and len(staged) >= wave
+            if launch:
+                sent.update(staged)
+                scells = [s.cell(mine[i]) for i in staged]
+                sx = sum(q[0] for q in scells) // len(scells)
+                sy = sum(q[1] for q in scells) // len(scells)
             for i, a in mine.items():
                 m = s.cell(a)
+                if wave and attacking and not threats and i not in sent:
+                    if (m[0] - stage[0]) ** 2 + (m[1] - stage[1]) ** 2 > 36 and not a[6]:
+                        self.lines.append((t, '#%d Move %d %d' % (i, stage[0], stage[1])))
+                    continue
+                if wave and attacking and not threats and i in sent and a[6] and i not in staged:
+                    continue  # busy: leave it
                 if threats:
                     tgt = min(threats, key=lambda q: (q[0] - m[0]) ** 2 + (q[1] - m[1]) ** 2)
                     self.lines.append((t, '#%d AttackMove %d %d' % (i, tgt[0], tgt[1])))
                 elif attacking:
-                    tid, tgt = min(foes, key=lambda q: (q[1][0] - cx) ** 2 + (q[1][1] - cy) ** 2)
+                    tid, tgt = min(foes, key=lambda q: (q[1][0] - (sx if launch and i in staged else cx)) ** 2 + (q[1][1] - (sy if launch and i in staged else cy)) ** 2)
                     if c.get('direct') and (tgt[0] - m[0]) ** 2 + (tgt[1] - m[1]) ** 2 <= c['direct'] ** 2:
                         self.lines.append((t, '#%d Attack #%d' % (i, tid)))
                     else:
                         self.lines.append((t, '#%d AttackMove %d %d' % (i, tgt[0], tgt[1])))
                 elif (m[0] - stage[0]) ** 2 + (m[1] - stage[1]) ** 2 > 36 and not a[6]:
                     self.lines.append((t, '#%d Move %d %d' % (i, stage[0], stage[1])))
-            t += every
+            t += c.get('idle_every', every) if (not attacking and not threats) else every
         return won
 
     UNITS = ('light_inf', 'trooper', 'engineer', 'fremen', 'sardaukar', 'trike', 'quad', 'combat_tank_a',

@@ -2,7 +2,7 @@
 # verify.sh <mission e.g. 01b> <ticks> : C# WorldHarness vs native on orders-atreides-<mission>-win.txt
 # (cwd-independent; needs D2K_OUT, ~/d2k-support, bin/OpenRA.WorldHarness.dll, DOTNET_ROOT=~/.dotnet10)
 m=$1; n=$2
-R=$(cd "$(dirname "$0")/../../../.." && pwd)
+R=$(cd "$(dirname "$0")/../../../../.." && pwd)
 D2K_DATA=${D2K_DATA:-/home/mirek/OpenRA/gamedata}
 D2K_OUT=${D2K_OUT:-$D2K_DATA/d2k-out-atreides}
 T=/tmp/opencode/atreides-v-$m; mkdir -p $T

@@ -540,15 +540,16 @@ step "25 audio mixer (OpenCMR2's) host test"
 g++ -std=c++11 -O1 -Wall -I. audio/mixer.cpp tests/audio/mixer_test.cpp -o $T/mixtest >/dev/null 2>&1 \
 	&& r=$($T/mixtest 2>&1) && ok "$r" || bad "$r"
 
-# Atreides campaign wins (controllers/genbase.py + controllers/a<map>.py generate the orders; easy difficulty, the lobby
+# Atreides campaign wins (controllers/atreides/genbase.py + a<map>.py generate the orders; easy difficulty, the lobby
 # line is in each file): the C# WorldHarness and the native world are identical to the tick shown and C# records
 # "W Atreides Won". <mission>:<ticks>; the pack of mission M is $D2K_OUT/M/mission.pack.
 step "Atreides campaign wins"
-if [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$HOME/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+D2K_DATA="${D2K_DATA:-$HOME}" # the lead's unified definition (amiga) wins at merge
+if [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""; c=ok
 	for runA in 01b:4100 04:21900 06a:44900; do
 		mA=${runA%%:*}; nA=${runA##*:}
-		( cd .. && dotnet bin/OpenRA.WorldHarness.dll "$HOME/d2k-support" mods/d2k/maps/atreides-$mA \
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$mA \
 			native/tests/world/orders-atreides-$mA-win.txt $nA $T/atreides-cs.trace >$T/atreides-cs.log 2>&1 )
 		( cd build/linux && timeout 1800 ./openra_native --simworld --lua --pack "$D2K_OUT/$mA/mission.pack" \
 			--orders ../../tests/world/orders-atreides-$mA-win.txt --ticks $nA --trace $T/atreides-n.trace >$T/atreides-n.log 2>&1 )
