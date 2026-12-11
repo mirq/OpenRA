@@ -1873,3 +1873,66 @@ clean boot (power cycles by phonecam, user-approved):
   Rerun results (private traces): 09a-hard / 09a-normal / 09a-easy / 09b-hard identical to C#; 09b-normal / 09b-easy and the gate-40 runs
   from ordos-07-hard on (the first 17 gate-40 runs, ordos-01a .. ordos-06b-easy and harkonnen-01a .. 03a, were "ok" in the main run) were
   NOT rerun: stopped at a machine load average of 25-30 (seven agents), not because of a failure. The sim is untouched (read-only queries).
+
+## 2026-12-12 — mid agent (worktree saveload): save / load games (replay-based)
+
+- **Design** (decided by the lead): the sim is deterministic and replays order files bit-exactly, so a save is the *history*, not a
+  snapshot. File `PROGDIR:saves/<name>.orsave` (host: `saves/` beside the log), text, written by `Game::WriteSave`, read by
+  `Game::BeginLoad` (`native/game/savegame.cpp`, format documented in its header comment):
+  `#! openra-save 1` / `#! mission` / `#! title` / `#! tick` / `#! hash <hi> <lo>` / `#! player` / `#! camera` / `#! date` /
+  `#! difficulty`, then `lobby <id> <value>` lines, then the orders in OrderFile format, then `#! orders <n>` / `#! end`
+  (a half-written file has no end marker). `#!` lines are comments to `OrderFile::Load`, so **a save is also a valid `--replay` file**.
+- **Recording**: `Game::SaveRecordOrder` is called from `SimTick` for each UI order as it is applied (kinds unit move/attack,
+  rally, repair, deploy, produce, purchase, place, support power; an unknown kind logs a warning). Issue tick written = apply tick - 3
+  (the latest issue tick of its net frame: OrderFile applies it at the same tick and after the bot's orders of that frame). To make a
+  loaded game identical to a live one, `SimTick` now applies `replay_.Apply` (bot + order file) *before* the player's queue; before
+  it was after (only differs for `--replay` runs with live clicks). Orders issued but not yet applied at save time are written too.
+  A `--replay` run's own order file (issue tick <= now) is copied into its saves. `StartMission` now resets `replay_` when no replay
+  is set (an earlier replay's orders used to stay loaded).
+- **Hash**: FNV-1a 64 over tick, `SharedRandom` TotalCount + Last, every actor (id, inWorld, pos, facing, hp), every player's cash and
+  resources (`Game::SaveHash`). There was no existing trace checksum.
+- **Load**: `BeginLoad` parses and validates (version, end marker + order count, mission known and pack present), starts the mission
+  with `replayPath_` = the save (lobby options + orders through the existing replay path), mutes the sound (`Sounds::SetVolume(
+  AUDIO_VOLUME_MIN)`, new getter `Sounds::Volume()`), sets `screen_ = PAUSE` (so the main loop's `SimTick` stands still) and `Frame()`
+  hands over to `LoadFrame`: 100 ticks per drawn frame (silent, same `SimTick` code as `--fast`), progress bar, Escape cancels, a
+  stalled sim (fatal script error) aborts with a message. At the tick: hash check (mismatch: log WARNING + a "Game loaded / does not
+  match the save" dialog with Continue, then play on), camera restored, `saveLog_` := the file's orders (saving again works).
+  Not saved: unit selection, an order being targeted, effects.
+- **UI** (D2k look, the existing panels / buttons / rows): pause menu "Save Game" -> dialog with the saves list (newest first, name /
+  mission / game time / date), **New Save** (default name `<mission>-NN`; there is no text-input widget and `InputState` carries no typed
+  characters, so no free name entry yet), **Overwrite** (confirmation), **Delete** (confirmation), Back; singleplayer menu "Load Game"
+  -> the same dialog with Load / Delete. Unreadable / wrong-version / missing-pack saves are listed in grey with the reason and cannot be
+  loaded; the browser reads only the head and tail of each file. OpenRA's own rules (GameSaveBrowserLogic): name, overwrite
+  confirmation, delete confirmation, list newest first.
+- **Platform** (`platform/files.h`, `files_sdl.cpp` POSIX for the Linux build, `files_wos.cpp` dos.library: Lock / CreateDir /
+  Examine+ExNext / DeleteFile / Rename / DateStamp; only on save / load / browser open, never per frame). The file is written whole to
+  `saves/save.tmp` and moved over the target (a failed write keeps the old save). Makefile lines: `SRC_PORTABLE += game/savegame.cpp`
+  (both makefiles, own line), `files_sdl.cpp` in `SRC_SDL`, `files_wos.cpp` in `SRC_WOS`.
+- Test aid: `--load NAME|PATH` (main.cpp, next to `--mission`). Regression script `native/tests/saveload/run.sh` (README there).
+- **Linux verification** (`native/tests/saveload/run.sh`, all PASS): harkonnen-01a played with scripted clicks (select + move, a
+  production, pause -> Save Game -> New Save at tick 100); the loaded game's `OPENRA_GAMETRACE` trace is byte-identical to the live run's
+  (`cmp`), hash ok; play on after the load (more clicks), save again (4 orders: the 3 loaded + the new one), load that: trace identical,
+  hash ok. `--replay orders-harkonnen-02b-win --fast 25`, save at tick 5025 (15 orders), `--load`: traces identical through tick 5500
+  (632196 lines, md5 equal), hash ok. Error paths: version 7 -> "Unsupported save format (version 7, this game reads 1)", missing
+  mission pack -> "Mission pack atreides-09b.pack not found", truncated -> "The save file is damaged (incomplete)", junk -> "Cannot read the
+  save file"; a wrong hash logs `WARNING ... continuing` and shows the "Game loaded / does not match the save" dialog. None crash.
+- **Load time**, Linux (this PC, loaded with other agents' jobs): harkonnen-02b replay save at tick 20025 (1557 orders, 48 KB file):
+  `--load ... --fast 25` 2.2 s to the tick (3.5 s process wall incl. pack load and the 12000-tick run on), paced main loop (100 ticks
+  per drawn frame, 50 Hz frame cap) 4.0 s; hash ok both. Extrapolation to the board: loading is the same `SimTick` as `--fast`, so
+  time ~ `--fast` time: the board measured 57.5 s for harkonnen-02b's 21000 ticks (oradbg) and the emulated rig 75.4 s ->
+  **a 20000-tick save loads in ~55 s on the A4000 (emulated: ~72 s)**; a 5000-tick game ~15 s. The frame cap is not the limit there
+  (100 ticks ~ 360 ms per frame on the board); Escape cancels within one batch. ESTIMATE, not measured on the board.
+- **Emulated WarpOS** (rig, drawer `Dev:ora-save` = `/home/mirek/Amiberry/share/Dev/ora-save`, exe `OpenRA_s3`, scripts `run`, `run3`;
+  revert: `rm -r` the drawer): harkonnen-01a `--replay ... --fast 25 --input save.in`: "save dialog opened (PROGDIR:saves)", "wrote
+  PROGDIR:saves/harkonnen-01a-01.orsave tick 2525, 6 orders" (CreateDir, fopen, Rename work), `--load`: "loaded ... tick 2525 in 3 s, hash ok
+  (14cd759cd1074fea)"; singleplayer -> Load Game lists the save (Examine/ExNext, DateStamp date) and Delete removes it (DeleteFile).
+  Traps found: (1) **scripted `--input` on WarpOS**: `PlatformWos::PollEvents` writes the real pointer position every frame (SDL only on
+  motion), so a `move` line holds for one frame only: put a `move` on the same frame as every `down` / `up` line. (2) I removed the
+  `%*d` / `%*s` scanf suppressions from `ScriptedInput` in main.cpp as a precaution (events were not delivered at first; the real cause
+  was (1), the change is harmless). (3) a dos.library call from the PPC (Lock / CreateDir / Examine) works as in wos_clock.c.
+  The emulator was shared and the host heavily loaded (load average 16-20): a run took 2-8 minutes wall for 10 s of game.
+- Not done / limits: no free-text name entry (no typed-character input in `InputState`; the other agents' controls work may add it:
+  then `SaveBrowser` gets a text field next to New Save); unit selection is not saved; the hash does not cover the mission script's Lua state
+  (it is the replay's job: the actors and the RNG count diverge when it does); an order kind added to `Game::OrderKind` by another
+  agent must also be added to `SaveRecordOrder` (the unknown kind logs "order kind N is not recorded"); `StartMission`'s order of
+  `replay_.Apply` before the player's orders changed (see above), `--replay` runs with live clicks only.
