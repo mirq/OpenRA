@@ -9,7 +9,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NATIVE = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-EXE = os.path.join(NATIVE, 'build', 'linux', 'openra_native')
+EXE = os.environ.get('NATIVE_EXE') or os.path.join(NATIVE, 'build', 'linux', 'openra_native')
 D2K_OUT = os.environ.get('D2K_OUT', '/home/mirek/OpenRA/gamedata/d2k-out-atreides')
 TMP = os.environ.get('CTRL_TMP', '/tmp/opencode/atreides-t')
 
