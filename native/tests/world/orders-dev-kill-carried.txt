@@ -1,0 +1,6 @@
+# atreides-09b: DevKill of a carried unit. Actor 219 (the Corrino harvester of carryall 218, a reinforcement) is carried until tick 300:
+# OpenRA.WorldHarness resolves the order's target when it is issued (World.GetActorById only finds actors in the world), so the
+# kill at 300 is Target.Invalid and ignored (the harvester drives on); the one at 310 (219 in the world) kills it.
+lobby difficulty easy
+300 @Atreides DevKill #219
+310 @Atreides DevKill #219

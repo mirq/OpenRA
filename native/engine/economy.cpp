@@ -1651,6 +1651,7 @@ int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WP
     a.capturedExpiries.clear();
     a.capturedPermanent = 0;
     a.isDead = false;
+    a.inWorldHist = 0;
     a.deathTypes = 0;
     a.disposing = false;
     a.nextScanTime = 0;

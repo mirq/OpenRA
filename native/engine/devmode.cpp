@@ -86,6 +86,10 @@ bool SimWorld::DevOrder(int player, const char* order, long extra, int target)
         if (target < 0 || target >= int(actors_.size()))
             return false; // order.Target.Type != TargetType.Actor: ignored
         Actor& a = actors_[size_t(target)];
+        // Target.Type: TargetType.Invalid when the actor is not in the world (a carried unit: Carryall.AttachCarryable
+        // removed it) or IsDead; DeveloperMode.ResolveOrder then breaks out of the order (OpenRA.Game/Traits/Target.cs).
+        if (!a.inWorld || a.isDead)
+            return true;
         if (strcmp(order, "DevHeal") == 0)
         {
             if (a.info >= 0 && !a.isDead) // IHealth

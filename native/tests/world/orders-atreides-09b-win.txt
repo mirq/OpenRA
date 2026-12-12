@@ -1,14 +1,5 @@
 # Atreides 09b won with DeveloperMode (devkill.py): DevKill of every Harkonnen/HarkonnenSmall/HarkonnenSmall2/Corrino actor at tick 300
 lobby difficulty easy
-250 @Atreides DevKill #27
-250 @Atreides DevKill #31
-250 @Atreides DevKill #88
-250 @Atreides DevKill #131
-250 @Atreides DevKill #154
-250 @Atreides DevKill #218
-250 @Atreides DevKill #279
-250 @Atreides DevKill #282
-250 @Atreides DevKill #364
 300 @Atreides DevKill #9
 300 @Atreides DevKill #10
 300 @Atreides DevKill #11
@@ -27,8 +18,10 @@ lobby difficulty easy
 300 @Atreides DevKill #24
 300 @Atreides DevKill #25
 300 @Atreides DevKill #26
+300 @Atreides DevKill #27
 300 @Atreides DevKill #29
 300 @Atreides DevKill #30
+300 @Atreides DevKill #31
 300 @Atreides DevKill #32
 300 @Atreides DevKill #33
 300 @Atreides DevKill #34
@@ -84,6 +77,7 @@ lobby difficulty easy
 300 @Atreides DevKill #84
 300 @Atreides DevKill #85
 300 @Atreides DevKill #87
+300 @Atreides DevKill #88
 300 @Atreides DevKill #89
 300 @Atreides DevKill #90
 300 @Atreides DevKill #92
@@ -112,6 +106,7 @@ lobby difficulty easy
 300 @Atreides DevKill #119
 300 @Atreides DevKill #129
 300 @Atreides DevKill #130
+300 @Atreides DevKill #131
 300 @Atreides DevKill #132
 300 @Atreides DevKill #133
 300 @Atreides DevKill #138
@@ -124,6 +119,7 @@ lobby difficulty easy
 300 @Atreides DevKill #151
 300 @Atreides DevKill #152
 300 @Atreides DevKill #153
+300 @Atreides DevKill #154
 300 @Atreides DevKill #155
 300 @Atreides DevKill #156
 300 @Atreides DevKill #157
@@ -160,6 +156,7 @@ lobby difficulty easy
 300 @Atreides DevKill #215
 300 @Atreides DevKill #216
 300 @Atreides DevKill #217
+300 @Atreides DevKill #218
 300 @Atreides DevKill #219
 300 @Atreides DevKill #220
 300 @Atreides DevKill #221
@@ -220,8 +217,10 @@ lobby difficulty easy
 300 @Atreides DevKill #276
 300 @Atreides DevKill #277
 300 @Atreides DevKill #278
+300 @Atreides DevKill #279
 300 @Atreides DevKill #280
 300 @Atreides DevKill #281
+300 @Atreides DevKill #282
 300 @Atreides DevKill #283
 300 @Atreides DevKill #284
 300 @Atreides DevKill #285
@@ -280,6 +279,7 @@ lobby difficulty easy
 300 @Atreides DevKill #361
 300 @Atreides DevKill #362
 300 @Atreides DevKill #363
+300 @Atreides DevKill #364
 300 @Atreides DevKill #365
 300 @Atreides DevKill #366
 300 @Atreides DevKill #368
