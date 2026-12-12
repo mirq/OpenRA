@@ -572,6 +572,11 @@ public:
     bool IsVisible(int player, CPos cell) const;       // [Shroud.IsVisible]: inside the map bounds and seen now
     bool IsExplored(int player, CPos cell) const;      // [Shroud.IsExplored]: seen at some time
     void ExploreAll(int player);                       // [Shroud.ExploreAll] (RevealMapCrateAction)
+    void ResetExploration(int player);                 // [Shroud.ResetExploration] (DevResetExploration)
+    // DeveloperMode.ResolveOrder (engine/devmode.cpp): `order` is DeveloperMode.Orders.* (DevAll, DevGiveCash, ...), `extra`
+    // Order.ExtraData (0: the trait's default Cash), `target` the actor index for DevHeal / DevKill / DevDispose (-1: none).
+    // Issued by the player actor of `player`. False for an unknown order or a missing target.
+    bool DevOrder(int player, const char* order, long extra, int target);
     // [Actor.CanBeViewedByPlayer]: the actor itself is shown to `player` (own / allied units always;
     // enemies under fog are hidden; a building under fog is shown as its frozen image instead).
     bool CanBeViewedByPlayer(const Actor& a, int player) const;
@@ -1189,6 +1194,10 @@ private:
     void RunFrameTasks();
     void RunFrameTask(FrameTask t);
     void PlayerTicks();
+    void DevChangeCash(int player, long amount); // PlayerResources.ChangeCash (devmode.cpp)
+    void DevPowerTick(int player);     // PowerManager.Tick's wasHackEnabled handling (devmode.cpp)
+    bool DevAllTech(int player) const { return players_[size_t(player)].devAllTech; }
+    bool DevFastBuild(int player) const { return players_[size_t(player)].devFastBuild; }
     void QueueTick(int player, int queue);
     void ItemTick(int player, int queue, ProductionItem& item);
     int BuildTime(int player, int queue, const EcoQueueItemInfo& item) const;
@@ -1484,6 +1493,7 @@ private:
     {
         std::string name;
         bool isBot;
+        bool playable;                     // Player.Playable (shroud entry v6; v5: !isBot)
         std::vector<int16_t> visibleCount; // per cell (mapW * mapH)
         std::vector<uint8_t> explored;
         std::vector<uint8_t> resolved;     // Shroud.resolvedType: 0 shroud, 1 fog, 2 visible

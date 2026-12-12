@@ -39,6 +39,25 @@ bool OrderFile::AddLine(const char* line, const SimWorld& world)
     else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0 ||
              strcmp(o.verb, "Stop") == 0 || strcmp(o.verb, "RepairBuilding") == 0 || strcmp(o.verb, "Scatter") == 0) // Stop / RepairBuilding / Scatter: package D
         orders_.push_back(o);
+    else if (o.name[0] == '@' && strncmp(o.verb, "Dev", 3) == 0) // DeveloperMode.Orders (devmode.cpp)
+    {
+        if (strcmp(o.verb, "DevKill") == 0 || strcmp(o.verb, "DevHeal") == 0 || strcmp(o.verb, "DevDispose") == 0)
+        {
+            // "@<player> DevKill <map actor | #id>": the order's target actor
+            if (sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) != 4)
+                return false;
+            o.target = targetName[0] == '#' ? 0 : world.FindMapActor(targetName);
+            o.targetId = targetName[0] == '#' ? atol(targetName + 1) : -1;
+            if (o.target < 0)
+            {
+                fprintf(stderr, "orders: no map actor %s\n", targetName);
+                return false;
+            }
+        }
+        else
+            sscanf(line, "%ld %47s %23s %d", &o.tick, o.name, o.verb, &o.x); // optional Order.ExtraData (cash amount)
+        orders_.push_back(o);
+    }
     else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0 || strcmp(o.verb, "CaptureActor") == 0 ||
          strcmp(o.verb, "Repair") == 0 || strcmp(o.verb, "Guard") == 0) &&
              sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
@@ -111,6 +130,13 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
         if (o.name[0] == '@')
         {
             const int player = world.PlayerIndex(o.name + 1);
+            if (strncmp(o.verb, "Dev", 3) == 0)
+            {
+                const int tgt = o.targetId >= 0 ? world.FindActorById(uint32_t(o.targetId)) : o.target;
+                if (!world.DevOrder(player, o.verb, o.x, tgt))
+                    fprintf(stderr, "orders: %s %s refused\n", o.name, o.verb);
+                continue;
+            }
             const bool ok = strcmp(o.verb, "StartProduction") == 0 ? world.StartProduction(player, o.type, o.x)
                 : strcmp(o.verb, "PauseProduction") == 0           ? world.PauseProduction(player, o.type, o.x != 0) // package D
                 : strcmp(o.verb, "CancelProduction") == 0          ? (world.CancelProduction(player, o.type, o.x), true)

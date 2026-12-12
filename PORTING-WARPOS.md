@@ -456,6 +456,22 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-12 (mid agent, worktree devmode): **DeveloperMode orders (scope addition)** -- OpenRA's developer mode is enabled by the
+  campaign rules (`campaign-rules.yaml`: `DeveloperMode: CheckboxEnabled: true`; the single-player host has one non-bot client, so
+  `Enabled` is always true) and its orders are legitimate campaign orders. The native sim now resolves them like C#'s
+  `DeveloperMode.ResolveOrder` (`engine/devmode.cpp`, `SimWorld::DevOrder`): `DevGiveCash` / `DevGiveCashAll` / `DevAll`'s cash,
+  `DevFastBuild` (item build time 0, starport delivery 0), `DevEnableTech` (every queue item buildable, no queue / item / build limits,
+  support powers without prerequisites), `DevFastCharge`, `DevUnlimitedPower` (PowerManager totals 0 / 0), `DevBuildAnywhere`,
+  `DevGiveExploration` / `DevResetExploration`, `DevKill` / `DevHeal` / `DevDispose`. Order file verbs (`orderfile.h`):
+  `<tick> @<player> DevGiveCash [amount]`, toggles `@<player> DevFastBuild ...`, `@<player> DevKill|DevHeal|DevDispose <actor|#id>`;
+  the C# WorldHarness parses the same lines (additive). Pack format: the `shroud` entry is now v6 (the per-player byte is a flags byte:
+  bit 0 IsBot, bit 1 Playable; v5 packs are still read, Playable = !IsBot) and PackBuilder refuses a DeveloperMode with other defaults
+  than the modelled ones (Cash 20000, no toggle on). NOT modelled (the native run aborts or refuses): `DevVisibility` / the
+  shroud part of `DevAll` (Shroud.Disabled aborts), `DevGrowResources`, `DevPlayerExperience`, `DevLevelUp`; `DevEnableTech` only
+  knows the types of the mission pack (PackBuilder exports what is reachable by prerequisites; ordering another type is refused).
+  Gate step 46 (7 order files on atreides-02a, harkonnen-08-nuke, atreides-08-port): native identical to OpenRA on every tick.
+  WarpOS parity / board: NOT RUN.
+
 - 2026-12-11 (mid agent, worktree music-settings): **music + settings menu** -- `music.pack` (PackBuilder `d2kmusic`, entries
   `playlist` `MPL1` + `mus.<id>` `MUS1`, the 17 real tracks kept as IMA ADPCM: 45.7 MB, PCM would be ~179 MB) streamed from disk by
   `audio/music.*` (4 KB reads, ~1 per 18 frames, 11 KB/s; ring 32 KB; OpenRA's MusicPlaylist: shellmap "options" over the menus,

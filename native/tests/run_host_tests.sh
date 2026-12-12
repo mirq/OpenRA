@@ -645,5 +645,25 @@ else
 	echo "NOT RUN (no ordos-02a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
 
+# DeveloperMode (engine/devmode.cpp; PORTING-WARPOS.md section 10): the campaign rules enable OpenRA's developer mode, its orders
+# (DevGiveCash, DevFastBuild, DevEnableTech, DevBuildAnywhere, DevUnlimitedPower, DevFastCharge, DevGiveExploration /
+# DevResetExploration, DevKill / DevDispose / DevHeal) are played in the C# harness and the native world: every tick identical.
+# native/tests/world/devmode.sh = csref.sh + the native run + compare_world for one order file.
+step "46 DeveloperMode orders identical to OpenRA"
+if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/harkonnen-08-nuke/mission.pack" ] && [ -f "$D2K_OUT/atreides-08-port/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for run46 in atreides-02a:02a:dev-cash:600 atreides-02a:02a:dev-build:800 atreides-02a:02a:dev-power:2200 atreides-02a:02a:dev-kill:900 \
+		atreides-02a:02a:dev-explore:900 harkonnen-08-nuke:harkonnen-08-nuke:dev-charge:700 atreides-08-port:atreides-08-port:dev-charge-fremen:400; do
+		IFS=: read -r map46 pk46 o46 n46 <<EOF46
+$run46
+EOF46
+		c=$(D2K_DATA="$D2K_DATA" tests/world/devmode.sh $map46 "$D2K_OUT/$pk46/mission.pack" native/tests/world/orders-$o46.txt $n46 2>&1) \
+			&& r="$r$o46: ok; " || { r="$r$o46: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 02a / harkonnen-08-nuke / atreides-08-port mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 echo "build stamp: $(git -C .. describe --always --dirty)"
 exit $fail

@@ -2434,3 +2434,29 @@ Goal: verified wins (C# `W Atreides Won`, native identical every tick) for the A
   in 5427 s (machine shared with agents): incl. NUnit 509/0/2, 41 UI orders + sell, 42 Atreides wins (01b, 04, 06a),
   43 Harkonnen wins (03a, 03b, 04, 05, 06a, 06b), 44 music decoder, 45 Ordos wins (02a, 03a, 04, 05, 06a).
   C# baseline PASS / Linux parity PASS / WarpOS emulated PASS (28 wins, above) / board NOT RUN.
+
+## 2026-12-12 — DeveloperMode orders (worktree devmode, branch devmode)
+
+Task: port OpenRA's developer mode (campaign rules enable it) so that the order files may use its orders; then use them for the 14
+missions without a win.
+- C# facts: `DeveloperMode.Enabled = NonBotPlayers.Count() == 1 || "cheats" lobby option` -> true in the harness and in the single-player
+  host, so no lobby key is needed. The trait defaults (Cash 20000, every toggle off, ResourceGrowth 100) are not overridden by any d2k
+  rule: PackBuilder (`D2kShroud.Export`) throws if a mission's rules change them. Readers of the flags (grep): ProductionQueue /
+  ClassicProductionQueue.GetBuildTime (FastBuild: time 0, the item completes on its first tick), BulkProductionQueue (delivery delay 0),
+  AllTech (BuildableItems / CanBuild / StartProduction limits, SupportPowerInstance.Disabled), SupportPowerInstance.Tick (FastCharge:
+  remainingSubTicks clamped to 2500), PowerManager (UnlimitedPower: totals reset to 0/0 in its Tick, UpdateActor / RemoveActor skip
+  the totals), BuildingInfo.IsCloseEnoughToBase (BuildAnywhere), Shroud.ExploreAll / ResetExploration, Health (Kill / Heal), Actor.Dispose.
+- Native: `engine/devmode.cpp` (`SimWorld::DevOrder`, `DevChangeCash`, `DevPowerTick` after SupportPowersTick in `PlayerTicks`, as the
+  player actor's trait order), flags in `EcoPlayer` (economy.h), hooks in economy.cpp (BuildTime, ItemBuildable, StartProductionIn,
+  PowerUpdateActor / PowerRemoveActor, IsCloseEnoughToBase), starport.cpp, supportpower.cpp, shroud.cpp (`ResetExploration`, playable
+  flag). OrderFile: `AddLine` / `ApplyIssued`. Harness: Program.cs, additive branch for `Dev*` verbs. PackBuilder: shroud entry v6.
+- Fixtures (native/tests/world/orders-dev-*.txt, `devmode.sh` = csref.sh + native + compare_world): cash (clamps, negative amounts,
+  CashAll), build (FastBuild, EnableTech: an outpost before a barracks and 40 infantry in a queue, BuildAnywhere), power (Unlimited
+  on / off / sell while on), kill (enemy / own units and buildings, dispose, heal after combat, orders on dead actors), explore,
+  charge (Death Hand), charge-fremen. All identical to C# on every tick; new gate step "46 DeveloperMode orders identical to OpenRA".
+  Also re-run identical: orders-02a-prod / ui / sell, orders-01a-combat, atreides-08-port-hard, harkonnen-08-nuke-hard.
+- Not done: Shroud.Disabled (`DevVisibility`, the shroud part of `DevAll`: the native sim aborts with a message), `DevGrowResources`,
+  `DevPlayerExperience`, `DevLevelUp`. `DevEnableTech` is limited to the types in the mission pack.
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-devmode` (packs 01a, 02a, atreides-08-port, harkonnen-08-nuke + palettes
+  copied from d2k-out; later the 14 mission packs). Worktree `bin/` is a copy of the integ worktree's `bin` (+ rebuilt PackBuilder and
+  WorldHarness). Revert: `rm -r` the pack dir.

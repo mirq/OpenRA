@@ -1,0 +1,10 @@
+# DeveloperMode DevGiveExploration / DevResetExploration (atreides-02a, WITH Lua): the whole map explored (fog stays: only the
+# cells in sight are visible), explored cells forgotten again, an enemy player explored too, units moving into the shroud.
+10 @Atreides DevGiveExploration
+100 #9 Move 30 30
+100 #10 Move 40 20
+200 @Atreides DevResetExploration
+300 @Harkonnen DevGiveExploration
+400 @Atreides DevGiveExploration
+500 #7 Move 12 40
+600 @Harkonnen DevResetExploration

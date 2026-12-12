@@ -139,6 +139,14 @@ namespace OpenRA.WorldHarness
 						else if (o[2] == "SupportPower") // SupportPowerManager: ProduceActorPower's order (no target), SelectGenericPowerTarget's
 							world.IssueOrder(o.Length > 5 ? new Order(o[3], player, Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false) { SuppressVisualFeedback = true }
 								: new Order(o[3], player, false));
+						else if (o[2].StartsWith("Dev", StringComparison.Ordinal)) // DeveloperMode.Orders (the campaign rules enable the trait)
+						{
+							// "@<player> DevKill|DevHeal|DevDispose <actor>": a target actor; the others: an optional ExtraData (cash)
+							var devTarget = o[2] is "DevKill" or "DevHeal" or "DevDispose";
+							var devActor = devTarget ? (o[3].StartsWith('#') ? world.GetActorById(uint.Parse(o[3][1..])) : mapActors[o[3]]) : null;
+							world.IssueOrder(devTarget ? new Order(o[2], player, Target.FromActor(devActor), false) { TargetString = "" }
+								: new Order(o[2], player, false) { ExtraData = o.Length > 3 ? (uint)int.Parse(o[3]) : 0 });
+						}
 						else if (o[2] == "PlaceBuilding")
 							world.IssueOrder(new Order(world.Map.Rules.Actors[o[3]].TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "LineBuildInfo") ? "LineBuild" : "PlaceBuilding", player, // PlaceBuildingOrderGenerator: walls send LineBuild
 								 Target.FromCell(world, new CPos(int.Parse(o[4]), int.Parse(o[5]))), false)

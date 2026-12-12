@@ -1,0 +1,26 @@
+# DeveloperMode build orders (atreides-02a, WITH Lua): DevFastBuild (items finish on their first tick, units too),
+# DevEnableTech (an outpost and a light factory before their prerequisites, queues beyond the queue limit),
+# DevBuildAnywhere (buildings far from the base), then the toggles off again (the next items take their normal time).
+10 @Atreides DevFastBuild
+11 @Atreides DevEnableTech
+20 @Atreides StartProduction outpost 1
+40 @Atreides PlaceBuilding outpost 24 7
+41 @Atreides StartProduction wind_trap 1
+60 @Atreides PlaceBuilding wind_trap 26 10
+61 @Atreides StartProduction barracks 1
+80 @Atreides PlaceBuilding barracks 28 6
+81 @Atreides StartProduction light_factory 1
+100 @Atreides PlaceBuilding light_factory 31 9
+101 @Atreides StartProduction trike 12
+102 @Atreides StartProduction light_inf 40
+110 @Atreides DevBuildAnywhere
+111 @Atreides StartProduction wind_trap 1
+130 @Atreides PlaceBuilding wind_trap 2 8
+131 @Atreides StartProduction wind_trap 1
+150 @Atreides PlaceBuilding wind_trap 2 14
+200 @Atreides DevEnableTech
+201 @Atreides DevBuildAnywhere
+202 @Atreides DevFastBuild
+210 @Atreides StartProduction silo 1
+220 @Atreides StartProduction light_inf 3
+400 @Atreides PlaceBuilding silo 30 14

@@ -49,7 +49,7 @@ void SimWorld::BulkQueueTick(int player, int queue)
         q.queue.clear();
     }
     else if (q.deliveryStarted && q.deliveryLeft > 0)
-        q.deliveryLeft--; // the progress notifications: speech only
+        q.deliveryLeft = players_[size_t(player)].devFastBuild ? 0 : q.deliveryLeft - 1; // FastBuild: DeliveryDelay = 0; // the progress notifications: speech only
     else if (q.deliveryStarted && q.deliveryLeft == 0)
     {
         BulkDeliveryArrived(player, queue);

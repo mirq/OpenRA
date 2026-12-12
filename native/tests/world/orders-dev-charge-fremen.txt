@@ -1,0 +1,7 @@
+# DeveloperMode DevFastCharge on a ProduceActorPower (atreides-08-port fixture map, hard, WITH Lua): the palace's Fremen are
+# ready after ~25 ticks (charge 2250 normally), a second call at once is refused, then again after the recharge.
+lobby difficulty hard
+10 @Atreides DevFastCharge
+40 @Atreides SupportPower ProduceActorPower.Fremen
+50 @Atreides SupportPower ProduceActorPower.Fremen
+120 @Atreides SupportPower ProduceActorPower.Fremen

@@ -1,0 +1,19 @@
+# DeveloperMode DevKill / DevDispose / DevHeal (atreides-02a, WITH Lua): an enemy infantry, an own trike (husk), an enemy wind trap
+# and barracks (power, building death), an enemy trike disposed, two trikes that fight and are healed, orders on dead actors.
+10 @Atreides DevKill #17
+20 @Atreides DevKill #7
+30 @Atreides DevKill #37
+40 @Atreides DevDispose #14
+50 @Atreides DevDispose #39
+60 @Atreides DevKill #36
+100 #9 Attack #8
+100 #10 Attack #8
+130 #8 Attack #9
+380 @Atreides DevHeal #8
+381 @Atreides DevHeal #9
+382 @Atreides DevHeal #10
+383 @Atreides DevHeal #36
+384 @Atreides DevKill #17
+385 @Atreides DevHeal #17
+386 @Atreides DevDispose #17
+500 @Atreides DevKill #40
