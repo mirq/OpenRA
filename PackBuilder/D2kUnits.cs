@@ -290,6 +290,9 @@ namespace OpenRA.PackBuilder
 					var gi = Field<object>(gives, "info");
 					if (Implementing(a, "IGivesExperienceModifier").Any() || a.TraitsImplementing<object>().Any(t => t.GetType().GetInterfaces().Any(i => i.Name == "IGainsExperienceModifier")))
 						throw new InvalidDataException($"{a.Info.Name}: experience modifiers not modelled");
+					// gaps-sim: PlayerExperience.GiveExperience(exp * PlayerExperienceModifier / 100): the native world hard-codes 1
+					if (Field<int>(gi, "PlayerExperienceModifier") != 1)
+						throw new InvalidDataException($"{a.Info.Name}: GivesExperience.PlayerExperienceModifier other than 1 not modelled");
 					Be32(b, Field<int>(gives, "exp"));
 					b.WriteByte((byte)(int)Field<PlayerRelationship>(gi, "ValidRelationships"));
 					Be32(b, Field<int>(gi, "ActorExperienceModifier"));

@@ -87,7 +87,8 @@ namespace OpenRA.WorldHarness
 
 			// "lobby <option id> <value>": a lobby option (e.g. "lobby difficulty hard"), set before the world exists.
 			var lobby = lines.Where(o => o[0] == "lobby").ToDictionary(o => o[1], o => o[2]);
-			var orders = lines.Where(o => o[0] != "lobby").ToList();
+			traceImpacts = lines.Any(o => o[0] == "trace-impacts"); // gaps-sim: the "I" lines (explosion sprite effects created per tick)
+			var orders = lines.Where(o => o[0] != "lobby" && o[0] != "trace-impacts").ToList();
 
 			var modData = HeadlessWorld.LoadModData(supportDir);
 			var world = HeadlessWorld.Create(modData, mapDir, noLua, out var om, lobby);
@@ -312,6 +313,8 @@ namespace OpenRA.WorldHarness
 			}
 		}
 
+		static bool traceImpacts; // gaps-sim
+		static HashSet<object> knownSpriteEffects = [];
 		static readonly HashSet<string> experienceTraced = []; // gaps-sim: players that were given DevPlayerExperience
 
 		static void Write(StreamWriter t, World world, int tick, Dictionary<CPos, (string Type, int Density)> resources)
@@ -500,6 +503,26 @@ namespace OpenRA.WorldHarness
 				dynamic ge = a.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "GainsExperience");
 				if (ge != null && ge.Experience > 0)
 					t.WriteLine($"E {a.ActorID} {ge.Experience} {ge.Level}");
+			}
+
+			// gaps-sim: "I <n>": the SpriteEffects (CreateEffectWarhead's explosions; level-up sprites left out) added by this tick, when the
+			// order file has a "trace-impacts" line -- compared with the native world's count of the impact events' valid explosion
+			// warheads (CreateEffectWarhead.IsValidImpact)
+			if (traceImpacts)
+			{
+				var now = new HashSet<object>(ReferenceEqualityComparer.Instance);
+				var added = 0;
+				foreach (var e in world.Effects)
+					if (e.GetType().Name == "SpriteEffect")
+					{
+						now.Add(e);
+						if (!knownSpriteEffects.Contains(e) && (string)((dynamic)e.GetType().GetField("anim", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(e)).Name == "explosion")
+							added++;
+					}
+
+				knownSpriteEffects = now;
+				if (added > 0)
+					t.WriteLine($"I {added}");
 			}
 
 			// gaps-sim: "Y <player> <PlayerExperience.Experience>" for the players a DevPlayerExperience order was given to

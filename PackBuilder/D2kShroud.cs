@@ -76,6 +76,10 @@ namespace OpenRA.PackBuilder
 					throw new InvalidDataException($"player {p.InternalName}: DeveloperMode defaults other than the modelled ones");
 			}
 
+			// gaps-sim: DevGrowResources seeds every ISeedableResource (SeedsResource): none may exist (the native order does nothing)
+			if (world.Map.Rules.Actors.Values.Any(ai => ai.TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "SeedsResourceInfo")))
+				throw new InvalidDataException("SeedsResource not modelled (DevGrowResources would seed it)");
+
 			// Mobile.ResolveOrder refuses moves into shroud for these (SimWorld::IssueMove does not check).
 			foreach (var l in world.WorldActor.TraitsImplementing<object>().Where(t => t.GetType().Name == "Locomotor").Cast<dynamic>())
 				if (!(bool)l.Info.MoveIntoShroud)

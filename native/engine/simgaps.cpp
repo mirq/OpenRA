@@ -246,4 +246,143 @@ bool SimWorld::IssueAttackFrozen(int subject, int actor, bool forceAttack)
     return true;
 }
 
+// ------------------------------------------------------------------ CreateEffectWarhead.IsValidImpact (gaps-sim)
+
+// "impf.<weapon>" IMF1 (PackBuilder D2kCombat): the CreateEffect warheads' filters, matched to the weapon table by name.
+bool SimWorld::LoadImpactFilters(const PackFile& pack)
+{
+    for (size_t wi = 0; wi < weapons_.size(); ++wi)
+    {
+        Weapon& w = weapons_[wi];
+        const int idx = pack.FindEntry(("impf." + w.name).c_str());
+        if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_IMF1)
+            continue;
+        std::vector<uint8_t> buf(pack.EntrySize(idx));
+        if (buf.empty() || !pack.ReadEntryConst(idx, &buf[0], buf.size()))
+            continue;
+        size_t at = 0;
+        const int n = buf[at++];
+        std::vector<Weapon::EffectFilter> list;
+        bool ok = true;
+        for (int k = 0; k < n && ok; ++k)
+        {
+            if (at + 1 + 1 + 4 + 4 + 1 + 4 > buf.size())
+            {
+                ok = false;
+                break;
+            }
+            Weapon::EffectFilter f;
+            f.warhead = buf[at++];
+            const int flags = buf[at++];
+            f.impactActors = (flags & 1) != 0;
+            f.affectsParent = (flags & 2) != 0;
+            f.hasSounds = (flags & 4) != 0;
+            f.hasExplosion = (flags & 8) != 0;
+            f.validTargets = PackFile::ReadU32(&buf[at]);
+            f.invalidTargets = PackFile::ReadU32(&buf[at + 4]);
+            f.validRelationships = buf[at + 8];
+            f.airThreshold = int32_t(PackFile::ReadU32(&buf[at + 9]));
+            at += 13;
+            if (f.warhead >= int(w.warheads.size()) || k >= 32)
+                ok = false;
+            list.push_back(f);
+        }
+        if (!ok)
+            continue;
+        w.effects = list;
+        w.effectOfWarhead.assign(w.warheads.size(), -1);
+        for (size_t k = 0; k < list.size(); ++k)
+            w.effectOfWarhead[size_t(list[k].warhead)] = int(k);
+    }
+    return true;
+}
+
+int SimWorld::ImpactFilterOf(int weapon, bool sounds, int ordinal) const
+{
+    if (weapon < 0 || weapon >= int(weapons_.size()))
+        return -1;
+    const Weapon& w = weapons_[size_t(weapon)];
+    int seen = 0;
+    for (size_t k = 0; k < w.effects.size(); ++k)
+        if (sounds ? w.effects[k].hasSounds : w.effects[k].hasExplosion)
+        {
+            if (seen++ == ordinal)
+                return int(k);
+        }
+    return -1;
+}
+
+// CreateEffectWarhead.DoImpact's checks, before anything is created: ActorTypeAtImpact (an actor whose HitShape holds the position:
+// IsValidAgainst = ValidRelationships and ValidTargets of its enabled target types), then IsValidAgainstTerrain (Map.Contains, the
+// "Air" type above AirThreshold, else the terrain's "Ground"). Shared with CreateEffectImpact's draw.
+bool SimWorld::ImpactIsValid(const Weapon::EffectFilter& f, WPos pos, int firedBy, int owner)
+{
+    int atImpact = 0; // ImpactActorType: 0 None, 1 Valid, 2 Invalid
+    if (f.impactActors)
+    {
+        std::vector<int> found;
+        FindActorsInCircle(pos, largestActorRadius_, &found); // FindActorsOnCircle(pos, WDist.Zero)
+        for (size_t n = 0; n < found.size() && atImpact != 1; ++n)
+        {
+            const Actor& v = actors_[size_t(found[n])];
+            if (!f.affectsParent && found[n] == firedBy)
+                continue;
+            if (CombatOf(v).shapes.empty() || CombatOf(v).hitShape == 0 || HitShapeDistance(v, pos) > 0)
+                continue;
+            if ((f.validRelationships & Relationship(owner, v.ownerIndex)) != 0 &&
+                TargetTypesValid(CombatOf(v).targetTypes, f.validTargets, f.invalidTargets))
+                atImpact = 1;
+            else
+                atImpact = 2;
+        }
+    }
+    if (atImpact == 2)
+        return false;
+    if (atImpact == 1)
+        return true;
+    if (!CanStayInCell(CellContaining(pos))) // Map.Contains
+        return false;
+    const char* type = pos.z > f.airThreshold ? "Air" : "Ground";
+    uint32_t mask = 0;
+    for (size_t i = 0; i < combatNames_.size(); ++i)
+        if (combatNames_[i] == type)
+            mask = uint32_t(1) << i;
+    return TargetTypesValid(mask, f.validTargets, f.invalidTargets);
+}
+
+// At the start of warhead `warhead` of an impact: when it is a CreateEffect warhead with a filter, its bit.
+void SimWorld::ImpactEffectNote(const Weapon& w, size_t warhead, WPos pos, int firedBy, uint32_t* mask)
+{
+    if (w.effectOfWarhead.empty() || w.effectOfWarhead[warhead] < 0)
+        return;
+    const int k = w.effectOfWarhead[warhead];
+    if (ImpactIsValid(w.effects[size_t(k)], pos, firedBy, SourceOwner(firedBy)))
+        *mask |= uint32_t(1) << k;
+
+}
+
+// The valid explosion warheads of the impact events from index `from` (weapons without "impf." filters: not counted).
+int SimWorld::ImpactExplosionCount(size_t from) const
+{
+    int n = 0;
+    for (size_t i = from < impactFx_.size() ? from : impactFx_.size(); i < impactFx_.size(); ++i)
+    {
+        const Weapon& w = weapons_[size_t(impactFx_[i].weapon)];
+        for (size_t k = 0; k < w.effects.size(); ++k)
+            if (w.effects[k].hasExplosion && ((impactFx_[i].effectMask >> k) & 1) != 0)
+                ++n;
+    }
+    return n;
+}
+
+void SimWorld::ImpactEffectPatch(const Weapon& w, size_t soundIndex, size_t fxIndex, uint32_t mask)
+{
+    if (w.effects.empty())
+        return;
+    if (soundIndex < soundEvents_.size())
+        soundEvents_[soundIndex].effectMask = mask;
+    if (fxIndex < impactFx_.size())
+        impactFx_[fxIndex].effectMask = mask;
+}
+
 } // namespace openra_port

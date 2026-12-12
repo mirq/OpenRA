@@ -585,6 +585,14 @@ void SimWorld::WriteUnitsTrace(FILE* f) const
     for (size_t i = 0; i < actors_.size(); ++i)
         if (actors_[i].inWorld && actors_[i].experience > 0)
             fprintf(f, "E %lu %d %d\n", (unsigned long)actors_[i].id, actors_[i].experience, actors_[i].level);
+    // gaps-sim: "I <n>": the explosions this tick's impacts create (the valid CreateEffect warheads with an explosion, incl. those the
+    // orders applied just before the tick made; weapons without "impf." filters are not counted -- the C# harness emits its
+    // count only for a "trace-impacts" order file)
+    {
+        const int n = impactPreExplosions_ + ImpactExplosionCount(0);
+        if (n > 0)
+            fprintf(f, "I %d\n", n);
+    }
     // gaps-sim: "Y <player> <PlayerExperience.Experience>" for the players a DevPlayerExperience order was given to
     for (size_t p = 0; p < players_.size(); ++p)
         if (players_[p].experienceTraced && players_[p].experience != 0)
