@@ -250,13 +250,21 @@ class FindAndDeliverResourcesActivity : public Activity
 public:
     FindAndDeliverResourcesActivity()
         : hasLastHarvested_(false), lastHarvested_(CPos::Make(0, 0, 0)), hasDeliveredLoad_(false), hasHarvestedCell_(false),
-          hasWaited_(false), lastSearchFailed_(false), cooldown_(true)
+          hasWaited_(false), lastSearchFailed_(false), cooldown_(true), hasOrder_(false), order_(CPos::Make(0, 0, 0))
+    {
+    }
+    // FindAndDeliverResources(self, orderLocation): an explicit "Harvest" order's (bot or player) cell.
+    explicit FindAndDeliverResourcesActivity(CPos orderLocation)
+        : hasLastHarvested_(false), lastHarvested_(CPos::Make(0, 0, 0)), hasDeliveredLoad_(false), hasHarvestedCell_(false),
+          hasWaited_(false), lastSearchFailed_(false), cooldown_(true), hasOrder_(true), order_(orderLocation)
     {
     }
     const char* Name() const { return "FindAndDeliverResources"; }
+    bool LastSearchFailed() const { return lastSearchFailed_; } // HarvesterBotModule.HarvestIfAble
 
 protected:
     bool Tick(SimWorld& w, SimActor& self);
+    void OnFirstRun(SimWorld& w, SimActor& self);
 
 private:
     bool ClosestHarvestablePos(SimWorld& w, SimActor& self, CPos* out);
@@ -265,6 +273,8 @@ private:
     CPos lastHarvested_;
     bool hasDeliveredLoad_, hasHarvestedCell_, hasWaited_, lastSearchFailed_;
     MoveCooldown cooldown_;
+    bool hasOrder_;   // orderLocation != null
+    CPos order_;
 };
 
 class HarvestResourceActivity : public Activity
@@ -285,15 +295,21 @@ private:
 class MoveToDockActivity : public Activity
 {
 public:
-    MoveToDockActivity() : host_(-1), cooldown_(true) {}
+    MoveToDockActivity() : host_(-1), orderHost_(-1), forceEnter_(false), ignoreOccupancy_(false), cancelled_(false), cooldown_(true) {}
+    // MoveToDock(self, dockHostActor, null, forceEnter, ignoreOccupancy): the "Dock" / "ForceDock" order's host.
+    MoveToDockActivity(int hostActor, bool forceEnter, bool ignoreOccupancy)
+        : host_(-1), orderHost_(hostActor), forceEnter_(forceEnter), ignoreOccupancy_(ignoreOccupancy), cancelled_(false), cooldown_(true) {}
     const char* Name() const { return "MoveToDock"; }
     void Cancel(SimWorld& w, SimActor& self, bool keepQueue = false);
 
 protected:
     bool Tick(SimWorld& w, SimActor& self);
+    void OnFirstRun(SimWorld& w, SimActor& self);
 
 private:
     int host_;
+    int orderHost_;
+    bool forceEnter_, ignoreOccupancy_, cancelled_;
     MoveCooldown cooldown_;
 };
 

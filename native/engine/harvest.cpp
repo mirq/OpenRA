@@ -16,6 +16,8 @@
 #include "movestep.h"
 #include "simworld.h"
 
+#include <string.h>
+
 namespace openra_port {
 
 namespace {
@@ -143,9 +145,9 @@ WPos SimWorld::DockPosition(const Actor& host) const { return WPos::Add(host.pos
 bool SimWorld::HostEnabled(const Actor& host) const { return host.inWorld && !host.isDead && !host.disposing && !host.preventDock; }
 
 // Harvester.CanDockAt (DockClientBase.CanDockAt + the owner check) with DockHost.IsDockingPossible.
-bool SimWorld::CanDockAt(const Actor& client, const Actor& host, bool ignoreOccupancy) const
+bool SimWorld::CanDockAt(const Actor& client, const Actor& host, bool ignoreOccupancy, bool forceEnter) const
 {
-    if (!EcoOf(host).refinery || HarvIsEmpty(client)) // CanDock: forceEnter false needs a load
+    if (!EcoOf(host).refinery || (!forceEnter && HarvIsEmpty(client))) // CanDock: forceEnter false needs a load
         return false;
     bool reserved = false;
     for (size_t i = 0; i < host.dockReservations.size(); ++i)
@@ -184,14 +186,14 @@ private:
 // DockClientManager.ClosestDock(null) -> DockExts.ClosestDock for a Mobile client: a path search
 // from every dock cell (AggregateBy: the last host of a cell) to the client, each dock costing its
 // occupancy.
-int SimWorld::ClosestDock(Actor& client)
+int SimWorld::ClosestDock(Actor& client, bool ignoreOccupancy, bool forceEnter)
 {
     std::vector<int> hosts;
     std::vector<CPos> cells;
     for (size_t i = 0; i < actors_.size(); ++i)
     {
         const Actor& h = actors_[i];
-        if (!h.inWorld || h.eco < 0 || !EcoOf(h).refinery || !CanDockAt(client, h, false))
+        if (!h.inWorld || h.eco < 0 || !EcoOf(h).refinery || !CanDockAt(client, h, ignoreOccupancy, forceEnter))
             continue;
         const CPos c = CellContaining(DockPosition(h));
         bool dup = false;
@@ -298,8 +300,9 @@ bool SimWorld::OnDockTick(Actor& client, Actor& host)
 void SimWorld::OnDockCompleted(Actor& client, Actor& host)
 {
     host.dockedClient = -1; // DockHost.OnDockCompleted
-    // Harvester.OnDockCompleted: FindAndDeliverResources is the running activity here.
-    if (client.current == NULL)
+    // Harvester.OnDockCompleted: after having docked make sure FindAndDeliverResources is running -- also when the docking was
+    // ordered ("Dock": the bot's MoveToDock is the current activity, no next one)
+    if (client.current == NULL || (strcmp(client.current->Name(), "FindAndDeliverResources") != 0 && client.current->NextActivity() == NULL))
         QueueActivity(client, true, Own(client, new FindAndDeliverResourcesActivity()));
     UnreserveHost(client); // DockClientManager.OnDockCompleted
 }
@@ -372,10 +375,23 @@ bool SimWorld::FindHarvestablePath(Actor& a, CPos searchFrom, int radius, bool h
 
 bool FindAndDeliverResourcesActivity::ClosestHarvestablePos(SimWorld& w, SimActor& self, CPos* out)
 {
-    if (w.CanHarvestCell(self.cell)) // the claim layer never refuses (see the file comment)
+    // Harvesters respect an explicit harvest order instead of harvesting the current cell.
+    if (!hasOrder_)
     {
-        *out = self.cell;
-        return true;
+        if (w.CanHarvestCell(self.cell)) // the claim layer never refuses (see the file comment)
+        {
+            *out = self.cell;
+            return true;
+        }
+    }
+    else
+    {
+        if (w.CanHarvestCell(order_))
+        {
+            *out = order_;
+            return true;
+        }
+        hasOrder_ = false;
     }
     const int host = w.LastReservedHost(self);
     const bool hasDock = host >= 0;
@@ -394,6 +410,19 @@ bool FindAndDeliverResourcesActivity::ClosestHarvestablePos(SimWorld& w, SimActo
         from = hasDock ? CellContaining(dockPos) : self.cell;
     }
     return w.FindHarvestablePath(self, from, radius, hasDock, dockPos, out);
+}
+
+// If an explicit "harvest" order is given, direct the harvester to the ordered location instead of the previous harvested
+// cell for the initial search; a full harvester delivers its load first.
+void FindAndDeliverResourcesActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (hasOrder_)
+    {
+        hasLastHarvested_ = true;
+        lastHarvested_ = order_;
+        if (w.HarvIsFull(self))
+            QueueChild(w.Own(self, new MoveToDockActivity()));
+    }
 }
 
 bool FindAndDeliverResourcesActivity::Tick(SimWorld& w, SimActor& self)
@@ -525,10 +554,32 @@ void MoveToDockActivity::Cancel(SimWorld& w, SimActor& self, bool keepQueue)
     Activity::Cancel(w, self, keepQueue);
 }
 
+// MoveToDock.OnFirstRun: ordered to dock to an actor (host unspecified): its dock if the client can dock there.
+void MoveToDockActivity::OnFirstRun(SimWorld& w, SimActor& self)
+{
+    if (orderHost_ < 0)
+        return;
+    const SimActor& h = w.ActorAt(orderHost_);
+    if (h.isDead || !h.inWorld)
+    {
+        cancelled_ = true;
+        return;
+    }
+    if (h.eco >= 0 && w.EcoOf(h).refinery && w.CanDockAt(self, h, ignoreOccupancy_, forceEnter_))
+        host_ = orderHost_;
+    else
+        cancelled_ = true;
+}
+
 bool MoveToDockActivity::Tick(SimWorld& w, SimActor& self)
 {
     if (IsCanceling())
         return true;
+    if (cancelled_)
+    {
+        Cancel(w, self, true);
+        return true;
+    }
     if (host_ < 0 || !w.HostEnabled(w.ActorAt(host_)))
     {
         const int h = w.ClosestDock(self);
@@ -677,6 +728,47 @@ bool MoveOntoAndTurnActivity::Tick(SimWorld& w, SimActor& self)
         return true;
     }
     return false;
+}
+
+} // namespace openra_port
+
+namespace openra_port {
+
+// Harvester.ResolveOrder "Harvest" with a cell target: the nearest enterable cell (NearestCell(cell, CanEnterCell && TryClaimCell,
+// 1, 6): claims never refuse) becomes the order location of a FindAndDeliverResources.
+bool SimWorld::IssueHarvest(int index, CPos cell, bool queued)
+{
+    if (index < 0 || index >= int(actors_.size()))
+        return false;
+    Actor& a = actors_[size_t(index)];
+    if (a.eco < 0 || !EcoOf(a).harvester || a.mobileType < 0)
+        return false;
+    CPos loc = cell;
+    if (!(CanEnterCell(a, cell, BLOCK_ALL) && MobileCanStayInCell(cell)))
+    {
+        std::vector<CPos> tiles;
+        FindTilesInAnnulus(cell, 1, 6, &tiles);
+        for (size_t i = 0; i < tiles.size(); ++i)
+            if (CanEnterCell(a, tiles[i], BLOCK_ALL) && MobileCanStayInCell(tiles[i]))
+            {
+                loc = tiles[i];
+                break;
+            }
+    }
+    QueueActivity(a, queued, Own(a, new FindAndDeliverResourcesActivity(loc)));
+    return true;
+}
+
+// DockClientManager.ResolveOrder "Dock": QueueActivity(order.Queued, MoveToDock(self, host, null, forceEnter false, ignoreOccupancy true)).
+bool SimWorld::IssueDock(int index, int host)
+{
+    if (index < 0 || index >= int(actors_.size()) || host < 0 || host >= int(actors_.size()))
+        return false;
+    Actor& a = actors_[size_t(index)];
+    if (a.eco < 0 || !EcoOf(a).harvester || a.mobileType < 0)
+        return false;
+    QueueActivity(a, false, Own(a, new MoveToDockActivity(host, false, true)));
+    return true;
 }
 
 } // namespace openra_port

@@ -1,0 +1,8 @@
+# ai-economy: skirmish pasty-mesa, Multi0 idle (the harness client), Multi1 = the Omnius bot with its economy modules only
+# (SquadManager / SupportPower removed from the bot: packages B / C). Pack: PACKBUILDER_LOBBY="bot:Multi1=omnius,allybuild=False,shortgame=False,crates=False,creeps=False,botoff=SquadManagerBotModule+SupportPowerBotModule+BuildingRepairBotModule"
+lobby bot:Multi1 omnius
+lobby allybuild False
+lobby shortgame False
+lobby crates False
+lobby creeps False
+lobby botoff SquadManagerBotModule+SupportPowerBotModule+BuildingRepairBotModule

@@ -238,7 +238,10 @@ namespace OpenRA.PackBuilder
 			entries.Add(("creeps", D2kCreeps.TypeCRP1, D2kCreeps.Export(world, actors, templateNames, templates)));
 			entries.Add(("script", D2kScript.TypeSCR5, D2kScript.Export(Game.ModData, mapDir, world, actors, templates)));
 			entries.Add(("units", D2kUnits.TypeUNT3, D2kUnits.Export(world, actors, templateNames, templates)));
-			entries.Add(("bot", D2kBot.TypeBOT2, D2kBot.Export(world)));
+			if (D2kBot3.Wanted(world)) // skirmish bots (ai-economy): BOT3 carries every module; campaign worlds keep BOT2
+				entries.Add(("bot3", D2kBot3.TypeBOT3, D2kBot3.Export(world)));
+			else
+				entries.Add(("bot", D2kBot.TypeBOT2, D2kBot.Export(world)));
 			Console.WriteLine($"  world: {w}x{h} cells, {locomotors.Count} locomotors, {mobileTypes.Count} mobile types, {actors.Count} actors");
 		}
 	}

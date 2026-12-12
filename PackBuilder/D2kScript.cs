@@ -233,6 +233,59 @@ namespace OpenRA.PackBuilder
 				Text(s, text);
 			}
 
+			// AutoTarget as it is for `owner` (one record of the owners table); asBot: Player.IsBot with a bot type (the skirmish's bot
+			// flavour: InitialStanceAI and the bot-owned priorities for a slot the lobby gives a bot).
+			static void OwnerRecord(Stream s, World world, Player owner, Actor a, bool asBot = false)
+			{
+				var wasBot = owner.IsBot;
+				var wasType = owner.BotType;
+				if (asBot)
+				{
+					typeof(Player).GetField("IsBot").SetValue(owner, true);
+					typeof(Player).GetField("BotType").SetValue(owner, "omnius");
+				}
+
+				try
+				{
+						if (owner.NonCombatant || !a.Info.HasTraitInfo<AutoTargetInfo>())
+						{
+							s.WriteByte(0);
+							return;
+						}
+
+						// AutoTarget as it is for this owner: Stance (InitialStanceAI for bots and
+						// non-playable owners) and the priorities the conditions then enable (stance,
+						// bot-owned). Created outside the world after every other export.
+						var variant = world.CreateActor(false, a.Info.Name,
+							[new LocationInit(new CPos(0, 0)), new OwnerInit(owner), new FactionInit(owner.Faction.InternalName)]);
+						var at = variant.Trait<AutoTarget>();
+						var prios = D2kUnits.Priorities(variant);
+						s.WriteByte(1);
+						s.WriteByte((byte)(int)at.Stance);
+						s.WriteByte((byte)prios.Count);
+						foreach (var (p, flags) in prios)
+						{
+							Be32(s, p.Priority);
+							s.WriteByte((byte)p.ValidTargets.Count());
+							foreach (var t in p.ValidTargets)
+								Str(s, t);
+							s.WriteByte((byte)p.InvalidTargets.Count());
+							foreach (var t in p.InvalidTargets)
+								Str(s, t);
+							s.WriteByte((byte)(int)p.ValidRelationships);
+							s.WriteByte((byte)flags); // D2kUnits.Priorities: bit 0 off while attack-moving, bits 1..5 the stance gating
+						}
+				}
+				finally
+				{
+					if (asBot)
+					{
+						typeof(Player).GetField("IsBot").SetValue(owner, wasBot);
+						typeof(Player).GetField("BotType").SetValue(owner, wasType);
+					}
+				}
+			}
+
 			Be16(s, actors.Count);
 			foreach (var a in actors)
 				Be16(s, Flags(a.Info));
@@ -242,36 +295,7 @@ namespace OpenRA.PackBuilder
 				Be16(s, Flags(a.Info));
 				s.WriteByte((byte)players.Count);
 				foreach (var owner in players)
-				{
-					if (owner.NonCombatant || !a.Info.HasTraitInfo<AutoTargetInfo>())
-					{
-						s.WriteByte(0);
-						continue;
-					}
-
-					// AutoTarget as it is for this owner: Stance (InitialStanceAI for bots and
-					// non-playable owners) and the priorities the conditions then enable (stance,
-					// bot-owned). Created outside the world after every other export.
-					var variant = world.CreateActor(false, a.Info.Name,
-						[new LocationInit(new CPos(0, 0)), new OwnerInit(owner), new FactionInit(owner.Faction.InternalName)]);
-					var at = variant.Trait<AutoTarget>();
-					var prios = D2kUnits.Priorities(variant);
-					s.WriteByte(1);
-					s.WriteByte((byte)(int)at.Stance);
-					s.WriteByte((byte)prios.Count);
-					foreach (var (p, flags) in prios)
-					{
-						Be32(s, p.Priority);
-						s.WriteByte((byte)p.ValidTargets.Count());
-						foreach (var t in p.ValidTargets)
-							Str(s, t);
-						s.WriteByte((byte)p.InvalidTargets.Count());
-						foreach (var t in p.InvalidTargets)
-							Str(s, t);
-						s.WriteByte((byte)(int)p.ValidRelationships);
-						s.WriteByte((byte)flags); // D2kUnits.Priorities: bit 0 off while attack-moving, bits 1..5 the stance gating
-					}
-				}
+					OwnerRecord(s, world, owner, a);
 			}
 
 			// SCR4: u16 n; per actor type with Valued (rules order): str name, i32 Cost (ActorGlobal.Cost)
@@ -303,6 +327,16 @@ namespace OpenRA.PackBuilder
 			{
 				Str(s, type);
 				Str(s, cond);
+			}
+
+			// SCR5 tail (skirmish packs only): the owners table again, as the lobby's bot slots see it (Player.IsBot): u8 1, then
+			// per template, per player the same record -- SimWorld::SkirmishBots marks the bot players, ApplyOwnerAutoTarget picks
+			if (D2kSkirmish.Active)
+			{
+				s.WriteByte(1);
+				foreach (var a in templates)
+					foreach (var owner in players)
+						OwnerRecord(s, world, owner, a, true);
 			}
 
 			Console.WriteLine($"  script: {scripts.Count} scripts ({string.Join(", ", scripts.Select(x => x.Name))}), {messages.Count} messages, " +

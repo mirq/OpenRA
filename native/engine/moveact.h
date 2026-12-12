@@ -139,6 +139,7 @@ private:
 
 // mobile.CanEnterCell(cell, ignoreActor, check): MovementCostToEnterCell != Unreachable.
 bool MoveCanEnter(const MoveWorldCtx& ctx, CPos cell, BlockedByActor check);
+bool MoveCanEnterIgnoreSelf(const MoveWorldCtx& ctx, CPos cell, BlockedByActor check); // ignoreSelf = true
 
 // Move.EvalPath(check): A* over the world graph to the destination (PathSearch.ToTargetCell with
 // the default cost estimator over the cheapest terrain cost, laneBias false), then

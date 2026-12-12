@@ -1110,7 +1110,7 @@ int RunSimWorldMode(int argc, char** argv)
     const char* ordersPath = NULL;
     const char* tracePath = NULL;
     long ticks = 0, traceFrom = 0;
-    bool lua = false, interactive = false, timing = false;
+    bool lua = false, interactive = false, timing = false, botlog = false;
     for (int i = 1; i < argc; ++i)
     {
         if (strcmp(argv[i], "--timing") == 0)
@@ -1119,6 +1119,8 @@ int RunSimWorldMode(int argc, char** argv)
             lua = true; // plan P7: the mission script (default off: the P4..P6 parity runs are nolua)
         else if (strcmp(argv[i], "--interactive") == 0)
             interactive = true; // order-file controllers: commands on stdin (RunSimWorldInteractive)
+        else if (strcmp(argv[i], "--botlog") == 0)
+            botlog = true; // the bots' per-module-tick lines into SIMWORLD_LOG (ai-economy; WORLDHARNESS_BOTLOG's twin)
     }
     for (int i = 1; i + 1 < argc; ++i)
     {
@@ -1170,6 +1172,7 @@ int RunSimWorldMode(int argc, char** argv)
     OrderFile orders;
     if (!orders.Load(ordersPath, world))
         fprintf(stderr, "simworld: cannot read %s\n", ordersPath);
+    world.SetBotLog(botlog);
     if (interactive)
     {
         const int rc = RunSimWorldInteractive(world, orders, tracePath);

@@ -1,0 +1,9 @@
+# ai-economy: mount-idaho, Vidious against Omnius, random factions, start units "light" (a few units instead of the MCV only)
+skirmish map mount-idaho
+skirmish seed 42
+skirmish option crates False
+skirmish option allybuild False
+skirmish option startingunits light
+skirmish option botoff SquadManager+SupportPower+BuildingRepair
+skirmish slot 0 0 vidious random F21818 0
+skirmish slot 1 0 omnius random 184FF2 0

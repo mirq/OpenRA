@@ -1,0 +1,9 @@
+# ai-economy: the-duell (136x136, one start base each), Omnius against Gladius, random factions, the lobby's defaults
+# (creeps, tech level, starting cash), economy modules only
+skirmish map the-duell
+skirmish seed 41
+skirmish option crates False
+skirmish option allybuild False
+skirmish option botoff SquadManager+SupportPower+BuildingRepair
+skirmish slot 0 0 omnius random F21818 0
+skirmish slot 1 0 gladius random 184FF2 0

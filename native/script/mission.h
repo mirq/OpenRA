@@ -179,6 +179,7 @@ public:
     {
         int flags;
         std::vector<OwnerAutoTarget> owners; // templates: per player
+        std::vector<OwnerAutoTarget> botOwners; // skirmish packs: per player, as a bot slot sees it (Player.IsBot); empty otherwise
     };
 
     SimWorld& world_;
