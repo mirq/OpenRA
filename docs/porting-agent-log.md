@@ -2743,3 +2743,18 @@ old ui.pack is refused with "entry N of the expected set missing", as for earlie
 - Next: copy `build/m68k/openra_native` plus a mission pack to a real 68060 (A4000 TF4060: the A314 shell as in test-environment §9, data in `RAM:`) and run
   `openra_native --simworld --lua --timing --pack RAM:p --orders RAM:o --ticks 2000 --trace RAM:t`; read `PROGDIR:openra.log`. Note the board has no JIT: expect
   the real 060 to be far slower than the emulation for the heavy missions.
+
+### 2026-12-12 — final round: gaps, 68k gate, release package
+
+- Merged gaps-sim (DevVisibility / DevPlayerExperience / DevLevelUp / DevGrowResources, outpostnopower, frozen-actor order
+  targets, CreateEffectWarhead impact validity; gate 48), gaps-ui (power sounds, stance bar, text input + typed save names,
+  frozen actors drawn as last seen, carried-unit shadow, worm lightning), the lead's wiring of the frozen-target UI hook
+  (ORDER_ATTACKFROZEN / ORDER_CAPTUREFROZEN, save recording), m68k-gate (Makefile.m68k headless 68060 build, NextFloat
+  integer rounding (int->float was 1 ulp off on the 68060), --timing; correctness PASS emulated, timing NOT RUN on a board).
+- Final host gates on 7895c06e8f (packs rebuilt with that PackBuilder): **48/48 PASS** (4495 s).
+- Release package: gamedata/release/OpenRA-D2k.lha (337 MB; exe g7895c06e8f, ui.pack, music.pack, 42 mission packs,
+  Start, Start.info, ReadMe.txt with all controls), lha -t: 48 files OK. Same build deployed to Dev:OpenRA-D2k.
+  Not in git (copyrighted data). Revert: rm -r gamedata/release.
+- Cleanup (disk was 98 %): /tmp/opencode agent scratch (14 GB), the per-agent gamedata/d2k-out-* and d2k-support-* copies,
+  Dev:ora-m68k traces. Kept: gamedata/{d2k-content,d2k-support,d2k-out,csref,release}, the worktrees (branches merged).
+- Board (A4000): NOT RUN for any of this (user's decision).
