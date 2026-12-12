@@ -1,0 +1,26 @@
+skirmish map pasty-mesa
+skirmish seed 11
+skirmish option creeps True
+skirmish option crates False
+skirmish slot 0 0 human atreides F21818 0
+skirmish slot 1 0 human harkonnen 184FF2 0
+5 #19 DeployTransform
+5 #20 DeployTransform
+100 @Multi0 StartProduction wind_trap 1
+100 @Multi1 StartProduction wind_trap 1
+320 @Multi0 PlaceBuilding wind_trap 41 11
+320 @Multi1 PlaceBuilding wind_trap 15 33
+330 @Multi0 PlaceBuilding wind_trap 41 14
+330 @Multi1 PlaceBuilding wind_trap 15 36
+340 @Multi0 StartProduction refinery 1
+340 @Multi1 StartProduction refinery 1
+700 @Multi0 PlaceBuilding refinery 46 15
+700 @Multi1 PlaceBuilding refinery 20 37
+710 @Multi0 PlaceBuilding refinery 42 8
+710 @Multi1 PlaceBuilding refinery 17 30
+720 @Multi0 StartProduction barracks 1
+720 @Multi1 StartProduction barracks 1
+1200 @Multi0 PlaceBuilding barracks 47 11
+1200 @Multi1 PlaceBuilding barracks 21 33
+1210 @Multi0 PlaceBuilding barracks 47 8
+1210 @Multi1 PlaceBuilding barracks 21 30

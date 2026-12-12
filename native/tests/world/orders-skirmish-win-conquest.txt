@@ -1,0 +1,19 @@
+skirmish map pasty-mesa
+skirmish seed 3
+skirmish option crates False
+skirmish option cheats True
+skirmish option shortgame False
+skirmish option startingunits light
+skirmish slot 0 0 human atreides F21818 0
+skirmish slot 1 0 human ordos 184FF2 0
+5 #28 DeployTransform
+5 #19 DeployTransform
+100 @Multi0 DevKill #29
+100 @Multi0 DevKill #30
+100 @Multi0 DevKill #31
+110 @Multi0 DevKill #32
+110 @Multi0 DevKill #33
+110 @Multi0 DevKill #34
+120 @Multi0 DevKill #35
+120 @Multi0 DevKill #36
+130 @Multi0 DevKill #38

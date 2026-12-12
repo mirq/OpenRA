@@ -1,0 +1,9 @@
+skirmish map pasty-mesa
+skirmish seed 3
+skirmish option crates False
+skirmish slot 0 0 human random F21818 0
+skirmish slot 1 0 human random 184FF2 0
+5 #19 DeployTransform
+5 #20 DeployTransform
+100 @Multi0 StartProduction wind_trap 1
+100 @Multi1 StartProduction wind_trap 1

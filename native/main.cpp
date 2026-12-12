@@ -1161,7 +1161,7 @@ int RunSimWorldMode(int argc, char** argv)
     }
     if (!pack.Load(packPath, err, sizeof(err), 8192) || !world.Load(pack, err, sizeof(err)) ||
         (isSkirmish && !world.SkirmishStart(pack, skirmish, err, sizeof(err))) ||
-        !OrderFile::ReadLobbyOptions(ordersPath, world) || (lua && !world.StartScript(pack, err, sizeof(err))))
+        !OrderFile::ReadLobbyOptions(ordersPath, world) || ((lua || isSkirmish) && !world.StartScript(pack, err, sizeof(err))))
     {
         fprintf(stderr, "simworld: %s\n", err);
         StopWaker();

@@ -733,7 +733,7 @@ void SimWorld::SkCrateSpawn()
 
 int SimWorld::WinStateOf(int player) const
 {
-    return script_ ? int(script_->WinState(player)) : skActive_ ? skWin_[size_t(player)] : 0;
+    return skActive_ ? skWin_[size_t(player)] : script_ ? int(script_->WinState(player)) : 0; // skirmish: the conquest rules (no Lua objectives)
 }
 
 // The MustBeDestroyed / OwnerLostAction rules of an actor's type: bit 0 MustBeDestroyed, bit 1 RequiredForShortGame.
