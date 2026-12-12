@@ -1867,3 +1867,11 @@ clean boot (power cycles by phonecam, user-approved):
   and stores only complete runs. Cached data is always C# output, never derived from the native code. `CSREF=off`
   bypasses it. All 14 harness calls in `run_host_tests.sh` use it.
 - Revert: `rm -r gamedata/csref` (cache) / git revert.
+- Gates (this tree, `D2K_OUT` = packs rebuilt with this PackBuilder, Linux; csref cache): `run_host_tests.sh --csharp` 1-39 PASS
+  (gate 2 Linux build 0 warnings, gate 3 WarpOS build + ET_REL, 15-19 with the shared fixture packs, 27-39 trace identical to C#),
+  21-25 PASS; gate 40 and the NUnit baseline were not finished (stopped by the lead's new policy), instead three representative runs
+  with `csref.sh` + `compare_world.py`: orders-01a-combat 1000 ticks, harkonnen-02a win 10700 ticks, ordos-03b win 18310 ticks, all
+  identical to C# (actors, shroud, frozen actors, economy, script). WarpOS parity / board run: NOT RUN.
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-ui-effects` (all mission packs rebuilt, 408 MB, plus `run/` and `shots/`);
+  the screenshots are in `.../d2k-out-ui-effects/shots/`. Revert: `rm -r` it.
+
