@@ -58,6 +58,8 @@ namespace OpenRA.WorldHarness
 		public static Map LoadMap(ModData modData, string mapDir) =>
 			new(modData, modData.ModFiles.OpenPackage(Path.GetFullPath(mapDir)));
 
+		public static string[] BotOff; // lobby "botoff": bot module trait type names removed from the ModularBot (ai-economy)
+
 		// noLua: without the map's LuaScript (PackBuilder and the nolua parity runs; plan P7 runs with it).
 		// lobbyOptions: lobby option values (e.g. "difficulty" -> "hard") as the lobby sets them.
 		public static World Create(ModData modData, string mapDir, bool noLua, out OrderManager om,
@@ -83,8 +85,45 @@ namespace OpenRA.WorldHarness
 				// The single-player host: Game.IsHost, so the map's bot players get their bot (Player.Activate).
 				IsAdmin = true
 			});
+			// ai-economy (additive test scaffolding until the skirmish setup lands): "lobby bot:<PlayerReference name> <bot type>"
+			// gives that playable slot a bot client (omnius | vidious | gladius); the slot of the harness client itself gets the bot
+			// on that client (AI vs AI). "lobby seed <n>" sets the lobby RandomSeed. Other keys are lobby options.
+			var nextClient = 2;
 			foreach (var kv in lobbyOptions ?? new Dictionary<string, string>())
-				om.LobbyInfo.GlobalSettings.LobbyOptions[kv.Key] = new Session.LobbyOptionState { Value = kv.Value };
+			{
+				if (kv.Key.StartsWith("bot:", StringComparison.Ordinal))
+				{
+					var botSlot = kv.Key[4..];
+					if (botSlot == slotName)
+					{
+						// the harness client's own slot: the client becomes an observer (a host needs a human client) and a bot
+						// client plays the slot (AI vs AI)
+						om.LobbyInfo.Clients.First(c => c.Slot == slotName).Slot = null;
+					}
+					else
+						om.LobbyInfo.Slots[botSlot] = new Session.Slot { PlayerReference = botSlot, AllowBots = true };
+					om.LobbyInfo.Clients.Add(new Session.Client
+					{
+						Index = nextClient++,
+						Name = "Bot " + kv.Value,
+						Slot = botSlot,
+						Faction = "Random",
+						Color = Game.Settings.Player.Color,
+						PreferredColor = Game.Settings.Player.Color,
+						State = Session.ClientState.Ready,
+						Bot = kv.Value,
+						BotControllerClientIndex = om.Connection.LocalClientId // ValidateOrder: the host sends the bot's orders
+					});
+				}
+				else if (kv.Key == "botoff") // "SquadManagerBotModule+SupportPowerBotModule": modules the harness removes from the bot (a bot package's test aid)
+					BotOff = kv.Value.Split('+', StringSplitOptions.RemoveEmptyEntries);
+				else if (kv.Key == "seed")
+					om.LobbyInfo.GlobalSettings.RandomSeed = int.Parse(kv.Value);
+				else if (kv.Key.StartsWith("faction:", StringComparison.Ordinal))
+					om.LobbyInfo.Clients.First(c => c.Slot == kv.Key[8..]).Faction = kv.Value;
+				else
+					om.LobbyInfo.GlobalSettings.LobbyOptions[kv.Key] = new Session.LobbyOptionState { Value = kv.Value };
+			}
 
 			// Player construction asks Game.IsHost, which reads the (internal) static OrderManager.
 			typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, om);
@@ -252,7 +291,7 @@ namespace OpenRA.WorldHarness
 				try
 				{
 					var before = world.SharedRandom.TotalCount;
-					h.WorldLoaded(world, h.GetType().Name == "LuaScript" ? shell : null);
+					h.WorldLoaded(world, h.GetType().Name is "LuaScript" or "MapStartingLocations" ? shell : null); // MapStartingLocations: wr.Viewport.Center (skirmish)
 					if (before != world.SharedRandom.TotalCount && Environment.GetEnvironmentVariable("WORLDHARNESS_RNGLOG") != null)
 						Console.Error.WriteLine($"worldharness: {h.GetType().Name}.WorldLoaded drew SharedRandom {before} -> {world.SharedRandom.TotalCount}");
 				}

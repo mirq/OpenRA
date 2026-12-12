@@ -110,6 +110,8 @@
 
 #include "activity.h"
 #include "actormap.h"
+#include "botkit.h"
+#include "botval.h"
 #include "economy.h"
 #include "hpf.h"
 #include "moveact.h"
@@ -438,8 +440,11 @@ public:
     // `target` (AttackBase.ResolveOrder). False if there is no such map actor.
     bool IssueAttack(const char* mapName, int target, bool forceAttack);
     // The same orders for the actor at `index` (the UI's handle; actors without a map name too).
-    bool IssueMoveAt(int index, CPos cell);
+    bool IssueMoveAt(int index, CPos cell, bool queued = false);
     bool IssueAttackAt(int index, int target, bool forceAttack);
+    // Harvester.ResolveOrder "Harvest" (the bot's explicit harvest cell) / DockClientManager.ResolveOrder "Dock".
+    bool IssueHarvest(int index, CPos cell, bool queued);
+    bool IssueDock(int index, int host);
     // An "AttackMove" order (AttackMove.ResolveOrder: NearestMoveableCell, then AttackMoveActivity with
     // MoveTo(cell, 8)). False without the AttackMove trait (the mission script's flags: Lua runs only).
     bool IssueAttackMoveAt(int index, CPos cell);
@@ -806,11 +811,11 @@ public:
     bool FindHarvestablePath(Actor& a, CPos searchFrom, int radius, bool hasDock, WPos dockPos, CPos* out);
     WPos DockPosition(const Actor& host) const;                 // [DockHost.DockPosition]
     bool HostEnabled(const Actor& host) const;                  // [DockHost.IsEnabledAndInWorld]
-    int ClosestDock(Actor& client);                             // [DockClientManager.ClosestDock(null)]
+    int ClosestDock(Actor& client, bool ignoreOccupancy = false, bool forceEnter = false); // [DockClientManager.ClosestDock(null, ...)]
     bool ReserveHost(Actor& client, int host);                  // [DockClientManager.ReserveHost]
     void UnreserveHost(Actor& client);                          // [DockClientManager.UnreserveHost]
     int LastReservedHost(Actor& client);                        // [DockClientManager.LastReservedHost]
-    bool CanDockAt(const Actor& client, const Actor& host, bool ignoreOccupancy) const;
+    bool CanDockAt(const Actor& client, const Actor& host, bool ignoreOccupancy, bool forceEnter = false) const;
     bool OnDockTick(Actor& client, Actor& host);                // [Harvester.OnDockTick]
     void OnDockCompleted(Actor& client, Actor& host);           // [DockHost/DockClientManager.OnDockCompleted]
     void PlayBodyThen(Actor& a, Activity* after, int kind);     // [WithSpriteBody.PlayCustomAnimation(dock)]
@@ -1731,90 +1736,7 @@ private:
     void TickEffectPass();
     void TickCreepEffect(size_t i);
     bool TickRevealEffect(size_t i); // true: done (removed at the frame end)
-  public:
-    // PlayerConditionProperties.GrantCondition(condition): ExternalCondition on the player actor; a bot
-    // module requiring it is enabled (TraitEnabled). Returns the token, -1 if no such condition.
-    int GrantPlayerCondition(int player, const char* condition);
-    // ProductionQueue.ResolveOrder "CancelProduction" on the player actor (every queue: the last item of
-    // `type`, refunded), `count` times.
-    void CancelProduction(int player, const char* type, int count);
-    // The bot's orders (ModularBot.QueueOrder -> World.IssueOrder) take effect like the UI's: an order
-    // issued during the tick that made WorldTick() == k runs at OrderTick(k). OrderFile::Apply runs them
-    // per issue tick before the order file's own (OpenRA's order of issue); Tick() runs any left over.
-    void ApplyBotOrders(long tick, long issuedUpTo);
-  private:
-    // .NET HashSet<Actor> enumeration order (ActorIndex): insertion order with freed slots reused LIFO.
-    struct DotNetSet
-    {
-        std::vector<int> entries; // -1: free
-        std::vector<int> freeList;
-        void Add(int v);
-        void Remove(int v);
-    };
-    struct BotModuleInfo
-    {
-        std::string condition;
-        std::vector<std::string> categories; // BuildingQueues, then DefenseQueues
-        std::vector<std::string> conyards, refineries, powers, productions, techs, silos, defenses;
-        int minBaseRadius, maxBaseRadius, minExcessPower, maxExcessPower, excessPowerIncrement, excessPowerThreshold;
-        int initialRefineries, additionalRefineries, inactiveDelay, activeDelay, randomBonusDelay, maxFailed;
-        int maxResourceCells, newProductionCash, newProductionChance, rallyScanRadius, minCash, rallyInterval;
-        int resourceInterval, tolerateOnCash;
-        std::vector<int> expansionTolerate, forceExpansionTolerate;
-        std::vector<std::pair<std::string, int> > fractions, limits;
-    };
-    struct BotBuilder // BaseBuilderQueueManager
-    {
-        int waitTicks, failCount;
-        bool hasKeepsFailing;
-        std::string lastFailed;
-    };
-    struct BotOrder { int kind; int player; int actor; int tmpl; CPos cell; long issued; };
-    struct BotState
-    {
-        bool enabled, firstTick;
-        int assignTicks, resourceTicks;
-        std::vector<int> rallyStack;
-        bool hasResourceCenter;
-        CPos resourceCenter;
-        std::vector<std::pair<int, int> > beingProduced; // template, count
-        DotNetSet refineries, powers, conyards, productions;
-        std::vector<BotBuilder> builders;
-        int currentBuilder;
-        std::vector<BotOrder> queued; // ModularBot.orders
-    };
-    struct BotBuildingInfo { int power; bool unsupported; };
-    bool LoadBot(const PackFile& pack, char* err, size_t errLen);
-    void BotTick(int player);                         // ModularBot.Tick
-    void BaseBuilderTick(int player);                 // BaseBuilderBotModule.BotTick
-    void BuilderTick(int player, int builder);        // BaseBuilderQueueManager.Tick
-    bool BuilderTickQueue(int player, int builder, int queueOwner, int queue, const std::vector<int>& buildings, bool* queuedThisTick);
-    int ChooseBuildingToBuild(int player, int builder, int queue, const std::vector<int>& buildings, int minExcessPower);
-    bool ChooseBuildLocation(int player, int builder, int tmpl, bool refinery, CPos* out);
-    bool BotFindPos(int player, int tmpl, CPos center, CPos target, int minRange, int maxRange, CPos* out);
-    void BotSetRallyPoint(int player, int actor);
-    bool BotRallyPointValid(const Actor& producer, CPos cell, const std::vector<int>& locomotors) const;
-    bool BotCellBuildable(const EcoInfo& e, CPos cell) const; // World.IsCellBuildable(cell, null, bi)
-    void BotIndexAdded(int index);                    // ActorIndex: World.ActorAdded / ActorRemoved
-    void BotIndexRemoved(int index);
-    bool BotNameIn(const std::vector<std::string>& v, const Actor& a) const;
-    int BotPower(int tmpl) const;                     // the EnabledByDefault Power sum of a building type
-    int BotRandomBaseCenter(int player, CPos* out);   // GetRandomBaseCenter
-    void BotQueue(int player, int kind, int actor, int tmpl, CPos cell);
-    enum { BOT_START = 1, BOT_PLACE = 2, BOT_CANCEL = 3, BOT_RALLY = 4 };
-    std::vector<uint8_t> botPlayers_;                 // Player.IsBot with an active ModularBot
-    std::vector<BotModuleInfo> botModules_;           // shortcut: one module per condition, all players share them
-    std::vector<BotState> bots_;                      // per (player, module): BotSlot
-    std::vector<std::vector<BotOrder> > botQueued_;   // per player: ModularBot.orders
-    std::vector<char> botResourceMapTicked_;          // per player: ResourceMapBotModule's first tick done
-    int botCur_ = 0;                                  // the module BaseBuilderTick runs (several can be enabled)
-    size_t BotSlot(int player) const { return size_t(player) * (botModules_.empty() ? 1 : botModules_.size()) + size_t(botCur_); }
-    std::vector<std::pair<std::string, BotBuildingInfo> > botBuildings_;
-    std::vector<BotOrder> botIssued_;                 // World.IssueOrder'ed, waiting for their net frame
-    int conditionTokens_;
-    int resourceMapInterval_;                         // ResourceMapBotModule.UpdateResourceMapInverval (-1: none)
-    bool resourcesValuable_;   // BOT2: false when the ResourceMapModule values no resource type (d2k: "spice" vs "Spice")
-    MersenneTwister botRandom_;                       // World.LocalRandom of the bot modules (harness: BotTickSwap)
+#include "bot_members.inc"
 };
 
 } // namespace openra_port

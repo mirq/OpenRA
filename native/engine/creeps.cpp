@@ -273,6 +273,7 @@ void SimWorld::AddResource(CPos cell, int amount)
     {
         SetCustomTerrain(cell, resourceTerrain_);
         resources_[c] = 1;
+        HarvesterCellChanged(int(c), true); // ResourceLayer.CellChanged
     }
     const int density = resources_[c] + amount;
     resources_[c] = uint8_t(density < resourceMaxDensity_ ? density : resourceMaxDensity_);
@@ -316,6 +317,7 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
                 {
                     resources_[CellIndex(cells[k])] = 0;
                     SetCustomTerrain(cells[k], 255);
+                    HarvesterCellChanged(int(CellIndex(cells[k])), false);
                 }
         }
         else if (wh.kind == 3)

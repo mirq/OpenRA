@@ -629,12 +629,30 @@ namespace OpenRA.WorldHarness
 					if (field.GetValue(bot) is not Array modules)
 						continue; // not activated
 					var type = modules.GetType().GetElementType();
+					var off = HeadlessWorld.BotOff ?? []; // ai-economy: lobby "botoff" removes modules (a bot package's test aid)
+					var kept = new List<object>();
 					for (var i = 0; i < modules.Length; i++)
 					{
+						if (off.Contains(modules.GetValue(i).GetType().Name))
+							continue;
 						var proxy = (BotTickSwap)Create(type, typeof(BotTickSwap));
 						proxy.inner = modules.GetValue(i);
 						proxy.self = p.PlayerActor;
-						modules.SetValue(proxy, i);
+						kept.Add(proxy);
+					}
+
+					var filtered = Array.CreateInstance(type, kept.Count);
+					for (var i = 0; i < kept.Count; i++)
+						filtered.SetValue(kept[i], i);
+					field.SetValue(bot, filtered);
+					var responseField = bot.GetType().GetField("attackResponseModules", BindingFlags.Instance | BindingFlags.NonPublic);
+					if (responseField.GetValue(bot) is Array responders)
+					{
+						var responderKept = responders.Cast<object>().Where(r => !off.Contains(r.GetType().Name)).ToList();
+						var responderArray = Array.CreateInstance(responders.GetType().GetElementType(), responderKept.Count);
+						for (var i = 0; i < responderKept.Count; i++)
+							responderArray.SetValue(responderKept[i], i);
+						responseField.SetValue(bot, responderArray);
 					}
 				}
 		}

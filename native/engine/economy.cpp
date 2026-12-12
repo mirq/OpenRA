@@ -1997,6 +1997,7 @@ int SimWorld::RemoveResource(CPos cell)
     if (resources_[c] == 0)
     {
         SetCustomTerrain(cell, 255);
+        HarvesterCellChanged(int(c), false); // ResourceLayer.CellChanged (type null)
     }
     return 1;
 }
