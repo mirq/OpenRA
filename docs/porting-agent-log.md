@@ -2605,3 +2605,6 @@ first visible symptom; the earlier "RevealOnDeath resolves one tick early" note 
   Linux full game). The emulated batch check uses the speech line, so these four are checked by trace on Linux.
 - Emulated WarpOS, the 14 dev-mode wins (exe 44cea5d68c): atreides 06b/07/08/09a/09b, harkonnen 07/08/09a/09b, ordos-06b:
   "speech Win", 0 late; ordos 07/08/09a/09b: completed (330 and 700 ticks), 0 late, no crash, no speech (quirk above).
+- Final-tree check before the gaps merge (85168fcaad): host gates **47/47 PASS** (5411 s); emulated WarpOS full game --fast
+  of all 42 missions: 42 completed, 0 late, no crash; 38 "speech Win", ordos-07/08/09a/09b won without speech (upstream
+  InitObjectives(Atreides) quirk, see above).
