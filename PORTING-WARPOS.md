@@ -472,6 +472,11 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Gate step 46 (7 order files on atreides-02a, harkonnen-08-nuke, atreides-08-port): native identical to OpenRA on every tick.
   WarpOS parity / board: NOT RUN.
 
+- 2026-12-12 (mid agent, worktree gaps-ui): **UI / render gaps** -- power on / off sounds (EnablePower / DisablePower, pack `speech.*` entries), the stance
+  bar (four buttons, highlight = the selection's stances, click = SetUnitStance, saved), typed text input (`InputState::text`: SDL_TEXTINPUT; WarpOS
+  keymap.library `MapRawKey` with a US-table fallback) used for save names, frozen actors drawn from the sprites recorded while they were visible,
+  the shadow of a carried unit under its carryall, the sandworm's idle lightning. A frozen-target right-click hook is in place, disabled until the
+  sim has the query. Cosmetic only (no sim change; gate traces untouched); Linux screenshots + saveload PASS, WarpOS builds; emulated / board NOT RUN.
 - 2026-12-12 (mid agent, worktree simgaps): **sim gaps closed, gate 47** -- the PowerDown order (power 0, "disabled" = lowpower || powerdown for
   the outpost's vision / the turret / the palace; UI key X + sidebar Power button + cursor + offline sign + tint), unit stances (SetUnitStance, target
   cancelling on a more restrictive stance, stance-gated AutoTarget priorities in the pack; Alt+A/S/D/F), force fire on terrain (`ForceAttack` on a cell;

@@ -20,5 +20,6 @@
 215 move 137 415
 216 down left
 217 up left
+218 key return
 225 key esc
 226 key esc

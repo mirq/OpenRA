@@ -87,6 +87,19 @@ namespace OpenRA.PackBuilder
 			("order-power", "chrome.png", 398, 357, 34, 35),
 			("order-power-disabled", "chrome.png", 398, 393, 36, 35),
 			("order-power-active", "chrome.png", 398, 430, 36, 35),
+			// gaps-ui: the stance bar (chrome.yaml stance-icons: normal and -disabled, stance-icons-highlighted)
+			("stance-aa", "chrome.png", 416, 248, 16, 16),
+			("stance-aa-d", "chrome.png", 432, 248, 16, 16),
+			("stance-aa-h", "chrome.png", 448, 248, 16, 16),
+			("stance-df", "chrome.png", 464, 248, 16, 16),
+			("stance-df-d", "chrome.png", 480, 248, 16, 16),
+			("stance-df-h", "chrome.png", 496, 248, 16, 16),
+			("stance-rf", "chrome.png", 416, 264, 16, 16),
+			("stance-rf-d", "chrome.png", 432, 264, 16, 16),
+			("stance-rf-h", "chrome.png", 448, 264, 16, 16),
+			("stance-hf", "chrome.png", 464, 264, 16, 16),
+			("stance-hf-d", "chrome.png", 480, 264, 16, 16),
+			("stance-hf-h", "chrome.png", 496, 264, 16, 16),
 		];
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }

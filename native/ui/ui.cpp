@@ -118,7 +118,12 @@ bool Ui::Load(const char* packPath, char* err, size_t errLen)
         // package D: the Repair / Sell buttons
         "order-repair", "order-repair-disabled", "order-repair-active", "order-sell", "order-sell-disabled", "order-sell-active",
         // simgaps: the Power button
-        "order-power", "order-power-disabled", "order-power-active"
+        "order-power", "order-power-disabled", "order-power-active",
+        // gaps-ui: the stance bar icons
+        "stance-aa", "stance-aa-d", "stance-aa-h",
+        "stance-df", "stance-df-d", "stance-df-h",
+        "stance-rf", "stance-rf-d", "stance-rf-h",
+        "stance-hf", "stance-hf-d", "stance-hf-h"
     };
     const int panelNames = int(sizeof(kPanels) / sizeof(kPanels[0]));
 
@@ -128,7 +133,7 @@ bool Ui::Load(const char* packPath, char* err, size_t errLen)
         return false;
     }
     PackFile pack;
-    if (!pack.Load(packPath, err, errLen, 64))
+    if (!pack.Load(packPath, err, errLen, 96))
         return false;
 
     // One block for every payload we keep (+1 each: the strings payload gets a terminator).
@@ -441,6 +446,38 @@ bool Ui::Button(FrameBuffer& fb, const InputState& in, const char* text, int x, 
     const int ty = y + (h - fonts_[FONT_BOLD].size) / 2 + (down ? 1 : 0);
     Text(fb, FONT_BOLD, text, x + (down ? 1 : 0), ty, enabled ? COLOUR_WHITE : COLOUR_GREY, ALIGN_CENTER, w);
     return enabled && Clicked(in, x, y, w, h);
+}
+
+bool Ui::TextField(FrameBuffer& fb, const InputState& in, char* buf, size_t cap, int x, int y, int w, int h,
+                   bool (*allowed)(char), bool caretOn, bool invalid)
+{
+    size_t len = strlen(buf);
+    for (int i = 0; i < in.textCount; ++i)
+    {
+        const char c = in.text[i];
+        if (c == 8)
+        {
+            if (len > 0)
+                buf[--len] = 0;
+        }
+        else if (c >= 32 && c < 127 && len + 1 < cap && (!allowed || allowed(c)))
+        {
+            buf[len++] = c;
+            buf[len] = 0;
+        }
+    }
+    Panel(fb, "button-pressed", x, y, w, h);
+    const int ty = y + (h - fonts_[FONT_REGULAR].size) / 2;
+    Text(fb, FONT_REGULAR, buf, x + 6, ty, invalid ? COLOUR_RED : COLOUR_WHITE);
+    if (caretOn)
+    {
+        const int cx = x + 6 + TextWidth(FONT_REGULAR, buf) + 1;
+        const uint8_t white = Colour(COLOUR_WHITE);
+        for (int j = ty; j < ty + fonts_[FONT_REGULAR].size && j < fb.height; ++j)
+            if (cx < fb.width && cx >= 0 && j >= 0)
+                fb.pixels[size_t(j) * fb.width + cx] = white;
+    }
+    return in.keyPressed[KEY_RETURN];
 }
 
 bool Ui::Checkbox(FrameBuffer& fb, const InputState& in, const char* text, int x, int y, int w, int h,

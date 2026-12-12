@@ -324,11 +324,13 @@ private:
     // that makes cosmetic phases (run cycle, harvest puff, worm mouth) start where OpenRA's Animation starts them.
     struct UnitAnimArt { int tickMs, facings, length; std::vector<int> sprites; };
     struct UnitArtInfo { std::string type; int flags; std::vector<UnitAnimArt> anims; int role[24]; };
-    struct UnitView { int art, state; long stateStart; int contents; long harvestStart; bool wormWas; long wormStart; long bodyStart; };
+    struct UnitView { int art, state; long stateStart; int contents; long harvestStart; bool wormWas; long wormStart; long bodyStart; long lightTick, lightStart; int lightLeft, lightSeq; };
     bool LoadUnitArt(const PackFile& pack);
     // The actor's body at (x, y) = ActorRect's top-left of its stand sprite `stand`: frame by animation state,
     // WithShadow, cloak translucency, then the harvest / attack overlays. A plain BlitSprite for actors without art.
     void DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand, int x, int y, const uint8_t* lut);
+    void EnsureShadowLut(FrameBuffer& fb);
+    void DrawCargoShadow(FrameBuffer& fb, size_t carrier, const SpriteFrame& g, int x, int y); // gaps-ui
     std::vector<UnitArtInfo> unitArt_;
     std::vector<UnitView> unitView_;           // per world actor, grown on demand
     uint8_t shadowLut_[256];                   // palette index -> 45 % brightness (WithShadow's 55 % black)
@@ -373,6 +375,23 @@ private:
     uint8_t bldTint_[256];
     uint32_t bldTintGen_;
     int bldTintAlpha_;
+    void EnsureBldTint(FrameBuffer& fb, int alpha);  // bldTint_ for the palette now / this alpha
+    // gaps-ui: FrozenActorLayer's captured renderables. While a freezable actor (a building not ours) is drawn, the
+    // sprites it blits are recorded (BlitLayer) relative to its screen rectangle; DrawFrozenActors draws that record
+    // once the actor is out of sight. Fixed array per actor, no allocation per frame.
+    enum { kFrozenLayers = 14 };
+    struct FrozenLayer { const SpriteFrame* f; int16_t dx, dy; uint8_t plain; };
+    struct FrozenSnap { int n, wx, wy, tintAlpha; FrozenLayer l[kFrozenLayers]; };
+    std::vector<FrozenSnap> frozenSnap_;     // per world actor, grown with the actors
+    FrozenSnap* frozenRec_;                  // the snapshot being recorded (DrawActors), NULL otherwise
+    int frozenRecX_, frozenRecY_;            // the actor rectangle's screen top-left of that draw
+    void BlitLayer(FrameBuffer& fb, const SpriteFrame& f, int x, int y, const uint8_t* lut, bool plain = false);
+    // gaps-ui: the stance bar (StanceSelectorLogic; game/ui_chrome.cpp) and the frozen-target hook (game/controls.cpp)
+    int StanceBarAt(int x, int y) const;                // button 0..3 (AttackAnything, Defend, ReturnFire, HoldFire) or -1
+    void DrawStanceBar(FrameBuffer& fb);
+    void StanceBarClick(int button);
+    int FrozenActorAt(int screenX, int screenY) const;  // the frozen actor drawn under the pointer, -1 none (snapshot rectangles)
+    bool FrozenTargetQueryAvailable() const { return false; } // enabled when the sim's frozen-target query exists (gaps-sim)
     Camera camera_;
     GameSettings settings_;
     Screen screen_;
@@ -444,7 +463,9 @@ private:
     std::string saveLog_;        // order lines applied by the UI since the mission start (OrderFile format)
     int saveMission_ = 0;            // missions_ index being played
     int sbKind_ = 0;                // 0 closed, 1 save dialog, 2 load dialog
-    int sbMode_ = 0;                // 0 browsing, 1 confirm overwrite, 2 confirm delete
+    int sbMode_ = 0;                // 0 browsing, 1 confirm overwrite, 2 confirm delete, 3 name of a new save (text field)
+    char sbName_[48] = "";          // the name being typed (mode 3)
+    unsigned sbCaret_ = 0;          // caret blink clock (calls)
     int sbSel_ = 0, sbScroll_ = 0;
     char sbMsg_[120] = "";
     std::vector<SaveEntry> saves_;
