@@ -1,0 +1,86 @@
+# OpenRA native engine -- HEADLESS 68k cross build (PORTING-WARPOS.md M6 "68k gate").
+#
+#   make -f Makefile.m68k -j8        -> build/m68k/openra_native (AmigaOS hunk exe, 68060 + FPU)
+#
+# Only the trace modes run on it: --sim, --simworld [--lua], the fixtures (no screen, no input, no
+# audio: platform/platform_m68k.cpp). Toolchain: bebbo m68k-amigaos-gcc 6.5 + libnix (-noixemul),
+# the same flags as civctp2's Makefile.amiga68k:
+#   -m68060 -mhard-float          a full 68060 with FPU (an LC/EC060 is no target)
+#   -fno-peephole2 -fbbb=-        NOT optional: this gcc merges a word clear with the following long
+#                                 clear (OpenSWOS docs/RTG060.md "The compiler")
+#   -fno-exceptions -fno-rtti     plan §4, as on WarpOS and Linux
+#   -fno-strict-aliasing          ported code type-puns (as Makefile.wos)
+# Lua is built with -ffp-contract=off equivalent: m68k gcc 6 has no FMA contraction; the 68881
+# FPU computes in extended precision, which can differ from x86-64 SSE doubles: the trace
+# comparison is the proof that it does not matter for the missions.
+#
+# The portable source list is read from Makefile.linux, the single source of truth.
+
+PREFIX ?= /opt/amiga
+CROSS  := $(PREFIX)/bin/m68k-amigaos-
+CC     := $(CROSS)gcc
+CXX    := $(CROSS)g++
+BUILD  := build/m68k
+CPU    ?= 68060
+
+ARCH_FLAGS := -m$(CPU) -mhard-float -noixemul
+OPT_FLAGS  ?= -O2 -fno-peephole2 -fbbb=- -fomit-frame-pointer
+DEFS       := -DOPENRA_PORTABLE_BUILD=1 -DOPENRA_M68K_BUILD=1
+CXXFLAGS   ?= $(ARCH_FLAGS) $(OPT_FLAGS) $(DEFS) -std=c++11 -Wall -Wextra -Wno-unused-parameter \
+              -fno-exceptions -fno-rtti -fno-strict-aliasing -fno-threadsafe-statics -MMD -MP \
+              -I$(BUILD)/gen
+CFLAGS     ?= $(ARCH_FLAGS) $(OPT_FLAGS) $(DEFS) -std=gnu99 -fno-strict-aliasing -w -MMD -MP
+# -u ___stkswap: libnix gives main() the stack `__stack` (platform/m68k_stack.c) asks for.
+LDFLAGS    := $(ARCH_FLAGS) -Wl,-u,___stkswap
+LIBS       := -lm
+
+SRC_PORTABLE := $(shell sed -n 's/^SRC_PORTABLE *[:+]*= *//p' Makefile.linux)
+SRC_PLAT     := platform/platform_m68k.cpp platform/files_wos.cpp
+SRC_MAIN     := main.cpp
+SRC_C        := platform/m68k_stack.c $(wildcard third_party/lua51/*.c)
+# SDL-only / WarpOS-only files are never in this list (manual §Structuring).
+OBJS   := $(patsubst %.cpp,$(BUILD)/%.o,$(SRC_PORTABLE) $(SRC_PLAT) $(SRC_MAIN)) \
+          $(patsubst %.c,$(BUILD)/%.o,$(SRC_C))
+TARGET := $(BUILD)/openra_native
+
+STAMP      := $(shell git -C .. describe --always --dirty 2>/dev/null || echo unknown)
+STAMP_FILE := $(BUILD)/gen/build_stamp.h
+
+# A changed flag rebuilds every object.
+FLAGS_STAMP := $(BUILD)/.build-flags
+$(shell mkdir -p $(BUILD); f='$(CXXFLAGS) $(CFLAGS)'; [ "$$(cat $(FLAGS_STAMP) 2>/dev/null)" = "$$f" ] || printf '%s' "$$f" > $(FLAGS_STAMP))
+
+.PHONY: all clean size FORCE
+all: $(TARGET) size
+
+$(STAMP_FILE): FORCE
+	@mkdir -p $(dir $@)
+	@printf '#define OPENRA_BUILD_STAMP "%s"\n' '$(STAMP)' > $@.tmp
+	@if ! cmp -s $@.tmp $@; then mv $@.tmp $@; else rm -f $@.tmp; fi
+FORCE:
+
+$(BUILD)/%.o: %.cpp $(STAMP_FILE) $(FLAGS_STAMP)
+	@mkdir -p $(dir $@)
+	@echo "  CXX $<"
+	@$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: %.c $(FLAGS_STAMP)
+	@mkdir -p $(dir $@)
+	@echo "  CC  $<"
+	@$(CC) $(CFLAGS) -I. -c $< -o $@
+
+# The unstripped link stays beside the objects for addr2line / objdump; the deployed exe is stripped.
+$(BUILD)/openra_native.debug: $(OBJS)
+	@echo "  LD  $@"
+	@$(CXX) -g -o $@ $(OBJS) $(LDFLAGS) $(LIBS)
+
+$(TARGET): $(BUILD)/openra_native.debug
+	@$(CROSS)strip -o $@ $<
+
+size: $(TARGET)
+	@$(CROSS)size $< ; ls -l $(TARGET)
+
+clean:
+	rm -rf $(BUILD)
+
+-include $(OBJS:.o=.d)

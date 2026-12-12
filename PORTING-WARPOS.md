@@ -364,6 +364,21 @@ runs the same scenario unattended; log shows budget breakdown and zero late sim 
 - [ ] **68k gate:** cross-build the M4 headless slice for 68060 and time 1000 ticks on real
       hardware. If the sim slice alone blows the 40 ms budget, 68k is re-scoped to a reduced
       variant (fewer actors, slower speed tier, or abandoned) — decision recorded here.
+      **Status 2026-12-12 (branch `m68k-gate`): 68k build works; correctness PASS (emulated, Amiberry
+      68060); timing NOT RUN on the board.** `native/Makefile.m68k` (bebbo gcc 6.5, `-m68060 -mhard-float
+      -O2 -fno-peephole2 -fbbb=-`, no exceptions/RTTI) builds a headless `openra_native` (`--sim`,
+      `--simworld [--lua]`, fixtures; `platform/platform_m68k.cpp`): text 1.14 MB, bss 1.37 MB, exe 1.21 MB,
+      stack 1 MB (`platform/m68k_stack.c`). Emulated: the M1 RNG fixture is byte-identical to the C# expected
+      file and the `--simworld --lua` traces of atreides-01a orders-01a-win (4990 ticks), harkonnen-02a win
+      (10700), ordos-08 easy (19000-19999 traced) and atreides-08-port hard (1600-2599) are byte-identical to
+      the Linux native traces. One genuine portability bug found and fixed: `NextFloat` (FPU int->float
+      rounding, see the log). Emulated sim cost, Orders+Tick only, trace excluded (EMULATED, not a gate
+      decision): atreides-01a 0.46-0.54 ms/tick, harkonnen-02a 0.8-3.1 ms/tick (111 actors), atreides-08-port
+      7.4-9.2 ms/tick (317 actors), ordos-08 7-36 ms/tick (560 actors, the worst measured). Peak heap
+      1.1 MB (01a), 2.3 MB (02a), 7.9 MB (08-port), 14.4 MB (ordos-08), plus ~2.5 MB for the exe's hunks and
+      the 1 MB stack. The real-board 1000-tick measurement is still to do (copy `build/m68k/openra_native`
+      and a pack, `openra_native --simworld --lua --timing --pack P --orders O --ticks N --trace T`; the
+      timing is in `PROGDIR:openra.log`). Decision pending that measurement.
 - [ ] Optional: replace static scripted opponent with real AI; decide about multiplayer (§7).
 
 ## 6. PackBuilder (host content pipeline)

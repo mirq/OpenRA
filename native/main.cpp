@@ -21,6 +21,9 @@
 #pragma pack(pop)
 #endif
 #include <string.h>
+#if defined(OPENRA_M68K_BUILD)
+namespace openra_port { unsigned long M68kAvailMem(); } // platform_m68k.cpp (exec.h's macros clash with the sim's names)
+#endif
 
 #include "engine/log.h"
 #include "engine/mathfixture.h"
@@ -49,7 +52,7 @@
 #include "platform/platform_frame.h"
 #include "platform/wos_frame_probe.h"
 #include "platform/wos_waker.h"
-#if !defined(OPENRA_SDL_BUILD)
+#if !defined(OPENRA_SDL_BUILD) && !defined(OPENRA_M68K_BUILD)
 #include "platform/wos_ahi.h"
 #endif
 #include "build_stamp.h"
@@ -75,6 +78,8 @@ Platform* CreatePlatform()
 {
 #if defined(OPENRA_SDL_BUILD)
     return CreatePlatformSDL();
+#elif defined(OPENRA_M68K_BUILD)
+    return CreatePlatformM68k();
 #else
     return CreatePlatformWos();
 #endif
@@ -1105,10 +1110,12 @@ int RunSimWorldMode(int argc, char** argv)
     const char* ordersPath = NULL;
     const char* tracePath = NULL;
     long ticks = 0, traceFrom = 0;
-    bool lua = false, interactive = false;
+    bool lua = false, interactive = false, timing = false;
     for (int i = 1; i < argc; ++i)
     {
-        if (strcmp(argv[i], "--lua") == 0)
+        if (strcmp(argv[i], "--timing") == 0)
+            timing = true; // per-1000-tick Tick() time (and free memory on the 68k build) into the log
+        else if (strcmp(argv[i], "--lua") == 0)
             lua = true; // plan P7: the mission script (default off: the P4..P6 parity runs are nolua)
         else if (strcmp(argv[i], "--interactive") == 0)
             interactive = true; // order-file controllers: commands on stdin (RunSimWorldInteractive)
@@ -1133,6 +1140,10 @@ int RunSimWorldMode(int argc, char** argv)
         fprintf(stderr, "usage: --simworld --pack MISSION.pack --orders FILE --ticks N --trace OUT [--trace-from T] [--lua]\n");
         return 2;
     }
+    unsigned long freeAtStart = 0;
+#if defined(OPENRA_M68K_BUILD)
+    freeAtStart = M68kAvailMem(); // exec free memory before the pack and the world are loaded
+#endif
     StartWaker();
     if (getenv("SIMWORLD_LOG"))
         LogInit(getenv("SIMWORLD_LOG"), NULL); // debug aid: the SimAbort reasons (LogLine)
@@ -1163,12 +1174,56 @@ int RunSimWorldMode(int argc, char** argv)
         return 1;
     }
     setvbuf(tf, NULL, _IOFBF, 64 * 1024);
+    Platform* timer = timing ? CreatePlatform() : NULL; // clock only; no screen is opened
+    uint64_t bucketUs = 0, totalUs = 0;
+    unsigned long minFree = ~0ul, loadedFree = 0;
+#if defined(OPENRA_M68K_BUILD)
+    loadedFree = M68kAvailMem();
+#endif
+    if (timing)
+    {
+        g_platformForLog = timer;
+        LogInit(timer->LogFilePath(), LogClock);
+        LogLine("build %s", OPENRA_BUILD_STAMP);
+        LogLine("timing: exec free at start %lu, after load %lu", freeAtStart, loadedFree);
+        if (loadedFree < minFree)
+            minFree = loadedFree;
+    }
     for (long t = 0; t < ticks; ++t)
     {
+        const uint64_t t0 = timing ? timer->NowUs() : 0;
         orders.Apply(world, t);
         world.Tick();
+        if (timing)
+        {
+            const uint64_t dt = timer->NowUs() - t0;
+            bucketUs += dt;
+            totalUs += dt;
+            if ((t + 1) % 1000 == 0)
+            {
+                unsigned long avail = 0;
+#if defined(OPENRA_M68K_BUILD)
+                avail = M68kAvailMem(); // free exec memory (bytes) with the sim live
+                if (avail < minFree)
+                    minFree = avail;
+#endif
+                LogLine("timing: ticks %ld-%ld: %lu ms in Orders+Tick (%lu us/tick), exec free %lu",
+                        t - 999, t, (unsigned long)(bucketUs / 1000), (unsigned long)(bucketUs / 1000), avail);
+                bucketUs = 0;
+            }
+        }
         if (t >= traceFrom)
             world.WriteTrace(tf, int(t));
+    }
+    if (timing)
+    {
+        LogLine("timing: total %lu ms for %ld ticks (Orders+Tick only, trace writing excluded); min exec free %lu, "
+                "peak use since start %lu bytes",
+                (unsigned long)(totalUs / 1000), ticks, minFree, freeAtStart > minFree ? freeAtStart - minFree : 0ul);
+        LogFlushAtExit();
+        g_platformForLog = NULL;
+        timer->Shutdown();
+        delete timer;
     }
     const bool ok = fclose(tf) == 0;
     printf("simworld: %ld ticks, %u actors\n", ticks, (unsigned)world.Actors().size());
@@ -1394,7 +1449,7 @@ int main(int argc, char** argv)
             printf("luatest: %s\n", out);
             return ok ? 0 : 1;
         }
-#if !defined(OPENRA_SDL_BUILD)
+#if !defined(OPENRA_SDL_BUILD) && !defined(OPENRA_M68K_BUILD)
         if (strcmp(argv[i], "--ahimodes") == 0)
             return AmigaAhi_ListModes() ? 0 : 1;
 #endif

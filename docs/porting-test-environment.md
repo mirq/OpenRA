@@ -37,7 +37,7 @@ results:      wos-emulated PASS (byte-identical to C# expected) · board NOT RUN
 | WarpOS compiler | `/home/mirek/ppc-amigaos-gcc/native-build/root-cross/bin/ppc-amigaos-*` (adtools gcc **8.4.0**) | defaults are wired in `Makefile.wos` (`WOS_TOOLCHAIN_BIN`) |
 | MOS2WOS SDK | `/home/mirek/Downloads/gg/ppc-warpos` (startupwos.o, end.o, newlib, libstdc++.a) | `MOS2WOS_ROOT` in `Makefile.wos` |
 | Converter | `native/tools/elf2warpos/elf2warpos.c` built by the makefile into `build/host/elf2warpos` | **use only this one** (section 6) |
-| 68k compiler (M6) | `/opt/amiga/bin/m68k-amigaos-*` (bebbo gcc 6.5) | also needed by `make -f Makefile.wos elf2warpos-stub` |
+| 68k compiler (M6) | `/opt/amiga/bin/m68k-amigaos-*` (bebbo gcc 6.5) | `make -f Makefile.m68k` builds the headless 68060 gate exe (`build/m68k/openra_native`); also needed by `make -f Makefile.wos elf2warpos-stub` |
 | .NET for C# | SDK 10.0.404 in `~/.dotnet10` | system SDK 8.0 cannot build `net10.0`: `DOTNET_ROOT=~/.dotnet10 PATH=~/.dotnet10:$PATH` |
 | Reference project | `/home/mirek/civctp2` (`Makefile.warpos`, `ctp2_code/os/amiga/`) | proven WarpOS patterns; skill `amiga-wos-build` packages them |
 
