@@ -1570,6 +1570,9 @@ int main(int argc, char** argv)
         for (int i = 1; i + 1 < argc; ++i)
             if (strcmp(argv[i], "--mission") == 0)
                 game.StartMissionByDir(argv[i + 1], fb);
+        for (int i = 1; i + 1 < argc; ++i)
+            if (strcmp(argv[i], "--skirmish") == 0)
+                game.StartSkirmishByFile(argv[i + 1], fb);
         for (int i = 1; i + 1 < argc; ++i) // --load NAME: a save of the saves directory (or a path), test aid
             if (strcmp(argv[i], "--load") == 0)
                 game.LoadSaveByName(argv[i + 1], fb);

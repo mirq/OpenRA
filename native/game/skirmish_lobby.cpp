@@ -57,13 +57,16 @@ const char* const kTechIds[4] = { "low", "medium", "nopowers", "unrestricted" };
 const char* const kTechNames[4] = { "Low", "Medium", "No Superpowers", "Unrestricted" };
 const char* const kCashIds[5] = { "2500", "5000", "7000", "10000", "20000" };
 const char* const kCashNames[5] = { "$2500", "$5000", "$7000", "$10000", "$20000" };
+const char* const kUnitIds[4] = { "none", "carryall", "light", "heavy" };
+const char* const kUnitNames[4] = { "MCV Only", "MCV + Carryall", "Light Support", "Heavy Support" };
 const char* const kBoolIds[2] = { "True", "False" };
 const char* const kBoolNames[2] = { "On", "Off" };
 
-const SkOption kOptions[7] = {
+const SkOption kOptions[8] = {
     { "gamespeed", "Game Speed", 6, kSpeedIds, kSpeedNames, 2, false },
     { "techlevel", "Tech Level", 4, kTechIds, kTechNames, 3, false },
     { "startingcash", "Starting Cash", 5, kCashIds, kCashNames, 1, false },
+    { "startingunits", "Starting Units", 4, kUnitIds, kUnitNames, 0, false },
     { "crates", "Crates", 2, kBoolIds, kBoolNames, 0, true },
     { "creeps", "Worms", 2, kBoolIds, kBoolNames, 0, true },
     { "explored", "Explored Map", 2, kBoolIds, kBoolNames, 1, true },
@@ -486,6 +489,13 @@ void Game::SkBuildSetup(SkirmishSetup* setup) const
     }
     for (int i = 0; i < kSkOpts; ++i)
         setup->options.push_back(std::make_pair(std::string(kOptions[i].id), std::string(kOptions[i].values[skOpt_[i]])));
+    // The simulation does not model building next to an ally's buildings (ally build radius): a game with teams needs allybuild off.
+    bool teams = false;
+    for (size_t i = 0; i < setup->slots.size(); ++i)
+        for (size_t j = i + 1; j < setup->slots.size(); ++j)
+            teams = teams || (setup->slots[i].team != 0 && setup->slots[i].team == setup->slots[j].team);
+    if (teams)
+        setup->options.push_back(std::make_pair(std::string("allybuild"), std::string("False")));
 }
 
 bool Game::SkStart(FrameBuffer& fb)
@@ -827,7 +837,7 @@ void Game::SkirmishLobby(InputState& in, FrameBuffer& fb)
         }
         else
         {
-            const int ry = oy + 24 + (i - 3) * 32;
+            const int ry = oy + 24 + (i - 4) * 32;
             bool v = skOpt_[i] == 0;
             ui_.Checkbox(fb, win, o.label, sx + 250, ry + 3, 120, 20, &v);
             skOpt_[i] = v ? 0 : 1;
@@ -965,17 +975,18 @@ void Game::SkirmishGameOver(InputState& in, FrameBuffer& fb)
     ui_.Text(fb, FONT_BIG_BOLD, result == 1 ? "Victory" : "Defeat", x, py + 18, result == 1 ? COLOUR_WHITE : COLOUR_RED,
              ALIGN_CENTER, w);
     char line[96];
-    if (skMap_ >= 0)
     {
-        snprintf(line, sizeof(line), "%.*s", skMaps_[skMap_].titleLen, skMaps_[skMap_].title);
+        // the map being played (skSetup_: a loaded save has not been through the lobby)
+        snprintf(line, sizeof(line), "%.60s", skSetup_.map.c_str());
+        for (int m = 0; m < skMapCount_; ++m)
+            if (skMaps_[m].dirLen == int(skSetup_.map.size()) && strncmp(skMaps_[m].dir, skSetup_.map.c_str(), size_t(skMaps_[m].dirLen)) == 0)
+                snprintf(line, sizeof(line), "%.*s", skMaps_[m].titleLen, skMaps_[m].title);
         ui_.Text(fb, FONT_MEDIUM_BOLD, line, x, py + 62, COLOUR_YELLOW, ALIGN_CENTER, w);
     }
     const long secs = simTick_ / 25;
     snprintf(line, sizeof(line), "Game time: %ld:%02ld", secs / 60, secs % 60);
     ui_.Text(fb, FONT_REGULAR, line, x, py + 90, COLOUR_WHITE, ALIGN_CENTER, w);
-    int opponents = 0;
-    for (int i = 1; i < kSkSlots; ++i)
-        opponents += skSlot_[i].kind >= 1 && skSlot_[i].kind <= 3 ? 1 : 0;
+    const int opponents = int(skSetup_.slots.size()) - 1;
     snprintf(line, sizeof(line), "Opponents: %d", opponents);
     ui_.Text(fb, FONT_REGULAR, line, x, py + 110, COLOUR_WHITE, ALIGN_CENTER, w);
     if (ui_.Button(fb, in, "Back to Lobby", x + 15, py + h - 46, 140, 30, true, true))

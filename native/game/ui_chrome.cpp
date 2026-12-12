@@ -22,7 +22,6 @@ namespace openra_port {
 namespace {
 
 const int kScreenH = LiveScene::kViewH;
-const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
 
 // Util.IndexFacing: the sprite whose facing is nearest (game.cpp has the same, file-local).
 int FacingIdx(int facing, int n)
@@ -489,10 +488,8 @@ void Game::DrawFrozenActors(FrameBuffer& fb)
         const int image = ImageFor(i);
         if (image < 0)
             continue;
-        int bank = -1; // the colour of the owner when it was last seen (FrozenActor.Owner)
-        for (int b = 0; b < 3; ++b)
-            if (frozenOwner >= 0 && strcmp(world_->PlayerName(frozenOwner), kBankPlayers[b]) == 0)
-                bank = b;
+        // the colour of the owner when it was last seen (FrozenActor.Owner)
+        const int bank = frozenOwner >= 0 ? PlayerBankOf(world_->PlayerName(frozenOwner)) : -1;
         uint8_t lut[256], plain[256];
         BuildPlayerLutRange(bank, 240, 16, 128, lut);
         if (i < frozenSnap_.size() && frozenSnap_[i].n > 0)
@@ -664,19 +661,14 @@ void Game::DrawPlacement(FrameBuffer& fb, const InputState& in)
             // the preview: the type's image at the placed centre, 65 % opaque
             WPos centre;
             int image = -1;
-            for (size_t t = 0; t < typeImage_.size(); ++t)
-                if (typeImage_[t].first == placing_)
-                    image = typeImage_[t].second;
+            image = FindTypeImage(placing_, skFactions_.empty() ? std::string() : "#" + skLocalFaction_);
             if (image >= 0 && world_->PlacementPos(placing_.c_str(), topLeft, &centre))
             {
                 const std::vector<int>& facings = images_[size_t(image)];
                 const SpriteFrame& f = mission_->Sprites().frames[facings[0]];
                 const int px = (centre.x - world_->BoundsX() * 1024) * 32 / 1024 - camera_.x + f.ox;
                 const int py = (centre.y - centre.z - world_->BoundsY() * 1024) * 32 / 1024 - camera_.y + f.oy;
-                int bank = -1;
-                for (int b = 0; b < 3; ++b)
-                    if (localPlayer_ == kBankPlayers[b])
-                        bank = b;
+                const int bank = PlayerBankOf(localPlayer_);
                 uint8_t lut[256];
                 BuildPlayerLutRange(bank, 240, 16, 128, lut);
                 for (int j = 0; j < f.h; ++j)

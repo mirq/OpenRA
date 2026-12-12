@@ -1,6 +1,7 @@
 // audio/sounds.cpp -- see sounds.h.
 #include "sounds.h"
 
+#include <algorithm>
 #include <string.h>
 
 #include "../engine/log.h"
@@ -113,6 +114,21 @@ int Sounds::LoadSample(const PackFile& pack, const std::string& file)
     return int(samples_.size()) - 1;
 }
 
+void Sounds::SetSkirmish(const std::vector<std::string>& factions, const std::string& localFaction)
+{
+    skFactions_ = factions;
+    skLocal_ = localFaction;
+    ownerKeys_.clear();
+}
+
+const std::string& Sounds::OwnerKey(const std::string& owner) const
+{
+    for (size_t i = 0; i < ownerKeys_.size(); ++i)
+        if (ownerKeys_[i].first == owner)
+            return ownerKeys_[i].second;
+    return owner;
+}
+
 bool Sounds::Load(const PackFile& pack)
 {
     ready_ = false;
@@ -133,8 +149,27 @@ bool Sounds::Load(const PackFile& pack)
         std::vector<uint8_t> b(pack.EntrySize(int(e)));
         if (b.empty() || !pack.ReadEntryConst(int(e), &b[0], b.size()))
             return false;
-        const std::string name = pack.EntryName(int(e));
+        std::string name = pack.EntryName(int(e));
         size_t p = 0;
+        if (type == PACK_TYPE_VOI1 && !skFactions_.empty())
+        {
+            // skirmish: "speech.<n>#<faction>" only of the local faction; "voice.<type>.<faction>" only of the factions in the game
+            const size_t hash = name.find('#');
+            if (hash != std::string::npos)
+            {
+                if (name.compare(hash + 1, std::string::npos, skLocal_) != 0)
+                    continue;
+                name.erase(hash);
+            }
+            else if (name.compare(0, 6, "voice.") == 0)
+            {
+                const size_t dot = name.rfind('.');
+                const std::string owner = name.substr(dot + 1);
+                if ((owner == "atreides" || owner == "harkonnen" || owner == "ordos") &&
+                    std::find(skFactions_.begin(), skFactions_.end(), owner) == skFactions_.end())
+                    continue;
+            }
+        }
         if (type == PACK_TYPE_WSN1)
         {
             // "wsnd.<weapon>": u8 n, n * str Report; u8 w, per: u8 chance, u8 n, n * str file
@@ -269,7 +304,7 @@ void Sounds::PlayVoice(const std::string& type, const std::string& owner, const 
 {
     if (!ready_)
         return;
-    const std::string key = type + "." + owner;
+    const std::string key = type + "." + OwnerKey(owner);
     for (size_t i = 0; i < voices_.size(); ++i)
         if (voices_[i].key == key && voices_[i].definition == definition && !voices_[i].clips.empty())
         {
@@ -393,7 +428,7 @@ void Sounds::PlayDeath(const std::string& type, const std::string& owner, const 
                 overlaps = overlaps || ds.deathTypes[k] == damageTypes[d];
         if (!overlaps)
             return;
-        const std::string key = type + "." + owner;
+        const std::string key = type + "." + OwnerKey(owner);
         for (size_t v = 0; v < voices_.size(); ++v)
             if (voices_[v].key == key && voices_[v].definition == ds.voice && !voices_[v].clips.empty())
             {

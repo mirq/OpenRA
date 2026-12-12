@@ -10,6 +10,8 @@
 // file is also a valid `--replay` file:
 //   #! openra-save 1            format version (a reader refuses any other number)
 //   #! mission <map dir>        e.g. harkonnen-02b (the pack <map dir>.pack must be present)
+//   #! skirmish 1               a skirmish game: the "skirmish map|slot|option|seed ..." lines (engine/skirmish.h) follow the header;
+//                               loading = Game::StartSkirmish(that setup) + the orders, like a mission
 //   #! title <text>             mission title (browser only)
 //   #! tick <n>                 sim ticks run (Game::simTick_) when saved
 //   #! hash <hi> <lo>           state hash at that tick, two hex words (SaveHash below)
@@ -61,9 +63,10 @@ struct Header
     char difficulty[16];
     long ordersDeclared;
     bool endSeen;
+    bool skirmish;
     Header()
         : version(0), tick(0), hashHi(0), hashLo(0), hasHash(false), camX(0), camY(0), hasCamera(false), date(0),
-          ordersDeclared(-1), endSeen(false)
+          ordersDeclared(-1), endSeen(false), skirmish(false)
     {
         mission[0] = title[0] = player[0] = difficulty[0] = 0;
     }
@@ -171,13 +174,15 @@ bool ParseSave(const std::string& text, Header* h, std::string* orders, long* or
                 h->date = uint32_t(strtoul(a + 5, NULL, 10));
             else if (strncmp(a, "difficulty ", 11) == 0)
                 Copy(h->difficulty, sizeof(h->difficulty), a + 11);
+            else if (strncmp(a, "skirmish ", 9) == 0)
+                h->skirmish = atoi(a + 9) == 1;
             else if (strncmp(a, "orders ", 7) == 0)
                 h->ordersDeclared = atol(a + 7);
             else if (strcmp(a, "end") == 0)
                 h->endSeen = true;
             continue;
         }
-        if (line.empty() || line[0] == '#' || line.compare(0, 6, "lobby ") == 0)
+        if (line.empty() || line[0] == '#' || line.compare(0, 6, "lobby ") == 0 || line.compare(0, 9, "skirmish ") == 0)
             continue;
         ++count;
         if (orders)
@@ -350,6 +355,13 @@ void Game::SaveStartMission(int index)
     saveReplay_ = replayPath_; // a --replay run: its orders are part of the history (WriteSave)
 }
 
+void Game::SaveStartSkirmish()
+{
+    saveLog_.clear();
+    saveMission_ = -1; // a skirmish: skSetup_ describes the game
+    saveReplay_ = replayPath_;
+}
+
 // ---------------------------------------------------------------- recording
 
 void Game::SaveRecordOrder(const PendingOrder& o)
@@ -478,7 +490,7 @@ void Game::SaveRecordOrder(const PendingOrder& o)
 
 bool Game::WriteSave(const char* name, char* err, size_t errLen)
 {
-    if (!world_ || !mission_ || saveMission_ < 0 || saveMission_ >= missionCount_)
+    if (!world_ || !mission_ || (saveMission_ < 0 && !skirmishGame_) || saveMission_ >= missionCount_)
     {
         Copy(err, errLen, "No mission is being played");
         return false;
@@ -488,10 +500,19 @@ bool Game::WriteSave(const char* name, char* err, size_t errLen)
         Copy(err, errLen, "Invalid save name");
         return false;
     }
-    // TODO(skirmish): a save of a skirmish game (skirmishGame_) must carry the skirmish lines of engine/skirmish.h
-    // (FormatSkirmish: "skirmish map|slot|option|seed ...") in the header/lobby section instead of "#! mission <campaign
-    // map>"; the pause menu's Save Game is disabled for skirmish games until the world agent defines the load side.
-    const Mission& m = missions_[saveMission_];
+    // A skirmish save names the map as its "mission" and carries the setup's lines (FormatSkirmish) after the header.
+    const bool sk = skirmishGame_ && saveMission_ < 0;
+    char skTitle[64];
+    snprintf(skTitle, sizeof(skTitle), "Skirmish: %.40s", skSetup_.map.c_str());
+    static const Mission skMission = { NULL, 0, NULL, 0, NULL, 0, true };
+    Mission m = sk ? skMission : missions_[saveMission_];
+    if (sk)
+    {
+        m.dir = skSetup_.map.c_str();
+        m.dirLen = int(skSetup_.map.size());
+        m.title = skTitle;
+        m.titleLen = int(strlen(skTitle));
+    }
     uint32_t hi, lo;
     SaveHash(&hi, &lo);
     std::string out;
@@ -503,6 +524,11 @@ bool Game::WriteSave(const char* name, char* err, size_t errLen)
     snprintf(buf, sizeof(buf), "#! player %s\n#! camera %d %d\n#! date %lu\n", localPlayer_.c_str(), camera_.x, camera_.y,
              (unsigned long)FsNowSeconds());
     out += buf;
+    if (sk)
+    {
+        out += "#! skirmish 1\n";
+        out += FormatSkirmish(skSetup_); // "skirmish ..." lines, ended by newlines
+    }
 
     // lobby options: the last value of each id, in first-set order
     std::vector<std::pair<std::string, std::string> > lobby;
@@ -541,7 +567,8 @@ bool Game::WriteSave(const char* name, char* err, size_t errLen)
                 const std::string line = text.substr(pos, eol - pos);
                 pos = eol + 1;
                 long k;
-                if (line.empty() || line[0] == '#' || line.compare(0, 6, "lobby ") == 0 || sscanf(line.c_str(), "%ld", &k) != 1)
+                if (line.empty() || line[0] == '#' || line.compare(0, 6, "lobby ") == 0 || line.compare(0, 9, "skirmish ") == 0 ||
+                    sscanf(line.c_str(), "%ld", &k) != 1)
                     continue;
                 if (k <= simTick_)
                 {
@@ -629,9 +656,18 @@ void Game::ScanSaves()
             e.tick = h.tick;
             e.date = h.date;
             e.ok = false;
-            for (int k = 0; k < missionCount_; ++k)
+            for (int k = 0; k < missionCount_ && !h.skirmish; ++k)
                 if (int(strlen(h.mission)) == missions_[k].dirLen && strncmp(h.mission, missions_[k].dir, size_t(missions_[k].dirLen)) == 0)
                     e.ok = missions_[k].available;
+            if (h.skirmish) // the map's pack beside ui.pack
+            {
+                char pp[200];
+                snprintf(pp, sizeof(pp), "%s%.40s.pack", dataDir_, h.mission);
+                FILE* pf = fopen(pp, "rb");
+                e.ok = pf != NULL;
+                if (pf)
+                    fclose(pf);
+            }
             if (!e.ok)
                 snprintf(e.problem, sizeof(e.problem), "Mission pack %.40s.pack not found", h.mission);
         }
@@ -765,7 +801,10 @@ void Game::SaveBrowser(InputState& in, FrameBuffer& fb, bool saving)
             int n = 1;
             for (;; ++n)
             {
-                snprintf(sbName_, sizeof(sbName_), "%.*s-%02d", missions_[saveMission_].dirLen, missions_[saveMission_].dir, n);
+                if (saveMission_ < 0)
+                    snprintf(sbName_, sizeof(sbName_), "%.30s-%02d", skSetup_.map.c_str(), n);
+                else
+                    snprintf(sbName_, sizeof(sbName_), "%.*s-%02d", missions_[saveMission_].dirLen, missions_[saveMission_].dir, n);
                 bool used = false;
                 for (size_t i = 0; i < saves_.size(); ++i)
                     used = used || strcmp(saves_[i].name, sbName_) == 0;
@@ -886,10 +925,13 @@ bool Game::BeginLoad(const char* fileName, FrameBuffer& fb)
     else if (Validate(h, lines, msg, sizeof(msg)))
     {
         int idx = -1;
-        for (int k = 0; k < missionCount_; ++k)
+        for (int k = 0; k < missionCount_ && !h.skirmish; ++k)
             if (int(strlen(h.mission)) == missions_[k].dirLen && strncmp(h.mission, missions_[k].dir, size_t(missions_[k].dirLen)) == 0)
                 idx = k;
-        if (idx < 0 || !missions_[idx].available)
+        SkirmishSetup skSetup;
+        if (h.skirmish && !OrderFile::ReadSkirmish(path.c_str(), &skSetup))
+            Copy(msg, sizeof(msg), "The save has no skirmish setup");
+        else if (!h.skirmish && (idx < 0 || !missions_[idx].available))
             snprintf(msg, sizeof(msg), "Mission pack %.40s.pack not found", h.mission);
         else if (path.size() >= sizeof(replayPath_))
             Copy(msg, sizeof(msg), "Save path too long");
@@ -899,8 +941,11 @@ bool Game::BeginLoad(const char* fileName, FrameBuffer& fb)
             char keep[sizeof(replayPath_)];
             memcpy(keep, replayPath_, sizeof(keep));
             snprintf(replayPath_, sizeof(replayPath_), "%s", path.c_str());
-            selected_ = idx;
-            const bool started = StartMission(idx, fb);
+            if (!h.skirmish)
+                selected_ = idx;
+            const bool started = h.skirmish ? StartSkirmish(skSetup, fb) : StartMission(idx, fb);
+            skirmishGame_ = started && h.skirmish; // StartMission clears it; the lobby's SkStart sets it for new games
+            skOverHidden_ = false;
             memcpy(replayPath_, keep, sizeof(replayPath_));
             if (!started)
             {

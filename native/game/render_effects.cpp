@@ -266,6 +266,14 @@ int QuantFacing(int angle, int n)
 
 } // namespace
 
+// A skirmish: the faction group of each slot player ("<faction>VFX" conditions), instead of the reference lobby's in "fxf".
+void Game::FxSetFactions(const std::vector<std::pair<std::string, int> >& groups)
+{
+    if (!fx_.art)
+        return;
+    fx_.art->factions = groups;
+}
+
 bool Game::FxLoad(const PackFile& pack)
 {
     if (FxParse(pack))
@@ -540,13 +548,9 @@ namespace {
 
 int OwnerBank(const SimWorld* w, int owner)
 {
-    static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
     if (owner < 0 || owner >= w->PlayerCount())
         return -1;
-    for (int b = 0; b < 3; ++b)
-        if (strcmp(w->PlayerName(owner), kBankPlayers[b]) == 0)
-            return b;
-    return -1;
+    return PlayerBankOf(w->PlayerName(owner));
 }
 
 int GroupOf(const FxArt& art, const char* player)

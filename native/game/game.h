@@ -23,6 +23,11 @@
 
 namespace openra_port {
 
+// The palette bank (0..7: slots 128 + 16 * bank) a player's remap colours live in, -1 for a player without one. A mission has the
+// three houses' fixed banks; a skirmish gives slot k the bank k (runtime colours, game/skirmish_flow.cpp).
+int PlayerBankOf(const std::string& playerName);
+void SetPlayerBanks(const std::vector<std::string>& names); // index = bank
+
 struct GameSettings
 {
     bool edgeScroll;
@@ -72,6 +77,9 @@ public:
     // at their ticks, on screen with the UI and the script) and start a mission without the menus.
     void SetReplay(const char* path) { snprintf(replayPath_, sizeof(replayPath_), "%s", path); }
     bool StartMissionByDir(const char* dir, FrameBuffer& fb);
+    // Test aid (--skirmish FILE): starts the skirmish the "skirmish ..." lines of an order file describe (see engine/skirmish.h),
+    // without the lobby. Combine with --replay FILE for its orders.
+    bool StartSkirmishByFile(const char* path, FrameBuffer& fb);
 
     // Skirmish (game/skirmish_flow.cpp; the lobby UI is game/skirmish_lobby.cpp). Starts the skirmish the lobby described:
     // loads the map pack <setup.map>.pack from the data directory, builds the world from the setup (spawns, factions,
@@ -115,6 +123,12 @@ private:
     void Playing(InputState& in, FrameBuffer& fb, uint32_t frame);
     void PauseMenu(InputState& in, FrameBuffer& fb);
     bool StartMission(int index, FrameBuffer& fb);
+    bool LoadGameArt(const PackFile& pack);   // the art, sounds and caches of a loaded world (StartMission / StartSkirmish)
+    void SkirmishBanks(FrameBuffer& fb, const PackFile& pack, const SkirmishSetup& setup); // lobby colours -> palette banks
+    void FxSetFactions(const std::vector<std::pair<std::string, int> >& groups);          // player name -> faction group mask (effects)
+    void SaveStartSkirmish();                 // StartSkirmish: a new history (savegame.cpp)
+    SkirmishSetup skSetup_;                   // the skirmish being played (saved with the game)
+    int skLocalSlot_ = 0;
     void PackPath(int index, char* out, size_t outLen) const;
     bool LoadImages(const PackFile& pack);
     void DrawHealthBar(FrameBuffer& fb, const SimWorld::Actor& a, int x, int y, int w);
@@ -213,6 +227,14 @@ private:
     // Actors created by the simulation since the last call get their image (typeimg) and selection slot.
     void SyncActors();
     int ImageFor(size_t index) const; // images_ index for the actor now (blooms by growth stage)
+    // ---- skirmish art (game/skirmish_flow.cpp): the packs of PackBuilder d2kskirmish carry the art of all factions; entries that
+    // differ by faction are named "<name>#<faction>" and only those of the factions in the game are loaded. skFactions_ is empty in a mission.
+    std::vector<std::string> skFactions_;  // internal names of the playable players' factions (distinct)
+    std::string skLocalFaction_;           // the local player's
+    int skFirstPlayer_ = 0, skPlayerCount_ = 0; // SimWorld player indices of the lobby slots
+    std::string ArtSuffix(const SimWorld::Actor& a) const;   // "#<faction>" of a slot player's actor, "" otherwise
+    bool ArtWanted(const std::string& artType) const;         // an art entry's type string ("type" or "type#faction")
+    int FindTypeImage(const std::string& type, const std::string& suffix) const; // images_ index by type (+ faction), -1 none
     int LoadImageEntry(const PackFile& pack, const std::string& image, std::vector<std::string>* names);
     // One queue's palette; `buildings`: finished items are picked up for placement (Building queue).
     void DrawProduction(InputState& in, FrameBuffer& fb, int x0, int y0, int queue, bool buildings);
@@ -424,7 +446,7 @@ private:
     // ---- skirmish-ui: the skirmish map chooser and lobby (game/skirmish_lobby.cpp) ----
     // Maps: ui.pack "skirmish.<n>" = dir|title|players|bx,by,bw,bh|x,y;x,y;... (PackBuilder D2kUi.SkirmishMaps), the preview
     // image is the ui.pack entry "skp.<dir>". The lobby state mirrors OpenRA's Session.Client slots + LobbyOptions.
-    enum { kMaxSkMaps = 64, kMaxSkSpawns = 16, kSkSlots = 4, kSkOpts = 7, kSkPresets = 16 };
+    enum { kMaxSkMaps = 64, kMaxSkSpawns = 16, kSkSlots = 4, kSkOpts = 8, kSkPresets = 16 };
     struct SkMap
     {
         const char* dir;

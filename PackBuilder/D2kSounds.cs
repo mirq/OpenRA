@@ -53,13 +53,14 @@ namespace OpenRA.PackBuilder
 
 			// One voice entry of an actor type for an owner; actorId picks the variant when a faction has several
 			// (every d2k variant list has one entry, so a runtime type's id 0 gives the same clips).
-			void Voice(ActorInfo info, Player owner, uint actorId)
+			void Voice(ActorInfo info, Player owner, uint actorId, string factionOverride = null)
 			{
 				dynamic voiced = info.TraitInfos<TraitInfo>().FirstOrDefault(t => t.GetType().Name == "VoicedInfo");
 				if (voiced == null)
 					return;
-				var faction = owner.Faction.InternalName;
-				var key = info.Name + "." + owner.InternalName;
+				var faction = factionOverride ?? owner.Faction.InternalName;
+				// skirmish: a playable slot's voices are keyed by its FACTION ("voice.<type>.<faction>"); the lobby picks the factions
+				var key = info.Name + "." + (factionOverride ?? owner.InternalName);
 				if (!done.Add(key))
 					return;
 				var rules = world.Map.Rules.Voices[((string)voiced.VoiceSet).ToLowerInvariant()];
@@ -88,7 +89,7 @@ namespace OpenRA.PackBuilder
 				entries.Add(("voice." + key, TypeVOI1, ms.ToArray()));
 			}
 
-			foreach (var a in world.Actors.Where(a => a.IsInWorld).OrderBy(a => a.ActorID))
+			foreach (var a in world.Actors.Where(a => a.IsInWorld && !D2kSkirmish.Excluded(a)).OrderBy(a => a.ActorID))
 				Voice(a.Info, a.Owner, a.ActorID);
 
 			// The runtime types (production, husks, script and airstrike actors) for every combatant owner; the
@@ -97,17 +98,25 @@ namespace OpenRA.PackBuilder
 			var before = done.Count;
 			foreach (var type in D2kWorld.LastTemplateNames.OrderBy(t => t, StringComparer.Ordinal))
 				if (world.Map.Rules.Actors.TryGetValue(type, out var info))
-					foreach (var owner in world.Players.Where(p => !p.NonCombatant))
+				{
+					foreach (var owner in world.Players.Where(p => !p.NonCombatant && !(D2kSkirmish.Active && p.PlayerReference.Playable)))
 						Voice(info, owner, 0);
+					if (D2kSkirmish.Active)
+						foreach (var f in D2kSkirmish.Factions)
+							Voice(info, world.Players.First(p => p.PlayerReference.Playable), 0, f);
+				}
 			runtimeVoices = done.Count - before;
 
 			// Speech notifications for the local player's faction ("speech.<notification>", same VOI1
 			// layout with one definition), resolved like Sound.PlayNotification(.., "Speech", name,
 			// faction): prefix (faction variant) + clip + DefaultVariant.
 			var local = world.LocalPlayer ?? world.Players.First(p => p.PlayerReference.Playable);
-			var localFaction = local.Faction.InternalName;
 			var speech = world.Map.Rules.Notifications["speech"];
 			var speechCount = 0;
+			// skirmish: the speech of every faction ("speech.<notification>#<faction>"); the game plays the local player's
+			foreach (var localFaction in D2kSkirmish.Active ? D2kSkirmish.Factions : [local.Faction.InternalName])
+			{
+			var speechTag = D2kSkirmish.Active ? "#" + localFaction : "";
 			foreach (var (notification, clips) in speech.Notifications)
 			{
 				if (clips.Length == 0)
@@ -129,7 +138,7 @@ namespace OpenRA.PackBuilder
 					files.Add(name);
 				}
 
-				entries.Add(("speech." + notification, TypeVOI1, ms.ToArray()));
+				entries.Add(("speech." + notification + speechTag, TypeVOI1, ms.ToArray()));
 				speechCount++;
 			}
 
@@ -158,8 +167,9 @@ namespace OpenRA.PackBuilder
 					files.Add(name);
 				}
 
-				entries.Add(("speech." + notification, TypeVOI1, ms.ToArray()));
+				entries.Add(("speech." + notification + speechTag, TypeVOI1, ms.ToArray()));
 				speechCount++;
+			}
 			}
 
 			// The combat sounds: the weapons of the native world's table.

@@ -203,6 +203,8 @@ bool Game::LoadBuildingArt(const PackFile& pack)
             continue;
         }
         art.image = name + 4; // after "bld."
+        if (!ArtWanted(art.image))
+            continue;
         bldArt_.push_back(art);
     }
 
@@ -234,9 +236,19 @@ bool Game::LoadBuildingArt(const PackFile& pack)
                     bldById_.push_back(std::make_pair(id, int(k)));
         }
     }
-    const int ti = pack.FindEntry("typeimg");
-    if (ti >= 0 && pack.EntryType(ti) == PACK_TYPE_TIM1)
+    // typeimg: skirmish packs have a list per faction when they differ (see Game::LoadImages): keys "<type>#<faction>" per faction in the
+    // game, plain keys from the local faction's list.
+    const int passes = skFactions_.empty() ? 1 : 1 + int(skFactions_.size());
+    for (int pass = 0; pass < passes; ++pass)
     {
+        const std::string faction = pass == 0 ? skLocalFaction_ : skFactions_[size_t(pass - 1)];
+        int ti = skFactions_.empty() ? -1 : pack.FindEntry(("typeimg#" + faction).c_str());
+        if (ti < 0 && pass > 0)
+            continue;
+        if (ti < 0)
+            ti = pack.FindEntry("typeimg");
+        if (ti < 0 || pack.EntryType(ti) != PACK_TYPE_TIM1)
+            continue;
         std::vector<uint8_t> b(pack.EntrySize(ti));
         if (b.size() < 2 || !pack.ReadEntryConst(ti, &b[0], b.size()))
             return false;
@@ -251,9 +263,10 @@ bool Game::LoadBuildingArt(const PackFile& pack)
                 str[k].assign(reinterpret_cast<const char*>(&b[p + 1]), b[p]);
                 p += 1 + b[p];
             }
+            const std::string split = str[1] + "#" + faction;
             for (size_t k = 0; k < bldArt_.size(); ++k)
-                if (bldArt_[k].image == str[1])
-                    bldByType_.push_back(std::make_pair(str[0], int(k)));
+                if (bldArt_[k].image == str[1] || (!skFactions_.empty() && bldArt_[k].image == split))
+                    bldByType_.push_back(std::make_pair(pass == 0 ? str[0] : str[0] + "#" + faction, int(k)));
         }
     }
     return true;
@@ -276,9 +289,16 @@ void Game::BuildingsTick()
             if (bldById_[k].first == a.id)
                 s.art = bldById_[k].second;
         if (s.art < 0)
+        {
+            const std::string suffix = ArtSuffix(a), key = a.type + suffix;
             for (size_t k = 0; k < bldByType_.size(); ++k)
                 if (bldByType_[k].first == a.type)
                     s.art = bldByType_[k].second;
+            if (!suffix.empty())
+                for (size_t k = 0; k < bldByType_.size(); ++k)
+                    if (bldByType_[k].first == key)
+                        s.art = bldByType_[k].second;
+        }
         if (s.art >= 0)
         {
             bldList_.push_back(bld_.size());

@@ -13,6 +13,21 @@
 
 namespace openra_port {
 
+static std::vector<std::string> g_bankNames;
+
+void SetPlayerBanks(const std::vector<std::string>& names)
+{
+    g_bankNames = names;
+}
+
+int PlayerBankOf(const std::string& playerName)
+{
+    for (size_t b = 0; b < g_bankNames.size(); ++b)
+        if (g_bankNames[b] == playerName)
+            return int(b);
+    return -1;
+}
+
 namespace {
 
 const int kW = LiveScene::kViewW;
@@ -217,43 +232,10 @@ bool Game::StartMissionByDir(const char* dir, FrameBuffer& fb)
     return false;
 }
 
-bool Game::StartMission(int index, FrameBuffer& fb)
+// The per-game art, sounds and caches of a world that is loaded (StartMission, StartSkirmish): everything the screens draw with.
+// False with status_ set when a required entry is missing; the caller drops the world.
+bool Game::LoadGameArt(const PackFile& pack)
 {
-    char path[192], err[128];
-    skirmishGame_ = false; // skirmish-ui
-    PackPath(index, path, sizeof(path));
-    delete mission_;
-    mission_ = new LiveScene();
-    // Installs the mission's palette (its player colour banks) in fb; the base slots, which the
-    // menus and the background use, are the same in every mission pack.
-    if (!mission_->Load(path, fb, err, sizeof(err)))
-    {
-        snprintf(status_, sizeof(status_), "%.90s", err);
-        LogLine("game: mission %s: %s", path, err);
-        delete mission_;
-        mission_ = NULL;
-        return false;
-    }
-    ui_.SetPalette(fb);
-    PackFile pack;
-    delete world_;
-    world_ = new SimWorld();
-    static const char* const kDifficultyIds[3] = { "easy", "normal", "hard" };
-    bool ok = pack.Load(path, err, sizeof(err), 8192) && world_->Load(pack, err, sizeof(err));
-    if (ok)
-    {
-        world_->SetLobbyOption("difficulty", kDifficultyIds[settings_.difficulty]);
-        if (replayPath_[0]) // a replay's "lobby" lines win: the run must match the recorded one
-            OrderFile::ReadLobbyOptions(replayPath_, *world_);
-    }
-    if (!ok || !world_->StartScript(pack, err, sizeof(err)) || !LoadImages(pack))
-    {
-        snprintf(status_, sizeof(status_), "%.90s", err[0] ? err : "actor images unreadable");
-        LogLine("game: mission %s world: %s", path, status_);
-        delete world_;
-        world_ = NULL;
-        return false;
-    }
     unitSelected_.assign(world_->Actors().size(), false);
     localIndex_ = world_->PlayerIndex(localPlayer_.c_str());
     if (localIndex_ >= 0)
@@ -262,8 +244,6 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     {
         snprintf(status_, sizeof(status_), "mission pack: spice art missing or unreadable");
         LogLine("game: %s", status_);
-        delete world_;
-        world_ = NULL;
         return false;
     }
     UpdateSpice(true);
@@ -326,8 +306,6 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     {
         snprintf(status_, sizeof(status_), "mission pack: shroud art missing or unreadable");
         LogLine("game: %s", status_);
-        delete world_;
-        world_ = NULL;
         return false;
     }
     LogLine("game: local player %s = shroud player %d of %d", localPlayer_.c_str(), localIndex_, world_->PlayerCount());
@@ -337,6 +315,62 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     weaponSound_.assign(size_t(world_->WeaponCount()), -1);
     for (int w = 0; w < world_->WeaponCount(); ++w)
         weaponSound_[size_t(w)] = sounds_.FindWeaponSet(world_->WeaponName(w));
+    return true;
+}
+
+bool Game::StartMission(int index, FrameBuffer& fb)
+{
+    char path[192], err[128];
+    skirmishGame_ = false; // skirmish-ui
+    skFactions_.clear();   // a mission: no faction-keyed art, the three houses' fixed colour banks
+    skLocalFaction_.clear();
+    sounds_.SetSkirmish(std::vector<std::string>(), std::string());
+    {
+        std::vector<std::string> houses;
+        houses.push_back("Atreides");
+        houses.push_back("Harkonnen");
+        houses.push_back("Ordos");
+        SetPlayerBanks(houses);
+    }
+    PackPath(index, path, sizeof(path));
+    delete mission_;
+    mission_ = new LiveScene();
+    // Installs the mission's palette (its player colour banks) in fb; the base slots, which the
+    // menus and the background use, are the same in every mission pack.
+    if (!mission_->Load(path, fb, err, sizeof(err)))
+    {
+        snprintf(status_, sizeof(status_), "%.90s", err);
+        LogLine("game: mission %s: %s", path, err);
+        delete mission_;
+        mission_ = NULL;
+        return false;
+    }
+    ui_.SetPalette(fb);
+    PackFile pack;
+    delete world_;
+    world_ = new SimWorld();
+    static const char* const kDifficultyIds[3] = { "easy", "normal", "hard" };
+    bool ok = pack.Load(path, err, sizeof(err), 8192) && world_->Load(pack, err, sizeof(err));
+    if (ok)
+    {
+        world_->SetLobbyOption("difficulty", kDifficultyIds[settings_.difficulty]);
+        if (replayPath_[0]) // a replay's "lobby" lines win: the run must match the recorded one
+            OrderFile::ReadLobbyOptions(replayPath_, *world_);
+    }
+    if (!ok || !world_->StartScript(pack, err, sizeof(err)) || !LoadImages(pack))
+    {
+        snprintf(status_, sizeof(status_), "%.90s", err[0] ? err : "actor images unreadable");
+        LogLine("game: mission %s world: %s", path, status_);
+        delete world_;
+        world_ = NULL;
+        return false;
+    }
+    if (!LoadGameArt(pack))
+    {
+        delete world_;
+        world_ = NULL;
+        return false;
+    }
     orders_.clear();
     SaveStartMission(index); // save/load
     placing_.clear();
@@ -815,7 +849,8 @@ bool Game::LoadImages(const PackFile& pack)
     const size_t localLen = b[p++];
     if (p + localLen + 2 > b.size())
         return false;
-    localPlayer_.assign(reinterpret_cast<const char*>(&b[p]), localLen);
+    if (localLen > 0) // a skirmish pack has none: the lobby's local slot (StartSkirmish) stays
+        localPlayer_.assign(reinterpret_cast<const char*>(&b[p]), localLen);
     p += localLen;
     const int count = PackFile::ReadU16(&b[p]);
     p += 2;
@@ -848,28 +883,46 @@ bool Game::LoadImages(const PackFile& pack)
     // production icons ("icon.<type>").
     typeImage_.clear();
     icons_.clear();
-    const int t = pack.FindEntry("typeimg");
-    if (t < 0 || pack.EntryType(t) != PACK_TYPE_TIM1)
-        return false;
-    std::vector<uint8_t> tb(pack.EntrySize(t));
-    if (tb.size() < 2 || !pack.ReadEntryConst(t, &tb[0], tb.size()))
-        return false;
-    p = 2;
-    for (int i = 0, types = PackFile::ReadU16(&tb[0]); i < types; ++i)
+    // A skirmish pack has the types' images per faction ("typeimg#<faction>", PackBuilder d2kskirmish) when they differ: pass 0 is
+    // the local faction's (keys plain: the actors without a faction), then one per faction in the game (keys "<type>#<faction>").
+    const int passes = skFactions_.empty() ? 1 : 1 + int(skFactions_.size());
+    p = 0;
+    for (int pass = 0; pass < passes; ++pass)
     {
-        std::string str[2];
-        for (int k = 0; k < 2; ++k)
-        {
-            if (p >= tb.size() || p + 1 + tb[p] > tb.size())
-                return false;
-            str[k].assign(reinterpret_cast<const char*>(&tb[p + 1]), tb[p]);
-            p += 1 + tb[p];
-        }
-        const int n = LoadImageEntry(pack, str[1], &imageNames);
-        if (n < 0)
+        const std::string faction = pass == 0 ? skLocalFaction_ : skFactions_[size_t(pass - 1)];
+        int t = skFactions_.empty() ? -1 : pack.FindEntry(("typeimg#" + faction).c_str());
+        if (t < 0 && pass > 0)
+            continue; // the plain list serves every faction
+        if (t < 0)
+            t = pack.FindEntry("typeimg");
+        if (t < 0 || pack.EntryType(t) != PACK_TYPE_TIM1)
             return false;
-        typeImage_.push_back(std::make_pair(str[0], n));
+        std::vector<uint8_t> tb(pack.EntrySize(t));
+        if (tb.size() < 2 || !pack.ReadEntryConst(t, &tb[0], tb.size()))
+            return false;
+        p = 2;
+        for (int i = 0, types = PackFile::ReadU16(&tb[0]); i < types; ++i)
+        {
+            std::string str[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                if (p >= tb.size() || p + 1 + tb[p] > tb.size())
+                    return false;
+                str[k].assign(reinterpret_cast<const char*>(&tb[p + 1]), tb[p]);
+                p += 1 + tb[p];
+            }
+            const int n = LoadImageEntry(pack, str[1], &imageNames);
+            if (n < 0)
+                return false;
+            typeImage_.push_back(std::make_pair(pass == 0 ? str[0] : str[0] + "#" + faction, n));
+        }
+        if (p != tb.size())
+            return false;
     }
+    // A skirmish's actors at the start (the players' starting units) are not in "actimg": their image by type and owner faction.
+    for (size_t a = 0; a < actorImage_.size() && !skFactions_.empty(); ++a)
+        if (actorImage_[a] < 0)
+            actorImage_[a] = FindTypeImage(world_->Actors()[a].type, ArtSuffix(world_->Actors()[a]));
     for (uint32_t e = 0; e < pack.EntryCount(); ++e)
     {
         if (pack.EntryType(int(e)) != PACK_TYPE_ICN1)
@@ -877,15 +930,23 @@ bool Game::LoadImages(const PackFile& pack)
         std::vector<uint8_t> ib(pack.EntrySize(int(e)));
         if (ib.size() < 4 || !pack.ReadEntryConst(int(e), &ib[0], ib.size()))
             return false;
+        std::string iconName = pack.EntryName(int(e)) + 5; // after "icon."
+        const size_t hash = iconName.find('#');           // skirmish: only the local faction's icons, stored by type
+        if (hash != std::string::npos)
+        {
+            if (iconName.compare(hash + 1, std::string::npos, skLocalFaction_) != 0)
+                continue;
+            iconName.erase(hash);
+        }
         Icon icon;
         icon.w = PackFile::ReadU16(&ib[0]);
         icon.h = PackFile::ReadU16(&ib[2]);
         if (ib.size() != 4u + size_t(icon.w) * icon.h)
             return false;
         icon.px.assign(ib.begin() + 4, ib.end());
-        icons_.push_back(std::make_pair(std::string(pack.EntryName(int(e)) + 5), icon)); // after "icon."
+        icons_.push_back(std::make_pair(iconName, icon));
     }
-    return p == tb.size();
+    return true;
 }
 
 int Game::LoadImageEntry(const PackFile& pack, const std::string& image, std::vector<std::string>* names)
@@ -922,6 +983,42 @@ static int FacingIndex(int facing, int n)
     return facing < 0 ? 0 : (((facing + step / 2) & 1023) / step) % n;
 }
 
+// "#<faction>" of a skirmish player's actor (the art entries that differ between the factions), "" otherwise.
+std::string Game::ArtSuffix(const SimWorld::Actor& a) const
+{
+    if (skFactions_.empty() || a.ownerIndex < skFirstPlayer_ || a.ownerIndex >= skFirstPlayer_ + skPlayerCount_)
+        return std::string();
+    const int f = world_->SkirmishFaction(a.ownerIndex);
+    return f < 0 ? std::string() : std::string("#") + world_->SkirmishFactionName(f);
+}
+
+// An art entry named "<name>#<faction>" belongs to a faction: it is loaded only when that faction plays.
+bool Game::ArtWanted(const std::string& type) const
+{
+    const size_t hash = type.find('#');
+    if (hash == std::string::npos || skFactions_.empty())
+        return hash == std::string::npos;
+    for (size_t i = 0; i < skFactions_.size(); ++i)
+        if (type.compare(hash + 1, std::string::npos, skFactions_[i]) == 0)
+            return true;
+    return false;
+}
+
+int Game::FindTypeImage(const std::string& type, const std::string& suffix) const
+{
+    if (!suffix.empty())
+    {
+        const std::string key = type + suffix;
+        for (size_t t = 0; t < typeImage_.size(); ++t)
+            if (typeImage_[t].first == key)
+                return typeImage_[t].second;
+    }
+    for (size_t t = 0; t < typeImage_.size(); ++t)
+        if (typeImage_[t].first == type)
+            return typeImage_[t].second;
+    return -1;
+}
+
 int Game::ImageFor(size_t index) const
 {
     const SimWorld::Actor& a = world_->Actors()[index];
@@ -933,10 +1030,7 @@ int Game::ImageFor(size_t index) const
     {
         char key[64];
         snprintf(key, sizeof(key), "%s@%d", a.type.c_str(), stage);
-        for (size_t t = 0; t < typeImage_.size(); ++t)
-            if (typeImage_[t].first == key)
-                return typeImage_[t].second;
-        return -1;
+        return FindTypeImage(key, std::string());
     }
     return index < actorImage_.size() ? actorImage_[index] : -1;
 }
@@ -946,21 +1040,14 @@ void Game::SyncActors()
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     while (actorImage_.size() < actors.size())
     {
-        int image = -1;
-        for (size_t t = 0; t < typeImage_.size(); ++t)
-            if (typeImage_[t].first == actors[actorImage_.size()].type)
-                image = typeImage_[t].second;
-        actorImage_.push_back(image);
+        const SimWorld::Actor& na = actors[actorImage_.size()];
+        actorImage_.push_back(FindTypeImage(na.type, ArtSuffix(na)));
         unitSelected_.push_back(false);
     }
     while (turretImage_.size() < actors.size()) // map actors too: typeimg "<type>^turret"
     {
-        const std::string key = actors[turretImage_.size()].type + "^turret";
-        int turret = -1;
-        for (size_t t = 0; t < typeImage_.size(); ++t)
-            if (typeImage_[t].first == key)
-                turret = typeImage_[t].second;
-        turretImage_.push_back(turret);
+        const SimWorld::Actor& na = actors[turretImage_.size()];
+        turretImage_.push_back(FindTypeImage(na.type + "^turret", ArtSuffix(na)));
     }
 }
 
@@ -1332,7 +1419,6 @@ void Game::DrawActors(FrameBuffer& fb)
             order[j - 1] = t;
         }
     // Player colour banks in the order the mission palette was built (PackBuilder D2kMission).
-    static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
     for (size_t o = 0; o < order.size(); ++o)
     {
         const SimWorld::Actor& a = actors[order[o]];
@@ -1342,10 +1428,7 @@ void Game::DrawActors(FrameBuffer& fb)
         const int wall = world_->WallConnections(a); // WithWallSpriteBody: the frame is the connection mask
         const int k = wall >= 0 ? wall : FacingIndex(a.facing, int(facings.size()));
         const SpriteFrame& f = mission_->Sprites().frames[facings[size_t(k) % facings.size()]];
-        int bank = -1;
-        for (int b = 0; b < 3; ++b)
-            if (a.owner == kBankPlayers[b])
-                bank = b;
+        const int bank = PlayerBankOf(a.owner);
         uint8_t lut[256];
         // gaps-ui: a building we may later see frozen (FrozenActorLayer): record the sprites drawn for it
         frozenRec_ = NULL;
@@ -1376,10 +1459,7 @@ void Game::DrawActors(FrameBuffer& fb)
             const SimWorld::Actor& c = actors[size_t(cargo)];
             const std::vector<int>& cf = images_[size_t(ImageFor(size_t(cargo)))];
             const SpriteFrame& g = mission_->Sprites().frames[cf[size_t(FacingIndex(a.facing, int(cf.size())))]];
-            int cbank = -1;
-            for (int b = 0; b < 3; ++b)
-                if (c.owner == kBankPlayers[b])
-                    cbank = b;
+            const int cbank = PlayerBankOf(c.owner);
             BuildPlayerLutRange(cbank, 240, 16, 128, lut);
             DrawCargoShadow(fb, order[o], g, x - f.ox + g.ox, y - f.oy + g.oy + 128 * 32 / 1024); // WithShadow clones the preview
             BlitSprite(fb, g.pixels, g.w, g.h, x - f.ox + g.ox, y - f.oy + g.oy + 128 * 32 / 1024, lut);
@@ -1588,17 +1668,13 @@ void Game::DrawRadar(InputState& in, FrameBuffer& fb, int x, int y, int w, int h
             cell[(size_t(cy) * cols + cx) * 2] = l;
             cell[(size_t(cy) * cols + cx) * 2 + 1] = r;
         }
-    static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     for (size_t i = 0; i < actors.size(); ++i)
     {
         const SimWorld::Actor& a = actors[i];
         if (!a.inWorld || !world_->HasPosition(a) || !Seen(a))
             continue;
-        int bank = -1;
-        for (int b = 0; b < 3; ++b)
-            if (a.owner == kBankPlayers[b])
-                bank = b;
+        const int bank = PlayerBankOf(a.owner);
         if (bank < 0)
             continue;
         uint8_t lut[256];
@@ -1658,6 +1734,8 @@ bool Game::LoadDeathArt(const PackFile& pack)
             return false;
         DeathArtInfo d;
         d.type = pack.EntryName(int(e)) + 6; // after "death."
+        if (!ArtWanted(d.type))
+            continue;
         size_t p = 0;
         d.kind = b[p++];
         const int count = b[p++];
@@ -1734,7 +1812,6 @@ void Game::SpawnDeaths()
 {
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     wasInWorld_.resize(actors.size(), true);
-    static const char* const kBankPlayers[] = { "Atreides", "Harkonnen", "Ordos" };
     for (size_t i = 0; i < actors.size(); ++i)
     {
         const SimWorld::Actor& a = actors[i];
@@ -1753,8 +1830,9 @@ void Game::SpawnDeaths()
             sounds_.PlayDeath(a.type, a.owner, names, count, a.pos.x, a.pos.y, a.pos.z, uint32_t(simTick_));
         }
         const DeathArtInfo* art = NULL;
+        const std::string deathKey = a.type + ArtSuffix(a);
         for (size_t k = 0; k < deathArt_.size(); ++k)
-            if (deathArt_[k].type == a.type)
+            if (deathArt_[k].type == a.type || deathArt_[k].type == deathKey)
                 art = &deathArt_[k];
         if (!art || art->seqs.empty())
             continue;
@@ -1779,9 +1857,7 @@ void Game::SpawnDeaths()
         fx.start = simTick_;
         fx.bank = -1;
         if (art->kind == 1) // DeathSequencePalette "player"
-            for (int b = 0; b < 3; ++b)
-                if (a.owner == kBankPlayers[b])
-                    fx.bank = b;
+            fx.bank = PlayerBankOf(a.owner);
         effects_.push_back(fx);
     }
 }
@@ -1822,6 +1898,8 @@ bool Game::LoadOverlayArt(const PackFile& pack)
             return false;
         OverlayArtInfo art;
         art.type = pack.EntryName(int(e)) + 4; // after "ovl."
+        if (!ArtWanted(art.type))
+            continue;
         size_t p = 0;
         const int count = b[p++];
         for (int l = 0; l < count; ++l)
@@ -1882,8 +1960,9 @@ void Game::DrawOverlays(FrameBuffer& fb, size_t index, int bodyX, int bodyY, con
     if (overlayOf_[index] == -2)
     {
         overlayOf_[index] = -1;
+        const std::string key = a.type + ArtSuffix(a);
         for (size_t t = 0; t < overlayArt_.size(); ++t)
-            if (overlayArt_[t].type == a.type)
+            if (overlayArt_[t].type == a.type || overlayArt_[t].type == key)
                 overlayOf_[index] = int(t);
     }
     if (overlayOf_[index] < 0)
@@ -1929,6 +2008,8 @@ bool Game::LoadBibArt(const PackFile& pack)
             return false;
         BibArtInfo bib;
         bib.type = pack.EntryName(int(e)) + 4; // after "bib."
+        if (!ArtWanted(bib.type))
+            continue;
         size_t p = 0;
         const int cells = b[p++];
         if (cells == 0 || p + size_t(cells) * 6 + 1 > b.size())
@@ -1993,8 +2074,9 @@ void Game::DrawBibs(FrameBuffer& fb)
         {
             // WithBuildingBib.AddedToWorld: "bib-<terrain>" when the image has it, else "bib", per cell.
             bibOf_[i] = -1;
+            const std::string key = a.type + ArtSuffix(a);
             for (size_t t = 0; t < bibArt_.size(); ++t)
-                if (bibArt_[t].type == a.type)
+                if (bibArt_[t].type == a.type || bibArt_[t].type == key)
                     bibOf_[i] = int(t);
             if (bibOf_[i] < 0)
                 continue;
@@ -2454,7 +2536,7 @@ void Game::PauseMenu(InputState& in, FrameBuffer& fb)
     if (ui_.Button(fb, in, "Resume", bx, y + 55, 140, 30) || in.keyPressed[KEY_ESCAPE])
         screen_ = PLAYING;
     // skirmish-ui: no save of a skirmish yet (the save header needs the skirmish lines: TODO in savegame.cpp)
-    if (ui_.Button(fb, in, ui_.Str("button-ingame-save-game", "Save Game"), bx, y + 100, 140, 30, !skirmishGame_)) // save/load
+    if (ui_.Button(fb, in, ui_.Str("button-ingame-save-game", "Save Game"), bx, y + 100, 140, 30, true)) // save/load
         OpenSaveBrowser(true);
     if (ui_.Button(fb, in, skirmishGame_ ? "Abort Game" : "Abort Mission", bx, y + 145, 140, 30))
     {
