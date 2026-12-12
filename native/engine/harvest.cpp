@@ -140,7 +140,7 @@ void SimWorld::BodyAnimTick(Actor& a)
 
 WPos SimWorld::DockPosition(const Actor& host) const { return WPos::Add(host.pos, EcoOf(host).dockOffset); }
 
-bool SimWorld::HostEnabled(const Actor& host) const { return host.inWorld && !host.isDead && !host.disposing; }
+bool SimWorld::HostEnabled(const Actor& host) const { return host.inWorld && !host.isDead && !host.disposing && !host.preventDock; }
 
 // Harvester.CanDockAt (DockClientBase.CanDockAt + the owner check) with DockHost.IsDockingPossible.
 bool SimWorld::CanDockAt(const Actor& client, const Actor& host, bool ignoreOccupancy) const

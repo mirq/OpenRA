@@ -83,10 +83,28 @@ Game::PackageD::PackageD()
 
 bool Game::LoadChromeArt(const PackFile& pack)
 {
-    pd_.images.clear();
-    pd_.types.clear();
-    pd_.px.clear();
-    pd_.typeOf.clear();
+    // All or nothing: a failure anywhere leaves no art, no types and no image indexes behind.
+    struct Rollback
+    {
+        PackageD& d;
+        bool done;
+        explicit Rollback(PackageD& pd) : d(pd), done(false) { Reset(); }
+        void Reset()
+        {
+            d.images.clear();
+            d.types.clear();
+            d.px.clear();
+            d.typeOf.clear();
+            d.imgGroups = d.imgPipEmpty = d.imgPipGreen = d.imgRepair = d.imgValid = d.imgInvalid = d.imgUnsafe = -1;
+            for (int i = 0; i < 4; ++i)
+                d.imgRank[i] = -1;
+        }
+        ~Rollback()
+        {
+            if (!done)
+                Reset();
+        }
+    } rollback(pd_);
     const int idx = pack.FindEntry("chromeart");
     if (idx < 0 || pack.EntryType(idx) != PACK_TYPE_CHR1)
         return false;
@@ -118,6 +136,8 @@ bool Game::LoadChromeArt(const PackFile& pack)
             r.p += bytes;
             im.frames.push_back(fr);
         }
+        if (im.frames.empty()) // every image has a frame: the draw code indexes frames[0]
+            return false;
         pd_.images.push_back(im);
     }
     const int typeCount = r.U16();
@@ -175,12 +195,7 @@ bool Game::LoadChromeArt(const PackFile& pack)
         pd_.types.push_back(ct);
     }
     if (!r.ok || r.p != r.n)
-    {
-        pd_.images.clear();
-        pd_.types.clear();
-        pd_.px.clear();
         return false;
-    }
     pd_.imgGroups = ChromeImageIndex("pips.groups");
     pd_.imgPipEmpty = ChromeImageIndex("pips.pip-empty");
     pd_.imgPipGreen = ChromeImageIndex("pips.pip-green");
@@ -192,7 +207,15 @@ bool Game::LoadChromeArt(const PackFile& pack)
     pd_.imgValid = ChromeImageIndex("overlay.build-valid");
     pd_.imgInvalid = ChromeImageIndex("overlay.build-invalid");
     pd_.imgUnsafe = ChromeImageIndex("overlay.build-unsafe");
+    // the frames the draw code indexes: ten group digits, the two wrench frames
+    if ((pd_.imgGroups >= 0 && pd_.images[size_t(pd_.imgGroups)].frames.size() < 10) ||
+        (pd_.imgRepair >= 0 && pd_.images[size_t(pd_.imgRepair)].frames.size() < 2))
+    {
+        return false;
+    }
     pd_.typeOf.reserve(world_ ? world_->Actors().capacity() + 64 : 1024);
+    pd_.groupOf.reserve(world_ ? world_->Actors().capacity() + 64 : 1024);
+    rollback.done = true;
     LogLine("game: chrome art: %u images, %u types", (unsigned)pd_.images.size(), (unsigned)pd_.types.size());
     return true;
 }
@@ -314,10 +337,16 @@ void Game::DrawChromeAnnotations(FrameBuffer& fb)
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     const uint8_t white = ui_.Colour(COLOUR_WHITE);
     const int tick = world_->WorldTick();
+    // each actor's control group, marked once per frame (the first group that lists it, as GetControlGroupForActor)
+    pd_.groupOf.assign(actors.size(), -1);
+    for (int g = 9; g >= 0; --g)
+        for (size_t k = 0; k < pd_.groups[g].size(); ++k)
+            if (size_t(pd_.groups[g][k]) < pd_.groupOf.size())
+                pd_.groupOf[size_t(pd_.groups[g][k])] = int8_t(g);
     for (size_t i = 0; i < actors.size(); ++i)
     {
         const SimWorld::Actor& a = actors[i];
-        if (!a.inWorld || a.owner != localPlayer_ || ImageFor(i) < 0)
+        if (!a.inWorld || a.ownerIndex != localIndex_ || ImageFor(i) < 0)
             continue;
         int bx, by, bw, bh;
         if (!SelectionBounds(a, true, &bx, &by, &bw, &bh))
@@ -407,17 +436,12 @@ void Game::DrawChromeAnnotations(FrameBuffer& fb)
         if ((ct.flags & 4) && pd_.imgGroups >= 0)
         {
             // WithSpriteControlGroupDecoration: the control group's digit sprite
-            for (int g = 0; g < 10; ++g)
+            const int g = i < pd_.groupOf.size() ? pd_.groupOf[i] : int8_t(-1);
+            if (g >= 0)
             {
-                bool in = false;
-                for (size_t k = 0; k < pd_.groups[g].size() && !in; ++k)
-                    in = pd_.groups[g][k] == int(i);
-                if (!in)
-                    continue;
                 const ChromeFrame& f = pd_.images[size_t(pd_.imgGroups)].frames[size_t(g)];
                 DecorationOrigin(ct.cgPos, ct.cgMx, ct.cgMy, bx, by, bw, bh, &ox, &oy);
                 BlitChrome(fb, pd_.imgGroups, g, ox - f.w / 2 + f.ox, oy - f.h / 2 + f.oy, kMapViewW);
-                break;
             }
         }
     }
@@ -438,11 +462,11 @@ void Game::DrawFrozenActors(FrameBuffer& fb)
     for (size_t i = 0; i < actors.size(); ++i)
     {
         const SimWorld::Actor& a = actors[i];
-        if (a.eco < 0 || a.owner == localPlayer_ || Seen(a))
+        if (a.eco < 0 || a.ownerIndex == localIndex_ || Seen(a))
             continue;
         bool visible = false, valid = false;
-        int hp = 0;
-        if (!world_->FrozenState(localIndex_, a, &visible, &valid, &hp) || !valid || !visible)
+        int hp = 0, frozenOwner = -1;
+        if (!world_->FrozenState(localIndex_, a, &visible, &valid, &hp, &frozenOwner) || !valid || !visible)
             continue;
         const int image = ImageFor(i);
         if (image < 0)
@@ -455,9 +479,9 @@ void Game::DrawFrozenActors(FrameBuffer& fb)
         const int y = (a.pos.y - a.pos.z - world_->BoundsY() * 1024) * 32 / 1024 - camera_.y + f.oy;
         if (x >= kMapViewW || y >= kScreenH || x + f.w < 0 || y + f.h < 0)
             continue;
-        int bank = -1;
+        int bank = -1; // the colour of the owner when it was last seen (FrozenActor.Owner)
         for (int b = 0; b < 3; ++b)
-            if (a.owner == kBankPlayers[b])
+            if (frozenOwner >= 0 && strcmp(world_->PlayerName(frozenOwner), kBankPlayers[b]) == 0)
                 bank = b;
         uint8_t lut[256];
         BuildPlayerLutRange(bank, 240, 16, 128, lut);

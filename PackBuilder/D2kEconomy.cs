@@ -680,7 +680,7 @@ namespace OpenRA.PackBuilder
 				Be32(s, a.GetSellValue());
 				// INotifySold with a simulation effect the native world does not model: selling one aborts
 				var sold = a.TraitsImplementing<INotifySold>().Select(t => t.GetType().Name)
-					.Where(n => n is not "Building" and not "D2kBuilding" and not "ScriptTriggers" and not "ProductionQueue" and not "SpawnActorsOnSell");
+					.Where(n => n is not "Building" and not "D2kBuilding" and not "ScriptTriggers" and not "ProductionQueue" and not "SpawnActorsOnSell" and not "DockHost"); // DockHost: preventDock + UnreserveAll (SimActor::preventDock)
 				if (sold.Any() && Environment.GetEnvironmentVariable("PACKBUILDER_TRAITS") != null)
 					Console.WriteLine($"  {a.Info.Name}: INotifySold {string.Join(",", sold)}");
 				s.WriteByte((byte)(sold.Any() ? 1 : 0));
@@ -903,6 +903,12 @@ namespace OpenRA.PackBuilder
 						all.Add(ap.CameraActor.ToLowerInvariant());
 				}
 			}
+
+			// What selling a building spawns (SpawnActorsOnSell: the conyard's engineers / light infantry ...): sold
+			// buildings are those of the world and of every template; a type left out would abort the sale.
+			foreach (var name in all.ToList().Concat(world.Actors.Select(a => a.Info.Name)))
+				foreach (var sas in world.Map.Rules.Actors[name].TraitInfos<SpawnActorsOnSellInfo>())
+					all.AddRange(sas.GuaranteedActorTypes.Concat(sas.ActorTypes).Select(n => n.ToLowerInvariant()));
 
 			return all.Distinct().ToList();
 		}

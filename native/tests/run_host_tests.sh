@@ -515,15 +515,23 @@ fi
 
 # Package D (ui chrome): the orders of the UI's hotkeys and production palette against the real OpenRA world: the
 # production hold / resume (PauseProduction), cancel (CancelProduction), Stop, Guard, RepairBuilding (orders-02a-ui.txt,
-# Atreides 02a WITH Lua, 1800 ticks). Needs $D2K_OUT/02a/mission.pack.
-step "41 UI orders (stop, guard, hold, cancel, repair) identical to OpenRA"
+# Atreides 02a WITH Lua, 1800 ticks), and selling (orders-02a-sell, 4500 ticks). Needs $D2K_OUT/02a/mission.pack.
+step "41 UI orders (stop, guard, hold, cancel, repair) and selling identical to OpenRA"
 if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
-	( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-02a \
-		native/tests/world/orders-02a-ui.txt 1800 $T/m41-cs.trace >$T/m41-cs.log 2>&1 )
-	( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/02a/mission.pack" \
-		--orders ../../tests/world/orders-02a-ui.txt --ticks 1800 --trace $T/m41-n.trace >$T/m41-n.log 2>&1 )
-	c=$(python3 tests/world/compare_world.py $T/m41-cs.trace $T/m41-n.trace 2>&1) && ok "$c" || bad "$(echo "$c" | head -3 | tr '\n' ' ')"
+	r=""; c=ok
+	# orders-02a-sell: a refinery sold while its harvester unloads (DockHost preventDock / UnreserveAll) and the construction
+	# yard (SpawnActorsOnSell: light infantry and engineers from templates the pack exports for it)
+	for run41 in orders-02a-ui:1800 orders-02a-sell:4500; do
+		o41=${run41%%:*}; n41=${run41##*:}
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-02a \
+			native/tests/world/$o41.txt $n41 $T/m41-cs.trace >$T/m41-cs.log 2>&1 )
+		( cd build/linux && timeout 300 ./openra_native --simworld --lua --pack "$D2K_OUT/02a/mission.pack" \
+			--orders ../../tests/world/$o41.txt --ticks $n41 --trace $T/m41-n.trace >$T/m41-n.log 2>&1 )
+		cmp41=$(python3 tests/world/compare_world.py $T/m41-cs.trace $T/m41-n.trace 2>&1) && r="$r$o41: $cmp41; " \
+			|| { r="$r$o41: $(echo "$cmp41" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
 	rm -f $T/m41-cs.trace $T/m41-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
 else
 	echo "NOT RUN (no 02a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi

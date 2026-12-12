@@ -52,6 +52,10 @@ struct GfxBase* GfxBase;
 struct Library* CyberGfxBase;
 struct Library* AslBase;
 
+#ifndef IEQUALIFIER_REPEAT
+#define IEQUALIFIER_REPEAT 0x0200
+#endif
+
 namespace openra_port {
 
 namespace {
@@ -545,7 +549,10 @@ public:
                 ReplyMsg(msg);
                 MarkWosFrameProbe("ReplyMsg return");
                 if (event.Class == IDCMP_RAWKEY)
-                    InputApplyWosRawkey(event.Code & 0x7f, !(event.Code & IECODE_UP_PREFIX), in);
+                {
+                    if (!(event.Qualifier & IEQUALIFIER_REPEAT)) // key auto-repeat is not a press
+                        InputApplyWosRawkey(event.Code & 0x7f, !(event.Code & IECODE_UP_PREFIX), in);
+                }
                 else if (event.Class == IDCMP_MOUSEBUTTONS)
                     ApplyButton(event.Code, in);
                 else if (event.Class == IDCMP_INACTIVEWINDOW)
