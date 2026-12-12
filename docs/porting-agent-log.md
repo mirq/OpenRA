@@ -2567,3 +2567,26 @@ force-fire ground / air attack** (6 runs WITH Lua, via csref.sh + compare_world.
   worktree's `bin/` (untracked), scratch files in the session scratchpad. No installed tools, no processes left running.
 - The packs of the other worktrees / the integration must be rebuilt with this PackBuilder for stances and power down to be live
   (old packs run the new binary: no power-down, no stance gating -- as before).
+
+## 2026-12-12 — DevKill of carried units: order targets resolve at issue time (branch carryall-shroud)
+
+Task: the 09b mass kill (no `--pre` workaround) differed from C# at tick 304 (Harkonnen shroud 45 vs 0 cells). The shroud was only the
+first visible symptom; the earlier "RevealOnDeath resolves one tick early" note in the Atreides entry above is wrong.
+- Cause: the Corrino reinforcement carryall 218 carries harvester 219 (Carryall.InitialActor) until tick 300. `OpenRA.WorldHarness`
+  builds `Target.FromActor(world.GetActorById(id))` when the order is *issued* (tick 300, before the tick); `World.GetActorById` only
+  finds actors that are IsInWorld (World.Add / Remove keep the dictionary), a carried unit is not -> `Target.Invalid`, and
+  DeveloperMode (`order.Target.Type != TargetType.Actor`) ignores the DevKill: the harvester survived in C# and drove on (no husk, no
+  RevealOnDeath, no shroud change, different SharedRandom draws). The native `DevOrder` resolved the target 3 ticks later, when the
+  cargo was already in the world, and killed it. Also: Target.Type is Invalid for an actor not in the world / dead *at processing*.
+- Fix: `SimWorld::InWorldAtIssue` (simworld.cpp) from a per-actor `inWorldHist` byte (simworld.h; shifted at the start of `Tick`, one
+  byte per actor, 8 ticks of history); `OrderFile::ApplyIssued` (orderfile.cpp) skips a `#id`-targeted Dev* order whose target was
+  not in the world at its issue tick; `DevOrder` (devmode.cpp) ignores targets that are not in the world / dead when processed
+  (Target.cs `Type`). 
+- Fixture: `orders-dev-kill-carried.txt` (09b, 420 ticks: DevKill #219 at 300 ignored, at 310 kills), gate 46 now has it (needs
+  `$D2K_OUT/09b`). `orders-atreides-09b-win.txt` regenerated WITHOUT the `--pre 250:carryall,...` workaround (devkill.py unchanged,
+  the option stays available); identical to C# for 600 ticks, `W Atreides Won` from 304.
+- Re-run identical to C#: atreides 06b / 07 / 08 / 09a / 09b wins (600), harkonnen-06b-win 9000, ordos-02a-win 9280, orders-02a-win
+  12500, the 7 earlier gate 46 fixtures. Linux and WarpOS builds: no compiler warnings (the usual libstdc++ linker note only).
+  Full run_host_tests.sh NOT RUN. WarpOS board / emulator NOT RUN.
+- Outside the repo: nothing.
+

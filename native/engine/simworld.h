@@ -167,6 +167,7 @@ struct SimActor
     // Health
     int hp;
     bool isDead;
+    uint8_t inWorldHist; // bit j: IsInWorld at the start of the tick before j ticks ago (order targets resolve at issue time)
     uint32_t deathTypes;   // damage types of the killing blow (presentation: WithDeathAnimation)
     bool disposing;
 
@@ -656,6 +657,9 @@ public:
     enum { ANIM_NONE = 0, ANIM_STAND = 1 };
 
     int WorldTick() const { return worldTick_; }
+    // World.GetActorById at the time an order was issued (before the tick `issued`, at most 7 ticks ago): only actors in the
+    // world are found (World.Add / Remove keep the ActorID dictionary), else Target.FromActor gives Target.Invalid.
+    bool InWorldAtIssue(int index, long issued) const;
 
     // package A (building rendering): read-only queries for the render traits (engine/renderq.cpp, capture.cpp); they
     // change nothing.

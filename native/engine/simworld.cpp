@@ -946,6 +946,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         a.isBlocking = false;
         a.hp = -1;
         a.isDead = false;
+        a.inWorldHist = 0;
         a.deathTypes = 0;
         a.disposing = false;
         a.stance = 0;
@@ -1214,6 +1215,15 @@ int SimWorld::FindMapActor(const char* name) const
         if (actors_[i].name == name)
             return int(i);
     return -1;
+}
+
+bool SimWorld::InWorldAtIssue(int index, long issued) const
+{
+    const Actor& a = actors_[size_t(index)];
+    const long ago = long(worldTick_) - 1 - issued; // Tick() ran for issue time `issued` this many ticks before the last one
+    if (ago < 0)
+        return a.inWorld;
+    return ago < 8 && ((a.inWorldHist >> ago) & 1) != 0;
 }
 
 int SimWorld::FindActorById(uint32_t id) const
@@ -2896,6 +2906,8 @@ void SimWorld::Tick()
 {
     soundEvents_.clear();
     impactFx_.clear(); // package B
+    for (size_t i = 0; i < actors_.size(); ++i) // the state at the start of this tick = what an order issued now sees
+        actors_[i].inWorldHist = uint8_t((actors_[i].inWorldHist << 1) | (actors_[i].inWorld ? 1 : 0));
     ApplyBotOrders(worldTick_, 0x7FFFFFFFL); // the bot's orders not run by OrderFile::Apply (the game)
     if (script_)
         ReserveScriptActors();

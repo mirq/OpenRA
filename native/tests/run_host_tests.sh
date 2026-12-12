@@ -650,10 +650,11 @@ fi
 # DevResetExploration, DevKill / DevDispose / DevHeal) are played in the C# harness and the native world: every tick identical.
 # native/tests/world/devmode.sh = csref.sh + the native run + compare_world for one order file.
 step "46 DeveloperMode orders identical to OpenRA"
-if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/harkonnen-08-nuke/mission.pack" ] && [ -f "$D2K_OUT/atreides-08-port/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/harkonnen-08-nuke/mission.pack" ] && [ -f "$D2K_OUT/atreides-08-port/mission.pack" ] && [ -f "$D2K_OUT/09b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""; c=ok
 	for run46 in atreides-02a:02a:dev-cash:600 atreides-02a:02a:dev-build:800 atreides-02a:02a:dev-power:2200 atreides-02a:02a:dev-kill:900 \
-		atreides-02a:02a:dev-explore:900 harkonnen-08-nuke:harkonnen-08-nuke:dev-charge:700 atreides-08-port:atreides-08-port:dev-charge-fremen:400; do
+		atreides-02a:02a:dev-explore:900 harkonnen-08-nuke:harkonnen-08-nuke:dev-charge:700 atreides-08-port:atreides-08-port:dev-charge-fremen:400 \
+		atreides-09b:09b:dev-kill-carried:420; do
 		IFS=: read -r map46 pk46 o46 n46 <<EOF46
 $run46
 EOF46

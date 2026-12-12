@@ -153,6 +153,11 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
             if (strncmp(o.verb, "Dev", 3) == 0)
             {
                 const int tgt = o.targetId >= 0 ? world.FindActorById(uint32_t(o.targetId)) : o.target;
+                // OpenRA.WorldHarness gives the order Target.FromActor(world.GetActorById(id)) when it is issued: an actor
+                // not in the world then (a carried unit, one created during that tick) is Target.Invalid, and
+                // DeveloperMode ignores the order (order.Target.Type != TargetType.Actor).
+                if (o.targetId >= 0 && tgt >= 0 && !world.InWorldAtIssue(tgt, k))
+                    continue;
                 if (!world.DevOrder(player, o.verb, o.x, tgt))
                     fprintf(stderr, "orders: %s %s refused\n", o.name, o.verb);
                 continue;
