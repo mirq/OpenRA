@@ -211,7 +211,7 @@ int ActorHasProperty(lua_State* L)
         has = true;
     if (strcmp(name, "Sell") == 0 && f != 0 && a.eco >= 0 && m->world_.EcoOf(a).sellable) // SellableProperties
         has = true;
-    if (strcmp(name, "Move") == 0 && (f & MissionScript::F_MOBILE))
+    if ((strcmp(name, "Move") == 0 || strcmp(name, "IsMobile") == 0) && (f & MissionScript::F_MOBILE))
         has = true;
     if ((strcmp(name, "Health") == 0 || strcmp(name, "MaxHealth") == 0 || strcmp(name, "Kill") == 0) && (f & MissionScript::F_HEALTH))
         has = true;
@@ -606,6 +606,8 @@ int ActorIndex(lua_State* L)
         Closure(L, m, ActorAttack, idx);
     else if (strcmp(k, "Move") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
         Closure(L, m, ActorMove, idx);
+    else if (strcmp(k, "IsMobile") == 0 && (m->Flags(idx) & MissionScript::F_MOBILE) && !Destroyed(a))
+        lua_pushboolean(L, !SimWorld::MobilePaused(a)); // MobileProperties.IsMobile: !IsTraitDisabled && !IsTraitPaused (Mobile has no disabling condition)
     else if (strcmp(k, "Stance") == 0 && !Destroyed(a))
     {
         // GeneralProperties.Stance getter: autotarget?.Stance.ToString(): nil without AutoTarget
