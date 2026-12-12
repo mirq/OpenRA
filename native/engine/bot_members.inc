@@ -121,6 +121,10 @@
     // ProductionQueue.BuildableItems(), in that order, with the producible types the pack's economy entry does not export
     // (thumper, carryall): the lists ModularBot shuffles.
     void BotBuildableItems(int owner, int queue, std::vector<std::string>* out) const;
+    struct BotGrant { std::string condition; std::vector<std::string> bots; };            // GrantConditionOnBotOwner of the player actor
+    struct BotProvides { std::string prereq, expr; std::vector<std::string> factions; };  // conditional ProvidesPrerequisite of the player actor
+    std::vector<BotGrant> botGrants_;
+    std::vector<BotProvides> botProvides_;
     struct BotBuildingInfo { int flags, power, cost; };  // per rules actor type (BOT3) / building type (BOT2)
     // UnitBuilderBotModule
     struct BotUnitInfo
@@ -198,6 +202,10 @@
     };
 
     bool LoadBot(const PackFile& pack, char* err, size_t errLen);
+    // A skirmish's bot slots (engine/skirmishworld.cpp SkirmishStart, before the starting units): Player.IsBot with the bot's Type,
+    // GrantConditionOnBotOwner's conditions, the prerequisites they enable (global-auto-concrete), and the harness-matching test
+    // option "botoff" (modules removed from the bots). np: the index of the first playable player.
+    bool SkirmishBots(const SkirmishSetup& setup, int np, char* err, size_t errLen);
     bool LoadBot2(const PackFile& pack, int idx, char* err, size_t errLen);
     bool LoadBot3(const PackFile& pack, int idx, char* err, size_t errLen);
     void BotFinishLoad();

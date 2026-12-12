@@ -1,0 +1,9 @@
+# ai-economy: AI vs AI: Omnius (Atreides) against Vidious (Harkonnen), economy modules only
+skirmish map pasty-mesa
+skirmish seed 24
+skirmish option crates False
+skirmish option creeps False
+skirmish option allybuild False
+skirmish option botoff SquadManager+SupportPower+BuildingRepair
+skirmish slot 0 0 omnius atreides F21818 0
+skirmish slot 1 0 vidious harkonnen 184FF2 0

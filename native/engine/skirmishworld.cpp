@@ -464,6 +464,10 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
                     pl.prerequisites.push_back(sk_.prereqCheckboxes[i].second[k]);
     }
 
+    // ---- the bot slots (engine/bot.cpp): Player.IsBot, the bots' conditions and prerequisites -- before the starting units exist
+    if (!SkirmishBots(setup, np, err, errLen))
+        return false;
+
     // ---- faction variants of the templates
     skVariant_.assign(templateNames_.size(), std::vector<int>(sk_.factions.size(), -1));
     for (size_t i = 0; i < sk_.variants.size(); ++i)

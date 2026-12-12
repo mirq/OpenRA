@@ -1,0 +1,10 @@
+# ai-economy: worm-graveyard, four AIs (no teams): Omnius, Vidious, Gladius, Omnius; economy modules only
+skirmish map worm-graveyard
+skirmish seed 43
+skirmish option crates False
+skirmish option allybuild False
+skirmish option botoff SquadManager+SupportPower+BuildingRepair
+skirmish slot 0 0 omnius random F21818 0
+skirmish slot 1 0 vidious random 184FF2 0
+skirmish slot 2 0 gladius random 44F218 0
+skirmish slot 3 0 omnius random FFAE00 0

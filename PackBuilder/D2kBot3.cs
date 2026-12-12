@@ -12,6 +12,8 @@
 //       str trait type name (ModularBot modules: "UnitBuilderBotModule", ...), str RequiresCondition expression ("" none),
 //       u8 test-off (the harness removed the module from the bot: lobby "botoff"), u32 IBot* interface mask (see Mask),
 //       u8 enabled-at-tick-0 for each player, value Info (an object)
+//   u16 n; per GrantConditionOnBotOwner of the player actor: str condition, u16 m, str Bots[m]
+//   u16 n; per conditional ProvidesPrerequisite of the player actor: str prerequisite, u16 m, str Factions[m], str RequiresCondition
 //   u8 the ResourceMapBotModule values the ResourceLayer's types (d2k: 0, "spice" vs "Spice")
 //   u16 n; per actor type of the rules (rules order): str name, i32 flags (1 BuildingInfo, 2 ITargetable, 4 Husk, 8 Harvester,
 //       16 Transforms, 32 Mobile, 64 Aircraft, 128 Plug / PlaceBuildingVariants (the native world aborts if the bot picks one),
@@ -135,8 +137,11 @@ namespace OpenRA.PackBuilder
 		}
 
 		// A skirmish bot: some bot player has a UnitBuilderBotModule enabled at tick 0 (GrantConditionOnBotOwner's enable-*-ai).
+		// A skirmish pack (D2kSkirmish: the reference world has no bots, SimWorld::SkirmishStart activates them) carries the bot
+		// modules whenever the player actor has them.
 		public static bool Wanted(World world) =>
-			world.Players.Any(p => p.IsBot && p.PlayerActor.TraitsImplementing<UnitBuilderBotModule>().Any(t => !t.IsTraitDisabled));
+			D2kSkirmish.Active ? world.Players.Any(p => p.PlayerActor.TraitsImplementing<UnitBuilderBotModule>().Any())
+				: world.Players.Any(p => p.IsBot && p.PlayerActor.TraitsImplementing<UnitBuilderBotModule>().Any(t => !t.IsTraitDisabled));
 
 		static string BotType(object bot)
 		{
@@ -167,7 +172,7 @@ namespace OpenRA.PackBuilder
 
 			// The modules: any trait of a player actor that implements an IBot* interface (not ModularBot itself), in trait order.
 			bool IsModule(object t) => t.GetType().Name != "ModularBot" && Interfaces.Any(i => i.IsInstanceOfType(t));
-			var first = players.First(p => p.IsBot).PlayerActor;
+			var first = players.First(p => p.IsBot || D2kSkirmish.Active && p.PlayerActor.TraitsImplementing<UnitBuilderBotModule>().Any()).PlayerActor;
 			var modules = first.TraitsImplementing<object>().Where(IsModule).ToList();
 			var off = HeadlessBotOff();
 			Be16(s, modules.Count);
@@ -177,7 +182,7 @@ namespace OpenRA.PackBuilder
 				var cond = m is IDisabledTrait ? (info as ConditionalTraitInfo)?.RequiresCondition?.Expression ?? "" : ""; // ResourceMapBotModule is no ConditionalTrait: always enabled
 				Str(s, m.GetType().Name);
 				Str(s, cond);
-				s.WriteByte((byte)(off.Contains(m.GetType().Name) ? 1 : 0));
+				s.WriteByte((byte)(WorldHarness.HeadlessWorld.IsBotOff(m.GetType().Name) ? 1 : 0));
 				var mask = 0;
 				for (var i = 0; i < Interfaces.Length; i++)
 					if (Interfaces[i].IsInstanceOfType(m))
@@ -195,6 +200,29 @@ namespace OpenRA.PackBuilder
 				if (info == null)
 					throw new InvalidDataException("BOT3: " + m.GetType().Name + " has no Info");
 				InfoObject(s, info);
+			}
+
+			// GrantConditionOnBotOwner of the player actor (the skirmish AIs' enable-*-ai conditions) and the player actor's
+			// conditional ProvidesPrerequisite (global-auto-concrete for bots)
+			var grants = first.Info.TraitInfos<GrantConditionOnBotOwnerInfo>().ToList();
+			Be16(s, grants.Count);
+			foreach (var g in grants)
+			{
+				Str(s, g.Condition);
+				Be16(s, g.Bots.Length);
+				foreach (var b in g.Bots)
+					Str(s, b);
+			}
+
+			var provides = first.Info.TraitInfos<ProvidesPrerequisiteInfo>().Where(i => i.RequiresCondition != null).ToList();
+			Be16(s, provides.Count);
+			foreach (var pp in provides)
+			{
+				Str(s, pp.Prerequisite ?? first.Info.Name);
+				Be16(s, pp.Factions.Count);
+				foreach (var f in pp.Factions)
+					Str(s, f);
+				Str(s, pp.RequiresCondition.Expression);
 			}
 
 			// ResourceMapBotModule.ValuableResourceTypes against the ResourceLayer's type names (case-sensitive: d2k values "spice",

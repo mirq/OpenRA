@@ -58,7 +58,9 @@ namespace OpenRA.WorldHarness
 		public static Map LoadMap(ModData modData, string mapDir) =>
 			new(modData, modData.ModFiles.OpenPackage(Path.GetFullPath(mapDir)));
 
-		public static string[] BotOff; // lobby "botoff": bot module trait type names removed from the ModularBot (ai-economy)
+		public static string[] BotOff; // lobby "botoff": bot module trait type names (or prefixes: "SquadManager") removed from the ModularBot (ai-economy)
+
+		public static bool IsBotOff(string typeName) => BotOff != null && BotOff.Any(o => typeName.StartsWith(o, StringComparison.Ordinal));
 
 		// noLua: without the map's LuaScript (PackBuilder and the nolua parity runs; plan P7 runs with it).
 		// lobbyOptions: lobby option values (e.g. "difficulty" -> "hard") as the lobby sets them.
@@ -237,7 +239,7 @@ namespace OpenRA.WorldHarness
 
 		// Phase 1 (no AI): a bot slot is a client WITHOUT a Bot (client.Bot == null): the ModularBot of the player actor stays
 		// inactive (Player.Activate runs it only for IsBot), so the slot is driven by the order file. Phase 2 sets client.Bot = type.
-		public static bool BotSlotsAreHuman = true;
+		public static bool BotSlotsAreHuman = false; // ai-economy (phase 2): the lobby's bot slots are bots
 
 		// The world OpenRA's skirmish start creates for `lobby`: slots = every playable PlayerReference of the map (in map
 		// order; slot i of the setup is the i-th), clients only for the setup's slots, LobbyOptions, RandomSeed. Everything
@@ -255,14 +257,28 @@ namespace OpenRA.WorldHarness
 			foreach (var name in playable)
 				om.LobbyInfo.Slots[name] = new Session.Slot { PlayerReference = name, AllowBots = true };
 
-			var local = lobby.Slots.FirstOrDefault(s => s.Bot == "" || BotSlotsAreHuman) ?? lobby.Slots.First();
+			// The local (host) client is the first human slot; a lobby of bots only has an observer host (no slot).
+			var local = lobby.Slots.FirstOrDefault(s => s.Bot == "" || BotSlotsAreHuman);
 			var nextClient = 2;
+			if (local == null)
+				om.LobbyInfo.Clients.Add(new Session.Client
+				{
+					Index = om.Connection.LocalClientId,
+					Name = "Observer",
+					Slot = null,
+					Faction = "Random",
+					Color = Game.Settings.Player.Color,
+					PreferredColor = Game.Settings.Player.Color,
+					State = Session.ClientState.Ready,
+					IsAdmin = true
+				});
 			foreach (var s in lobby.Slots.OrderBy(s => s.Index))
 			{
 				var slotName = playable[s.Index];
 				var faction = s.Faction.Equals("random", StringComparison.OrdinalIgnoreCase) ? "Random" : s.Faction.ToLowerInvariant();
 				var color = Color.FromArgb(255, (int)(s.Colour >> 16) & 255, (int)(s.Colour >> 8) & 255, (int)s.Colour & 255);
 				var isLocal = s == local;
+				var isBot = !BotSlotsAreHuman && s.Bot != "";
 				om.LobbyInfo.Clients.Add(new Session.Client
 				{
 					Index = isLocal ? om.Connection.LocalClientId : nextClient++,
@@ -274,7 +290,8 @@ namespace OpenRA.WorldHarness
 					Color = color,
 					PreferredColor = color,
 					State = Session.ClientState.Ready,
-					Bot = BotSlotsAreHuman ? null : (s.Bot != "" ? s.Bot : null),
+					Bot = isBot ? s.Bot : null,
+					BotControllerClientIndex = om.Connection.LocalClientId, // ValidateOrder: the host sends a bot's orders
 					IsAdmin = isLocal
 				});
 			}
@@ -282,7 +299,10 @@ namespace OpenRA.WorldHarness
 			connection.Clients = om.LobbyInfo.Clients.Where(c => !c.IsBot).Select(c => c.Index).ToList();
 			om.LobbyInfo.GlobalSettings.RandomSeed = lobby.Seed;
 			foreach (var (id, value) in lobby.Options)
-				om.LobbyInfo.GlobalSettings.LobbyOptions[id] = new Session.LobbyOptionState { Value = LobbyValue(value) };
+				if (id == "botoff") // ai-economy test aid: "Module+Module" removed from every bot (BotTickSwap; SimWorld::SkirmishBots)
+					BotOff = value.Split('+', StringSplitOptions.RemoveEmptyEntries);
+				else
+					om.LobbyInfo.GlobalSettings.LobbyOptions[id] = new Session.LobbyOptionState { Value = LobbyValue(value) };
 
 			typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, om);
 			var world = CreateWorldWithoutRenderer(map, modData, om, noLua: true);

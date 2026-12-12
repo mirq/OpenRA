@@ -522,6 +522,23 @@ bool SimWorld::LoadBot3(const PackFile& pack, int idx, char* err, size_t errLen)
             mod.kind = BK_REPAIR;
         botMods_.push_back(mod);
     }
+    botGrants_.resize(size_t(r.U16()));
+    for (size_t i = 0; i < botGrants_.size() && r.ok; ++i)
+    {
+        botGrants_[i].condition = r.Str16();
+        botGrants_[i].bots.resize(size_t(r.U16()));
+        for (size_t k = 0; k < botGrants_[i].bots.size(); ++k)
+            botGrants_[i].bots[k] = r.Str16();
+    }
+    botProvides_.resize(size_t(r.U16()));
+    for (size_t i = 0; i < botProvides_.size() && r.ok; ++i)
+    {
+        botProvides_[i].prereq = r.Str16();
+        botProvides_[i].factions.resize(size_t(r.U16()));
+        for (size_t k = 0; k < botProvides_[i].factions.size(); ++k)
+            botProvides_[i].factions[k] = r.Str16();
+        botProvides_[i].expr = r.Str16();
+    }
     const int resourceFlag = r.U8();
     resourcesValuable_ = resourceFlag != 0;
     const int typeCount = r.U16();
@@ -575,6 +592,77 @@ bool SimWorld::LoadBot3(const PackFile& pack, int idx, char* err, size_t errLen)
                          botMods_[m].type.c_str(), int(p), botMods_[m].condition.c_str());
                 return false;
             }
+    return true;
+}
+
+bool SimWorld::SkirmishBots(const SkirmishSetup& setup, int np, char* err, size_t errLen)
+{
+    bool any = false;
+    for (size_t i = 0; i < setup.slots.size(); ++i)
+        any = any || !setup.slots[i].bot.empty();
+    if (!any)
+        return true;
+    if (botMods_.empty() || botPlayerState_.size() != players_.size())
+    {
+        snprintf(err, errLen, "skirmish: the pack has no bot3 entry (rebuild it: PackBuilder d2kskirmish)");
+        return false;
+    }
+    // the test option "botoff": Module+Module removed from every bot (the harness' BotTickSwap does the same)
+    for (size_t k = 0; k < setup.options.size(); ++k)
+        if (setup.options[k].first == "botoff")
+        {
+            const std::string& v = setup.options[k].second; // "Squad+Support": module type name prefixes
+            size_t b = 0;
+            while (b <= v.size())
+            {
+                size_t e = v.find('+', b);
+                if (e == std::string::npos)
+                    e = v.size();
+                const std::string prefix = v.substr(b, e - b);
+                for (size_t m = 0; m < botMods_.size(); ++m)
+                    if (!prefix.empty() && botMods_[m].type.compare(0, prefix.size(), prefix) == 0)
+                        botMods_[m].off = true;
+                b = e + 1;
+            }
+        }
+    for (size_t i = 0; i < setup.slots.size(); ++i)
+    {
+        if (setup.slots[i].bot.empty())
+            continue;
+        const int p = np + int(i);
+        bool known = false;
+        for (size_t g = 0; g < botGrants_.size(); ++g)
+            if (Has(botGrants_[g].bots, setup.slots[i].bot))
+            {
+                known = true;
+                bool found = false;
+                BotPlayer& bp = botPlayerState_[size_t(p)];
+                for (size_t c = 0; c < bp.conditions.size(); ++c)
+                    if (bp.conditions[c].first == botGrants_[g].condition)
+                    {
+                        ++bp.conditions[c].second;
+                        found = true;
+                    }
+                if (!found)
+                    bp.conditions.push_back(std::make_pair(botGrants_[g].condition, 1));
+            }
+        if (!known)
+        {
+            snprintf(err, errLen, "skirmish: unknown bot type %s", setup.slots[i].bot.c_str());
+            return false;
+        }
+        botPlayers_[size_t(p)] = 1;
+        botTypes_[size_t(p)] = setup.slots[i].bot;
+        shroud_[size_t(p)].isBot = true; // Player.IsBot: InitialStanceAI, the bot-owned AutoTarget priorities, attack-move conditions
+        BotRecomputeEnabled(p);
+        // ProvidesPrerequisite with a RequiresCondition (global-auto-concrete while an AI is enabled)
+        const std::string faction = skFaction_[size_t(p)] >= 0 ? sk_.factions[size_t(skFaction_[size_t(p)])].name : std::string();
+        for (size_t g = 0; g < botProvides_.size(); ++g)
+            if ((botProvides_[g].factions.empty() || Has(botProvides_[g].factions, faction)) && BotCondition(botProvides_[g].expr, p))
+                players_[size_t(p)].prerequisites.push_back(botProvides_[g].prereq);
+    }
+    for (size_t p = 0; p < players_.size(); ++p) // modules removed by botoff on a player that is no bot: no effect
+        BotRecomputeEnabled(int(p));
     return true;
 }
 
@@ -836,10 +924,9 @@ void SimWorld::BotBuildableItems(int owner, int queue, std::vector<std::string>*
     for (size_t i = 0; i < l.items.size(); ++i)
     {
         const BotQItem& it = l.items[i];
-        const int tmpl = TemplateIndex(it.name.c_str());
         const EcoQueueItemInfo* info = NULL;
-        for (size_t k = 0; k < q.items.size() && tmpl >= 0; ++k)
-            if (q.items[k].tmpl == tmpl)
+        for (size_t k = 0; k < q.items.size() && info == NULL; ++k) // by name: a faction variant is a second template of the name
+            if (templateNames_[size_t(q.items[k].tmpl)] == it.name)
                 info = &q.items[k];
         if (info)
         {

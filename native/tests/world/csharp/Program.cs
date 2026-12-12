@@ -661,7 +661,7 @@ namespace OpenRA.WorldHarness
 					var kept = new List<object>();
 					for (var i = 0; i < modules.Length; i++)
 					{
-						if (off.Contains(modules.GetValue(i).GetType().Name))
+						if (HeadlessWorld.IsBotOff(modules.GetValue(i).GetType().Name))
 							continue;
 						var proxy = (BotTickSwap)Create(type, typeof(BotTickSwap));
 						proxy.inner = modules.GetValue(i);
@@ -676,7 +676,7 @@ namespace OpenRA.WorldHarness
 					var responseField = bot.GetType().GetField("attackResponseModules", BindingFlags.Instance | BindingFlags.NonPublic);
 					if (responseField.GetValue(bot) is Array responders)
 					{
-						var responderKept = responders.Cast<object>().Where(r => !off.Contains(r.GetType().Name)).ToList();
+						var responderKept = responders.Cast<object>().Where(r => !HeadlessWorld.IsBotOff(r.GetType().Name)).ToList();
 						var responderArray = Array.CreateInstance(responders.GetType().GetElementType(), responderKept.Count);
 						for (var i = 0; i < responderKept.Count; i++)
 							responderArray.SetValue(responderKept[i], i);
