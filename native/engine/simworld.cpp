@@ -13,6 +13,13 @@
 namespace openra_port {
 
 namespace {
+struct DelayedDone
+{
+    bool operator()(const SimActor::DelayedFire& d) const { return d.ticks <= 0; }
+};
+} // namespace
+
+namespace {
 
 struct Reader
 {
@@ -495,6 +502,7 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                 arm.turret = r.U8();
                 arm.recoil = r.S32();
                 arm.recoilRecovery = r.S32();
+                arm.fireDelay = fireDelay;
                 if (arm.turret == 2)
                 {
                     if (c.hasTurret)
@@ -507,8 +515,8 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
                     c.turretFacings = r.S32();
                     c.turretInitLocal = r.S32();
                 }
-                if (arm.weapon >= int(weapons_.size()) || fireDelay != 0 || arm.turret > 2)
-                    r.ok = false; // shortcut: Armament.FireDelay (delayed actions) is not modelled
+                if (arm.weapon >= int(weapons_.size()) || fireDelay < 0 || arm.turret > 2)
+                    r.ok = false;
                 c.targetRelationships |= arm.targetRelationships;
                 if (k == 0)
                 {
@@ -681,8 +689,8 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             ca.includeAllies = false;
             if (ca.kind == 1)
                 ca.amount = r.S32();
-            else if (ca.kind == 6)
-                ca.includeAllies = r.U8() != 0; // RevealMapCrateAction (CMB7)
+            else if (ca.kind == 6 || ca.kind == 7)
+                ca.includeAllies = r.U8() != 0; // RevealMapCrateAction (CMB7), HideMapCrateAction (skirmish)
             else if (ca.kind == 2)
             {
                 ca.weapon = r.U8();
@@ -1687,6 +1695,8 @@ int SimWorld::Relationship(int a, int b) const
 {
     if (a == b)
         return 4;
+    if (skAnySpectating_ && skSpectating_[size_t(b)]) // Player.RelationshipWith: a spectating (defeated / victorious) player
+        return skCombatant_[size_t(a)] ? 4 : 2;      // is an ally of every combatant, neutral to the others
     if ((world_.players[a].allied & world_.players[b].mask) != 0)
         return 4;
     if ((world_.players[a].enemy & world_.players[b].mask) != 0)
@@ -2052,18 +2062,13 @@ void SimWorld::FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barre
         QueueFrameTask(FT_ATTACKING, a.index, 0);
 
     const Weapon& w = ArmWeapon(a, k);
-    const int weaponIndex = CombatOf(a).arms[size_t(k)].weapon;
     if (w.projectile == 0)
     {
         // No projectile (WormJaw): only INotifyAttack.Attacking -> RevealOnFire.
         RevealOnFire(a, t);
         return;
     }
-    // Armament.FireBarrel: Game.Sound.Play(World, Weapon.Report, self.CenterPosition) once the projectile exists
-    // (cosmetic event; StartBurstReport is not used by d2k's weapons).
-    EmitSound(SOUND_FIRED, weaponIndex, a.pos);
     const WPos source = WPos::Add(a.pos, MuzzleOffset(a, k, barrel));
-    a.arms[size_t(k)].recoil = CombatOf(a).arms[size_t(k)].recoil; // after Projectile.Create: Recoil = Info.Recoil
     WPos passiveTarget = TargetCenter(t);
     if (TargetPositions(t) && !TargetPositions(t)->empty())
     {
@@ -2074,6 +2079,30 @@ void SimWorld::FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barre
             if (WPos::Diff(ps[i], source).LengthSquared() < WPos::Diff(passiveTarget, source).LengthSquared())
                 passiveTarget = ps[i];
     }
+    // Armament.ScheduleDelayedAction(Info.FireDelay, ...): a delay makes the projectile (and the report, the recoil and
+    // INotifyAttack.Attacking) follow in Armament.Tick; the args (muzzle position, passive target) are those of the shot.
+    if (CombatOf(a).arms[size_t(k)].fireDelay > 0)
+    {
+        SimActor::DelayedFire d;
+        d.ticks = CombatOf(a).arms[size_t(k)].fireDelay;
+        d.t = t;
+        d.source = source;
+        d.passive = passiveTarget;
+        a.arms[size_t(k)].delayed.push_back(d);
+        return;
+    }
+    FireProjectile(a, k, t, source, passiveTarget);
+}
+
+// The tail of Armament.FireBarrel's delayed action: Projectile.Create(args), World.Add, the report, Recoil, INotifyAttack.Attacking.
+void SimWorld::FireProjectile(Actor& a, int k, const SimTarget& t, const WPos& source, const WPos& passiveTarget)
+{
+    const Weapon& w = ArmWeapon(a, k);
+    const int weaponIndex = CombatOf(a).arms[size_t(k)].weapon;
+    // Game.Sound.Play(World, Weapon.Report, self.CenterPosition) once the projectile exists
+    // (cosmetic event; StartBurstReport is not used by d2k's weapons).
+    EmitSound(SOUND_FIRED, weaponIndex, a.pos);
+    a.arms[size_t(k)].recoil = CombatOf(a).arms[size_t(k)].recoil; // after Projectile.Create: Recoil = Info.Recoil
     if (w.projectile == 2)
     {
         // Bullet (the rockets): Projectile.Create (its constructor's draws), World.Add -- ticks in this
@@ -2748,6 +2777,9 @@ void SimWorld::TraitTicks(Actor& a)
     const CombatInfo& c = CombatOf(a);
     const EcoInfo& e = EcoOf(a);
 
+    // Crate.Tick: Duration (skirmish: from the "skirmish" entry): removed after that many ticks in the world
+    if (skActive_ && c.crate && sk_.crateDuration != 0 && a.inWorld && ++a.crateTicks >= sk_.crateDuration)
+        DisposeActor(a);
     if (e.harvester || e.makePause || e.makeBuilding)
         BodyAnimTick(a); // RenderSprites
     if (!a.overlays.empty())
@@ -2855,6 +2887,14 @@ void SimWorld::TraitTicks(Actor& a)
             --s.fireDelay;
         const int recovery = c.arms[k].recoilRecovery;
         s.recoil = s.recoil - recovery > 0 ? s.recoil - recovery : 0;
+        // delayedActions: --Ticks <= 0 runs the action (this tick's), then removed
+        for (size_t d = 0; d < s.delayed.size(); ++d)
+            if (--s.delayed[d].ticks <= 0)
+            {
+                const SimActor::DelayedFire due = s.delayed[d];
+                FireProjectile(a, int(k), due.t, due.source, due.passive);
+            }
+        s.delayed.erase(std::remove_if(s.delayed.begin(), s.delayed.end(), DelayedDone()), s.delayed.end());
     }
 
     // Sandworm.Tick (its last ITick trait, PackBuilder PACKBUILDER_TRAITS)
@@ -2939,6 +2979,7 @@ void SimWorld::Tick()
     // (plan P9), then LuaScript (plan P7).
     ActorMapTick();
     SpawnManagerTick();
+    SkCrateSpawnerTick(); // CrateSpawner follows the ActorSpawnManager (the world's trait order)
     if (script_)
         script_->Tick();
     ShroudTick();
@@ -3256,6 +3297,14 @@ void SimWorld::RunFrameTask(FrameTask t)
         AddToWorld(idx);
         break;
     }
+    case FT_CRATE_SPAWN:
+    {
+        // CrateSpawner's AddFrameEndTask: w.CreateActor(crate, Owner = the world's owner, LocationInit)
+        const CPos cell = CPos::Make(t.arg / 65536, t.arg % 65536, 0);
+        const int idx = CreateActor(t.actor, sk_.worldOwner, cell, false, WPos::Make(0, 0, 0), -1, true);
+        AddToWorld(idx);
+        break;
+    }
     case FT_SWALLOW:
     {
         // SwallowActor.AttackTargets' task: Dispose (no Kill), then HarvesterInsurance.TryActivate.
@@ -3439,6 +3488,8 @@ void SimWorld::WriteTrace(FILE* f, int tick) const
     WriteUnitsTrace(f);
     if (script_)
         script_->WriteTrace(f);
+    if (skActive_)
+        WriteSkirmishTrace(f);
 }
 
 } // namespace openra_port

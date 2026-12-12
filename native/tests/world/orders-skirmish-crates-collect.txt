@@ -1,0 +1,9 @@
+skirmish map pasty-mesa
+skirmish seed 4
+skirmish option crates True
+skirmish option startingunits light
+skirmish slot 0 0 human atreides F21818 0
+skirmish slot 1 0 human ordos 184FF2 0
+1500 #20 Move 22 21
+3000 #21 Move 34 5
+6000 #22 Move 15 37

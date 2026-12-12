@@ -1152,8 +1152,18 @@ int RunSimWorldMode(int argc, char** argv)
     PackFile pack;
     char err[160] = "cannot read the order file";
     static SimWorld world;
+    // "skirmish ..." lines: a skirmish pack (PackBuilder d2kskirmish), its per-player-count entries ("@P") and the lobby's setup
+    SkirmishSetup skirmish;
+    const bool isSkirmish = OrderFile::ReadSkirmish(ordersPath, &skirmish);
+    if (isSkirmish)
+    {
+        char suffix[16];
+        snprintf(suffix, sizeof(suffix), "@%d", int(skirmish.slots.size() & 31));
+        pack.SetEntrySuffix(suffix);
+    }
     if (!pack.Load(packPath, err, sizeof(err), 8192) || !world.Load(pack, err, sizeof(err)) ||
-        !OrderFile::ReadLobbyOptions(ordersPath, world) || (lua && !world.StartScript(pack, err, sizeof(err))))
+        (isSkirmish && !world.SkirmishStart(pack, skirmish, err, sizeof(err))) ||
+        !OrderFile::ReadLobbyOptions(ordersPath, world) || ((lua || isSkirmish) && !world.StartScript(pack, err, sizeof(err))))
     {
         fprintf(stderr, "simworld: %s\n", err);
         StopWaker();

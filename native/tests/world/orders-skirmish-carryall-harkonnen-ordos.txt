@@ -1,0 +1,6 @@
+skirmish map pasty-mesa
+skirmish seed 12
+skirmish option crates False
+skirmish option startingunits carryall
+skirmish slot 0 0 human harkonnen F21818 0
+skirmish slot 1 0 human ordos 184FF2 0

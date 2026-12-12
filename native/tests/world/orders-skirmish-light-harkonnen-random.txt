@@ -1,0 +1,6 @@
+skirmish map pasty-mesa
+skirmish seed 21
+skirmish option crates False
+skirmish option startingunits light
+skirmish slot 0 0 human harkonnen F21818 0
+skirmish slot 1 0 human random 184FF2 0

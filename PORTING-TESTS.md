@@ -119,6 +119,13 @@ classes — parity cannot catch a misreading, only a re-read can (three were fou
   orders on all three runners.
 - Compare cargo amount, resource-cell depletion, credits and activity transitions tick by tick.
 
+### Skirmish world (gate 49) `[~]` — csharp: the real OpenRA lobby start (reference) · linux PASS · wos-emulated NOT RUN · board NOT RUN
+- 27 fixtures `native/tests/world/orders-skirmish-*.txt` (`skirmish ...` lines + orders): 2-player economy / random faction + spawn (3 seeds) /
+  starting units none, light, heavy, carryall for all factions / explored + fog / tech levels + cash / worms on + off (11000 ticks) /
+  3 more maps / 3 and 4 players with teams / crates collected (3 seeds, up to 7000 ticks) / conquest wins (`W Multi0 Won` in the C# trace) /
+  a 4000-tick fight. Reference: `native/tests/world/csharp` (HeadlessWorld.CreateSkirmish), cached by `csref.sh`; runner
+  `native/tests/world/skirmish.sh`. Expected values come from C#, never from the native code.
+
 ### M6 — 68k feasibility timing (not parity) `[ ]`
 - Reuse the M4/M5 headless fixtures on a 68060 build to time 1000 ticks. Parity stays
   exact-integer; this gate measures whether the budget holds, per `PORTING-WARPOS.md` §5 M6.

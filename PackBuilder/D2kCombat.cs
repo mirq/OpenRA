@@ -877,7 +877,7 @@ namespace OpenRA.PackBuilder
 					var kind = ca.GetType().Name switch
 					{
 						"GiveCashCrateAction" => 1, "ExplodeCrateAction" => 2, "LevelUpCrateAction" => 3,
-						"GiveUnitCrateAction" => 4, "GiveBaseBuilderCrateAction" => 5, "RevealMapCrateAction" => 6, _ => 0
+						"GiveUnitCrateAction" => 4, "GiveBaseBuilderCrateAction" => 5, "RevealMapCrateAction" => 6, "HideMapCrateAction" => 7, _ => 0
 					};
 					if (kind == 0)
 						throw new InvalidDataException($"{a.Info.Name}: crate action {ca.GetType().Name} not modelled");
@@ -893,8 +893,8 @@ namespace OpenRA.PackBuilder
 						var wname = ((string)F(ci, "Weapon")).ToLowerInvariant();
 						body.WriteByte((byte)Weapon(map.Rules.Weapons[wname], wname));
 					}
-					else if (kind == 6)
-						body.WriteByte((byte)((bool)F(ci, "IncludeAllies") ? 1 : 0)); // CMB7
+					else if (kind == 6 || kind == 7)
+						body.WriteByte((byte)((bool)F(ci, "IncludeAllies") ? 1 : 0)); // CMB7 (7: HideMapCrateAction, skirmish)
 					else if (kind == 3)
 					{
 						Be32(body, (int)F(ci, "Levels")); Be32(body, ((WDist)F(ci, "Range")).Length); Be32(body, (int)F(ci, "MaxExtraCollectors"));
@@ -916,9 +916,19 @@ namespace OpenRA.PackBuilder
 						var factions = ((IEnumerable)F(ci, "ValidFactions")).Cast<string>().ToList();
 						var mask = 0;
 						var players = world.Players.ToList();
-						for (var i = 0; i < players.Count; i++)
-							if (factions.Count == 0 || factions.Contains(players[i].Faction.InternalName))
-								mask |= 1 << i;
+						if (D2kSkirmish.Active)
+						{
+							// skirmish: bit i = the i-th faction of the world's FactionInfo list ("skirmish" entry); SimWorld::SkirmishStart maps it
+							// onto the lobby players' factions
+							var fl = world.WorldActor.Info.TraitInfos<FactionInfo>().ToList();
+							for (var i = 0; i < fl.Count; i++)
+								if (factions.Count == 0 || factions.Contains(fl[i].InternalName))
+									mask |= 1 << i;
+						}
+						else
+							for (var i = 0; i < players.Count; i++)
+								if (factions.Count == 0 || factions.Contains(players[i].Faction.InternalName))
+									mask |= 1 << i;
 						Be32(body, mask);
 						if (kind == 5)
 							Be32(body, (int)F(ci, "NoBaseSelectionShares"));

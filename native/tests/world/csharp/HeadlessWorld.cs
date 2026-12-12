@@ -144,6 +144,161 @@ namespace OpenRA.WorldHarness
 			return world;
 		}
 
+		// ---- skirmish (native/engine/skirmish.h): the real OpenRA lobby, built from the same text lines. Additive.
+		public sealed class SkirmishSlotCs
+		{
+			public int Index, Spawn, Team;
+			public string Bot = "", Faction = "random";
+			public uint Colour;
+		}
+
+		public sealed class SkirmishCs
+		{
+			public string Map = "";
+			public int Seed;
+			public List<SkirmishSlotCs> Slots = [];
+			public List<(string Id, string Value)> Options = [];
+
+			// "skirmish map|slot|option|seed ..." lines (order files); false if the line is not a skirmish line.
+			public bool Parse(string[] w)
+			{
+				if (w.Length < 2 || w[0] != "skirmish")
+					return false;
+				switch (w[1])
+				{
+					case "map": Map = w[2]; return true;
+					case "seed": Seed = int.Parse(w[2]); return true;
+					case "option": Options.Add((w[2], w[3])); return true;
+					case "slot":
+						Slots.Add(new SkirmishSlotCs
+						{
+							Index = int.Parse(w[2]),
+							Spawn = int.Parse(w[3]),
+							Bot = w[4] == "human" ? "" : w[4],
+							Faction = w[5],
+							Colour = Convert.ToUInt32(w[6], 16),
+							Team = int.Parse(w[7])
+						});
+						return true;
+				}
+
+				return false;
+			}
+		}
+
+		// EchoConnection for several clients: each order is delivered as sent by the client that owns its subject (what the
+		// real clients send; ValidateOrder drops anything else), every client gets a packet for every frame (the empty ones
+		// too: OrderManager waits for all of them), in the lobby's client order (ProcessOrders runs them in that order).
+		sealed class SplitConnection : IConnection
+		{
+			public List<int> Clients = [];
+			readonly Queue<(int Frame, int Client, OrderPacket Orders)> orders = [];
+			readonly Queue<OrderPacket> immediateOrders = [];
+			readonly Queue<(int Frame, int SyncHash, ulong DefeatState)> sync = [];
+			bool disposed;
+			int IConnection.LocalClientId => 1;
+			void IConnection.StartGame()
+			{
+				foreach (var c in Clients)
+					orders.Enqueue((0, c, new OrderPacket([])));
+			}
+
+			void IConnection.Send(int frame, IEnumerable<Order> o)
+			{
+				var list = o.ToList();
+				foreach (var c in Clients)
+					orders.Enqueue((frame, c, new OrderPacket(list.Where(x => (x.Subject?.Owner.ClientIndex is int i && Clients.Contains(i) ? i : 1) == c))));
+			}
+
+			void IConnection.SendImmediate(IEnumerable<Order> o) => immediateOrders.Enqueue(new OrderPacket(o));
+			void IConnection.SendSync(int frame, int syncHash, ulong defeatState) => sync.Enqueue((frame, syncHash, defeatState));
+
+			void IConnection.Receive(OrderManager orderManager)
+			{
+				while (immediateOrders.TryDequeue(out var i))
+				{
+					orderManager.ReceiveImmediateOrders(1, i);
+					if (disposed)
+						break;
+				}
+
+				while (orders.TryDequeue(out var o))
+					orderManager.ReceiveOrders(o.Client, (o.Frame + 1, o.Orders));
+				while (sync.TryDequeue(out var s))
+					orderManager.ReceiveSync(s);
+			}
+
+			void IDisposable.Dispose() => disposed = true;
+		}
+
+		// The lobby option value as OpenRA stores it: booleans are "True" / "False".
+		static string LobbyValue(string v) => v.Equals("true", StringComparison.OrdinalIgnoreCase) ? "True"
+			: v.Equals("false", StringComparison.OrdinalIgnoreCase) ? "False" : v;
+
+		// Phase 1 (no AI): a bot slot is a client WITHOUT a Bot (client.Bot == null): the ModularBot of the player actor stays
+		// inactive (Player.Activate runs it only for IsBot), so the slot is driven by the order file. Phase 2 sets client.Bot = type.
+		public static bool BotSlotsAreHuman = true;
+
+		// The world OpenRA's skirmish start creates for `lobby`: slots = every playable PlayerReference of the map (in map
+		// order; slot i of the setup is the i-th), clients only for the setup's slots, LobbyOptions, RandomSeed. Everything
+		// else (CreateMapPlayers, faction / spawn resolution with the player random, SpawnStartingUnits, the crate and worm
+		// spawners, victory conditions) is OpenRA's own code running in World's constructor / WorldLoaded.
+		public static World CreateSkirmish(ModData modData, string mapDir, SkirmishCs lobby, out OrderManager om)
+		{
+			var map = LoadMap(modData, mapDir);
+			modData.PrepareMap(map);
+
+			var connection = new SplitConnection();
+			om = new OrderManager(connection);
+			var playable = map.PlayerDefinitions.Where(p => p.Value.NodeWithKeyOrDefault("Playable")?.Value.Value?.ToLowerInvariant() == "true")
+				.Select(p => p.Key.Split('@')[1]).ToList();
+			foreach (var name in playable)
+				om.LobbyInfo.Slots[name] = new Session.Slot { PlayerReference = name, AllowBots = true };
+
+			var local = lobby.Slots.FirstOrDefault(s => s.Bot == "" || BotSlotsAreHuman) ?? lobby.Slots.First();
+			var nextClient = 2;
+			foreach (var s in lobby.Slots.OrderBy(s => s.Index))
+			{
+				var slotName = playable[s.Index];
+				var faction = s.Faction.Equals("random", StringComparison.OrdinalIgnoreCase) ? "Random" : s.Faction.ToLowerInvariant();
+				var color = Color.FromArgb(255, (int)(s.Colour >> 16) & 255, (int)(s.Colour >> 8) & 255, (int)s.Colour & 255);
+				var isLocal = s == local;
+				om.LobbyInfo.Clients.Add(new Session.Client
+				{
+					Index = isLocal ? om.Connection.LocalClientId : nextClient++,
+					Name = (s.Bot != "" ? "Bot " + s.Bot : "Player") + s.Index,
+					Slot = slotName,
+					Faction = faction,
+					SpawnPoint = s.Spawn,
+					Team = s.Team,
+					Color = color,
+					PreferredColor = color,
+					State = Session.ClientState.Ready,
+					Bot = BotSlotsAreHuman ? null : (s.Bot != "" ? s.Bot : null),
+					IsAdmin = isLocal
+				});
+			}
+
+			connection.Clients = om.LobbyInfo.Clients.Where(c => !c.IsBot).Select(c => c.Index).ToList();
+			om.LobbyInfo.GlobalSettings.RandomSeed = lobby.Seed;
+			foreach (var (id, value) in lobby.Options)
+				om.LobbyInfo.GlobalSettings.LobbyOptions[id] = new Session.LobbyOptionState { Value = LobbyValue(value) };
+
+			typeof(Game).GetField("OrderManager", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, om);
+			var world = CreateWorldWithoutRenderer(map, modData, om, noLua: true);
+			var sonic = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("OpenRA.Mods.D2k.Traits.SonicBlastRenderer")).FirstOrDefault(x => x != null);
+			if (sonic != null)
+			{
+				var dict = typeof(World).GetField("TraitDict", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(world);
+				dict.GetType().GetMethod("AddTrait").Invoke(dict, [world.WorldActor, System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(sonic)]);
+			}
+
+			om.World = world;
+			LoadCompleteWithoutRenderer(world);
+			om.StartGame();
+			return world;
+		}
+
 		// The map's named actors (SpawnMapActors.Actors), e.g. "Actor0", "AtreidesConyard".
 		public static Dictionary<string, Actor> MapActors(World world) =>
 			(Dictionary<string, Actor>)((dynamic)world.WorldActor.TraitsImplementing<IWorldLoaded>()
@@ -264,9 +419,16 @@ namespace OpenRA.WorldHarness
 			ingameRoot.AddChild(MissionText);
 		}
 
+		// skirmish: every IWorldLoaded hook of the last LoadComplete: (name, SharedRandom draws before / after, next ActorID before / after).
+		public static List<(string Name, int DrawsBefore, int DrawsAfter, uint IdBefore, uint IdAfter)> LoadHooks = [];
+
+		static uint NextAid(World world) =>
+			(uint)typeof(World).GetField("nextAID", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(world);
+
 		// World.LoadComplete minus everything that needs a WorldRenderer (renderers, ScreenMap).
 		static void LoadCompleteWithoutRenderer(World world)
 		{
+			LoadHooks = [];
 			var handlers = world.WorldActor.TraitsImplementing<IWorldLoaded>()
 				.Concat(world.Players.SelectMany(p => p.PlayerActor.TraitsImplementing<IWorldLoaded>()));
 			// ScreenMap (mouse picking, effect culling; not synced) only needs ScreenPxPosition, which
@@ -291,7 +453,9 @@ namespace OpenRA.WorldHarness
 				try
 				{
 					var before = world.SharedRandom.TotalCount;
+					var nextId = NextAid(world);
 					h.WorldLoaded(world, h.GetType().Name is "LuaScript" or "MapStartingLocations" ? shell : null); // MapStartingLocations: wr.Viewport.Center (skirmish)
+					LoadHooks.Add((h.GetType().Name, before, world.SharedRandom.TotalCount, nextId, NextAid(world))); // skirmish: PackBuilder reads the draws / IDs before SpawnStartingUnits
 					if (before != world.SharedRandom.TotalCount && Environment.GetEnvironmentVariable("WORLDHARNESS_RNGLOG") != null)
 						Console.Error.WriteLine($"worldharness: {h.GetType().Name}.WorldLoaded drew SharedRandom {before} -> {world.SharedRandom.TotalCount}");
 				}

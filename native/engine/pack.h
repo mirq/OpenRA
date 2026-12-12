@@ -84,8 +84,10 @@ public:
     bool IsOpen() const { return file != NULL; }  // renamed: Open/Close are Amiga DOS macros
     uint32_t EntryCount() const { return count; }
 
-    // -1 when not found. Does not read the payload.
+    // -1 when not found. Does not read the payload. With an entry suffix ("@2", a skirmish pack's per-player-count entries),
+    // an entry "name@2" is found first, then "name".
     int FindEntry(const char* name) const;
+    void SetEntrySuffix(const char* suffix);
     uint32_t EntryType(int index) const;
     const char* EntryName(int index) const { return entries[index].name; }
     uint32_t EntrySize(int index) const;
@@ -116,6 +118,7 @@ private:
     void* file = NULL;   // FILE*, kept void here to keep the header light
     Entry* entries = NULL;
     uint32_t count = 0;
+    char suffix[8] = { 0 };
 };
 
 } // namespace openra_port

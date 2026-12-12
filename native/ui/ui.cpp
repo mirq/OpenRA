@@ -133,7 +133,7 @@ bool Ui::Load(const char* packPath, char* err, size_t errLen)
         return false;
     }
     PackFile pack;
-    if (!pack.Load(packPath, err, errLen, 96))
+    if (!pack.Load(packPath, err, errLen, 256))
         return false;
 
     // One block for every payload we keep (+1 each: the strings payload gets a terminator).

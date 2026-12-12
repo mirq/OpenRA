@@ -147,8 +147,23 @@ void PackFile::CloseFile()
     count = 0;
 }
 
+void PackFile::SetEntrySuffix(const char* s)
+{
+    strncpy(suffix, s ? s : "", sizeof(suffix) - 1);
+    suffix[sizeof(suffix) - 1] = 0;
+}
+
 int PackFile::FindEntry(const char* name) const
 {
+    if (suffix[0] && strlen(name) + strlen(suffix) < sizeof(entries[0].name))
+    {
+        char full[64];
+        strcpy(full, name);
+        strcat(full, suffix);
+        for (uint32_t i = 0; i < count; ++i)
+            if (strcmp(entries[i].name, full) == 0)
+                return int(i);
+    }
     for (uint32_t i = 0; i < count; ++i)
         if (strcmp(entries[i].name, name) == 0)
             return int(i);

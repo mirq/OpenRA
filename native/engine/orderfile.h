@@ -20,6 +20,7 @@
 namespace openra_port {
 
 class SimWorld;
+struct SkirmishSetup;
 
 class OrderFile
 {
@@ -33,6 +34,8 @@ public:
     // "lobby <option id> <value>" lines (e.g. "lobby difficulty hard"): SimWorld::SetLobbyOption for each.
     // Call after SimWorld::Load, before StartScript.
     static bool ReadLobbyOptions(const char* path, SimWorld& world);
+    // "skirmish map|seed|option|slot ..." lines (engine/skirmish.h) into `setup`; true if the file has any.
+    static bool ReadSkirmish(const char* path, SkirmishSetup* setup);
     size_t Count() const { return orders_.size(); }
 
 private:
