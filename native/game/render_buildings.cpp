@@ -187,6 +187,7 @@ bool Game::LoadBuildingArt(const PackFile& pack)
     bldByType_.clear();
     bldTintAlpha_ = -1;
     bldTintGen_ = 0;
+    frozenSnap_.clear(); // gaps-ui: a new mission's actors
     for (uint32_t e = 0; e < pack.EntryCount(); ++e)
     {
         if (pack.EntryType(int(e)) != PACK_TYPE_BLD1)
@@ -377,6 +378,34 @@ void Game::BuildingsTick()
     }
 }
 
+// gaps-ui: bldTint_ (palette index -> darkened by alpha) for the palette now.
+void Game::EnsureBldTint(FrameBuffer& fb, int alpha)
+{
+    if (bldTintGen_ == fb.paletteGen && bldTintAlpha_ == alpha)
+        return;
+    bldTintGen_ = fb.paletteGen;
+    bldTintAlpha_ = alpha;
+    const int keep = 255 - alpha; // lerp(colour, black, alpha / 255)
+    for (int i = 0; i < 256; ++i)
+        bldTint_[i] = i == 0 ? 0 : Ui::NearestColour(fb, int((fb.palette[i] >> 16) & 255) * keep / 255,
+                                                     int((fb.palette[i] >> 8) & 255) * keep / 255,
+                                                     int(fb.palette[i] & 255) * keep / 255);
+}
+
+// gaps-ui: a sprite of an actor's body; recorded for FrozenActorLayer while frozenRec_ is set (DrawActors).
+void Game::BlitLayer(FrameBuffer& fb, const SpriteFrame& f, int x, int y, const uint8_t* lut, bool plain)
+{
+    if (frozenRec_ && frozenRec_->n < int(kFrozenLayers))
+    {
+        FrozenLayer& l = frozenRec_->l[frozenRec_->n++];
+        l.f = &f;
+        l.dx = int16_t(x - frozenRecX_);
+        l.dy = int16_t(y - frozenRecY_);
+        l.plain = plain ? 1 : 0;
+    }
+    BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
+}
+
 bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const SpriteFrame& idle, uint8_t* lut)
 {
     const int artIndex = BuildingArtOf(index);
@@ -423,24 +452,17 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
     // or the actor is powered down: ^DisableOnLowPowerOrPowerDown's GrantCondition@IDISABLE).
     if (art.colored && a.ownerIndex >= 0 && world_->ActorDisabled(a))
     {
-        if (bldTintGen_ != fb.paletteGen || bldTintAlpha_ != art.tintAlpha)
-        {
-            bldTintGen_ = fb.paletteGen;
-            bldTintAlpha_ = art.tintAlpha;
-            const int keep = 255 - art.tintAlpha; // lerp(colour, black, alpha / 255)
-            for (int i = 0; i < 256; ++i)
-                bldTint_[i] = i == 0 ? 0 : Ui::NearestColour(fb, int((fb.palette[i] >> 16) & 255) * keep / 255,
-                                                             int((fb.palette[i] >> 8) & 255) * keep / 255,
-                                                             int(fb.palette[i] & 255) * keep / 255);
-        }
+        EnsureBldTint(fb, art.tintAlpha);
         for (int i = 1; i < 256; ++i)
             lut[i] = bldTint_[lut[i]];
+        if (frozenRec_)
+            frozenRec_->tintAlpha = art.tintAlpha; // gaps-ui: the frozen image is darkened as last seen
     }
 
     // The body at the idle frame's anchor (x - idle.ox) plus its own offset.
     const int ax = x - idle.ox, ay = y - idle.oy;
     const int bx = ax + body->ox, by = ay + body->oy;
-    BlitSprite(fb, body->pixels, body->w, body->h, bx, by, lut);
+    BlitLayer(fb, *body, bx, by, lut);
     DrawOverlays(fb, index, bx, by, *body, lut);
 
     uint8_t plain[256];
@@ -477,7 +499,7 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
             }
             use = plain;
         }
-        BlitSprite(fb, g.pixels, g.w, g.h, ax + layer.dx + g.ox, ay + layer.dy + g.oy, use);
+        BlitLayer(fb, g, ax + layer.dx + g.ox, ay + layer.dy + g.oy, use, use != lut);
     }
 
     // WithDamageOverlay: the simulation's overlay state (it also draws SharedRandom for the delays and loop counts).
@@ -491,7 +513,7 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
             if (o.frame < 0 || size_t(o.frame) >= fl.size())
                 continue;
             const SpriteFrame& g = frames[fl[size_t(o.frame)]];
-            BlitSprite(fb, g.pixels, g.w, g.h, ax + art.damage[k].dx + g.ox, ay + art.damage[k].dy + g.oy, lut);
+            BlitLayer(fb, g, ax + art.damage[k].dx + g.ox, ay + art.damage[k].dy + g.oy, lut);
         }
     return true;
 }

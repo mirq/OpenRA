@@ -14,5 +14,6 @@
 115 move 137 415
 116 down left
 117 up left
+118 key return
 130 key esc
 131 key esc

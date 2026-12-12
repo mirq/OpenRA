@@ -57,6 +57,7 @@ public:
         }
 
         SDL_ShowCursor(SDL_DISABLE); // the engine draws its own pointer
+        SDL_StartTextInput();        // gaps-ui: SDL_TEXTINPUT events for the text fields
 
         // The engine's own 8-bit indexed surface, size of the picture.
         screen8 = SDL_CreateRGBSurfaceWithFormat(0, width, height, 8,
@@ -188,8 +189,15 @@ public:
                     if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
                         in.ReleaseAll();
                     break;
+                case SDL_TEXTINPUT: // gaps-ui: typed characters, in the host's keyboard layout (printable ASCII only)
+                    for (const char* c = ev.text.text; *c; ++c)
+                        if (*c >= 32 && *c < 127)
+                            in.PushText(*c);
+                    break;
                 case SDL_KEYDOWN:
                 case SDL_KEYUP:
+                    if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_BACKSPACE)
+                        in.PushText(8); // Backspace repeats like typing
                     if (!ev.key.repeat) // key auto-repeat is not a press
                         InputApplySDLKey(ev.key.keysym.scancode,
                                      ev.type == SDL_KEYDOWN, in);

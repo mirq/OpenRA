@@ -101,7 +101,8 @@ const char* ParseDataArg(int argc, char** argv)
 
 // --shot N FILE: write frame N (768-byte palette, then 640x480 indexed pixels) to FILE.
 // --input FILE: scripted input, one event per line, applied after that frame's poll:
-//   <frame> move <x> <y> | <frame> down|up left|right | <frame> key esc|up|down|left|right|return|space|tab|help|a..z|0..9
+//   <frame> move <x> <y> | <frame> down|up left|right | <frame> key esc|up|down|left|right|return|space|tab|help|backspace|a..z|0..9
+//   | <frame> text STRING (typed characters, gaps-ui)
 //   (ctrl+ shift+ alt+ prefixes for one frame) | <frame> mod ctrl|shift|alt down|up (held)
 // Both are test aids for runs without a person at the machine.
 struct ScriptedInput
@@ -151,6 +152,12 @@ struct ScriptedInput
                     // "<frame> key [ctrl+][shift+][alt+]NAME": NAME esc up down left right return space tab help,
                     // a letter or a digit; the modifiers count for that frame only (package D).
                     char* name = arg;
+                    if (strcmp(name, "backspace") == 0)
+                    {
+                        in.PushText(8);
+                        Next();
+                        continue;
+                    }
                     for (;;)
                     {
                         KeyCode m = strncmp(name, "ctrl+", 5) == 0 ? KEY_CTRL : strncmp(name, "shift+", 6) == 0 ? KEY_SHIFT :
@@ -168,6 +175,15 @@ struct ScriptedInput
                                       (name[0] >= '0' && name[0] <= '9' && name[1] == 0) ? KeyCode(KEY_0 + (name[0] - '0')) :
                                       KEY_RETURN;
                     in.keyPressed[k] = true;
+                }
+                else if (strcmp(what, "text") == 0)
+                {
+                    // "<frame> text STRING": typed characters (the rest of the line, spaces included): gaps-ui text fields
+                    const char* t = strstr(rest, "text") + 4;
+                    if (*t == ' ')
+                        ++t;
+                    for (; *t && *t != '\n' && *t != '\r'; ++t)
+                        in.PushText(*t);
                 }
                 else if (strcmp(what, "mod") == 0)
                 {

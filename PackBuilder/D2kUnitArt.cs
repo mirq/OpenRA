@@ -11,7 +11,7 @@
 //   6 dock  7 dock-loop   WithDockingAnimation (DockSequence / DockLoopSequence)
 //   8 harvest             WithHarvestOverlay (Sequence, the "effect" palette, half translucent in the sequence)
 //   9 / 10                the first / second WithAttackOverlay (sandworm: mouth, sand); 9 is also the make animation
-//   12 + i                WithInfantryBody.IdleSequences[i] (i < 8)
+//   12 + i                WithInfantryBody.IdleSequences[i] (i < 8); for non-infantry WithIdleAnimation.Sequences[i] (sandworm lightning)
 //   20 body               the body sequence when it has more than one frame (ornithopter): played repeating
 // Frames are indexed art (the unit's player ramp kept) or nearest base slots for RGBA sheets (sandworm).
 using System;
@@ -187,6 +187,21 @@ namespace OpenRA.PackBuilder
 						throw new InvalidDataException($"{type}: WithHarvestOverlay.LocalOffset not supported");
 					if (Has(hseq))
 						Anim(8, hseq);
+				}
+
+				// gaps-ui: WithIdleAnimation (the sandworm's lightning): its Sequences as roles 12 + i; the native side
+				// plays one every 160 ticks while !attacking, so any other Interval / condition is a hard error.
+				var idleAnims = info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "WithIdleAnimationInfo").Cast<dynamic>().ToList();
+				if (idleAnims.Count > 1)
+					throw new InvalidDataException($"{type}: several WithIdleAnimation not supported");
+				foreach (var ia in idleAnims)
+				{
+					var seqs = ((IEnumerable<string>)ia.Sequences).ToList();
+					if (infantry != null || seqs.Count > 8 || ((IEnumerable<int>)ia.Interval).Count() != 1 || ((IEnumerable<int>)ia.Interval).First() != 160 ||
+						(string)ia.Body != "body" || ((object)ia.RequiresCondition)?.ToString() != "!attacking" || seqs.Any(q => !Has(q)))
+						throw new InvalidDataException($"{type}: this WithIdleAnimation is not modelled (Interval 160, !attacking, <= 8 sequences)");
+					for (var i = 0; i < seqs.Count; i++)
+						Anim(12 + i, seqs[i]);
 				}
 
 				var attackOverlays = info.TraitInfos<TraitInfo>().Where(t => t.GetType().Name == "WithAttackOverlayInfo").Cast<dynamic>().ToList();

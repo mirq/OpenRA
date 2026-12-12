@@ -18,7 +18,7 @@
 // Shortcuts (8-bit indexed screen, no blending): translucency (cloak 0.55, harvest / sand Alpha 0.5) is a
 // screen-space checkerboard (every other pixel); the shadow darkens what is under it through a 45 % brightness
 // palette map; the sand / mouth / harvest sheets with RGBA frames take the nearest base palette slot (PackBuilder).
-// Left out: WithIdleAnimation's lightning on the worm (its sequences replace the body at random intervals),
+// gaps-ui: the carried unit's shadow under a carryall (DrawCargoShadow), WithIdleAnimation's lightning on the worm.
 // WithMuzzleOverlay (not part of this package), WithAttackOverlay Delay (none in d2k).
 #include "game.h"
 
@@ -138,11 +138,40 @@ bool Game::LoadUnitArt(const PackFile& pack)
     return true;
 }
 
+void Game::EnsureShadowLut(FrameBuffer& fb)
+{
+    if (shadowLutGen_ == fb.paletteGen)
+        return;
+    shadowLutGen_ = fb.paletteGen;
+    for (int i = 0; i < 256; ++i)
+        shadowLut_[i] = Ui::NearestColour(fb, int((fb.palette[i] >> 16) & 255) * 45 / 100,
+                                          int((fb.palette[i] >> 8) & 255) * 45 / 100,
+                                          int(fb.palette[i] & 255) * 45 / 100);
+}
+
+// gaps-ui: WithShadow clones every non-decoration renderable of the carrier, including Carryall.Render's preview of the
+// carried unit, and offsets the clones down by the carrier's height (the same offset as the carrier's own shadow).
+// (x, y): where the cargo sprite `g` is drawn (the preview's own LocalOffset included). Does nothing for carriers
+// without WithShadow.
+void Game::DrawCargoShadow(FrameBuffer& fb, size_t carrier, const SpriteFrame& g, int x, int y)
+{
+    const SimWorld::Actor& a = world_->Actors()[carrier];
+    for (size_t t = 0; t < unitArt_.size(); ++t)
+        if (unitArt_[t].type == a.type)
+        {
+            if (!(unitArt_[t].flags & F_SHADOW))
+                return;
+            EnsureShadowLut(fb);
+            BlitShadow(fb, g, x, y + a.pos.z * 32 / 1024, shadowLut_);
+            return;
+        }
+}
+
 void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand, int x, int y, const uint8_t* lut)
 {
     if (unitArt_.empty())
     {
-        BlitSprite(fb, stand.pixels, stand.w, stand.h, x, y, lut);
+        BlitLayer(fb, stand, x, y, lut);
         return;
     }
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
@@ -157,6 +186,9 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
         none.wormWas = false;
         none.wormStart = -1;
         none.bodyStart = -1;
+        none.lightTick = none.lightStart = -1;
+        none.lightLeft = 0;
+        none.lightSeq = -1;
         unitView_.resize(actors.size(), none);
     }
     const SimWorld::Actor& a = actors[index];
@@ -170,7 +202,7 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
     }
     if (v.art < 0)
     {
-        BlitSprite(fb, stand.pixels, stand.w, stand.h, x, y, lut);
+        BlitLayer(fb, stand, x, y, lut);
         return;
     }
     const UnitArtInfo& art = unitArt_[size_t(v.art)];
@@ -253,19 +285,49 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
         sprite = an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length +
                             size_t(((simTick_ - v.bodyStart) * 40 / an.tickMs) % an.length)];
     }
+    // ---- WithIdleAnimation (sandworm lightning, additive in OpenRA): every Interval ticks (160 in d2k; PackBuilder checks) a
+    // random one of Sequences plays once as the body, while !attacking (TraitDisabled cancels it; the countdown only runs
+    // enabled). shortcuts: the countdown starts at the actor's first draw and the sequence pick is a hash of the tick (OpenRA:
+    // Game.CosmeticRandom), additive blending is a plain draw in the nearest palette slots.
+    if (!(art.flags & F_INFANTRY) && art.role[R_IDLE] >= 0)
+    {
+        enum { kIdleInterval = 160 };
+        if (v.lightTick < 0)
+        {
+            v.lightTick = simTick_;
+            v.lightLeft = kIdleInterval;
+        }
+        long dt = simTick_ - v.lightTick;
+        v.lightTick = simTick_;
+        if (a.wormAttacking)
+            v.lightSeq = -1;
+        else
+            for (; dt > 0; --dt)
+                if (--v.lightLeft <= 0)
+                {
+                    int n = 0;
+                    while (n < 8 && art.role[R_IDLE + n] >= 0)
+                        ++n;
+                    v.lightLeft = kIdleInterval;
+                    v.lightSeq = int(((unsigned long)(simTick_ * 2654435761UL + index * 40503UL) >> 8) % (unsigned long)n);
+                    v.lightStart = simTick_;
+                }
+        if (v.lightSeq >= 0)
+        {
+            const UnitAnimArt& an = art.anims[size_t(art.role[R_IDLE + v.lightSeq])];
+            const long frame = (simTick_ - v.lightStart) * 40 / an.tickMs;
+            if (frame >= an.length)
+                v.lightSeq = -1;
+            else
+                sprite = an.sprites[size_t(FacingOf(a.facing, an.facings)) * an.length + size_t(frame)];
+        }
+    }
     const SpriteFrame& body = sprite >= 0 ? frames[sprite] : stand;
 
     // ---- WithShadow: the silhouette at ground level (OffsetBy(-height)), under the body
     if (art.flags & F_SHADOW)
     {
-        if (shadowLutGen_ != fb.paletteGen)
-        {
-            shadowLutGen_ = fb.paletteGen;
-            for (int i = 0; i < 256; ++i)
-                shadowLut_[i] = Ui::NearestColour(fb, int((fb.palette[i] >> 16) & 255) * 45 / 100,
-                                                  int((fb.palette[i] >> 8) & 255) * 45 / 100,
-                                                  int(fb.palette[i] & 255) * 45 / 100);
-        }
+        EnsureShadowLut(fb);
         const int lift = a.pos.z * 32 / 1024; // pixels above the ground
         BlitShadow(fb, body, ax + body.ox, ay + body.oy + lift, shadowLut_);
     }

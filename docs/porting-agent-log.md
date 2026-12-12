@@ -2660,3 +2660,46 @@ Mid agent. Four sim gaps, each with C#-parity fixtures (csref.sh + compare_world
 - Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-gaps-sim/` (packs: root 01a, 02a, 02b, 05, 09b, harkonnen-06b, ordos-02a, harkonnen-08-nuke,
   atreides-08-port + palettes; revert: `rm -r`), csref cache entries in `gamedata/csref` (shared), builds in the worktree's `bin/` / `native/build/` (untracked).
   Packs of the other worktrees must be rebuilt for the outpostnopower bit and `impf.`; old packs run with the old behaviour.
+## 2026-12-12 — UI / render gaps (branch gaps-ui, mid agent)
+
+Cosmetic only: no simulation change, the gate traces are untouched. Packs must be rebuilt with this PackBuilder (ui.pack gains 12 stance icons: an
+old ui.pack is refused with "entry N of the expected set missing", as for earlier UI additions; unit art gains the worm's idle sequences).
+1. **Power sounds.** `ToggleConditionOnOrder` EnabledSound / DisabledSound (`mods/d2k/rules/defaults.yaml` ^DisableOnLowPowerOrPowerDown ->
+   notifications.yaml "Sounds": DisablePower POWRDN1.WAV, EnablePower POWRUP1.WAV). PackBuilder `D2kSounds` writes them as `speech.DisablePower` /
+   `speech.EnablePower` (VOI1, resolved like Sound.PlayNotification with the faction); `ExecuteChromeOrder` (controls.cpp, ORDER_POWERDOWN) plays
+   DisablePower when the building is now powered down, EnablePower when back up. Log: `sound: speech DisablePower -> POWRDN1.WAV` /
+   `EnablePower -> POWRUP1.WAV` (atreides-09a outpost, X + click twice).
+2. **Stance bar** (`ingame-player.yaml` STANCE_BAR, `StanceSelectorLogic`): `Game::DrawStanceBar` / `StanceBarClick` / `StanceBarAt`
+   (game/ui_chrome.cpp): 4 buttons 29x26 with the 16x16 `stance-icons` (ui.pack `stance-<aa|df|rf|hf>[-d|-h]`: panel names are limited to 23
+   chars, hence the short names), disabled icons without a selected own AutoTarget actor, highlighted for the stances present in the selection,
+   click = ORDER_STANCE on each (SetUnitStance, recorded in saves). Shortcuts: placed at the bottom right of the map view over a plain box
+   (the command bar background is not ported), no tooltips; a press on the bar never starts a selection. ui.pack limits raised (96 entries, 80 panels).
+3. **Text input.** `InputState::text[24]` / `textCount` / `PushText` (platform/input.h): printable ASCII, 8 = Backspace, cleared with the presses.
+   SDL: `SDL_TEXTINPUT` (host layout) + Backspace from SDL_KEYDOWN incl. repeat. WarpOS: `TypedChars` in platform_wos.cpp calls keymap.library
+   `MapRawKey` (user's keymap, so a German keymap types its own layout; ctrl/alt/amiga qualifiers type nothing; dead keys are not composed:
+   ie_EventAddress NULL); fallback (no library / nothing printable) = `InputWosUsChar`, a fixed US table of the Amiga rawkeys (input_wos.cpp), shift
+   and caps lock honoured. Key auto-repeat now reaches the text path (it is still not a press for `keyPressed`). `Ui::TextField` (ui/ui.cpp):
+   edits a char buffer, caret, Return -> true. `SaveBrowser`: "New Save" opens a name dialog (sbMode_ 3: prefilled `<mission>-NN`, only SafeStem's
+   characters accepted, `SafeStem` validates, an existing name disables Save: use Overwrite). Test scripts: `--input` gained `text STRING` and
+   `key backspace`; saveload `save1.in` / `save2.in` got `key return` to accept the default name. Verified on Linux (typed "My Save_1!?x" ->
+   `saves/My Save_1x.orsave`, shot `scratchpad/s/t245.png`). WarpOS: builds; MapRawKey / the US table on the emulator or board NOT RUN.
+4. **Frozen actors as last seen.** `Game::BlitLayer` records every sprite blitted for a freezable building (FrozenState present, not ours) while it
+   is drawn (body make/damage frame, overlays, layers, fire, turret, tint) into a fixed `FrozenSnap` (14 layers, per actor, grown with the actor
+   count, no allocation per frame); `DrawFrozenActors` draws that record (owner colour = FrozenActor.Owner, low-power tint kept). Actors never
+   drawn live (a replayed save already frozen) fall back to the sprite now, as before. Log check (temporary, removed): `snapshot` path used for
+   the wind traps of atreides-07 (2 layers).
+5. **Carried unit's shadow.** `Game::DrawCargoShadow` (render_units.cpp): WithShadow clones the Carryall.Render preview and offsets it down by the
+   carrier's height like the carrier's own shadow; drawn before the preview. Screenshot: atreides-03a tick 3830, two shadow blobs
+   (`scratchpad/s/shadow.png`).
+6. **Sandworm idle lightning.** d2k `sandworm`: `WithIdleAnimation` (Interval 160, Sequences lightninga..f, `!attacking`). PackBuilder D2kUnitArt
+   writes them as roles 12 + i for non-infantry (hard error for any other interval / condition); `DrawUnitBody` plays one random sequence (hash
+   of the tick: OpenRA uses CosmeticRandom) every 160 ticks as the body, countdown only while not attacking. Shortcuts: countdown starts at the first
+   draw, additive blend drawn as a plain blit in the nearest palette slots. Verified with temporary debug code (worm forced visible, shroud off):
+   lightning crackle in frames 5163 / 5167, not in 5150 (atreides-09a).
+7. **Frozen-target hook** (controls.cpp `ModifiedUnitOrder`, marked block): `FrozenActorAt(x, y)` (the frozen actor whose recorded image is under
+   the pointer) exists; the right-click handling is disabled behind `Game::FrozenTargetQueryAvailable()` (false) until gaps-sim's frozen-target query
+   exists.
+- Builds: Linux 0 warnings; WarpOS builds (only the known libstdc++ linker note); `native/tests/saveload/run.sh` all PASS (D2K_OUT = gaps-ui packs).
+  Full run_host_tests.sh NOT RUN (as instructed). WarpOS emulated / board NOT RUN.
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-gaps-ui/` (ui.pack, packs harkonnen-01a / harkonnen-06b / atreides-07 / atreides-09a /
+  atreides-03a; revert: `rm -r`). Scratch (screenshots, scripts) in the session scratchpad. No processes left running.

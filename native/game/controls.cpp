@@ -100,6 +100,8 @@ void Game::ExecuteChromeOrder(const PendingOrder& o)
             {
                 SaveRecordOrder(o);
                 world_->IssuePowerDown(o.actor);
+                // ToggleConditionOnOrder: EnabledSound (DisablePower) when now powered down, DisabledSound (EnablePower) when back up
+                sounds_.PlaySpeech(actors[size_t(o.actor)].powerDown ? "DisablePower" : "EnablePower");
             }
             break;
         case ORDER_STANCE:
@@ -657,6 +659,20 @@ bool Game::ModifiedUnitOrder(const InputState& in, int unit, int hover, bool ene
         sounds_.PlayVoice(a.type, a.owner, "Action");
         return true;
     }
+    // ---- gaps-ui hook (disabled): a right click on a frozen actor (OpenRA: Target.FromFrozenActor; AttackOrderTargeter /
+    // CaptureOrderTargeter accept it while FrozenActor.IsValid). Needs the sim's frozen-target query (gaps-sim); until
+    // FrozenTargetQueryAvailable() is true nothing happens. Then: attack = QueueOrder(<attack-frozen kind>, unit, frozen, ...),
+    // capture likewise, recorded in saves like ORDER_FORCEFIRE.
+    if (FrozenTargetQueryAvailable() && hover < 0)
+    {
+        const int frozen = FrozenActorAt(in.mouseX, in.mouseY);
+        if (frozen >= 0)
+        {
+            (void)frozen; // TODO(gaps-sim): issue the order against actors[frozen] seen as a FrozenActor of localIndex_
+            return false;
+        }
+    }
+    // ---- end of the hook
     if (hover < 0 || hover == unit)
         return false;
     const SimWorld::Actor& t = actors[size_t(hover)];
