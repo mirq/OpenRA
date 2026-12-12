@@ -578,7 +578,7 @@ g++ -std=c++11 -O1 -Wall -I. audio/music.cpp audio/mixer.cpp engine/pack.cpp eng
 step "42 Atreides campaign wins identical to OpenRA, C# says Won"
 if [ -f "$D2K_OUT/01b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""; c=ok
-	for runA in 01b:4100 04:21900 06a:44900 06b:600; do
+	for runA in 01b:4100 04:21900 06a:44900 06b:600 07:600 08:600 09a:600 09b:600; do
 		mA=${runA%%:*}; nA=${runA##*:}
 		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/atreides-$mA \
 			native/tests/world/orders-atreides-$mA-win.txt $nA $T/atreides-cs.trace >$T/atreides-cs.log 2>&1 )

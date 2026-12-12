@@ -2460,3 +2460,17 @@ missions without a win.
 - Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-devmode` (packs 01a, 02a, atreides-08-port, harkonnen-08-nuke + palettes
   copied from d2k-out; later the 14 mission packs). Worktree `bin/` is a copy of the integ worktree's `bin` (+ rebuilt PackBuilder and
   WorldHarness). Revert: `rm -r` the pack dir.
+
+## 2026-12-12 — Atreides wins with DeveloperMode (branch devwins-atreides)
+
+- atreides 06b, 07, 08, 09a, 09b won: every mission's Lua only needs `HasNoRequiredUnits()` of the enemy players (plus 06b's
+  OnAllKilledOrCaptured starport), so `controllers/atreides/devkill.py <map> 300 <ticks> <owners>` writes `lobby difficulty easy` and one
+  `300 @Atreides DevKill #<id>` per enemy actor (ids from the native world at tick 300; nothing the Atreides objectives need to survive is
+  killed). C# `W Atreides Won` from tick 600-296 on (tick 304 first Lost/Won state), native identical for 600 ticks:
+  `orders-atreides-<06b|07|08|09a|09b>-win.txt`, gate 42 list `<m>:600`. 09b: the Corrino carryall carrying a harvester is killed at 250
+  (`--pre 250:carryall,carryall.reinforce`); killed in the mass kill, a RevealOnDeath effect resolved one tick earlier in C# than
+  natively (Harkonnen shroud 45 vs 0 cells at 304), not investigated further.
+- Two native fixes found by the mass kill (C# is the reference): a killed building stays a producer / a tech prerequisite until its
+  frame-end removal (World.Remove / TechTree.ActorChanged), so `ProducerCount` and `HasPrerequisite` no longer test `isDead`
+  (economy.cpp): the enemy queues were cleared (and refunded) one tick early. Re-checked identical: atreides 01b / 04 / 02a wins,
+  ordos-02a / 03a wins, harkonnen-03a / 06b wins, gate 46 fixtures.
