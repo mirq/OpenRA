@@ -6,7 +6,7 @@
 # (the agents commit after the C# check). UI packages: commits on ui-* since the base, last one.
 # Gates: the newest gate log in $GATE_LOG (default: the lead's scratch log, if given).
 ROOT=$(cd "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)
-BASE=${PROGRESS_BASE:-c2d5f52ce0}
+BASE=${PROGRESS_BASE:-6ee6a2672d}
 
 bar() { # done total width
 	local d=$1 t=$2 w=${3:-30} f=0
@@ -44,7 +44,7 @@ done
 printf '  %-10s ' total; bar $tv $tt 20; printf '  (+14 won before -> %d/42 missions)\n' $((tv + 14))
 echo
 echo "Feature branches (commits since $BASE)"
-for p in ui-buildings ui-effects ui-units ui-chrome music-settings saveload; do
+for p in devmode simgaps; do
 	w=$(wt_of "$p")
 	if [ -z "$w" ]; then printf '  %-15s (no branch yet)\n' "$p"; continue; fi
 	n=$(git -C "$w" rev-list --count "$BASE"..HEAD 2>/dev/null); dirty=$(git -C "$w" status --short 2>/dev/null | wc -l)
