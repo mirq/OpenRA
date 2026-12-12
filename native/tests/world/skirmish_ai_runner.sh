@@ -13,9 +13,9 @@ if [ ! -f "$PK/$m.pack" ] || [ "$R/PackBuilder/D2kBot3.cs" -nt "$PK/$m.pack" ] |
 	( cd "$R" && dotnet bin/OpenRA.PackBuilder.dll d2kskirmish $map "$D2K_DATA/d2k-content/base" "$PK/$m.pack" "$D2K_DATA/d2k-support" > "$PK/$m.log" 2>&1 ) || { echo "pack failed: $(tail -2 $PK/$m.log | cut -c1-200)"; exit 2; }
 fi
 T=$(mktemp -d "${TMPDIR:-/tmp}/skirmairun.XXXXXX")
-( cd "$R" && native/tests/world/csref.sh "$D2K_DATA/d2k-support" $map "$o" $n $T/cs.trace nolua >$T/cs.log 2>&1 )
+( cd "$R" && "$R/native/tests/world/csref.sh" "$D2K_DATA/d2k-support" $map "$o" $n $T/cs.trace nolua >$T/cs.log 2>&1 )
 ( cd "$R/native/build/linux" && SIMWORLD_LOG=$T/n.botlog timeout 1800 ./openra_native --simworld --lua --botlog --pack "$PK/$m.pack" --orders "$R/$o" --ticks $n --trace $T/n.trace >$T/n.log 2>&1 )
-out=$(python3 native/tests/world/compare_world.py $T/cs.trace $T/n.trace 2>&1); rc=$?
+out=$(python3 "$R/native/tests/world/compare_world.py" $T/cs.trace $T/n.trace 2>&1); rc=$?
 (cd "$R" && echo "$out" | head -${HEADLINES:-4})
 [ $rc -ne 0 ] && tail -2 $T/n.log | cut -c1-200
 if [ -n "${KEEP:-}" ]; then echo "kept: $T"; else rm -rf "$T"; fi

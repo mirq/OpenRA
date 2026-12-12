@@ -472,6 +472,12 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-12 (mid agent, worktree ai-economy): **skirmish AI package A** -- BOT3 pack entry (`bot3`, every ModularBot module's settings by reflection), the native bot
+  registry (condition gating, TraitEnabled redo, order issue, RespondToAttack / positions / idle-units / unit-request plumbing, LINQ kit `botkit.h`), the economy modules
+  (UnitBuilder, McvManager, ResourceMap grid, Harvester incl. the path search with avoidance bins, BaseBuilder skirmish gaps) and the skirmish integration (`bot3@P`,
+  `SkirmishBots`, bot-flavour AutoTarget table). Gate 50 "skirmish AI economy identical to OpenRA": Omnius / Vidious / Gladius vs idle, AI vs AI, worms, three more maps
+  incl. four AIs -- every tick identical (30000 / 12000 ticks), SquadManager / SupportPower / BuildingRepair removed from the bots (packages B / C; hooks in
+  `botsquad.cpp` / `botsupport.cpp`, `docs/porting-ai-infrastructure.md`). Board / emulated WarpOS: NOT RUN.
 - 2026-12-12 (mid agent, worktree skirmish-world, branch `skirmish-world`): **skirmish world, phase 1 (no AI), tick-identical to
   C#** -- gate 49 (28 fixtures, 400-11000 ticks) is identical in the C# WorldHarness and the native sim. `HeadlessWorld.CreateSkirmish`
   builds OpenRA's own lobby (Slots = the map's playable players, Clients from the `skirmish ...` order-file lines, LobbyOptions, seed;

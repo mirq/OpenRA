@@ -1069,8 +1069,11 @@ void SimWorld::BotTraitEnabled(int player, int mod)
     case BK_UNITBUILDER: // no TraitEnabled override
     case BK_RESMAP:      // not a ConditionalTrait
         break;
+    case BK_SQUAD: SquadTraitEnabled(player, mod); break;
+    case BK_SUPPORT: SupportTraitEnabled(player, mod); break;
     default:
-        BotTraitEnabledExternal(player, mod);
+        LogLine("simworld: bot module %s is enabled but not ported", m.type.c_str());
+        SimAbort();
         break;
     }
 }
@@ -1085,31 +1088,13 @@ void SimWorld::BotModuleTick(int player, int mod)
     case BK_BASEBUILDER: botCur_ = m.idx; BaseBuilderTick(player); break;
     case BK_UNITBUILDER: UnitBuilderTick(player, mod); break;
     case BK_MCV: McvManagerTick(player, mod); break;
-    default: BotModuleTickExternal(player, mod); break;
+    case BK_SQUAD: SquadTick(player, mod); break;
+    case BK_SUPPORT: SupportTick(player, mod); break;
+    default:
+        LogLine("simworld: bot module %s ticks but is not ported", m.type.c_str());
+        SimAbort();
+        break;
     }
-}
-
-// Package B (SquadManager, BuildingRepair) and C (SupportPower) replace these in botext.cpp.
-void SimWorld::BotTraitEnabledExternal(int player, int mod)
-{
-    (void)player;
-    LogLine("simworld: bot module %s is enabled but not ported", botMods_[size_t(mod)].type.c_str());
-    SimAbort();
-}
-
-void SimWorld::BotModuleTickExternal(int player, int mod)
-{
-    (void)player;
-    LogLine("simworld: bot module %s ticks but is not ported", botMods_[size_t(mod)].type.c_str());
-    SimAbort();
-}
-
-bool SimWorld::BotRespondExternal(int player, int mod, Actor& victim, int attacker, int damage, int oldState, int newState)
-{
-    (void)player; (void)victim; (void)attacker; (void)damage; (void)oldState; (void)newState;
-    LogLine("simworld: bot module %s responds to an attack but is not ported", botMods_[size_t(mod)].type.c_str());
-    SimAbort();
-    return false;
 }
 
 // Health.InflictDamage: the victim's own INotifyDamage first, then the owner's player actor's -- ModularBot.Damaged runs the
@@ -1147,8 +1132,13 @@ void SimWorld::BotRespondToAttack(Actor& victim, int attacker, int damage, int o
         case BK_HARVESTER:
             HarvesterRespond(player, int(m), victim, attacker);
             break;
+        case BK_SQUAD:
+            SquadRespond(player, int(m), victim, attacker, damage, oldState, newState);
+            break;
+        case BK_REPAIR:
+            RepairRespond(player, int(m), victim, attacker, damage, oldState, newState);
+            break;
         default:
-            BotRespondExternal(player, int(m), victim, attacker, damage, oldState, newState);
             break;
         }
     }
@@ -1179,7 +1169,10 @@ void SimWorld::BotPositionsUpdated(int player, CPos cell, bool defense)
                 botMcvState_[size_t(player) * botMcvs_.size() + size_t(mod.idx)].initialBaseCenter = cell;
         }
         else
-            BotPositionsExternal(player, int(m), cell, defense); // package B: SquadManagerBotModule
+        {
+            if (mod.kind == BK_SQUAD)
+                SquadPositions(player, int(m), cell, defense); // package B: SquadManagerBotModule
+        }
     }
 }
 
@@ -1190,12 +1183,6 @@ void SimWorld::BotUpdatedIdleBaseUnits(int player, int idleCount)
     for (size_t m = 0; m < botMods_.size(); ++m)
         if ((botMods_[m].mask & BI_IDLE_UNITS) != 0 && botMods_[m].kind == BK_UNITBUILDER)
             botUnitState_[size_t(player) * botUnits_.size() + size_t(botMods_[m].idx)].idleCount = idleCount;
-}
-
-void SimWorld::BotPositionsExternal(int player, int mod, CPos cell, bool defense)
-{
-    (void)player; (void)cell; (void)defense;
-    (void)mod; // package B replaces this (botext.cpp)
 }
 
 // IBotRequestPauseUnitProduction: BaseBuilderBotModule.PauseUnitProduction = !IsTraitDisabled && !HasMinimalRefineryCount().

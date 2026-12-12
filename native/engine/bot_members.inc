@@ -237,11 +237,16 @@
     BotOrder& BotQueueOrder(int player, int kind, int actor);
     void BotQueueFor(int player, const BotOrder& o);
     bool BotHasBuildingFlag(const Actor& a, int flag) const;
-    // Package B / C hooks (botext.cpp replaces the stubs of bot.cpp): a module no package ported yet.
-    void BotTraitEnabledExternal(int player, int mod);
-    void BotModuleTickExternal(int player, int mod);
-    bool BotRespondExternal(int player, int mod, Actor& victim, int attacker, int damage, int oldState, int newState);
-    void BotPositionsExternal(int player, int mod, CPos cell, bool defense);
+    // Package B (engine/botsquad.cpp: SquadManagerBotModule, BuildingRepairBotModule) and package C (engine/botsupport.cpp:
+    // SupportPowerBotModule): the hooks the registry calls for their modules (bot.cpp dispatches by BotKind). Each file holds the
+    // abort-with-a-message stubs until its package replaces them; a module not ported must not tick silently.
+    void SquadTraitEnabled(int player, int mod);   // TraitEnabled's draws (the harness redoes them before the first BotTick)
+    void SquadTick(int player, int mod);           // IBotTick.BotTick
+    void SquadRespond(int player, int mod, Actor& victim, int attacker, int damage, int oldState, int newState); // IBotRespondToAttack
+    void SquadPositions(int player, int mod, CPos cell, bool defense);                                            // IBotPositionsUpdated
+    void RepairRespond(int player, int mod, Actor& victim, int attacker, int damage, int oldState, int newState); // BuildingRepairBotModule
+    void SupportTraitEnabled(int player, int mod);
+    void SupportTick(int player, int mod);
     // helpers shared by the modules
     void BotQueuesByCategory(int player, const std::string& category, std::vector<std::pair<int, int> >* out) const; // AIUtils.FindQueuesByCategory
     int BotCountAlive(const BotSet& s) const;         // AIUtils.CountActorByCommonName

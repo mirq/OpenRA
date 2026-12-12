@@ -750,5 +750,24 @@ else
 fi
 # ---- end skirmish
 
+# ---- ai-economy (gate 50): the skirmish AIs' economy (ModularBot + BaseBuilder / UnitBuilder / McvManager / ResourceMap / Harvester modules,
+# bot3@P entries, SimWorld::SkirmishBots) in real skirmish setups against the C# WorldHarness (csref.sh): Omnius / Vidious / Gladius against an
+# idle human, AI against AI, worms on, the larger maps, a four-AI game. SquadManager / SupportPower / BuildingRepair are removed from the
+# bots (the order files' botoff option: packages B / C), every tick of every actor, resource, cash / power / queue and shroud is compared.
+# The skirmish pack of each map is built here (PackBuilder d2kskirmish, ~3 s). <orders suffix>:<ticks>
+step "50 skirmish AI economy identical to OpenRA"
+if [ -d "$D2K_DATA/d2k-support" ] && [ -d "$D2K_DATA/d2k-content/base" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && [ -f ../bin/OpenRA.PackBuilder.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for run50 in omnius-idle:30000 vidious-idle:30000 gladius-idle:30000 omnius-vidious:30000 omnius-worms:30000 the-duell:12000 mount-idaho:12000 worm-graveyard-4p:12000; do
+		o50=${run50%%:*}; n50=${run50##*:}
+		c=$(SKIRMISH_AI_PACKS=$T/skirmish-ai-packs D2K_DATA="$D2K_DATA" tests/world/skirmish_ai_runner.sh native/tests/world/orders-skirmish-ai-$o50.txt $n50 2>&1) \
+			&& r="$r$o50: ok; " || { r="$r$o50: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no support dir / content / PackBuilder / WorldHarness)"
+fi
+# ---- end ai-economy
+
 echo "build stamp: $(git -C .. describe --always --dirty)"
 exit $fail
