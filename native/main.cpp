@@ -1155,8 +1155,8 @@ int RunSimWorldMode(int argc, char** argv)
     const bool isSkirmish = OrderFile::ReadSkirmish(ordersPath, &skirmish);
     if (isSkirmish)
     {
-        char suffix[8];
-        snprintf(suffix, sizeof(suffix), "@%d", int(skirmish.slots.size()));
+        char suffix[16];
+        snprintf(suffix, sizeof(suffix), "@%d", int(skirmish.slots.size() & 31));
         pack.SetEntrySuffix(suffix);
     }
     if (!pack.Load(packPath, err, sizeof(err), 8192) || !world.Load(pack, err, sizeof(err)) ||
