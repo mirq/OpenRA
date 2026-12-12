@@ -2703,3 +2703,6 @@ old ui.pack is refused with "entry N of the expected set missing", as for earlie
   Full run_host_tests.sh NOT RUN (as instructed). WarpOS emulated / board NOT RUN.
 - Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-gaps-ui/` (ui.pack, packs harkonnen-01a / harkonnen-06b / atreides-07 / atreides-09a /
   atreides-03a; revert: `rm -r`). Scratch (screenshots, scripts) in the session scratchpad. No processes left running.
+- Lead, merging gaps-sim + gaps-ui: the frozen-target hook is live -- a right click on a frozen enemy building issues
+  CaptureFrozen (engineer, CanCaptureFrozen) or AttackFrozen / ForceAttackFrozen (Ctrl) through ORDER_CAPTUREFROZEN /
+  ORDER_ATTACKFROZEN, re-checked at execution (FrozenTargetable) and recorded in save games with the OrderFile verbs.

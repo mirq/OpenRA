@@ -136,7 +136,8 @@ private:
     enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY, ORDER_PURCHASE, ORDER_POWER, ORDER_REPAIR, ORDER_DEPLOY,
            ORDER_STOP, ORDER_GUARD, ORDER_ATTACKMOVE, ORDER_FORCEFIRE, ORDER_SELL, ORDER_REPAIRBUILDING, ORDER_CAPTURE,
            ORDER_CANCELPROD, ORDER_PAUSEPROD, ORDER_PRIMARY, ORDER_FORCEMOVE, ORDER_SCATTER,
-           ORDER_POWERDOWN, ORDER_STANCE, ORDER_FORCEFIREGROUND }; // from ORDER_STOP: package D (the last three: simgaps; STANCE: target = the UnitStance)
+           ORDER_POWERDOWN, ORDER_STANCE, ORDER_FORCEFIREGROUND,
+           ORDER_ATTACKFROZEN, ORDER_CAPTUREFROZEN }; // from ORDER_STOP: package D (the last three: simgaps; STANCE: target = the UnitStance)
     struct Icon { int w, h; std::vector<uint8_t> px; };
     // ---- package D: UI chrome (game/ui_chrome.cpp) and controls (game/controls.cpp) ----
     // The pack's "chromeart" entry (PackBuilder D2kChromeArt): decoration art, Selectable bounds, placement
@@ -391,7 +392,7 @@ private:
     void DrawStanceBar(FrameBuffer& fb);
     void StanceBarClick(int button);
     int FrozenActorAt(int screenX, int screenY) const;  // the frozen actor drawn under the pointer, -1 none (snapshot rectangles)
-    bool FrozenTargetQueryAvailable() const { return false; } // enabled when the sim's frozen-target query exists (gaps-sim)
+    bool FrozenTargetQueryAvailable() const { return true; } // gaps-sim: SimWorld::FrozenTargetable / CanAttackFrozen / CanCaptureFrozen
     Camera camera_;
     GameSettings settings_;
     Screen screen_;

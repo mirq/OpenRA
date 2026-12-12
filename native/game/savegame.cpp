@@ -411,6 +411,14 @@ void Game::SaveRecordOrder(const PendingOrder& o)
         case ORDER_STOP:
             snprintf(line, sizeof(line), "%ld %s Stop\n", k, subject.c_str());
             break;
+        case ORDER_ATTACKFROZEN:
+        case ORDER_CAPTUREFROZEN:
+            if (o.target < 0 || o.target >= n)
+                return;
+            snprintf(line, sizeof(line), "%ld %s %s %s\n", k, subject.c_str(),
+                     o.kind == ORDER_CAPTUREFROZEN ? "CaptureFrozen" : o.type == "force" ? "ForceAttackFrozen" : "AttackFrozen",
+                     ActorToken(*world_, o.target).c_str());
+            break;
         case ORDER_SCATTER:
             snprintf(line, sizeof(line), "%ld %s Scatter\n", k, subject.c_str());
             break;
