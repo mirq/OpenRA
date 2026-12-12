@@ -1,0 +1,18 @@
+20 move 65 172
+21 down left
+22 up left
+30 move 120 400
+31 down right
+32 up right
+40 move 515 303
+41 down left
+42 up left
+100 key esc
+110 move 320 307
+111 down left
+112 up left
+115 move 137 415
+116 down left
+117 up left
+130 key esc
+131 key esc

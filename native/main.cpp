@@ -133,9 +133,16 @@ struct ScriptedInput
         {
             char what[16] = "", arg[16] = "";
             int x = 0, y = 0;
-            if (sscanf(line, "%*d %15s %15s", what, arg) >= 1)
+            // No scanf "%*" suppression: the MOS2WOS newlib's sscanf did not deliver the events on the board.
+            const char* rest = line;
+            while (*rest == ' ')
+                ++rest;
+            while (*rest >= '0' && *rest <= '9')
+                ++rest; // past the frame number
+            char verb[16];
+            if (sscanf(rest, "%15s %15s", what, arg) >= 1)
             {
-                if (strcmp(what, "move") == 0 && sscanf(line, "%*d %*s %d %d", &x, &y) == 2)
+                if (strcmp(what, "move") == 0 && sscanf(rest, "%15s %d %d", verb, &x, &y) == 3)
                     in.SetMouse(x, y);
                 else if (strcmp(what, "down") == 0 || strcmp(what, "up") == 0)
                     in.SetButton(strcmp(arg, "right") == 0 ? MOUSE_RIGHT : MOUSE_LEFT, what[0] == 'd');
@@ -1482,6 +1489,9 @@ int main(int argc, char** argv)
         for (int i = 1; i + 1 < argc; ++i)
             if (strcmp(argv[i], "--mission") == 0)
                 game.StartMissionByDir(argv[i + 1], fb);
+        for (int i = 1; i + 1 < argc; ++i) // --load NAME: a save of the saves directory (or a path), test aid
+            if (strcmp(argv[i], "--load") == 0)
+                game.LoadSaveByName(argv[i + 1], fb);
     }
 
     // M3 live scene (optional): real terrain + sprites scrolled by the window loop.

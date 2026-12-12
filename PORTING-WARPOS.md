@@ -463,6 +463,13 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   (`game/settings_menu.cpp`: Audio / Input / Game / Display tabs, sliders, music player) persists the audio prefs in openra.ini.
   Default sound / music volume now 50 % as OpenRA's (sound effects were at 100 % before). Linux checked (decoded output equals the
   reference ADPCM decode x gain; loops, track changes, score at game over); WarpOS builds; board / emulator run NOT RUN.
+- 2026-12-12 (mid agent, worktree saveload): **save / load games, replay-based** -- a save is a text file `PROGDIR:saves/<name>.orsave`
+  (header + lobby options + every applied player order in OrderFile format + state hash; also a valid `--replay` file); load starts the
+  mission as a replay, runs the sim silently to the saved tick with a progress bar, checks the hash (mismatch: warning dialog, play on).
+  Pause menu "Save Game" (new / overwrite / delete with confirmation, no free-text name: the input layer has no typed characters yet),
+  singleplayer menu "Load Game". Code: `game/savegame.cpp`, `platform/files*.{h,cpp}`. Linux round trip bit-identical (traces); emulated
+  WarpOS: save, list, load (hash ok), delete work. Load time ~ the `--fast` time to that tick (Linux harkonnen-02b 20025 ticks: 2.2 s
+  `--fast`, 4.0 s paced loop; board estimate ~55 s, see the log). Board run: NOT RUN.
 
 - 2026-12-11 (mid agent, worktree ui-buildings): **render package A, building rendering** -- new pack entry `bld.<image>`
   (`BLD1`, PackBuilder `D2kBuildingArt.cs`), drawn by `game/render_buildings.cpp`: WithMakeAnimation (make frames, a sale

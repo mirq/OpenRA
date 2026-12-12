@@ -330,6 +330,7 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     for (int w = 0; w < world_->WeaponCount(); ++w)
         weaponSound_[size_t(w)] = sounds_.FindWeaponSet(world_->WeaponName(w));
     orders_.clear();
+    SaveStartMission(index); // save/load
     placing_.clear();
     resultTick_ = -1;
     cameraSeen_ = 0;
@@ -340,6 +341,8 @@ bool Game::StartMission(int index, FrameBuffer& fb)
         else
             LogLine("game: cannot read replay %s", replayPath_);
     }
+    else
+        replay_ = OrderFile(); // save/load: no orders of an earlier replay or save into this mission
     speechSeen_ = 0;
     readyTypes_.clear();
     displayCash_ = localIndex_ >= 0 ? world_->PlayerCash(localIndex_) + world_->PlayerResources(localIndex_) : 0;
@@ -374,6 +377,11 @@ bool Game::Frame(InputState& in, FrameBuffer& fb, uint32_t frame)
     // open and close the pause menu.
     const Screen shown = screen_;
     MusicFrame(shown == PLAYING || shown == PAUSE); // music+settings
+    if (loadTarget_ >= 0) // save/load: a save is being replayed to its tick
+    {
+        LoadFrame(in, fb, frame);
+        return !quit_;
+    }
     if (shown == PLAYING || shown == PAUSE)
         Playing(in, fb, frame);
     else if (shown != MISSIONS)
@@ -417,14 +425,21 @@ void Game::MainMenu(InputState& in, FrameBuffer& fb)
 
 void Game::SingleplayerMenu(InputState& in, FrameBuffer& fb)
 {
-    const int w = 200, h = 200, x = (kW - w) / 2, y = (kH - h) / 2, bx = x + (w - 140) / 2;
+    if (SaveBrowserOpen()) // save/load: the load dialog replaces the menu
+    {
+        SaveBrowser(in, fb, false);
+        return;
+    }
+    const int w = 200, h = 240, x = (kW - w) / 2, y = (kH - h) / 2, bx = x + (w - 140) / 2;
     ui_.Panel(fb, "dialog", x, y, w, h);
     ui_.Text(fb, FONT_BOLD, ui_.Str("label-singleplayer-title", "Singleplayer"), x, y + 21, COLOUR_WHITE,
              ALIGN_CENTER, w);
     if (ui_.Button(fb, in, ui_.Str("label-missions-title", "Missions"), bx, y + 60, 140, 30))
         screen_ = MISSIONS;
     ui_.Button(fb, in, ui_.Str("button-singleplayer-menu-skirmish", "Skirmish"), bx, y + 100, 140, 30, false);
-    if (ui_.Button(fb, in, ui_.Str("button-back", "Back"), bx, y + 150, 140, 30) || in.keyPressed[KEY_ESCAPE])
+    if (ui_.Button(fb, in, ui_.Str("button-singleplayer-menu-load", "Load Game"), bx, y + 140, 140, 30)) // save/load
+        OpenSaveBrowser(false);
+    if (ui_.Button(fb, in, ui_.Str("button-back", "Back"), bx, y + 190, 140, 30) || in.keyPressed[KEY_ESCAPE])
         screen_ = MAIN;
 }
 
@@ -636,6 +651,9 @@ void Game::SimTick()
         return; // the pause menu stops the simulation, like OpenRA's single-player pause
     if (world_->Script() && world_->Script()->FatalError())
         return; // ScriptContext.FatalError: the game is stopped
+    // The replayed orders (and the bot's) before the player's: a loaded save replays the player's orders
+    // through the order file, so they must come at the same place in a live game (save/load).
+    replay_.Apply(*world_, simTick_);
     for (size_t i = 0; i < orders_.size();)
     {
         if (orders_[i].tick > simTick_)
@@ -644,6 +662,8 @@ void Game::SimTick()
             continue;
         }
         const PendingOrder& o = orders_[i];
+        if (o.kind < ORDER_STOP)
+            SaveRecordOrder(o); // save/load; package D orders are recorded by ExecuteChromeOrder when they apply
         if (o.kind == ORDER_RALLY)
             world_->SetRallyPoint(o.actor, o.cell);
         else if (o.kind == ORDER_PRODUCE)
@@ -670,7 +690,6 @@ void Game::SimTick()
             world_->IssueMoveAt(o.actor, o.cell);
         orders_.erase(orders_.begin() + long(i));
     }
-    replay_.Apply(*world_, simTick_);
     // The item each unit queue is producing: a new own unit of that type after the tick is it
     // (ProductionQueue ReadyAudio "UnitReady").
     std::vector<std::string> producing;
@@ -2331,6 +2350,11 @@ void Game::DrawShroud(FrameBuffer& fb)
 
 void Game::PauseMenu(InputState& in, FrameBuffer& fb)
 {
+    if (SaveBrowserOpen()) // save/load: the save dialog replaces the menu
+    {
+        SaveBrowser(in, fb, true);
+        return;
+    }
     // GameInfoObjectivesLogic: the local player's objectives and their state, above the buttons.
     const MissionScript* script = world_ ? world_->Script() : NULL;
     if (script && localIndex_ >= 0 && script->HasObjectives(localIndex_))
@@ -2360,12 +2384,14 @@ void Game::PauseMenu(InputState& in, FrameBuffer& fb)
                      obj[i].state == ScriptObjective::FAILED ? COLOUR_RED : COLOUR_YELLOW, ALIGN_RIGHT, 110);
         }
     }
-    const int w = 200, h = 170, x = (kW - w) / 2, y = (kH - h) / 2 + 60, bx = x + (w - 140) / 2;
+    const int w = 200, h = 215, x = (kW - w) / 2, y = (kH - h) / 2 + 60, bx = x + (w - 140) / 2;
     ui_.Panel(fb, "dialog", x, y, w, h);
     ui_.Text(fb, FONT_BOLD, ui_.Str("label-menu-buttons-title", "Options"), x, y + 18, COLOUR_WHITE, ALIGN_CENTER, w);
     if (ui_.Button(fb, in, "Resume", bx, y + 55, 140, 30) || in.keyPressed[KEY_ESCAPE])
         screen_ = PLAYING;
-    if (ui_.Button(fb, in, "Abort Mission", bx, y + 100, 140, 30))
+    if (ui_.Button(fb, in, ui_.Str("button-ingame-save-game", "Save Game"), bx, y + 100, 140, 30)) // save/load
+        OpenSaveBrowser(true);
+    if (ui_.Button(fb, in, "Abort Mission", bx, y + 145, 140, 30))
         screen_ = MISSIONS;
 }
 

@@ -27,6 +27,7 @@ public:
     void PlayVoice(const std::string& type, const std::string& owner, const char* definition);
     // volume: hundredths of a decibel, 0 = full (DirectSound law, the mixer's).
     void SetVolume(int32_t volume) { volume_ = volume; }
+    int32_t Volume() const { return volume_; }
     // A speech notification of the local player's faction ("speech.<notification>").
     void PlaySpeech(const char* notification);
 

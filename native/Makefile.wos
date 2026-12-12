@@ -119,6 +119,9 @@ SRC_PORTABLE += game/ui_chrome.cpp game/controls.cpp
 SRC_PORTABLE += audio/music.cpp game/settings_menu.cpp
 SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
 SRC_WOS      := platform/platform_wos.cpp platform/input_wos.cpp
+SRC_PORTABLE += game/savegame.cpp
+SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp platform/files_sdl.cpp
+SRC_WOS      := platform/platform_wos.cpp platform/input_wos.cpp platform/files_wos.cpp
 SRC_MAIN     := main.cpp
 # C, WarpOS only: malloc/free in place of newlib's per-block AllocVecPPC
 # (slow, and on the A4000 it sometimes never returned; OpenCMR2/civctp2).

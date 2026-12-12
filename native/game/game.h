@@ -385,6 +385,57 @@ private:
     int settingsTab_ = 0;
     int dragSlider_ = -1;
     int musicContext_ = -1;         // -1 none yet, 0 menus, 1 a mission
+    // save/load (game/savegame.cpp): replay-based save games. A save is a text file in the saves
+    // directory beside the program: a "#!" header, the lobby options and every order issued so far in
+    // OrderFile format (so it is also a valid --replay file). Loading starts the mission and runs the
+    // sim uncapped to the saved tick, then verifies a state hash.
+public:
+    // Test aid (--load NAME): load the save NAME (a file in the saves directory, or a path) without the menus.
+    bool LoadSaveByName(const char* name, FrameBuffer& fb);
+private:
+    struct SaveEntry
+    {
+        char name[48];     // file name without ".orsave"
+        char mission[40];  // map directory
+        char title[64];    // mission title
+        char difficulty[16];
+        long tick;
+        uint32_t date;     // FsNowSeconds at saving
+        bool ok;           // readable, known format version, mission pack present
+        char problem[80];  // why not, for the browser
+    };
+    void SaveRecordOrder(const PendingOrder& o);      // SimTick: an order is applied now -> the save log
+    void SaveBrowser(InputState& in, FrameBuffer& fb, bool saving); // the save (pause menu) / load (single player) dialog
+    void OpenSaveBrowser(bool saving);
+    bool SaveBrowserOpen() const { return sbKind_ != 0; }
+    void LoadFrame(InputState& in, FrameBuffer& fb, uint32_t frame); // Frame() while a save is being replayed
+    bool BeginLoad(const char* fileName, FrameBuffer& fb);
+    void FinishLoad();
+    bool WriteSave(const char* name, char* err, size_t errLen);
+    void ScanSaves();
+    std::string SaveDir() const;
+    std::string SavePath(const char* name) const;
+    void SaveHash(uint32_t* hi, uint32_t* lo) const;  // the state a replay must reproduce (64 bit, two words)
+    void SaveStartMission(int index);                 // StartMission: a new history
+    std::string saveReplay_;     // a --replay file whose orders (issue tick <= now) belong to the history
+    std::string saveLog_;        // order lines applied by the UI since the mission start (OrderFile format)
+    int saveMission_ = 0;            // missions_ index being played
+    int sbKind_ = 0;                // 0 closed, 1 save dialog, 2 load dialog
+    int sbMode_ = 0;                // 0 browsing, 1 confirm overwrite, 2 confirm delete
+    int sbSel_ = 0, sbScroll_ = 0;
+    char sbMsg_[120] = "";
+    std::vector<SaveEntry> saves_;
+    // loading
+    long loadTarget_ = -1;          // tick to replay to; -1 when not loading
+    uint32_t loadHashHi_ = 0, loadHashLo_ = 0;
+    bool loadHasHash_ = false;
+    int loadCamX_ = 0, loadCamY_ = 0;
+    bool loadHasCamera_ = false;
+    uint32_t loadStartSecs_ = 0;
+    std::string loadOrders_;     // the loaded file's order lines (the start of the next save's log)
+    char loadName_[48] = "";
+    char loadWarn_[120] = "";        // non-empty: shown in a dialog after loading (hash mismatch)
+    int32_t loadVolume_ = 0;
 };
 
 } // namespace openra_port

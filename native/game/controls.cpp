@@ -176,37 +176,51 @@ void Game::ExecuteChromeOrder(const PendingOrder& o)
     const std::vector<SimWorld::Actor>& actors = world_->Actors();
     if (o.kind == ORDER_CANCELPROD)
     {
+        SaveRecordOrder(o); // save/load: recorded exactly when applied
         world_->CancelProduction(localIndex_, o.type.c_str(), o.target);
         return;
     }
     if (o.kind == ORDER_PAUSEPROD)
     {
+        SaveRecordOrder(o);
         world_->PauseProduction(localIndex_, o.type.c_str(), o.target != 0);
         return;
     }
     if (o.actor < 0 || size_t(o.actor) >= actors.size() || !actors[size_t(o.actor)].inWorld || actors[size_t(o.actor)].isDead)
         return;
+    // save/load: record the order exactly when it applies (after the checks below), so a replay of the save
+    // reproduces the live game; the order file applies the same SimWorld calls.
     switch (o.kind)
     {
-        case ORDER_STOP: world_->IssueStop(o.actor); break;
-        case ORDER_SCATTER: world_->IssueScatter(o.actor); break;
-        case ORDER_GUARD: world_->IssueGuard(o.actor, o.target); break;
-        case ORDER_ATTACKMOVE: world_->IssueAttackMoveAt(o.actor, o.cell); break;
+        case ORDER_STOP: SaveRecordOrder(o); world_->IssueStop(o.actor); break;
+        case ORDER_SCATTER: SaveRecordOrder(o); world_->IssueScatter(o.actor); break;
+        case ORDER_GUARD: SaveRecordOrder(o); world_->IssueGuard(o.actor, o.target); break;
+        case ORDER_ATTACKMOVE: SaveRecordOrder(o); world_->IssueAttackMoveAt(o.actor, o.cell); break;
         case ORDER_FORCEFIRE:
             if (actors[size_t(o.target)].inWorld)
+            {
+                SaveRecordOrder(o);
                 world_->IssueAttackAt(o.actor, o.target, true);
+            }
             break;
-        case ORDER_FORCEMOVE: world_->IssueMoveAt(o.actor, o.cell); break;
+        case ORDER_FORCEMOVE: SaveRecordOrder(o); world_->IssueMoveAt(o.actor, o.cell); break;
         case ORDER_SELL:
             if (world_->SellSafe(actors[size_t(o.actor)]))
+            {
+                SaveRecordOrder(o);
                 world_->Sell(o.actor); // Sellable: refuses what is not sellable now
+            }
             break;
-        case ORDER_REPAIRBUILDING: world_->RepairBuilding(o.actor, localIndex_); break;
+        case ORDER_REPAIRBUILDING: SaveRecordOrder(o); world_->RepairBuilding(o.actor, localIndex_); break;
         case ORDER_CAPTURE:
             if (world_->CanCapture(actors[size_t(o.actor)], actors[size_t(o.target)]))
+            {
+                SaveRecordOrder(o);
                 world_->IssueCaptureAt(o.actor, o.target);
+            }
             break;
         case ORDER_PRIMARY:
+            SaveRecordOrder(o);
             world_->SetPrimaryBuilding(o.actor, !world_->IsPrimaryBuilding(actors[size_t(o.actor)]));
             break;
         default: break;

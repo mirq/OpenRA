@@ -23,8 +23,9 @@ SRC_PORTABLE += game/render_buildings.cpp engine/renderq.cpp
 SRC_PORTABLE += game/render_units.cpp
 SRC_PORTABLE += game/ui_chrome.cpp game/controls.cpp
 SRC_PORTABLE += audio/music.cpp game/settings_menu.cpp
+SRC_PORTABLE += game/savegame.cpp
 # SDL-only sources (excluded BY NAME in Makefile.wos -- keep both lists in sync).
-SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp
+SRC_SDL      := platform/platform_sdl.cpp platform/input_sdl.cpp platform/files_sdl.cpp
 SRC_WOS      :=
 SRC_MAIN     := main.cpp
 
