@@ -2415,3 +2415,18 @@ Goal: verified wins (C# `W Atreides Won`, native identical every tick) for the A
   wins were re-verified afterwards with controllers/atreides/verify.sh against the shared d2k-support). A temporary `/tmp/opencode/atreides-bin/openra_native*` copy of the binary was used by the
   generators (gate runs relink `build/linux/openra_native`). The temporary C# debug prints used for the turret finding were
   reverted and `OpenRA.Mods.Common` rebuilt (`git checkout` of the three files).
+
+### 2026-12-12 — integration: all packages merged, 28 campaign wins on emulated WarpOS
+
+- amiga 67b212c0f3 = bibs/overlays + combat sounds + packages A (buildings), B (effects), C (units), D (chrome, controls,
+  sell fixes) + music/settings + save/load + campaign wins (Atreides 01b/04/06a, Harkonnen 03a/03b/04/05/06a/06b, Ordos
+  02a/03a/04/05/06a). Merge fixes by the lead: package D's order verbs moved into OrderFile::AddLine (interactive-mode
+  refactor); save games record package D orders when they apply (+ Shift-5 production); package B skips WithDamageOverlay
+  fire on buildings drawn by package A (was drawn twice); controllers per campaign (controllers/<campaign>/).
+- Deployed to the user's Amiberry install Dev:OpenRA-D2k: exe (build playtest-...-g67b212c0f3), 42 mission packs, ui.pack,
+  music.pack (17 tracks, 46.8 MB). Revert: restore from ~/Downloads/dune2000/OpenRA-D2k.lha.
+- **Emulated WarpOS (rig :7, Dev:ora-fast/fastall, full game --fast 25): all 28 verified wins won ("speech Win"), 0 late
+  sim ticks, no crash** -- atreides-01a 9.4 s, 01b 8.0, 02a 29.5, 02b 26.7, 03a 19.9, 03b 19.7, 04 104.4, 05 46.3,
+  06a 250.1; harkonnen-01a 11.3, 01b 10.6, 02a 32.0, 02b 76.7, 03a 40.6, 03b 69.0, 04 287.8, 05 330.6, 06a 104.6,
+  06b 48.3; ordos-01a 9.3, 01b 11.4, 02a 25.4, 02b 41.1, 03a 48.1, 03b 77.0, 04 176.1, 05 230.6, 06a 267.1. Board: NOT RUN.
+- Not won (no order file): atreides 06b, 07, 08, 09a, 09b; harkonnen 07, 08, 09a, 09b; ordos 06b, 07, 08, 09a, 09b.
