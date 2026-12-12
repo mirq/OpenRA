@@ -2758,3 +2758,53 @@ old ui.pack is refused with "entry N of the expected set missing", as for earlie
 - Cleanup (disk was 98 %): /tmp/opencode agent scratch (14 GB), the per-agent gamedata/d2k-out-* and d2k-support-* copies,
   Dev:ora-m68k traces. Kept: gamedata/{d2k-content,d2k-support,d2k-out,csref,release}, the worktrees (branches merged).
 - Board (A4000): NOT RUN for any of this (user's decision).
+
+## 2026-12-12 -- skirmish world phase 1 (worktree skirmish-world, branch `skirmish-world` from amiga 4cbbe6558c; mid agent)
+
+Task: a skirmish world tick-identical to C#, without the AI (bots = phase 2). Result: gate 49 "skirmish world identical to OpenRA",
+27 fixtures, all identical (Linux native vs the C# WorldHarness through csref.sh); the full run_host_tests.sh was NOT run (instruction).
+- **C# side (additive, native/tests/world/csharp):** `HeadlessWorld.CreateSkirmish` (HeadlessWorld.cs) builds OpenRA's lobby from the
+  `skirmish map|seed|option|slot` lines: Session.Slots = the map's playable PlayerReferences (slot i of the setup = the i-th), one Client
+  per setup slot (first slot = the local client, IsAdmin), `LobbyOptions` (booleans "True" / "False"), `RandomSeed`; the world is OpenRA's
+  own (CreateMapPlayers, Player faction / spawn draws from the isolated player random, SpawnStartingUnits, MapStartingLocations, the
+  crate / worm spawners, ConquestVictoryConditions). `SplitConnection` (an IConnection) delivers each order as sent by the client that owns
+  its subject: EchoConnection with several clients stalls (OrderManager waits for every client's packet) and ValidateOrder drops orders from
+  the wrong client. Orders of one tick are processed in client order, so fixtures list a tick's orders by slot. MapStartingLocations gets the
+  WorldRenderer shell (Viewport.Center). `BotSlotsAreHuman` (true): a bot slot is a client without a Bot (Player.IsBot false: AutoTarget
+  stance, EnemyWatcher ... as for a human); phase 2 sets client.Bot = the type and flips it. `LoadHooks` records every IWorldLoaded hook's draws /
+  actor IDs (PackBuilder reads the map load's draws and the first free ActorID).
+- **PackBuilder `d2kskirmish`** (D2kSkirmish.cs; hooks in D2kWorld / D2kEconomy / D2kCombat / D2kScript / D2kShroud, all gated by
+  `D2kSkirmish.Active`): reference worlds with P = 2..N clients (slots 0..P-1, factions atreides / harkonnen / ordos in turn, techlevel
+  unrestricted, allybuild False) exported with the existing exporters; the actors of the playable players (the starting units) are left out,
+  entries renamed `name@P`. Templates: the union of what the three factions reach (D2kEconomy.Reachable with a faction override), the start
+  units, the crate and its units; types whose rules depend on the owner's faction are exported once per faction (same name appended again;
+  `skirmish` lists (base index, faction) = "variants"; `SimWorld::CreateActor` picks the owner's). New in the packs: D2kScript flag 2048
+  (RequiredForShortGame), crate action kind 7 (HideMap) and crate faction masks by faction index, `skirmish` SKM1. Pack names: `<map>.pack`
+  in `gamedata/d2k-out-skirmish` (pasty-mesa, mount-idaho, the-duell (.oramap zip: D2kScript.FluentVariables tolerates it), worm-graveyard).
+  Sim only: no palette / tiles / sprites / sounds yet.
+- **Native:** `engine/skirmish.cpp` (ParseSkirmishLine / FormatSkirmish; a `skirmish slot <index>` index is the position in `slots`),
+  `engine/skirmishworld.cpp` (SimWorld members: SkirmishStart, victory, crates), `PackFile::SetEntrySuffix`, `OrderFile::ReadSkirmish`,
+  main.cpp `--simworld` (skirmish lines -> suffix "@P" -> Load -> SkirmishStart -> StartScript: the pack's "script" entry has no Lua but
+  provides the actor flags attack-move / guard / hunt read; the objectives are the skirmish's own). Changes in shared code: Armament.FireDelay
+  (`FireProjectile`, `ArmState::delayed`; the grenadier), `Relationship` (spectating players), `WinStateOf` (script or conquest) in
+  RevealOnDeath / repair / support power / spawns, `NoFog` / `fogOff` (shroud.cpp), `FreeSubCell(self < 0)`, crate counting / Duration.
+- **Verified parity facts:** the map actors' constructor draws (KillsSelf, SpiceBloom) are redone with the lobby seed and must equal the draws
+  OpenRA made (checked against the pack: "the map actors drew N values, OpenRA M" aborts the start); Random(list of 1) draws nothing
+  (`Next(1)`); `ProvidesPrerequisite` with a RequiresCondition (the bots' global-auto-concrete) is not the player's own; with fog off
+  every cell is Visible for FrozenActor.UpdateVisibility; a lost / won player is Spectating = ally of all combatants.
+- **Deviations / not ported (reasons):** bot slots = human (phase 2); `allybuild` must be False when a team has 2+ players (ally build radius
+  is not ported; free-for-all is unaffected -- StartSkirmish fails otherwise); the thumper crate gives nothing (thumper deploy not ported;
+  OpenRA would give a thumper); water crates abort (the d2k WaterChance is 0); immovable base actors; starting aircraft only via
+  `AircraftCreationActivity` (the carryall); `cheats` option not enforced (Dev orders always work natively).
+- **For the lobby / game agent:** `startingunits` = none (MCV only, default) | carryall | light | heavy (all verified); `creeps` is the worms
+  option id, booleans "True" / "False"; teams need `allybuild False`; options a lobby may send besides yours: `shortgame` (default True: only
+  RequiredForShortGame actors count), `separateteamspawns`, `autoconcrete` (`global-auto-concrete`: concrete under buildings), `cheats`.
+  The skirmish pack has NO art yet; `SimWorld` after `SkirmishStart` exposes `SkirmishFaction(p)`, `SkirmishSpawn(p)`, `SkirmishWinState(p)`,
+  `SkirmishGameOver()`; player index = non-playable map players (2: Neutral, Creeps), then the setup's slots in order, then Everyone.
+- Builds: Linux 0 warnings; `make -f Makefile.wos` builds (only the known libstdc++ linker note); m68k build see below. Campaign regression
+  with packs rebuilt by this PackBuilder (gamedata/d2k-out-skirmish/regress): orders-01a (400), -combat, -attack, -fog, -base (4000), dev-build,
+  dev-kill, 02a-prod, 02a-crate, 05-starport, orders-02a-win (12500, Lua): identical. C# NUnit baseline NOT RUN (no C# engine code changed).
+  WarpOS emulated NOT RUN, board NOT RUN.
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-skirmish/` (the 4 skirmish packs + `regress/` campaign packs; revert: rm -r), csref
+  cache entries in `gamedata/csref` (shared), builds in the worktree's `bin/` and `native/build/` (untracked). No installed tools, no processes
+  left running.
