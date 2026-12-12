@@ -14,6 +14,7 @@
 #include "ecoact.h"
 #include "log.h"
 #include "simworld.h"
+#include "../script/mission.h"
 
 namespace openra_port {
 
@@ -480,11 +481,6 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
 
     // ---- ActorSpawnManager (MapCreeps): the lobby's worms option
     spawnManager_.enabled = spawnManager_.present && creeps;
-    if (!creeps)
-    {
-        snprintf(err, errLen, "skirmish: worms off is not ported yet");
-        return false;
-    }
 
     // ---- SpawnStartingUnits: for every playable player, in World.Players order
     for (int i = 0; i < slots; ++i)
@@ -622,6 +618,11 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
 }
 
 // ---------------------------------------------------------------------------------------------------------- conquest
+
+int SimWorld::WinStateOf(int player) const
+{
+    return script_ ? int(script_->WinState(player)) : skActive_ ? skWin_[size_t(player)] : 0;
+}
 
 // The MustBeDestroyed / OwnerLostAction rules of an actor's type: bit 0 MustBeDestroyed, bit 1 RequiredForShortGame.
 int SimWorld::SkTypeFlags(const Actor& a) const

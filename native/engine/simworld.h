@@ -555,6 +555,8 @@ public:
     bool SkirmishActive() const { return skActive_; }
     // Player.WinState (0 undefined, 1 won, 2 lost) and the end of the game (MissionObjectives.CheckIfGameIsOver).
     int SkirmishWinState(int player) const { return skActive_ ? skWin_[size_t(player)] : 0; }
+    // Player.WinState of the mission script (Lua objectives) or the skirmish's conquest: 0 undefined, 1 won, 2 lost
+    int WinStateOf(int player) const;
     bool SkirmishGameOver() const { return skGameOver_; }
     int SkirmishFaction(int player) const { return skActive_ ? skFaction_[size_t(player)] : -1; } // index into SkirmishFactionName
     const char* SkirmishFactionName(int faction) const { return faction >= 0 ? sk_.factions[size_t(faction)].name.c_str() : ""; }

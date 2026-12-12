@@ -578,7 +578,7 @@ void SimWorld::ShroudActorKilled(const Actor& a)
     if (!v.onDeath)
         return;
     // RevealOnDeath.Killed: only while the owner's WinState is Undefined.
-    if (script_ && script_->WinState(a.ownerIndex) != MissionScript::WIN_UNDEFINED)
+    if (WinStateOf(a.ownerIndex) != 0)
         return;
     RevealEffect e;
     e.pos = a.pos;

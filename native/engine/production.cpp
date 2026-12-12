@@ -386,7 +386,7 @@ void SimWorld::RepairTick(Actor& a)
     for (size_t i = 0; i < a.repairers.size();)
     {
         const int p = a.repairers[i];
-        const bool decided = script_ && script_->WinState(p) != MissionScript::WIN_UNDEFINED;
+        const bool decided = WinStateOf(p) != 0;
         if (decided || Relationship(a.ownerIndex, p) != 4)
             a.repairers.erase(a.repairers.begin() + long(i));
         else
