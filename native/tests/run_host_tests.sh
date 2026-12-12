@@ -616,5 +616,26 @@ if [ "$CSHARP" = "--csharp" ]; then
 	echo "$out" | grep -q 'Failed:     0, Passed:   509' && ok "$out" || bad "$out"
 fi
 
+# Ordos campaign wins (controllers/ctl.py + ordos-<map>.py, verified by controllers/verify.sh): native --simworld --lua vs the
+# C# WorldHarness, each order file played to the tick after the win (compare_world: every tick identical; the C# trace holds
+# "W Ordos Won" from the win tick on). The last tick count is the win tick plus a margin.
+step "45 Ordos campaign wins identical to OpenRA, C# says Won"
+if [ -f "$D2K_OUT/ordos-02a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""
+	for run45 in ordos-02a:9280 ordos-03a:14000 ordos-04:33480 ordos-05:40040 ordos-06a:35680; do
+		m45=${run45%%:*}; n45=${run45##*:}
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/$m45 \
+			native/tests/world/orders-$m45-win.txt $n45 $T/m45-cs.trace >$T/m45-cs.log 2>&1 )
+		( cd build/linux && timeout 3600 ./openra_native --simworld --lua --pack "$D2K_OUT/$m45/mission.pack" \
+			--orders ../../tests/world/orders-$m45-win.txt --ticks $n45 --trace $T/m45-n.trace >$T/m45-n.log 2>&1 )
+		c=$(python3 tests/world/compare_world.py $T/m45-cs.trace $T/m45-n.trace 2>&1) && grep -q "^W Ordos Won" $T/m45-cs.trace \
+			&& r="$r$m45: ok; " || { r="$r$m45: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f $T/m45-cs.trace $T/m45-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no ordos-02a/mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+
 echo "build stamp: $(git -C .. describe --always --dirty)"
 exit $fail

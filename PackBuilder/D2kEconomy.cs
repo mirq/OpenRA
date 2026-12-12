@@ -904,6 +904,11 @@ namespace OpenRA.PackBuilder
 				}
 			}
 
+			// What a template's Transforms turns it into (a delivered mcv -> construction_yard: Ordos 05's frigate).
+			foreach (var name in all.ToList())
+				foreach (var t in world.Map.Rules.Actors[name].TraitInfos<TransformsInfo>())
+					all.Add(t.IntoActor);
+
 			return all.Distinct().ToList();
 		}
 
