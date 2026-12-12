@@ -16,7 +16,7 @@ enum
     kBlockBytes = 4096,     // one disk read: 8192 ADPCM samples = 0.37 s
     kHeaderBytes = 12,      // MUS1: u32 rate, u8 channels, u8 bits, u8 codec, u8 0, u32 frames
     kPrefillFrames = 8192,
-    kUpdateFrames = 2048,   // decoded per Update at most (about 0.1 ms on the 604e)
+    kBlockFrames = 8192,    // frames in one ADPCM block
     kMinFree = 64
 };
 
@@ -59,7 +59,7 @@ Music::Music()
       bits_(16), codec_(1), rate_(22050), frames_(0), decoded_(0), readPos_(0), readEnd_(0), index_(0), sample_(0),
       streamOn_(false), playing_(false), inputDone_(true), ringGain_(0), current_(-1), currentIsBackground_(false),
       background_(-1), allowMuteBackground_(false), volume_(50), mute_(false), shuffle_(false), repeat_(false),
-      muteBackground_(false), enabled_(true), random_(1), reads_(0), bytesRead_(0), underrunsBase_(0), tracksPlayed_(0)
+      muteBackground_(false), enabled_(true), random_(1), reads_(0), bytesRead_(0)
 {
     memset(&stream_, 0, sizeof(stream_));
 }
@@ -76,6 +76,14 @@ Music::~Music()
 
 bool Music::LoadPack(const char* packPath)
 {
+    StopStream();
+    if (file_)
+        fclose(file_);
+    file_ = NULL;
+    tracks_.clear();
+    list_.clear();
+    shuffled_.clear();
+    current_ = background_ = -1;
     PackFile pack;
     char err[96];
     if (!pack.Load(packPath, err, sizeof(err), 128))
@@ -107,13 +115,22 @@ bool Music::LoadPack(const char* packPath)
         t.entry = pack.FindEntry(("mus." + t.id).c_str());
         if (t.entry < 0 || pack.EntryType(t.entry) != PACK_TYPE_MUS1 || pack.EntrySize(t.entry) <= kHeaderBytes)
             continue; // listed but not in the pack: not installed
+        // fseek takes a long (32 bit on WarpOS): a track that reaches past 2 GB cannot be streamed.
+        if (pack.EntryOffset(t.entry) + pack.EntrySize(t.entry) > 0x7fffffffu)
+        {
+            LogLine("music: %s lies beyond 2 GB in the pack; skipped", t.id.c_str());
+            continue;
+        }
         t.offset = uint32_t(pack.EntryOffset(t.entry));
         t.size = pack.EntrySize(t.entry);
         tracks_.push_back(t);
     }
     pack.CloseFile();
     if (tracks_.empty())
+    {
+        LogLine("music: %s lists no usable track; no music", packPath);
         return false;
+    }
     for (size_t i = 0; i < tracks_.size(); ++i)
         if (!tracks_[i].hidden)
             list_.push_back(int(i));
@@ -194,13 +211,13 @@ int32_t Music::Gain() const
 void Music::SetVolume(int percent)
 {
     volume_ = percent < 0 ? 0 : (percent > 100 ? 100 : percent);
-    ApplyGain(true);
+    ApplyGain();
 }
 
 void Music::SetMute(bool mute)
 {
     mute_ = mute;
-    ApplyGain(true);
+    ApplyGain();
 }
 
 void Music::SetMuteBackground(bool mute)
@@ -217,12 +234,12 @@ void Music::SetMuteBackground(bool mute)
 
 // The ring holds samples already scaled by the gain: a change rescales what is queued (up to 0.74 s), so the
 // slider is heard at once. Nothing audible is queued at gain 0: the queue is dropped and refilled instead.
-void Music::ApplyGain(bool rescale)
+void Music::ApplyGain()
 {
     if (!streamOn_)
         return;
     const int32_t g = Gain();
-    if (g == ringGain_ || !rescale)
+    if (g == ringGain_)
         return;
     if (ringGain_ == 0)
         stream_.written = stream_.consumed; // silent anyway: skip it
@@ -238,7 +255,7 @@ void Music::ApplyGain(bool rescale)
             }
     }
     ringGain_ = g;
-    Refill(kUpdateFrames, 1);
+    Refill(kRingFrames, 2);
 }
 
 void Music::StopStream()
@@ -384,7 +401,6 @@ void Music::Start(int track)
     Refill(kPrefillFrames, 1);
     Mixer_PlayStream(mixer_, &stream_);
     playing_ = true;
-    ++tracksPlayed_;
     reads_ = 0;
     bytesRead_ = 0;
     LogLine("music: play %s \"%s\" %u s (%s, %u Hz), ring %u frames, volume %d%%%s%s", t.id.c_str(), t.title.c_str(),
@@ -518,22 +534,13 @@ void Music::Update()
 {
     if (!streamOn_)
         return;
-    Refill(kUpdateFrames, 1);
+    // The budget is the ring's free space: a normal frame needs ~441 frames (0.02 ms), a frame after a stall (a slow
+    // stretch, 10 fps) the 2205 it missed, at most a whole ring (~1 ms on the 604e). The disk reads stay bounded:
+    // one block per call, two when the ring is more than half empty.
+    const uint32_t free = MixStream_Free(&stream_);
+    Refill(int(free), free > uint32_t(kBlockFrames) ? 2 : 1);
     if (inputDone_ && int32_t(stream_.written - stream_.consumed) <= 0)
         OnEnded();
-}
-
-const char* Music::ListTitle(int listIndex) const
-{
-    return listIndex >= 0 && listIndex < int(list_.size()) ? tracks_[size_t(list_[size_t(listIndex)])].title.c_str() : "";
-}
-
-int Music::CurrentListIndex() const
-{
-    for (size_t i = 0; i < list_.size(); ++i)
-        if (list_[i] == current_)
-            return int(i);
-    return -1;
 }
 
 const char* Music::CurrentTitle() const

@@ -2169,3 +2169,28 @@ WarpOS: NOT RUN for any of these. Disk: traces were piped through gzip; no multi
   PASS (32 PASS lines, Linux build 0 warnings, WarpOS build + ET_REL, audio mixer test, world gates 27-38 identical to C#), 0 FAIL;
   the run hit my 3000 s tool timeout inside gate 39 (09a / 09b), gate 40 NOT RUN; the sim is untouched by this change. The WarpOS build
   has 0 compiler warnings (the linker's libstdc++ r3/r4 note is old). WarpOS emulated / board run: NOT RUN.
+
+## 2026-12-12 — mid agent (branch music-fixes): review fixes for music + settings
+
+- **Fixture + gate 44** (`native/tests/audio/music_test.cpp`, `native/tests/music/{music.pack,expected.bin}`, PackBuilder
+  `d2kmusicfixture OUTDIR SUPPORTDIR`): the pack is built by PackBuilder from synthetic AUD files (3 chunks of 512/512/301 bytes
+  whose last byte drops its high nibble = the odd final sample; runs that drive the step index and the sample to both clamps; a
+  hidden 2-chunk `options`; a PCM stereo `fixc` written by the generator). `expected.bin` ("MEXP": per track id, channels, frames,
+  i16 LE samples) is what OpenRA's own `AudLoader` decodes (the builder also fails unless its ADPCM stream equals that PCM), never
+  produced by the C++ code. The test drives the real `Music` path (directory, 4 KB blocks, ring, Refill) and compares every sample
+  exactly, also at volume 50 %; a mutated index table fails it (checked). Rejection cases: playlist of the wrong type / missing /
+  count beyond its bytes / truncated inside a title, listed track without entry, entry of header size only, seven unplayable
+  headers (rate 0 / 90000, 3 channels, codec 2, stereo ADPCM, 12 bit PCM, 0 frames), frames far beyond the data (ends at the data),
+  LoadPack twice, missing file, bad magic. `run_host_tests.sh` gate 44. Test-only accessors in `music.h` (`StreamForTest` etc.).
+- Per-update budget (`Music::Update`): decodes the ring's free space (a normal frame ~441 frames, after a stall up to the whole ring,
+  ~1 ms on the 604e), disk reads still bounded: one 4 KB block per call, two when the ring is more than half empty.
+- `LoadPack`: closes a previous file and clears the playlist first; skips a track that reaches past 2 GB (fseek takes a long) with a
+  log line; logs when the pack lists no usable track. ini bools accept 0/1/true/false/yes/no/on/off in any case. Removed dead code
+  (`underrunsBase_`, `tracksPlayed_`, the `ApplyGain` parameter, `ListCount/ListTitle/CurrentListIndex`); music.h comment says 64 KB.
+- **Fidelity deviations from OpenRA (recorded, accepted):** (1) the music player's Stop leaves silence; OpenRA's
+  `MusicPlaylist.Stop` restarts the background song when the map has one (in the menus our Stop therefore differs: OpenRA's player
+  button calls `Game.Sound.StopMusic` only, so this matches the player, not `Stop()` after game over). (2) Unticking "Mute Menu
+  Music" restarts the menu track from its start at once; OpenRA does the same on its next `Play` but keeps position while the
+  checkbox is merely toggled in a running world. (3) `audio.music` (music on/off) has no upstream setting (OpenRA has volume 0 and
+  Mute); it stops the stream, and turning it on restarts the current track. (4) Sound volume defaults to 50 % as OpenRA's, effects
+  were 100 % before.
