@@ -2590,3 +2590,18 @@ first visible symptom; the earlier "RevealOnDeath resolves one tick early" note 
   Full run_host_tests.sh NOT RUN. WarpOS board / emulator NOT RUN.
 - Outside the repo: nothing.
 
+
+### 2026-12-12 — all 42 campaign missions have a C#-verified win; final merge round
+
+- Merged: devmode (DeveloperMode orders, gate 46), devwins-harkonnen (07/08/09a/09b), devwins-atreides (06b/07/08/09a/09b),
+  devwins-ordos (06b/07/08/09a/09b), simgaps (power down, stances, force-fire ground, air attack; gate 47), carryall-shroud
+  (Dev* order targets resolved at their issue tick like C#'s Target.FromActor -> a carried unit is not targetable).
+  Native fixes found by the mass kills: ProducerCount / HasPrerequisite count a killed actor until its frame-end removal;
+  Lua IsMobile.
+- Upstream content quirk (not a port bug, NOT patched): mods/d2k/maps/ordos-07, ordos-08, ordos-09a, ordos-09b call
+  InitObjectives(Atreides) instead of InitObjectives(Ordos) (campaign.lua registers the Win / Lose speech for that player),
+  so OpenRA never plays the "Win" speech to the Ordos player there. The port reproduces it: the emulated --fast logs of these
+  four have no "speech Win" although the sim wins (W Ordos Won at 214 / 205 / 205 / 205 in C#, native --simworld and the
+  Linux full game). The emulated batch check uses the speech line, so these four are checked by trace on Linux.
+- Emulated WarpOS, the 14 dev-mode wins (exe 44cea5d68c): atreides 06b/07/08/09a/09b, harkonnen 07/08/09a/09b, ordos-06b:
+  "speech Win", 0 late; ordos 07/08/09a/09b: completed (330 and 700 ticks), 0 late, no crash, no speech (quirk above).
