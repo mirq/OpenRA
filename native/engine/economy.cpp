@@ -508,6 +508,7 @@ void SimWorld::InitEcoFields(Actor& a)
     a.transport = -1;
     a.cargoInitialised = false;
     a.crateCollected = false;
+    a.crateTicks = 0;
     InitCreepFields(a, false);
 }
 
@@ -1136,6 +1137,8 @@ void SimWorld::PlayerTicks()
             QueueTick(int(p), int(q));
         SupportPowersTick(int(p)); // SupportPowerManager (after the production queues in the player's trait order)
         DevPowerTick(int(p));      // PowerManager (after the SupportPowerManager): DeveloperMode.UnlimitedPower
+        if (skActive_)
+            SkirmishVictoryTick(int(p)); // ConquestVictoryConditions (skirmishworld.cpp)
     }
 }
 
@@ -1552,6 +1555,7 @@ int SimWorld::WallConnections(const Actor& a) const
 int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing,
                           bool mobileLocation)
 {
+    tmpl = ResolveVariant(tmpl, owner); // skirmish: the faction's variant of a faction-dependent type
     const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
     Actor a;
     a.id = nextActorId_++;
@@ -1766,6 +1770,8 @@ void SimWorld::AddToWorld(int index)
             a.cruising = true;
         combat_[size_t(a.info)].targetTypes = a.airborne ? e.airTargetTypes : combat_[size_t(a.info)].landedTargetTypes; // (map aircraft: their own record)
     }
+    if (skActive_ && a.info >= 0 && CombatOf(a).crate)
+        ++skCrates_; // Crate.AddedToWorld: CrateSpawner.IncrementCrates
     if (e.storage != 0)
         players_[size_t(a.ownerIndex)].capacity += e.storage; // StoresPlayerResources.AddedToWorld
     if (e.power != 0)
@@ -1791,6 +1797,8 @@ void SimWorld::RemoveFromWorld(int index, bool ownerChange)
         a.inWorld = true;
     }
     RemoveInfluence(a); // World.Remove
+    if (skActive_ && a.info >= 0 && CombatOf(a).crate && !ownerChange)
+        --skCrates_; // Crate.RemovedFromWorld: CrateSpawner.DecrementCrates
     if (a.mobileType < 0)
         for (size_t c = 0; c < a.occupied.size(); ++c)
             PathCellUpdated(a.occupied[c]);

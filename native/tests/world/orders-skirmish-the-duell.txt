@@ -1,0 +1,7 @@
+skirmish map the-duell
+skirmish seed 5
+skirmish option crates False
+skirmish option startingunits light
+skirmish slot 0 0 human random F21818 0
+skirmish slot 1 0 human random 184FF2 0
+5 #19 DeployTransform

@@ -1,0 +1,22 @@
+skirmish map pasty-mesa
+skirmish seed 5
+skirmish option crates False
+skirmish option cheats True
+skirmish option shortgame False
+skirmish option startingunits heavy
+skirmish slot 0 0 human atreides F21818 0
+skirmish slot 1 0 human harkonnen 184FF2 0
+5 #19 DeployTransform
+5 #29 DeployTransform
+100 @Multi0 StartProduction wind_trap 1
+100 @Multi1 StartProduction wind_trap 1
+200 #23 AttackMove 20 34
+200 #24 AttackMove 20 34
+200 #26 AttackMove 20 34
+200 #27 AttackMove 20 34
+200 #25 AttackMove 20 34
+200 #33 AttackMove 45 12
+200 #35 AttackMove 45 12
+200 #36 AttackMove 45 12
+200 #37 AttackMove 45 12
+200 #31 AttackMove 45 12

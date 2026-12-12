@@ -110,7 +110,7 @@ namespace OpenRA.PackBuilder
 			// The map refineries' load deliveries: carrier (added at the first tick's frame end) and cargo, not in the
 			// world yet, keep their ActorID places (WLD2 flags them).
 			var delivered = D2kEconomy.LoadDeliveries(world).SelectMany(d => new[] { d.Carrier, d.Cargo }).ToList();
-			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).Concat(delivered).OrderBy(a => a.ActorID).ToList();
+			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null && !D2kSkirmish.Excluded(a)).Concat(delivered).OrderBy(a => a.ActorID).ToList();
 			var mobileTypes = new List<string>();
 			var mobiles = new Dictionary<Actor, dynamic>();
 			foreach (var a in actors)
@@ -228,6 +228,8 @@ namespace OpenRA.PackBuilder
 			var nextActorId = (uint)typeof(World).GetField("nextAID", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(world);
 			var randomDraws = world.SharedRandom.TotalCount;
 			var templates = D2kEconomy.CreateTemplates(world, templateNames);
+			if (D2kSkirmish.Active)
+				D2kSkirmish.AddVariants(world, templateNames, templates); // per-faction records of the faction-dependent types (same names, appended)
 			entries.Add(("shroud", D2kShroud.TypeSHR2, D2kShroud.Export(world, actors, templates)));
 			entries.Add(("combat", D2kCombat.TypeCMB12, D2kCombat.Export(world, actors, templates, randomDraws)));
 			foreach (var (iw, idata) in D2kCombat.LastImpactFilters) // gaps-sim: CreateEffect impact filters (additive)

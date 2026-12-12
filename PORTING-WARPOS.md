@@ -472,6 +472,25 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-12 (mid agent, worktree skirmish-world, branch `skirmish-world`): **skirmish world, phase 1 (no AI), tick-identical to
+  C#** -- gate 49 (28 fixtures, 400-11000 ticks) is identical in the C# WorldHarness and the native sim. `HeadlessWorld.CreateSkirmish`
+  builds OpenRA's own lobby (Slots = the map's playable players, Clients from the `skirmish ...` order-file lines, LobbyOptions, seed;
+  orders are delivered per owning client by `SplitConnection`), so CreateMapPlayers / the player random (faction + spawn draws) /
+  SpawnStartingUnits (classes none, carryall, light, heavy) / CrateSpawner / ActorSpawnManager / ConquestVictoryConditions are
+  OpenRA's code. PackBuilder `d2kskirmish MAP CONTENT OUT.pack SUPPORT` writes a SIMULATION pack (art / sounds for the game are a
+  later step): the sim entries once per lobby player count (`world@2`, `world@3`, ..., from a reference lobby with that many clients;
+  `PackFile::SetEntrySuffix`), the faction-dependent templates once per faction (same name appended, "variants"), and `skirmish`
+  SKM1 (players, factions, spawn points, starting-unit classes, option defaults, prerequisites of factions / tech levels / the
+  autoconcrete box, crate spawner, MustBeDestroyed + OwnerLostAction per type). `SimWorld::SkirmishStart` (engine/skirmishworld.cpp)
+  does the lobby start natively; Tick runs conquest (a player with no required units loses -- `shortgame` default: the
+  RequiredForShortGame types -- its units die by OwnerLostAction, the last team standing wins; Spectating players are allies
+  of every combatant like Player.RelationshipWith). Options: techlevel, startingcash, startingunits, crates (CrateSpawner,
+  Duration, HideMap, faction masks), creeps (worms), explored, fog, shortgame, separateteamspawns. Also new: Armament.FireDelay
+  (the grenadier). Deviations (reasons in `docs/porting-agent-log.md`): bot slots are human slots until phase 2; the thumper crate
+  gives nothing (its deploy is not ported); `allybuild` must be False in a game with teams (ally build radius not ported);
+  water crates abort. Maps built: pasty-mesa, mount-idaho, the-duell (.oramap), worm-graveyard (4 players, 2-4 played).
+  Not done: art / sound / UI for skirmish packs, `Game::StartSkirmish`, colours, save games, board and emulated WarpOS runs.
+
 - 2026-12-12 (lead): **skirmish AI plan (phase 2)** -- modules d2k uses (mods/d2k/rules/ai.yaml): SupportPower, Harvester,
   ResourceMap, BuildingRepair, McvManager for all three; BaseBuilder / SquadManager / UnitBuilder per personality (Omnius,
   Vidius, Gladius). Not ported because d2k never instantiates them: PowerDown, CaptureManager, Minelayer, McvExpansion, and

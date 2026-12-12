@@ -506,7 +506,7 @@ void SimWorld::QueueDeathSpawns(int victim)
             continue;
         const Actor& v = actors_[size_t(victim)];
         const UnitInfo::Spawn& s = UnitOf(v).spawns[size_t(pendingSpawns_[i].spawn)];
-        const bool defeated = script_ && script_->WinState(v.ownerIndex) == MissionScript::WIN_LOST;
+        const bool defeated = WinStateOf(v.ownerIndex) == 2;
         pendingSpawns_.erase(pendingSpawns_.begin() + long(i));
         --i;
         if (defeated && !s.afterDefeat)

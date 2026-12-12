@@ -88,10 +88,18 @@ namespace OpenRA.WorldHarness
 			// "lobby <option id> <value>": a lobby option (e.g. "lobby difficulty hard"), set before the world exists.
 			var lobby = lines.Where(o => o[0] == "lobby").ToDictionary(o => o[1], o => o[2]);
 			traceImpacts = lines.Any(o => o[0] == "trace-impacts"); // gaps-sim: the "I" lines (explosion sprite effects created per tick)
-			var orders = lines.Where(o => o[0] != "lobby" && o[0] != "trace-impacts").ToList();
+			// "skirmish map|slot|option|seed ...": a skirmish game (native/engine/skirmish.h), built through OpenRA's own lobby
+			// start (HeadlessWorld.CreateSkirmish; MAPDIR is the map's path, "skirmish map" the native name). Always without Lua.
+			var skirmish = new HeadlessWorld.SkirmishCs();
+			var isSkirmish = lines.Where(o => o[0] == "skirmish").Count(o => skirmish.Parse(o)) > 0;
+			var orders = lines.Where(o => o[0] != "lobby" && o[0] != "trace-impacts" && o[0] != "skirmish").ToList();
 
 			var modData = HeadlessWorld.LoadModData(supportDir);
-			var world = HeadlessWorld.Create(modData, mapDir, noLua, out var om, lobby);
+			OrderManager om;
+			var world = isSkirmish ? HeadlessWorld.CreateSkirmish(modData, mapDir, skirmish, out om)
+				: HeadlessWorld.Create(modData, mapDir, noLua, out om, lobby);
+			if (isSkirmish)
+				noLua = true;
 			var map = world.Map;
 
 			var mapActors = HeadlessWorld.MapActors(world);

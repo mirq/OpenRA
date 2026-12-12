@@ -1541,7 +1541,7 @@ void SimWorld::RevealOnFire(Actor& a, const SimTarget& t)
         player = actors_[size_t(t.actor)].ownerIndex;
     else if (t.type == SimTarget::FROZEN && !actors_[size_t(t.actor)].isDead)
         player = actors_[size_t(t.actor)].ownerIndex;
-    if (player < 0 || (script_ && script_->WinState(player) != MissionScript::WIN_UNDEFINED))
+    if (player < 0 || WinStateOf(player) != 0)
         return;
     FrameTask f;
     f.kind = FT_REVEAL;

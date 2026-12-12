@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "simworld.h"
+#include "skirmish.h"
 
 namespace openra_port {
 
@@ -29,7 +30,7 @@ bool OrderFile::AddLine(const char* line, const SimWorld& world)
     memset(&o, 0, sizeof(o));
     o.target = -1;
     char targetName[48];
-    if (line[0] == '#' || strncmp(line, "lobby ", 6) == 0) // lobby options: ReadLobbyOptions
+    if (line[0] == '#' || strncmp(line, "lobby ", 6) == 0 || strncmp(line, "skirmish ", 9) == 0) // lobby options: ReadLobbyOptions; skirmish lines: ReadSkirmish
         return false;
     if (sscanf(line, "%ld %47s %23s", &o.tick, o.name, o.verb) != 3)
         return false;
@@ -121,6 +122,20 @@ bool OrderFile::AddLine(const char* line, const SimWorld& world)
         return false;
     }
     return true;
+}
+
+// The "skirmish ..." lines of an order file (engine/skirmish.h): true if there is any.
+bool OrderFile::ReadSkirmish(const char* path, SkirmishSetup* setup)
+{
+    FILE* of = fopen(path, "r");
+    if (!of)
+        return false;
+    char line[160];
+    bool any = false;
+    while (fgets(line, sizeof(line), of))
+        any = ParseSkirmishLine(line, setup) || any;
+    fclose(of);
+    return any;
 }
 
 bool OrderFile::ReadLobbyOptions(const char* path, SimWorld& world)

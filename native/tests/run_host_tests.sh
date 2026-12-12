@@ -714,5 +714,41 @@ else
 fi
 # ---- end gaps-sim
 
+# ---- skirmish (gate 49): a skirmish world, from the lobby's SkirmishSetup (engine/skirmish.h; the "skirmish ..." order file lines),
+# played in the C# WorldHarness (HeadlessWorld.CreateSkirmish: OpenRA's own lobby start -- player random, factions, spawn points,
+# teams, SpawnStartingUnits classes, crates, worms, explored / fog, tech level, cash, ConquestVictoryConditions) and in the native
+# world (SimWorld::SkirmishStart over a PackBuilder d2kskirmish pack), every tick identical; the conquest fixtures end with
+# "W Multi0 Won" in the C# trace. Packs: $D2K_SKIRMISH_OUT (default $D2K_DATA/d2k-out-skirmish), built here when missing.
+# <orders>:<ticks> (native/tests/world/orders-skirmish-<orders>.txt)
+step "49 skirmish world identical to OpenRA"
+SK_OUT="${D2K_SKIRMISH_OUT:-$D2K_DATA/d2k-out-skirmish}"
+if [ -d "$D2K_DATA/d2k-support" ] && [ -d "$D2K_DATA/d2k-content/base" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && [ -f ../bin/OpenRA.PackBuilder.dll ] && command -v dotnet >/dev/null; then
+	mkdir -p "$SK_OUT"
+	for mp49 in pasty-mesa mount-idaho the-duell worm-graveyard; do
+		if [ ! -f "$SK_OUT/$mp49.pack" ]; then
+			mpath=mods/d2k/maps/$mp49; [ -d "../$mpath" ] || mpath=$mpath.oramap
+			( cd .. && dotnet bin/OpenRA.PackBuilder.dll d2kskirmish $mpath "$D2K_DATA/d2k-content/base" "$SK_OUT/$mp49.pack" "$D2K_DATA/d2k-support" >/dev/null 2>&1 )
+		fi
+	done
+	r=""; c=ok
+	for run49 in 2p-eco:2400 random-1:600 random-2:600 random-3:600 light-atreides-ordos:1500 heavy-atreides-harkonnen:1500 \
+		carryall-harkonnen-ordos:1500 light-harkonnen-random:1500 explored-nofog:1500 nofog:1500 explored:1500 tech-low-2500:1500 \
+		tech-medium-20000:1500 tech-nopowers-5000:1500 worms-off:1500 worms:11000 mount-idaho:1500 the-duell:1500 worm-graveyard-2p:1500 \
+		worm-graveyard-3p:1500 worm-graveyard-4p-teams:1500 worm-graveyard-4p-orders:1500 crates-collect:5000 crates-5:7000 crates-8:7000 win-short:400 \
+		win-conquest:500 war:4000; do
+		IFS=: read -r o49 n49 <<EOF49
+$run49
+EOF49
+		c=$(D2K_DATA="$D2K_DATA" D2K_SKIRMISH_OUT="$SK_OUT" tests/world/skirmish.sh native/tests/world/orders-skirmish-$o49.txt $n49 2>&1) \
+			&& r="$r$o49: ok; " || { r="$r$o49: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+		# the conquest fixtures end in a win in the C# trace (skirmish.sh prints its W lines)
+		case $o49 in win-*) echo "$c" | grep -q "W Multi0 Won" || { r="$r$o49: C# did not say Multi0 Won"; c=FAIL; break; } ;; esac
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no d2k-support / d2k-content, WorldHarness or PackBuilder)"
+fi
+# ---- end skirmish
+
 echo "build stamp: $(git -C .. describe --always --dirty)"
 exit $fail

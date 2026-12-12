@@ -22,7 +22,7 @@ const EcoInfo::SupportPowerDef& SimWorld::PowerDef(const EcoPlayer::PowerInstanc
 // SupportPowerInstance.Disabled (instancesEnabled as of the last Tick; OneShot / AllowMultiple: PackBuilder refuses them)
 bool SimWorld::PowerDisabled(int player, const EcoPlayer::PowerInstance& p) const
 {
-    return (script_ && script_->WinState(player) == MissionScript::WIN_LOST) ||
+    return WinStateOf(player) == 2 ||
            (!p.prereqsAvailable && !players_[size_t(player)].devAllTech) || !p.instancesEnabled;
 }
 
