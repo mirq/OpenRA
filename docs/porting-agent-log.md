@@ -2460,3 +2460,22 @@ missions without a win.
 - Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-devmode` (packs 01a, 02a, atreides-08-port, harkonnen-08-nuke + palettes
   copied from d2k-out; later the 14 mission packs). Worktree `bin/` is a copy of the integ worktree's `bin` (+ rebuilt PackBuilder and
   WorldHarness). Revert: `rm -r` the pack dir.
+
+## 2026-12-12 — Harkonnen wins with DeveloperMode (worktree devwins-harkonnen, branch devwins-harkonnen)
+
+Task: verified wins for harkonnen 07, 08, 09a, 09b with the dev-mode orders (easy; C# = native tick-identical; the missions' own Lua
+declares the win). Packs: `/home/mirek/OpenRA/gamedata/d2k-out` (`D2K_OUT`); `verify.sh` uses it when `D2K_OUT` is set.
+| mission | file | C# "W Harkonnen Won" | compared | method |
+|---|---|---|---|---|
+| 07 | `orders-harkonnen-07-win.txt` | tick 516 | 700 | engineer moved to 2 cells of AConYard2 (fog: the capture order is cancelled while the yard is not visible, 4 cells is too far), `CaptureActor`, all other Atreides / Corrino actors DevKilled every 25 ticks (`dev07.py`) |
+| 08 | `orders-harkonnen-08-win.txt` | tick 7 | 200 | DevKill of every `Ordos` actor (primary objective "destroy Ordos"; the Atreides / mercenary objectives are secondary) (`devkill.py`) |
+| 09a | `orders-harkonnen-09a-win.txt` | tick 7 | 200 | DevKill of the five AI players (`devkill.py`) |
+| 09b | `orders-harkonnen-09b-win.txt` | tick 7 | 200 | DevKill of the four AI players; smugglers / DeployMCV are not primary (`devkill.py`) |
+Gate 43 loop gets 07:700 08:200 09a:200 09b:200.
+- **Port bug found by 09a** (tick 6, `Atreides Small Base 2` cash C# 6983 vs native 6987): `SimWorld::ProducerCount` (engine/economy.cpp)
+  skipped `isDead` actors. In OpenRA `ClassicProductionQueue.Tick` iterates `World.ActorsWithTrait<Production>`, which keeps a killed actor
+  until its Dispose frame-end task has run, so a producer killed by an order / script before the player actor ticks (DevKill, Lua Kill)
+  still counts in that tick and the queue is cleared (refunded) one tick later. Fixed (inWorld only); 09a-win is the fixture. Re-run
+  identical afterwards: harkonnen 03a / 03b / 06b wins, dev-kill / dev-build / dev-power fixtures.
+- Controller fix: `ictl.py` refusal check crashed on argument-less `@` orders (`DevGiveExploration`).
+- Outside the repo: nothing new (`/tmp/opencode/*` scratch only).
