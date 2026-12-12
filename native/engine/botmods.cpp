@@ -122,7 +122,7 @@ bool SimWorld::BotChooseRandomUnit(int player, int mod, int queueOwner, int queu
     const BotUnitInfo& info = botUnits_[size_t(m.idx)];
     const BotUnitState& s = botUnitState_[size_t(player) * botUnits_.size() + size_t(m.idx)];
     std::vector<std::string> items;
-    BuildableItemsAt(queueOwner, queue, &items);
+    BotBuildableItems(queueOwner, queue, &items);
     if (items.empty())
         return false;
     BotShuffle<std::string> shuffle(&items, &botRandom_);
@@ -477,6 +477,15 @@ public:
                 ++threats;
         }
         const int cost = threats * minCellCost_ * multiplier_;
+        if (w_->BotLogEnabled())
+        {
+            std::string ids;
+            for (size_t i = 0; i < found.size(); ++i)
+                if (!w_->Actors()[size_t(found[i])].isDead && w_->Actors()[size_t(found[i])].ownerIndex >= 0 &&
+                    w_->Relationship(w_->Actors()[size_t(self_)].ownerIndex, w_->Actors()[size_t(found[i])].ownerIndex) == 1)
+                    ids += " " + std::to_string((unsigned long)w_->Actors()[size_t(found[i])].id) + ":" + w_->Actors()[size_t(found[i])].type;
+            LogLine("bot: bin %d %d threats %d%s", bx, by, threats, ids.substr(0, 300).c_str());
+        }
         keys_.push_back(std::make_pair(bx, by));
         costs_.push_back(cost);
         return cost;
@@ -513,6 +522,9 @@ bool SimWorld::HarvesterFindNext(int player, int mod, Actor& a, CPos* out)
     if (targets.size() == 1)
         LogLine("simworld: the harvester bot's single-target resource search ignores its avoidance cost (not ported)");
     const std::vector<CPos> path = FindPathToTargetCells(a, scanFrom, targets, BLOCK_STATIONARY, &cost);
+    if (botLog_)
+        LogLine("bot: harvest search actor %lu at %d,%d from %d,%d (dock %d, empty %d) targets %d -> %d,%d (path %d)", (unsigned long)a.id, a.cell.X(), a.cell.Y(),
+                scanFrom.X(), scanFrom.Y(), dock, int(HarvIsEmpty(a)), int(targets.size()), path.empty() ? -1 : path[0].X(), path.empty() ? -1 : path[0].Y(), int(path.size()));
     if (path.empty())
         return false;
     *out = path[0];

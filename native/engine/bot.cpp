@@ -534,9 +534,35 @@ bool SimWorld::LoadBot3(const PackFile& pack, int idx, char* err, size_t errLen)
         bi.cost = r.S32();
         botBuildings_.push_back(std::make_pair(name, bi));
     }
-    if (!r.ok || r.p != r.end || botPlayers_.size() != players_.size())
+    if (!r.ok || botPlayers_.size() != players_.size())
     {
         snprintf(err, errLen, "bot3 entry malformed");
+        return false;
+    }
+    botQueueLists_.assign(playerCount, std::vector<BotQList>());
+    for (size_t p = 0; p < playerCount && r.ok; ++p)
+    {
+        botQueueLists_[p].resize(size_t(r.U16()));
+        for (size_t q = 0; q < botQueueLists_[p].size() && r.ok; ++q)
+        {
+            BotQList& l = botQueueLists_[p][q];
+            l.type = r.Str16();
+            l.items.resize(size_t(r.U16()));
+            for (size_t i = 0; i < l.items.size() && r.ok; ++i)
+            {
+                BotQItem& it = l.items[i];
+                it.name = r.Str16();
+                it.prereqs.resize(size_t(r.U8()));
+                for (size_t k = 0; k < it.prereqs.size(); ++k)
+                    it.prereqs[k] = r.Str16();
+                it.buildLimit = r.S32();
+                it.cost = r.S32();
+            }
+        }
+    }
+    if (!r.ok || r.p != r.end)
+    {
+        snprintf(err, errLen, "bot3 entry malformed (queues)");
         return false;
     }
     BotFinishLoad();
@@ -791,6 +817,48 @@ int SimWorld::BotCountAlive(const BotSet& s) const
     for (size_t i = 0; i < s.entries.size(); ++i)
         n += s.entries[i] >= 0 && !actors_[size_t(s.entries[i])].isDead;
     return n;
+}
+
+// ProductionQueue.BuildableItems(): the Producible keys that are Buildable, in order (the pack's exported items through
+// ItemBuildable / BulkBuildable, the others by their Buildable.Prerequisites and BuildLimit).
+void SimWorld::BotBuildableItems(int owner, int queue, std::vector<std::string>* out) const
+{
+    out->clear();
+    if (size_t(owner) >= botQueueLists_.size() || size_t(queue) >= botQueueLists_[size_t(owner)].size())
+    {
+        BuildableItemsAt(owner, queue, out);
+        return;
+    }
+    const EcoQueue& q = players_[size_t(owner)].queues[size_t(queue)];
+    if (!q.enabled)
+        return;
+    const BotQList& l = botQueueLists_[size_t(owner)][size_t(queue)];
+    for (size_t i = 0; i < l.items.size(); ++i)
+    {
+        const BotQItem& it = l.items[i];
+        const int tmpl = TemplateIndex(it.name.c_str());
+        const EcoQueueItemInfo* info = NULL;
+        for (size_t k = 0; k < q.items.size() && tmpl >= 0; ++k)
+            if (q.items[k].tmpl == tmpl)
+                info = &q.items[k];
+        if (info)
+        {
+            if (q.bulk ? BulkBuildable(owner, queue, *info) : ItemBuildable(owner, *info))
+                out->push_back(it.name);
+            continue;
+        }
+        EcoQueueItemInfo tmp;
+        tmp.tmpl = -1;
+        tmp.cost = it.cost;
+        tmp.time = 0;
+        tmp.buildLimit = it.buildLimit;
+        tmp.prerequisites = it.prereqs;
+        if (!ItemBuildable(owner, tmp))
+            continue;
+        if (q.bulk && it.cost > players_[size_t(owner)].cash + players_[size_t(owner)].resources) // PayUpFront
+            continue;
+        out->push_back(it.name);
+    }
 }
 
 // AIUtils.FindQueuesByCategory: the enabled queues of the player actors this player owns, in ActorID (player) order.

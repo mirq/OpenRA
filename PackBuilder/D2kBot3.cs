@@ -16,6 +16,8 @@
 //   u16 n; per actor type of the rules (rules order): str name, i32 flags (1 BuildingInfo, 2 ITargetable, 4 Husk, 8 Harvester,
 //       16 Transforms, 32 Mobile, 64 Aircraft, 128 Plug / PlaceBuildingVariants (the native world aborts if the bot picks one),
 //       256 IMove, 512 AttackBase, 1024 BaseProvider), i32 sum of the EnabledByDefault Power amounts, i32 Valued.Cost
+//   per player (World.Players order): u16 n; per production queue (trait order): str Info.Type, u16 n; per Producible key (rules order):
+//       str name, u8 n + str Buildable.Prerequisites[n], i32 BuildLimit, i32 Valued.Cost
 //
 // value := 'N' | 'B' u8 | 'I' i32 | 'S' str | 'L' u16 n value*n | 'D' u16 n (value value)*n (dictionary, enumeration order)
 //        | 'O' u16 n (str field, value)*n (a class: its public instance fields). Enums are 'S', WDist 'I' (its Length),
@@ -222,6 +224,30 @@ namespace OpenRA.PackBuilder
 				Be32(s, f);
 				Be32(s, a.TraitInfos<PowerInfo>().Where(i => i.EnabledByDefault).Sum(p => p.Amount));
 				Be32(s, a.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+			}
+
+			// every player's production queues (trait order): ProductionQueue.Producible's keys in order -- ModularBot's shuffles
+			// run over BuildableItems(), which also holds the types the economy entry does not export (thumper, carryall)
+			foreach (var p in players)
+			{
+				var queues = p.PlayerActor.TraitsImplementing<ProductionQueue>().ToList();
+				Be16(s, queues.Count);
+				foreach (var q in queues)
+				{
+					Str(s, q.Info.Type);
+					var producible = (System.Collections.IDictionary)typeof(ProductionQueue).GetField("Producible", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(q);
+					Be16(s, producible.Count);
+					foreach (ActorInfo a in producible.Keys)
+					{
+						var bi = a.TraitInfo<BuildableInfo>();
+						Str(s, a.Name);
+						s.WriteByte((byte)bi.Prerequisites.Length);
+						foreach (var pre in bi.Prerequisites)
+							Str(s, pre);
+						Be32(s, bi.BuildLimit);
+						Be32(s, a.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0);
+					}
+				}
 			}
 
 			Console.WriteLine($"  bot3: {modules.Count} bot modules ({string.Join(" ", modules.Select(m => m.GetType().Name))}), {players.Count(p => p.IsBot)} bot players");

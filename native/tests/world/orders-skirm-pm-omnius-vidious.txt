@@ -1,8 +1,9 @@
 # ai-economy: skirmish pasty-mesa, AI vs AI: Multi0 = Omnius (the harness client's own slot), Multi1 = Vidious. Economy modules only.
-# Pack: PACKBUILDER_LOBBY="bot:Multi0=omnius,bot:Multi1=vidious,allybuild=False,shortgame=False,crates=False,botoff=SquadManagerBotModule+SupportPowerBotModule+BuildingRepairBotModule"
+# Pack: PACKBUILDER_LOBBY="bot:Multi0=omnius,bot:Multi1=vidious,allybuild=False,shortgame=False,crates=False,creeps=False,botoff=SquadManagerBotModule+SupportPowerBotModule+BuildingRepairBotModule"
 lobby bot:Multi0 omnius
 lobby bot:Multi1 vidious
 lobby allybuild False
 lobby shortgame False
 lobby crates False
+lobby creeps False
 lobby botoff SquadManagerBotModule+SupportPowerBotModule+BuildingRepairBotModule

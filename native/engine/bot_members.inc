@@ -21,6 +21,7 @@
     void ApplyBotOrders(long tick, long issuedUpTo);
     // Test aid (--botlog, the harness' WORLDHARNESS_BOTLOG): one line per module tick "bot: tick T draws N queued ...".
     void SetBotLog(bool on) { botLog_ = on; }
+    bool BotLogEnabled() const { return botLog_; }
     // IBotNotifyIdleBaseUnits.UpdatedIdleBaseUnits(idleUnits) of the player's bot modules (package B's SquadManager calls it
     // every AssignRolesInterval): UnitBuilderBotModule keeps the count for IdleBaseUnitsMaximum.
     void BotUpdatedIdleBaseUnits(int player, int idleCount);
@@ -114,6 +115,12 @@
         int resourceMapMod;                 // the registry index of the ResourceMapBotModule found at the first tick (-1 none)
         bool resourceMapLooked;
     };
+    struct BotQItem { std::string name; std::vector<std::string> prereqs; int buildLimit, cost; };
+    struct BotQList { std::string type; std::vector<BotQItem> items; };
+    std::vector<std::vector<BotQList> > botQueueLists_;   // BOT3: per player, per production queue: Producible.Keys (rules order)
+    // ProductionQueue.BuildableItems(), in that order, with the producible types the pack's economy entry does not export
+    // (thumper, carryall): the lists ModularBot shuffles.
+    void BotBuildableItems(int owner, int queue, std::vector<std::string>* out) const;
     struct BotBuildingInfo { int flags, power, cost; };  // per rules actor type (BOT3) / building type (BOT2)
     // UnitBuilderBotModule
     struct BotUnitInfo

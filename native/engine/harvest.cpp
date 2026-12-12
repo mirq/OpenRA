@@ -16,6 +16,8 @@
 #include "movestep.h"
 #include "simworld.h"
 
+#include <string.h>
+
 namespace openra_port {
 
 namespace {
@@ -298,8 +300,9 @@ bool SimWorld::OnDockTick(Actor& client, Actor& host)
 void SimWorld::OnDockCompleted(Actor& client, Actor& host)
 {
     host.dockedClient = -1; // DockHost.OnDockCompleted
-    // Harvester.OnDockCompleted: FindAndDeliverResources is the running activity here.
-    if (client.current == NULL)
+    // Harvester.OnDockCompleted: after having docked make sure FindAndDeliverResources is running -- also when the docking was
+    // ordered ("Dock": the bot's MoveToDock is the current activity, no next one)
+    if (client.current == NULL || (strcmp(client.current->Name(), "FindAndDeliverResources") != 0 && client.current->NextActivity() == NULL))
         QueueActivity(client, true, Own(client, new FindAndDeliverResourcesActivity()));
     UnreserveHost(client); // DockClientManager.OnDockCompleted
 }

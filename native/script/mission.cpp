@@ -2295,6 +2295,8 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     }
     ticksPerSecond_ = r.S32();
     localPlayer_ = r.U8();
+    if (localPlayer_ == 255)
+        localPlayer_ = -1; // an observer host (AI vs AI): World.LocalPlayer is null
     players_.resize(size_t(r.U8()));
     if (int(players_.size()) != world_.PlayerCount())
         r.ok = false;
