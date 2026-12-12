@@ -1569,7 +1569,8 @@ private:
         int exploreRange, defaultCash;
         std::string defaultClass, techLevel;
         std::vector<SkStartClass> classes;
-        std::vector<std::pair<std::string, std::vector<std::string> > > playerPrereq, techLevels;
+        std::vector<std::pair<std::string, std::vector<std::string> > > playerPrereq, techLevels, prereqCheckboxes; // checkboxes: id -> prerequisites
+        std::vector<bool> prereqCheckboxDefault;
         std::vector<SkTypeRule> typeRules;
         int draws;
         uint32_t firstFreeId;

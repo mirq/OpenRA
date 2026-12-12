@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ecoact.h"
 #include "log.h"
 #include "simworld.h"
 
@@ -177,6 +178,15 @@ bool SimWorld::LoadSkirmishInfo(const PackFile& pack, char* err, size_t errLen)
         e.first = r.Str();
         r.Strs(&e.second);
         k.techLevels.push_back(e);
+    }
+    const int nbox = r.U8();
+    for (int i = 0; i < nbox; ++i)
+    {
+        std::pair<std::string, std::vector<std::string> > e;
+        e.first = r.Str();
+        k.prereqCheckboxDefault.push_back(r.U8() != 0);
+        r.Strs(&e.second);
+        k.prereqCheckboxes.push_back(e);
     }
     const int nPerP = r.U8();
     const int want = int(playerNames_.size());
@@ -424,6 +434,11 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
                 pl.prerequisites.push_back(sk_.playerPrereq[i].first);
         for (size_t i = 0; i < techPrereqs.size(); ++i)
             pl.prerequisites.push_back(techPrereqs[i]);
+        // LobbyPrerequisiteCheckbox (autoconcrete): the prerequisites while the checkbox is enabled
+        for (size_t i = 0; i < sk_.prereqCheckboxes.size(); ++i)
+            if (BoolOption(setup, sk_.prereqCheckboxes[i].first.c_str(), sk_.prereqCheckboxDefault[i]))
+                for (size_t k = 0; k < sk_.prereqCheckboxes[i].second.size(); ++k)
+                    pl.prerequisites.push_back(sk_.prereqCheckboxes[i].second[k]);
     }
 
     // ---- faction variants of the templates
@@ -545,8 +560,12 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
                 }
                 else
                 {
-                    snprintf(err, errLen, "skirmish: starting aircraft (%s) are not ported yet", g.support[s].c_str());
-                    return false;
+                    // AircraftInfo.CanEnterCell: in the map, landable terrain, and no actor in the cell
+                    const EcoInfo& ae = ecoInfo_[size_t(templateEcoBase_ + rt)];
+                    std::vector<uint32_t> ids;
+                    map_.GetActorsAt(ring[c], &ids);
+                    if (!ae.aircraft || !InMap(ring[c]) || (ae.landableTerrain & (uint64_t(1) << terrain_[CellIndex(ring[c])])) == 0 || !ids.empty())
+                        continue;
                 }
                 valid.push_back(ring[c]);
             }
@@ -556,13 +575,15 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
                 continue;
             }
             const CPos cell = valid[size_t(sharedRandom_.Next(int(valid.size())))];
-            const bool shares = locomotors_[size_t(mobileTypes_[size_t(mt)].locomotor)].sharesCell;
+            const bool shares = mt >= 0 && locomotors_[size_t(mobileTypes_[size_t(mt)].locomotor)].sharesCell;
             const int sub = shares ? FreeSubCell(cell, SUBCELL_ANY, -1) : 0; // ActorMap.FreeSubCell(validCell)
             const int facing = g.supportFacing >= 0 ? g.supportFacing : sharedRandom_.Next(1024);
             const int idx = CreateActor(rt, p, cell, false, WPos::Make(0, 0, 0), facing, true);
             AddToWorld(idx);
-            if (sub != SUBCELL_INVALID && sub != actors_[size_t(idx)].subCell)
+            if (mt >= 0 && sub != SUBCELL_INVALID && sub != actors_[size_t(idx)].subCell)
                 SetPosition(actors_[size_t(idx)], cell, sub);
+            if (mt < 0 && EcoOf(actors_[size_t(idx)]).aircraft) // Aircraft.GetCreationActivity: SpawnedByMapInit
+                QueueActivity(actors_[size_t(idx)], true, Own(actors_[size_t(idx)], new AircraftCreationActivity()));
         }
     }
 

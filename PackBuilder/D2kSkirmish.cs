@@ -262,7 +262,8 @@ namespace OpenRA.PackBuilder
 			s.WriteByte((byte)(cheats.CheckboxEnabled ? 1 : 0));
 
 			// the player's prerequisites: ProvidesPrerequisite (per faction) and ProvidesTechPrerequisite (per tech level id)
-			var pre = pr.TraitInfos<ProvidesPrerequisiteInfo>().ToList();
+			// (a conditional one -- the bots' global-auto-concrete -- is not the player's own)
+			var pre = pr.TraitInfos<ProvidesPrerequisiteInfo>().Where(p => p.RequiresCondition == null).ToList();
 			s.WriteByte((byte)pre.Count);
 			foreach (var p in pre)
 			{
@@ -276,6 +277,16 @@ namespace OpenRA.PackBuilder
 			{
 				Str(s, t.Id);
 				Strs(s, t.Prerequisites);
+			}
+
+			// LobbyPrerequisiteCheckbox (autoconcrete): a lobby checkbox that grants prerequisites
+			var lpc = pr.TraitInfos<LobbyPrerequisiteCheckboxInfo>().ToList();
+			s.WriteByte((byte)lpc.Count);
+			foreach (var c in lpc)
+			{
+				Str(s, c.ID);
+				s.WriteByte((byte)(c.Enabled ? 1 : 0));
+				Strs(s, c.Prerequisites);
 			}
 
 			// per lobby player count: the map load's SharedRandom draws, the first free ActorID after the map actors
