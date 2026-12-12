@@ -481,6 +481,14 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   arithmetic reproduced operation for operation (IEEE doubles; the PPC has an FPU). Packages: A economy/base (shell,
   UnitBuilder, McvManager, ResourceMap grid, Harvester, BaseBuilder skirmish gaps), B combat (SquadManager + states +
   fuzzy, target types, range / path probes, BuildingRepair), C SupportPower decisions + bot-vs-bot fixtures.
+- 2026-12-12 (skirmish-ui, branch `skirmish-ui`): **skirmish lobby UI + game flow done on Linux** (`native/game/skirmish_lobby.cpp`,
+  `skirmish_flow.cpp`): map chooser (ui.pack `skirmish.<n>` + `skp.<dir>` previews from PackBuilder D2kUi, 42 Conquest maps listed,
+  only those with a pack present are offered), lobby (you + 3 AI slots limited by the map's players / spawns, faction, 16 preset colours,
+  team, spawn incl. clicking the preview, options gamespeed / techlevel / startingcash / crates / creeps / explored / fog), settings kept in
+  openra.ini `[skirmish]`, Start -> `Game::StartSkirmish(const SkirmishSetup&, FrameBuffer&)` (a STUB until the world agent lands),
+  conquest result panel, pause menu "Abort Game" back to the lobby. Open: runtime player-colour banks for the chosen RRGGBB (renderer), save games of skirmish
+  (TODO in savegame.cpp). WarpOS board / emulator: NOT RUN.
+
 - 2026-12-12 (lead): **skirmish started** (scope in §1). Phase 1: skirmish world + harness (map packs, slots, spawns,
   starting units / cash, options, ConquestVictoryConditions) and the lobby UI / game flow, in parallel on the shared
   `native/engine/skirmish.h`. Phase 2: the ModularBot modules (economy / base, combat / squads, the rest), parity-tested in

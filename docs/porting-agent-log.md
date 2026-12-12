@@ -2758,3 +2758,36 @@ old ui.pack is refused with "entry N of the expected set missing", as for earlie
 - Cleanup (disk was 98 %): /tmp/opencode agent scratch (14 GB), the per-agent gamedata/d2k-out-* and d2k-support-* copies,
   Dev:ora-m68k traces. Kept: gamedata/{d2k-content,d2k-support,d2k-out,csref,release}, the worktrees (branches merged).
 - Board (A4000): NOT RUN for any of this (user's decision).
+
+### 2026-12-12 — skirmish UI and game flow (branch `skirmish-ui`, mid agent)
+
+UI only; no simulation or engine change. Builds against `native/engine/skirmish.h` (not modified). Linux, WarpOS and the headless 68k build: 0 warnings.
+1. **PackBuilder `d2kui`** (`D2kUi.SkirmishMaps`): for every `mods/d2k/maps` directory or `.oramap` with `Categories: Conquest`, `Visibility: Lobby`,
+   >= 2 playable players and >= 2 `mpspawn` (42 maps) it writes the string `skirmish.<n>` = `dir|title|players|bx,by,bw,bh|x,y;x,y;...` (bounds and the
+   spawn cells relative to the bounds, in map file order = the lobby's spawn numbers) and the entry `skp.<dir>` (PNL8: map.png mapped to the base palette
+   1..127). ui.pack now has 107 entries (limit raised 96 -> 256 in `ui.cpp`); an OLD ui.pack still loads (the skirmish list is then empty and the
+   Skirmish button stays disabled).
+2. **Screens** (`game/skirmish_lobby.cpp`): `SK_MAPS` (list of the maps whose `<dir>.pack` is in the data dir + preview + spawns) and `SK_LOBBY`.
+   Slots = min(4, players, spawns) of the map: slot 0 = you, the others Omnius / Vidious / Gladius (ModularBot types of ai.yaml: `omnius`, `vidious`,
+   `gladius`) or Closed; per slot faction (random / atreides / harkonnen / ordos), colour (the 16 `ColorPickerManager.PresetColors` of world.yaml, no
+   duplicates between players), team (none, 1..4), spawn (random or 1..n, no duplicates; the preview's numbered markers are coloured by the slot holding
+   them and a click moves YOU there, the previous holder takes your old spawn). Options (ids and values as OpenRA stores them, defaults from MapOptions /
+   PlayerResources / CrateSpawner / MapCreeps / Shroud): `gamespeed` slowest|slower|default|fast|faster|fastest (default), `techlevel`
+   low|medium|nopowers|unrestricted (unrestricted), `startingcash` 2500|5000|7000|10000|20000 (5000), `crates` (True), `creeps` = Worms (True), `explored`
+   (False), `fog` (True). Dropdown lists are immediate-mode popups drawn last; while one is open the widgets below get a dead pointer. No allocation per
+   frame (fixed arrays; the preview is read from ui.pack only when the map changes).
+3. **Settings**: openra.ini `[skirmish]` `map`, `slot0..3` = `kind,faction,colour,team,spawn`, `opt_<id>`; written when leaving the lobby and at Start,
+   read at startup (invalid values fall back to the defaults).
+4. **Start**: `Game::StartSkirmish(const SkirmishSetup&, FrameBuffer&)` (game.h has the contract). The lobby calls it with a seed = `FsNowSeconds()`; on
+   false it shows `status_`. `game/skirmish_flow.cpp` is the STUB: logs the setup (own print, no FormatSkirmish) and returns false with "Skirmish world
+   not available yet." plus `Game::SkirmishResult()` (0 undecided / 1 won / 2 lost) returning 0 -- the world agent replaces both bodies and sets nothing
+   else (the lobby sets `skirmishGame_` and the screen after a true return).
+5. **Game flow**: while `skirmishGame_`: the conquest result panel (Victory / Defeat after the 38-tick GameOverDelay, map, game time, opponents; "Back to
+   Lobby" / "Continue"), pause menu "Abort Game" -> lobby, Save Game disabled (TODO in `savegame.cpp`: the header needs the skirmish lines of skirmish.h).
+- Verified on Linux (SDL dummy, `--input` / `--shot`, 640x480): map chooser, 2-slot lobby (Mount Idaho), 4-slot lobby (Oasis Conquest: type / faction /
+  colour grid / spawn / tech dropdowns open), the stub message after Start, persisted choices (second run), and, with a TEMPORARY hack (reverted) that
+  started a campaign mission and faked a defeat: the result panel, pause menu and Abort Game back to the lobby. Screenshots in the session scratchpad
+  (`lobby1.png`, `s55/s93/s103/s125.png`, `s30.png`, `grid2.png`). WarpOS emulator / board: NOT RUN (builds only). Full run_host_tests.sh NOT RUN (as told).
+- Open for the renderer / world agent: the chosen colour is an RRGGBB; the mission packs only carry 8 fixed player banks (D2kMap player colours), so the
+  world must build the 4 banks of the chosen colours at runtime (PlayerColorRemap, see PackBuilder/palette) -- the UI does not check what is drawable.
+- Outside the repo: only the session scratchpad (test data dir with empty `<map>.pack` placeholders and a symlink to a campaign pack). No processes left.

@@ -488,6 +488,9 @@ bool Game::WriteSave(const char* name, char* err, size_t errLen)
         Copy(err, errLen, "Invalid save name");
         return false;
     }
+    // TODO(skirmish): a save of a skirmish game (skirmishGame_) must carry the skirmish lines of engine/skirmish.h
+    // (FormatSkirmish: "skirmish map|slot|option|seed ...") in the header/lobby section instead of "#! mission <campaign
+    // map>"; the pause menu's Save Game is disabled for skirmish games until the world agent defines the load side.
     const Mission& m = missions_[saveMission_];
     uint32_t hi, lo;
     SaveHash(&hi, &lo);

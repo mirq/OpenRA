@@ -14,6 +14,7 @@
 #include "../engine/simworld.h"
 #include "../script/mission.h"
 #include "../engine/orderfile.h"
+#include "../engine/skirmish.h"
 #include "../audio/music.h"   // music+settings
 #include "../audio/sounds.h"
 #include "../platform/input.h"
@@ -72,6 +73,20 @@ public:
     void SetReplay(const char* path) { snprintf(replayPath_, sizeof(replayPath_), "%s", path); }
     bool StartMissionByDir(const char* dir, FrameBuffer& fb);
 
+    // Skirmish (game/skirmish_flow.cpp; the lobby UI is game/skirmish_lobby.cpp). Starts the skirmish the lobby described:
+    // loads the map pack <setup.map>.pack from the data directory, builds the world from the setup (spawns, factions,
+    // colours, teams, AI players, options, seed), and leaves the Game ready to be drawn with the in-game screen, like
+    // StartMission. Contract:
+    //   returns true  -> mission_ / world_ / localPlayer_ / localIndex_ and all per-game art are set up, skirmishGame_ is
+    //                    true, the caller (the lobby) switches to PLAYING. No message needed.
+    //   returns false -> nothing is started (mission_ / world_ NULL or untouched), status_ holds a one-line reason
+    //                    (<= 90 chars), shown by the lobby. Never throws, never aborts.
+    // The setup comes from the lobby: slots only for open slots (closed ones are omitted), the first human slot is the
+    // local player, spawn 0 = random, colours RRGGBB from the OpenRA preset list, options = every id with its OpenRA
+    // value ("startingcash" 2500..20000, "techlevel" low|medium|nopowers|unrestricted, "crates" / "creeps" (worms) /
+    // "explored" / "fog" True|False, "gamespeed" slowest|slower|default|fast|faster|fastest), seed = time based.
+    bool StartSkirmish(const SkirmishSetup& setup, FrameBuffer& fb);
+
     // Sound output opened by the platform at `rate` (0: none). Call once, before missions start.
     void SetAudio(uint32_t rate);
 
@@ -79,7 +94,7 @@ public:
     void SimTick();
 
 private:
-    enum Screen { MAIN, SINGLEPLAYER, MISSIONS, SETTINGS, PLAYING, PAUSE };
+    enum Screen { MAIN, SINGLEPLAYER, MISSIONS, SETTINGS, PLAYING, PAUSE, SK_MAPS, SK_LOBBY };
     enum { kMaxMissions = 64 };
 
     struct Mission
@@ -404,6 +419,71 @@ private:
     char dataDir_[128];
     char settingsPath_[128];
     char status_[96];
+
+
+    // ---- skirmish-ui: the skirmish map chooser and lobby (game/skirmish_lobby.cpp) ----
+    // Maps: ui.pack "skirmish.<n>" = dir|title|players|bx,by,bw,bh|x,y;x,y;... (PackBuilder D2kUi.SkirmishMaps), the preview
+    // image is the ui.pack entry "skp.<dir>". The lobby state mirrors OpenRA's Session.Client slots + LobbyOptions.
+    enum { kMaxSkMaps = 64, kMaxSkSpawns = 16, kSkSlots = 4, kSkOpts = 7, kSkPresets = 16 };
+    struct SkMap
+    {
+        const char* dir;
+        int dirLen;
+        const char* title;
+        int titleLen;
+        int players;                 // Playable player slots of the map
+        int bx, by, bw, bh;          // Bounds (map cells)
+        int spawnN;                  // mpspawn actors, in map order = the lobby's spawn numbers
+        int16_t sx[kMaxSkSpawns], sy[kMaxSkSpawns]; // cells relative to the bounds
+        bool available;              // its pack exists in dataDir
+    };
+    struct SkSlot
+    {
+        int kind;                    // 0 human (you), 1 Omnius, 2 Vidious, 3 Gladius, 4 closed
+        int faction;                 // 0 random, 1 atreides, 2 harkonnen, 3 ordos
+        int colour;                  // index into the colour presets
+        int team;                    // 0 none, 1..4
+        int spawn;                   // 0 random, 1..spawnN
+    };
+    struct SkPopup                   // the open dropdown list (drawn last, over the lobby)
+    {
+        int id, x, y, w, n, sel, kind; // kind 0 list, 1 colour grid
+        const char* items[kMaxSkSpawns + 4];
+        unsigned disabled;           // bit i: item i cannot be chosen
+        bool fresh;                  // opened this frame: ignore the opening click
+    };
+    void SkInit();                                                       // Init: the map list, the saved choices
+    void SkirmishMapBrowser(InputState& in, FrameBuffer& fb);
+    void SkirmishLobby(InputState& in, FrameBuffer& fb);
+    void SkEnter();                                                      // Skirmish button: to the lobby
+    void SkSelectMap(int index);                                         // lobby map changed: slots limited, preview loaded
+    void SkLoadPreview(int index);
+    void SkDrawPreview(FrameBuffer& fb, const InputState& live, int map, int x, int y, int box, bool lobby);
+    void SkNormalise();                                                  // no duplicate spawns / colours, closed slots beyond the map
+    bool SkDropdown(FrameBuffer& fb, const InputState& in, int id, int x, int y, int w, int h, const char* label);
+    void SkLoadPrefs();
+    void SkSavePrefs();
+    void SkBuildSetup(SkirmishSetup* setup) const;
+    int SkSlotCount() const;                                             // slots the map allows (<= kSkSlots)
+    bool SkStart(FrameBuffer& fb);
+    void SkirmishGameOver(InputState& in, FrameBuffer& fb);              // conquest result panel (Playing)
+    int SkirmishResult() const;                                          // 0 undecided, 1 won, 2 lost (skirmish_flow.cpp)
+    SkMap skMaps_[kMaxSkMaps];
+    int skMapCount_ = 0;
+    int skMap_ = -1;                 // the lobby's map (skMaps_ index)
+    int skChooserSel_ = 0, skChooserScroll_ = 0;
+    SkSlot skSlot_[kSkSlots];
+    int skOpt_[kSkOpts];             // per option: the index of its value (checkboxes 0 = True, 1 = False)
+    int skDrop_ = -1;                // id of the open dropdown, -1 none
+    SkPopup skPop_;
+    int skPressX_ = 0, skPressY_ = 0;
+    std::vector<uint8_t> skPreview_; // the open map's preview pixels (palette indices of the base palette)
+    int skPreviewW_ = 0, skPreviewH_ = 0, skPreviewFor_ = -1;
+    char skMsg_[96] = "";
+    bool skirmishGame_ = false;      // the game being played is a skirmish (back to the lobby, conquest result)
+    bool skOverHidden_ = false;      // "Continue" on the result panel
+    uint32_t skFrame_ = 0;
+    Screen prevShown_ = MAIN;        // Frame(): the screen of the last frame (the lobby repaints the shellmap after a game)
 
     // music+settings: audio/music.*, game/settings_menu.cpp (the Settings screen, the audio prefs in openra.ini)
     struct AudioPrefs
