@@ -8,7 +8,9 @@
 //   panels  mods/d2k/chrome.yaml regions of mods/d2k/uibits/*.png (OpenRA's Png loader), 9-slice
 //   fonts   mods/d2k/mod.yaml Fonts rendered by OpenRA's FreeTypeFont (same FreeType as the game)
 //   strings the mod's FluentMessages resolved by OpenRA's FluentBundle (culture "en"), plus each
-//           campaign map's title and briefing (missions.yaml, map.yaml, map.ftl).
+//           campaign map's title and briefing (missions.yaml, map.yaml, map.ftl), plus the skirmish map list
+//           ("skirmish.<n>" = dir|title|players|bx,by,bw,bh|x,y;x,y;... of every Categories: Conquest map of
+//           mods/d2k/maps) and its previews (entries "skp.<dir>", PNL8 of the map.png on the base palette).
 //
 // Entries (big-endian):
 //   "palette"   PAL8  768 bytes (copied from PALETTE)
@@ -19,6 +21,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -252,6 +255,107 @@ namespace OpenRA.PackBuilder
 				}
 		}
 
+
+		// skirmish-ui: the skirmish map list. "skirmish.<n>" = dir|title|players|bx,by,bw,bh|x,y;x,y;... (players = Playable
+		// player slots, bounds and the mpspawn cells in map cells, spawn cells relative to the bounds, in map file order =
+		// the lobby's spawn numbers 1..n) for every Categories: Conquest map of mods/d2k/maps (directories and .oramap
+		// archives), and an entry "skp.<dir>" PNL8 = the map.png preview mapped to the base palette (w, h, 0, 0, 0, 0).
+		static void SkirmishMaps(List<(string, string)> strings, List<(string Name, uint Type, byte[] Data)> entries, byte[] palette)
+		{
+			var root = Path.Combine("mods", "d2k", "maps");
+			var n = 0;
+			var names = Directory.GetDirectories(root).Concat(Directory.GetFiles(root, "*.oramap")).OrderBy(x => x, StringComparer.Ordinal);
+			foreach (var path in names)
+			{
+				byte[] yamlBytes, pngBytes;
+				string dir;
+				if (Directory.Exists(path))
+				{
+					dir = Path.GetFileName(path);
+					if (!File.Exists(Path.Combine(path, "map.yaml")) || !File.Exists(Path.Combine(path, "map.png")))
+						continue;
+					yamlBytes = File.ReadAllBytes(Path.Combine(path, "map.yaml"));
+					pngBytes = File.ReadAllBytes(Path.Combine(path, "map.png"));
+				}
+				else
+				{
+					dir = Path.GetFileNameWithoutExtension(path);
+					using var zip = ZipFile.OpenRead(path);
+					byte[] Read(string name)
+					{
+						var e = zip.GetEntry(name);
+						if (e == null)
+							return null;
+						using var es = e.Open();
+						using var m = new MemoryStream();
+						es.CopyTo(m);
+						return m.ToArray();
+					}
+
+					yamlBytes = Read("map.yaml");
+					pngBytes = Read("map.png");
+					if (yamlBytes == null || pngBytes == null)
+						continue;
+				}
+
+				var map = MiniYaml.FromStream(new MemoryStream(yamlBytes), "map.yaml").ToList();
+				string Val(string key) => map.FirstOrDefault(x => x.Key == key)?.Value.Value;
+				var cats = Val("Categories");
+				if (cats == null || !cats.Split(',').Select(c => c.Trim()).Contains("Conquest") || Val("Visibility") != "Lobby")
+					continue;
+				var playable = map.FirstOrDefault(x => x.Key == "Players")?.Value.Nodes
+					.Count(p => p.Key.StartsWith("PlayerReference", StringComparison.Ordinal)
+						&& p.Value.Nodes.Any(c => c.Key == "Playable" && c.Value.Value == "True")) ?? 0;
+				var bounds = Val("Bounds").Split(',').Select(v => int.Parse(v.Trim())).ToArray();
+				var spawns = new List<string>();
+				foreach (var a in map.FirstOrDefault(x => x.Key == "Actors")?.Value.Nodes ?? [])
+					if (a.Value.Value == "mpspawn")
+					{
+						var loc = a.Value.Nodes.First(c => c.Key == "Location").Value.Value.Split(',').Select(v => int.Parse(v.Trim())).ToArray();
+						spawns.Add($"{loc[0] - bounds[0]},{loc[1] - bounds[1]}");
+					}
+
+				if (playable < 2 || spawns.Count < 2 || dir.Length > 18)
+					continue;
+				var png = new Png(new MemoryStream(pngBytes));
+				var rgb = new byte[png.Width * png.Height * 3];
+				for (var i = 0; i < png.Width * png.Height; i++)
+				{
+					if (png.Type == SpriteFrameType.Indexed8)
+					{
+						var c = png.Palette[png.Data[i]];
+						rgb[3 * i] = c.R; rgb[3 * i + 1] = c.G; rgb[3 * i + 2] = c.B;
+					}
+					else
+					{
+						var st = png.PixelStride;
+						rgb[3 * i] = png.Data[st * i]; rgb[3 * i + 1] = png.Data[st * i + 1]; rgb[3 * i + 2] = png.Data[st * i + 2];
+					}
+				}
+
+				using var ms = new MemoryStream();
+				Be16(ms, png.Width); Be16(ms, png.Height); Be16(ms, 0); Be16(ms, 0); Be16(ms, 0); Be16(ms, 0);
+				for (var i = 0; i < png.Width * png.Height; i++)
+				{
+					int best = 1, bestD = int.MaxValue;
+					for (var k = 1; k < 128; k++)
+					{
+						int dr = palette[3 * k] - rgb[3 * i], dg = palette[3 * k + 1] - rgb[3 * i + 1], db = palette[3 * k + 2] - rgb[3 * i + 2];
+						var d = dr * dr + dg * dg + db * db;
+						if (d < bestD) { best = k; bestD = d; }
+					}
+
+					ms.WriteByte((byte)best);
+				}
+
+				entries.Add(("skp." + dir, TypePNL8, ms.ToArray()));
+				var title = Val("Title");
+				strings.Add(("skirmish." + n++, $"{dir}|{title}|{playable}|{bounds[0]},{bounds[1]},{bounds[2]},{bounds[3]}|{string.Join(";", spawns)}"));
+			}
+
+			Console.WriteLine($"d2kui: {n} skirmish maps");
+		}
+
 		public static int Run(string paletteFile, string outPack)
 		{
 			NativeLibrary.SetDllImportResolver(typeof(FreeTypeFont).Assembly,
@@ -289,6 +393,7 @@ namespace OpenRA.PackBuilder
 
 			var strings = new List<(string, string)>();
 			Strings(strings);
+			SkirmishMaps(strings, entries, palette);
 			using (var ms = new MemoryStream())
 			{
 				Be16(ms, strings.Count);

@@ -198,6 +198,7 @@ bool Game::Init(const char* dataDir, const char* settingsPath, FrameBuffer& fb, 
     ui_.SetPalette(fb);
     LogLine("game: %d campaign missions, background %.*s", missionCount_, missions_[first].dirLen,
             missions_[first].dir);
+    SkInit(); // skirmish-ui: the skirmish map list and the saved lobby
     return true;
 }
 
@@ -219,6 +220,7 @@ bool Game::StartMissionByDir(const char* dir, FrameBuffer& fb)
 bool Game::StartMission(int index, FrameBuffer& fb)
 {
     char path[192], err[128];
+    skirmishGame_ = false; // skirmish-ui
     PackPath(index, path, sizeof(path));
     delete mission_;
     mission_ = new LiveScene();
@@ -390,8 +392,10 @@ bool Game::Frame(InputState& in, FrameBuffer& fb, uint32_t frame)
     }
     if (shown == PLAYING || shown == PAUSE)
         Playing(in, fb, frame);
-    else if (shown != MISSIONS)
-        background_.DrawFrame(fb, frame); // the shellmap
+    else if ((shown != MISSIONS && shown != SK_MAPS && shown != SK_LOBBY) ||
+             ((shown == SK_MAPS || shown == SK_LOBBY) && (prevShown_ == PLAYING || prevShown_ == PAUSE)))
+        background_.DrawFrame(fb, frame); // the shellmap (skirmish-ui: once when the lobby is entered from a game)
+    prevShown_ = shown;
     // The browser covers all but a 10 px border, which keeps the last shellmap picture: redrawing
     // the map under it cost ~10 ms a frame on the board.
 
@@ -401,6 +405,8 @@ bool Game::Frame(InputState& in, FrameBuffer& fb, uint32_t frame)
         case SINGLEPLAYER: SingleplayerMenu(in, fb); break;
         case MISSIONS: MissionBrowser(in, fb); break;
         case SETTINGS: SettingsMenu(in, fb); break;
+        case SK_MAPS: SkirmishMapBrowser(in, fb); break;
+        case SK_LOBBY: SkirmishLobby(in, fb); break;
         case PAUSE: PauseMenu(in, fb); break;
         case PLAYING: break;
     }
@@ -442,7 +448,8 @@ void Game::SingleplayerMenu(InputState& in, FrameBuffer& fb)
              ALIGN_CENTER, w);
     if (ui_.Button(fb, in, ui_.Str("label-missions-title", "Missions"), bx, y + 60, 140, 30))
         screen_ = MISSIONS;
-    ui_.Button(fb, in, ui_.Str("button-singleplayer-menu-skirmish", "Skirmish"), bx, y + 100, 140, 30, false);
+    if (ui_.Button(fb, in, ui_.Str("button-singleplayer-menu-skirmish", "Skirmish"), bx, y + 100, 140, 30, skMap_ >= 0))
+        SkEnter(); // skirmish-ui
     if (ui_.Button(fb, in, ui_.Str("button-singleplayer-menu-load", "Load Game"), bx, y + 140, 140, 30)) // save/load
         OpenSaveBrowser(false);
     if (ui_.Button(fb, in, ui_.Str("button-back", "Back"), bx, y + 190, 140, 30) || in.keyPressed[KEY_ESCAPE])
@@ -624,6 +631,8 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     DrawSidebar(in, fb);
     DrawSupportPowers(fb);
     DrawScriptUi(in, fb);
+    if (skirmishGame_)
+        SkirmishGameOver(in, fb); // skirmish-ui: the conquest result
     if (screen_ == PLAYING)
         DrawStanceBar(fb); // gaps-ui: over the script's messages
     // The selection box being dragged.
@@ -2444,10 +2453,14 @@ void Game::PauseMenu(InputState& in, FrameBuffer& fb)
     ui_.Text(fb, FONT_BOLD, ui_.Str("label-menu-buttons-title", "Options"), x, y + 18, COLOUR_WHITE, ALIGN_CENTER, w);
     if (ui_.Button(fb, in, "Resume", bx, y + 55, 140, 30) || in.keyPressed[KEY_ESCAPE])
         screen_ = PLAYING;
-    if (ui_.Button(fb, in, ui_.Str("button-ingame-save-game", "Save Game"), bx, y + 100, 140, 30)) // save/load
+    // skirmish-ui: no save of a skirmish yet (the save header needs the skirmish lines: TODO in savegame.cpp)
+    if (ui_.Button(fb, in, ui_.Str("button-ingame-save-game", "Save Game"), bx, y + 100, 140, 30, !skirmishGame_)) // save/load
         OpenSaveBrowser(true);
-    if (ui_.Button(fb, in, "Abort Mission", bx, y + 145, 140, 30))
-        screen_ = MISSIONS;
+    if (ui_.Button(fb, in, skirmishGame_ ? "Abort Game" : "Abort Mission", bx, y + 145, 140, 30))
+    {
+        screen_ = skirmishGame_ ? SK_LOBBY : MISSIONS;
+        skirmishGame_ = false;
+    }
 }
 
 } // namespace openra_port
