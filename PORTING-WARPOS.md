@@ -472,6 +472,15 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 
 ## 10. Current status
 
+- 2026-12-12 (mid agent, worktree skirmish-game, branch `skirmish-game`): **skirmish playable end to end on Linux** -- the skirmish map packs
+  now carry all game art and sounds (PackBuilder `d2kskirmish`: the campaign exporters once per faction, entries that differ by faction named
+  `<name>#<faction>`, shared sprites; 21.8-23.2 MB per map, 15.6 MB of it PCM sounds; palette = `<outdir>/skirmish.palette`), `Game::StartSkirmish`
+  builds the world from the lobby setup, lobby colours are built at runtime (OpenRA's PlayerColorRemap over the D2k ramp 240..255 -> palette banks
+  128 + 16 * slot, 4 of the 8 banks used), art / voices / speech keyed to each owner's / the local faction, camera on the local MCV, conquest result
+  panel from `SkirmishWinState`, skirmish save games (header = FormatSkirmish lines; load = StartSkirmish + replay + hash check), lobby option
+  Starting Units + `allybuild False` for team games + `botoff` (the AI plays economy-only until packages B / C), lobby game speed = the pace of the
+  sim clock. Gate 49 identical with the new packs (28 / 28), `saveload/run.sh` PASS, new gate 51 `tests/skirmish_game/run.sh` PASS. WarpOS /
+  m68k builds: 0 warnings. WarpOS emulator / board: NOT RUN.
 - 2026-12-12 (mid agent, worktree ai-economy): **skirmish AI package A** -- BOT3 pack entry (`bot3`, every ModularBot module's settings by reflection), the native bot
   registry (condition gating, TraitEnabled redo, order issue, RespondToAttack / positions / idle-units / unit-request plumbing, LINQ kit `botkit.h`), the economy modules
   (UnitBuilder, McvManager, ResourceMap grid, Harvester incl. the path search with avoidance bins, BaseBuilder skirmish gaps) and the skirmish integration (`bot3@P`,

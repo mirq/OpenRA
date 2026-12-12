@@ -2540,8 +2540,10 @@ void Game::PauseMenu(InputState& in, FrameBuffer& fb)
         OpenSaveBrowser(true);
     if (ui_.Button(fb, in, skirmishGame_ ? "Abort Game" : "Abort Mission", bx, y + 145, 140, 30))
     {
-        screen_ = skirmishGame_ ? SK_LOBBY : MISSIONS;
-        skirmishGame_ = false;
+        if (skirmishGame_)
+            LeaveSkirmish(fb);
+        else
+            screen_ = MISSIONS;
     }
 }
 

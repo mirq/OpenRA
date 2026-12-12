@@ -28,6 +28,8 @@ public:
 
     // Loads the pack and installs its palette into `fb`. Opens no display.
     bool Load(const char* packPath, FrameBuffer& fb, char* err, size_t errLen);
+    // Installs this scene's pack palette in fb again (after a game with runtime player colours changed the banks).
+    bool RestorePalette(FrameBuffer& fb, char* err, size_t errLen) { return LoadPaletteFromPack(pack_, fb, err, errLen); }
     bool Loaded() const { return loaded_; }
 
     int WorldW() const { return terrain_.tileW * terrain_.cols; }

@@ -1000,8 +1000,7 @@ void Game::SkirmishGameOver(InputState& in, FrameBuffer& fb)
     ui_.Text(fb, FONT_REGULAR, line, x, py + 110, COLOUR_WHITE, ALIGN_CENTER, w);
     if (ui_.Button(fb, in, "Back to Lobby", x + 15, py + h - 46, 140, 30, true, true))
     {
-        screen_ = SK_LOBBY;
-        skirmishGame_ = false;
+        LeaveSkirmish(fb);
     }
     if (ui_.Button(fb, in, "Continue", x + w - 15 - 140, py + h - 46, 140, 30))
         skOverHidden_ = true;

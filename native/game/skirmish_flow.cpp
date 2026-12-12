@@ -222,6 +222,15 @@ bool Game::StartSkirmishByFile(const char* path, FrameBuffer& fb)
     return true;
 }
 
+void Game::LeaveSkirmish(FrameBuffer& fb)
+{
+    char err[64];
+    if (background_.RestorePalette(fb, err, sizeof(err)))
+        ui_.SetPalette(fb);
+    skirmishGame_ = false;
+    screen_ = SK_LOBBY;
+}
+
 uint32_t Game::SimPeriodUs() const
 {
     static const char* const kIds[6] = { "slowest", "slower", "default", "fast", "faster", "fastest" };

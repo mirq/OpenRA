@@ -130,6 +130,7 @@ private:
     bool LoadGameArt(const PackFile& pack);   // the art, sounds and caches of a loaded world (StartMission / StartSkirmish)
     void SkirmishBanks(FrameBuffer& fb, const PackFile& pack, const SkirmishSetup& setup); // lobby colours -> palette banks
     void FxSetFactions(const std::vector<std::pair<std::string, int> >& groups);          // player name -> faction group mask (effects)
+    void LeaveSkirmish(FrameBuffer& fb);      // back to the menus: the shellmap's own palette banks again
     void SaveStartSkirmish();                 // StartSkirmish: a new history (savegame.cpp)
     SkirmishSetup skSetup_;                   // the skirmish being played (saved with the game)
     int skLocalSlot_ = 0;
