@@ -214,6 +214,9 @@ struct EcoPlayer
     // single-player host: NonBotPlayers.Count() == 1, the campaign rules' CheckboxEnabled).
     bool devFastCharge, devAllTech, devFastBuild, devDisableShroud, devUnlimitedPower, devBuildAnywhere, devEnableAll;
     bool devWasHack; // PowerManager.wasHackEnabled
+    int experience;  // PlayerExperience.Experience (gaps-sim: GivesExperience kills, DevPlayerExperience; capture / repair / resupply
+                     // experience is score only and not simulated)
+    bool experienceTraced; // a DevPlayerExperience order was given: the trace has a "Y" line for the player (the harness does the same)
     // PowerManager
     bool hasPower;
     int powerProvided, powerDrained;

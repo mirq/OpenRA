@@ -416,10 +416,13 @@ void SimWorld::GivesExperienceKilled(Actor& victim, int attacker)
         return;
     if ((u.givesRelationships & Relationship(att.ownerIndex, victim.ownerIndex)) == 0)
         return;
-    if (att.eco < 0)
-        return;
     const int pct = u.actorExpModifier;
-    GiveExperience(att, ApplyPercentageModifiers(u.givesExp, &pct, 1));
+    if (att.eco >= 0)
+        GiveExperience(att, ApplyPercentageModifiers(u.givesExp, &pct, 1));
+    // GivesExperience.Killed: PlayerExperience.GiveExperience(ApplyPercentageModifiers(exp, [PlayerExperienceModifier])) of the
+    // attacker's owner; the rules' modifier is 1 (percent) for every GivesExperience (PackBuilder D2kUnits asserts it)
+    const int playerPct = 1;
+    players_[size_t(att.ownerIndex)].experience += ApplyPercentageModifiers(u.givesExp, &playerPct, 1);
 }
 
 // ChangesHealth.Tick, for each ChangesHealth trait of the actor (trait order).
@@ -582,6 +585,10 @@ void SimWorld::WriteUnitsTrace(FILE* f) const
     for (size_t i = 0; i < actors_.size(); ++i)
         if (actors_[i].inWorld && actors_[i].experience > 0)
             fprintf(f, "E %lu %d %d\n", (unsigned long)actors_[i].id, actors_[i].experience, actors_[i].level);
+    // gaps-sim: "Y <player> <PlayerExperience.Experience>" for the players a DevPlayerExperience order was given to
+    for (size_t p = 0; p < players_.size(); ++p)
+        if (players_[p].experienceTraced && players_[p].experience != 0)
+            fprintf(f, "Y %s %d\n", shroud_[p].name.c_str(), players_[p].experience);
 }
 
 } // namespace openra_port

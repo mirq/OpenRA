@@ -278,7 +278,7 @@ void SimWorld::ShroudActorCreated(Actor& a, int tmpl, CPos location)
         Frozen f;
         f.visible = true; // FrozenActor's constructor: UpdateVisibility against the resolved shroud
         for (size_t k = 0; k < v.footprint.size() && v.visibility == FROZEN_UNDER_FOG; ++k)
-            if (IsVisible(int(p), v.footprint[k]))
+            if (FogVisible(int(p), v.footprint[k]))
             {
                 f.visible = false;
                 anyVisible = true;
@@ -543,7 +543,7 @@ void SimWorld::ShroudTick()
             f.visible = true;
             const std::vector<CPos>& fp = reveal_[i].footprint;
             for (size_t k = 0; k < fp.size(); ++k)
-                if (IsVisible(int(p), fp[k]))
+                if (FogVisible(int(p), fp[k])) // GetVisibility: the resolved fog state, Disabled or not
                 {
                     f.visible = false;
                     break;
@@ -631,11 +631,25 @@ int SimWorld::PlayerIndex(const char* name) const
     return -1;
 }
 
-bool SimWorld::IsVisible(int player, CPos cell) const
+bool SimWorld::InShroudBounds(CPos cell) const
+{
+    return cell.X() >= bounds_[0] && cell.Y() >= bounds_[1] && cell.X() < bounds_[0] + bounds_[2] && cell.Y() < bounds_[1] + bounds_[3];
+}
+
+// Shroud.GetVisibility(puv) & Visible: the resolved state, with Shroud.Disabled too (FrozenActor.UpdateVisibility).
+bool SimWorld::FogVisible(int player, CPos cell) const
 {
     if (cell.X() < 0 || cell.Y() < 0 || cell.X() >= mapW_ || cell.Y() >= mapH_)
         return false;
     return shroud_[size_t(player)].resolved[size_t(cell.Y()) * mapW_ + cell.X()] == CELL_VISIBLE;
+}
+
+// Shroud.IsVisible(PPos): FogEnabled is false while Disabled (DevVisibility): every cell of the map bounds is visible.
+bool SimWorld::IsVisible(int player, CPos cell) const
+{
+    if (shroud_[size_t(player)].disabled)
+        return InShroudBounds(cell);
+    return FogVisible(player, cell);
 }
 
 // Shroud.ExploreAll: every cell of Map.ProjectedCells (the bounds) explored; resolved at the next Shroud.Tick.
@@ -658,6 +672,8 @@ void SimWorld::ResetExploration(int player)
 
 bool SimWorld::IsExplored(int player, CPos cell) const
 {
+    if (shroud_[size_t(player)].disabled) // Shroud.IsExplored: Disabled -> map.Contains(puv)
+        return InShroudBounds(cell);
     if (cell.X() < 0 || cell.Y() < 0 || cell.X() >= mapW_ || cell.Y() >= mapH_)
         return false;
     return shroud_[size_t(player)].resolved[size_t(cell.Y()) * mapW_ + cell.X()] != CELL_SHROUD;
@@ -667,15 +683,18 @@ bool SimWorld::IsExplored(int player, CPos cell) const
 bool SimWorld::HiddenUnderFogVisible(const Actor& a, int player) const
 {
     const Reveal& v = reveal_[size_t(a.index)];
+    // !Shroud.FogEnabled (Disabled): HiddenUnderShroud.IsVisibleInner, IsVisible / IsExplored both read "in the bounds"
+    const bool fog = !shroud_[size_t(player)].disabled;
     if (v.visType == VIS_FOOTPRINT)
     {
         for (size_t c = 0; c < a.occupied.size(); ++c)
-            if (IsVisible(player, a.occupied[c]))
+            if (fog ? IsVisible(player, a.occupied[c]) : IsExplored(player, a.occupied[c]))
                 return true;
         return false;
     }
     const WPos pos = v.visType == VIS_GROUND ? WPos::Make(a.pos.x, a.pos.y, 0) : a.pos;
-    return IsVisible(player, CellContaining(Projected(pos)));
+    const CPos c = CellContaining(Projected(pos));
+    return fog ? IsVisible(player, c) : IsExplored(player, c);
 }
 
 bool SimWorld::CanBeViewedByPlayer(const Actor& a, int player) const
@@ -704,6 +723,14 @@ bool SimWorld::CanBeViewedByPlayer(const Actor& a, int player) const
         }
         const WPos pos = v.visType == VIS_GROUND ? WPos::Make(a.pos.x, a.pos.y, 0) : a.pos;
         return IsExplored(player, CellContaining(Projected(pos)));
+    }
+    if (shroud_[size_t(player)].disabled)
+    {
+        // FrozenUnderFog.IsVisibleInner with !FogEnabled: Shroud.AnyExplored(footprint)
+        for (size_t k = 0; k < v.footprint.size(); ++k)
+            if (IsExplored(player, v.footprint[k]))
+                return true;
+        return false;
     }
     // FrozenUnderFog: frozenStates[byPlayer].IsVisible == !FrozenActor.Visible
     return !frozen_[size_t(a.index) * shroud_.size() + size_t(player)].visible;

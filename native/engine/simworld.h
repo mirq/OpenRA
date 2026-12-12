@@ -590,6 +590,7 @@ public:
     int PlayerCount() const { return int(shroud_.size()); }
     const char* PlayerName(int player) const { return shroud_[size_t(player)].name.c_str(); }
     int PlayerIndex(const char* name) const;           // -1 if none
+    bool FogVisible(int player, CPos cell) const;      // the resolved fog state ([Shroud.GetVisibility] Visible: frozen actors, trace), also while Disabled
     bool IsVisible(int player, CPos cell) const;       // [Shroud.IsVisible]: inside the map bounds and seen now
     bool IsExplored(int player, CPos cell) const;      // [Shroud.IsExplored]: seen at some time
     void ExploreAll(int player);                       // [Shroud.ExploreAll] (RevealMapCrateAction)
@@ -598,6 +599,10 @@ public:
     // Order.ExtraData (0: the trait's default Cash), `target` the actor index for DevHeal / DevKill / DevDispose (-1: none).
     // Issued by the player actor of `player`. False for an unknown order or a missing target.
     bool DevOrder(int player, const char* order, long extra, int target);
+    // ---- gaps-sim: GainsExperience's "DevLevelUp" order (devmode.cpp), PlayerExperience.Experience (the trace's "Y" lines)
+    bool DevLevelUp(int actor, long levels);
+    int PlayerExperience(int player) const { return players_[size_t(player)].experience; }
+    // ---- end gaps-sim
     // [Actor.CanBeViewedByPlayer]: the actor itself is shown to `player` (own / allied units always;
     // enemies under fog are hidden; a building under fog is shown as its frozen image instead).
     bool CanBeViewedByPlayer(const Actor& a, int player) const;
@@ -1518,6 +1523,7 @@ private:
         std::string name;
         bool isBot;
         bool playable;                     // Player.Playable (shroud entry v6; v5: !isBot)
+        bool disabled;                     // Shroud.Disabled (DeveloperMode DevVisibility / DevAll: devmode.cpp)
         std::vector<int16_t> visibleCount; // per cell (mapW * mapH)
         std::vector<uint8_t> explored;
         std::vector<uint8_t> resolved;     // Shroud.resolvedType: 0 shroud, 1 fog, 2 visible
@@ -1637,6 +1643,7 @@ private:
 
     int mapW_, mapH_;
     int bounds_[4];
+    bool InShroudBounds(CPos cell) const; // Map.Contains(PPos) (the flat map: the bounds)
     std::vector<uint8_t> terrain_;
     int heuristicWeight_;
     int subCellCount_;

@@ -9,8 +9,10 @@
 // Readers of the flags: ProductionQueue.GetBuildTime (BuildTime), AllTech (ItemBuildable, StartProductionIn limits,
 // SupportPowerInstance.Disabled), SupportPowerInstance.Tick (FastCharge), PowerManager (UnlimitedPower, DevPowerTick),
 // BuildingInfo.IsCloseEnoughToBase (BuildAnywhere), BulkProductionQueue.Tick (FastBuild delivery), Shroud.
-// Not modelled: DevGrowResources (SeedableResource), DevPlayerExperience / DevLevelUp (PlayerExperience: sync only),
-// DevVisibility's Shroud.Disabled (see the order below: it aborts), PathDebug (overlay).
+// DevVisibility / DevAll's Shroud.Disabled: PlayerShroud::disabled (shroud.cpp: IsVisible / IsExplored / HiddenUnderFog /
+// FrozenUnderFog read it); DevGrowResources: no actor of d2k has an ISeedableResource (SeedsResource is ra / cnc / ts only);
+// DevPlayerExperience: EcoPlayer::experience (also GivesExperience kills; traced as "Y"); DevLevelUp (actor order): DevLevelUp.
+// Not modelled: PathDebug (overlay).
 #include "simworld.h"
 
 #include <string.h>
@@ -44,11 +46,7 @@ bool SimWorld::DevOrder(int player, const char* order, long extra, int target)
         p.devAllTech = p.devFastCharge = p.devFastBuild = p.devDisableShroud = p.devUnlimitedPower = p.devBuildAnywhere = p.devEnableAll;
         if (p.devEnableAll)
             DevChangeCash(player, amount);
-        if (p.devDisableShroud)
-        {
-            LogLine("simworld: DevAll / DevVisibility: Shroud.Disabled is not modelled");
-            SimAbort();
-        }
+        shroud_[size_t(player)].disabled = p.devDisableShroud; // Owner.Shroud.Disabled = DisableShroud (World.RenderPlayer: UI)
     }
     else if (strcmp(order, "DevEnableTech") == 0)
         p.devAllTech = !p.devAllTech;
@@ -67,11 +65,7 @@ bool SimWorld::DevOrder(int player, const char* order, long extra, int target)
     else if (strcmp(order, "DevVisibility") == 0)
     {
         p.devDisableShroud = !p.devDisableShroud;
-        if (p.devDisableShroud)
-        {
-            LogLine("simworld: DevVisibility: Shroud.Disabled is not modelled");
-            SimAbort();
-        }
+        shroud_[size_t(player)].disabled = p.devDisableShroud;
     }
     else if (strcmp(order, "DevGiveExploration") == 0)
         ExploreAll(player);
@@ -103,8 +97,38 @@ bool SimWorld::DevOrder(int player, const char* order, long extra, int target)
         else
             DisposeActor(a);
     }
+    else if (strcmp(order, "DevGrowResources") == 0)
+    {
+        // ActorsWithTrait<ISeedableResource>: only SeedsResource implements it, and no d2k rule (nor map) has one
+        // (grep mods/d2k: PackBuilder asserts nothing: the trait is not in OpenRA.Mods.D2k) -- the order changes nothing
+    }
+    else if (strcmp(order, "DevPlayerExperience") == 0)
+    {
+        p.experience += int(extra); // PlayerExperience.GiveExperience((int)order.ExtraData)
+        p.experienceTraced = true;
+    }
     else
-        return false; // DevGrowResources, DevPlayerExperience, the path overlay: not modelled
+        return false; // the path overlay (PathFinderOverlay.OrderName): not modelled
+    return true;
+}
+
+// GainsExperience.ResolveOrder("DevLevelUp"): the DeveloperMode of the owner is enabled; GiveLevels(ExtraData > 0 ? ExtraData : 1)
+// (not silent: the level-up notification and effect are UI only). GiveLevels: up to MaxLevel, as the experience the level needs.
+bool SimWorld::DevLevelUp(int actor, long levels)
+{
+    if (actor < 0 || actor >= int(actors_.size()))
+        return false;
+    Actor& r = actors_[size_t(actor)];
+    if (r.isDead || r.eco < 0) // UnitOrders.ResolveOrder: Subject.IsDead
+        return true;
+    const UnitInfo& u = UnitOf(r);
+    const int maxLevel = int(u.required.size());
+    if (maxLevel == 0) // GainsExperience.GiveLevels: MaxLevel == 0
+        return true;
+    const int n = levels > 0 ? int(levels) : 1;
+    const int newLevel = r.level + n < maxLevel ? r.level + n : maxLevel;
+    if (newLevel > 0)
+        GiveExperience(r, u.required[size_t(newLevel - 1)] - r.experience);
     return true;
 }
 

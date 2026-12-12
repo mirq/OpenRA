@@ -1,0 +1,22 @@
+# DeveloperMode DevLevelUp (GainsExperience, an order on the unit: one level, several, past MaxLevel, an enemy unit, a dead unit),
+# DevPlayerExperience (PlayerExperience, incl. a negative amount; kills add to it: "Y" lines for the players that got one), DevGrowResources
+# (no ISeedableResource in d2k: changes nothing) on atreides-02a, WITH Lua.
+10 #11 DevLevelUp
+15 @Atreides DevPlayerExperience 100
+16 @Harkonnen DevPlayerExperience 5
+17 @Atreides DevPlayerExperience -30
+20 #9 DevLevelUp 2
+25 @Atreides DevGrowResources
+30 #13 DevLevelUp 100
+40 #17 DevLevelUp 3
+50 #11 DevLevelUp 3
+60 @Atreides DevKill #15
+70 #15 DevLevelUp
+80 #7 DevLevelUp 4
+81 #7 DevLevelUp
+90 @Atreides DevGrowResources
+100 #11 Attack #17
+100 #9 Attack #8
+100 #13 Attack #17
+100 #10 Attack #8
+130 #8 Attack #9

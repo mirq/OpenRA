@@ -39,6 +39,13 @@ bool OrderFile::AddLine(const char* line, const SimWorld& world)
     else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0 ||
              strcmp(o.verb, "Stop") == 0 || strcmp(o.verb, "RepairBuilding") == 0 || strcmp(o.verb, "Scatter") == 0) // Stop / RepairBuilding / Scatter: package D
         orders_.push_back(o);
+    // ---- gaps-sim: "<tick> <actor> DevLevelUp [levels]" (GainsExperience.ResolveOrder, OrderName "DevLevelUp")
+    else if (o.name[0] != '@' && strcmp(o.verb, "DevLevelUp") == 0)
+    {
+        sscanf(line, "%ld %47s %23s %d", &o.tick, o.name, o.verb, &o.x); // optional Order.ExtraData
+        orders_.push_back(o);
+    }
+    // ---- end gaps-sim
     else if (o.name[0] == '@' && strncmp(o.verb, "Dev", 3) == 0) // DeveloperMode.Orders (devmode.cpp)
     {
         if (strcmp(o.verb, "DevKill") == 0 || strcmp(o.verb, "DevHeal") == 0 || strcmp(o.verb, "DevDispose") == 0)
@@ -211,6 +218,10 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
         else if (strcmp(o.verb, "ForceAttackCell") == 0) // AttackBase "ForceAttack" on Target.FromCell
             ok = subject >= 0 && world.IssueAttackGround(subject, CPos::Make(o.x, o.y, 0));
         // ---- end simgaps
+        // ---- gaps-sim
+        else if (strcmp(o.verb, "DevLevelUp") == 0)
+            ok = subject >= 0 && world.DevLevelUp(subject, o.x);
+        // ---- end gaps-sim
         else if (strcmp(o.verb, "RepairBuilding") == 0) // AllyRepair: the owner's repair toggle on that building
         {
             ok = subject >= 0;

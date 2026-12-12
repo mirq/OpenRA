@@ -143,6 +143,8 @@ namespace OpenRA.WorldHarness
 								: new Order(o[3], player, false));
 						else if (o[2].StartsWith("Dev", StringComparison.Ordinal)) // DeveloperMode.Orders (the campaign rules enable the trait)
 						{
+							if (o[2] == "DevPlayerExperience") // gaps-sim: the trace then has a "Y" line for the player
+								experienceTraced.Add(o[1][1..]);
 							// "@<player> DevKill|DevHeal|DevDispose <actor>": a target actor; the others: an optional ExtraData (cash)
 							var devTarget = o[2] is "DevKill" or "DevHeal" or "DevDispose";
 							var devActor = devTarget ? (o[3].StartsWith('#') ? world.GetActorById(uint.Parse(o[3][1..])) : mapActors[o[3]]) : null;
@@ -201,6 +203,13 @@ namespace OpenRA.WorldHarness
 						continue;
 					}
 					// ---- end simgaps
+					// ---- gaps-sim: "<actor> DevLevelUp [levels]" (GainsExperience.ResolveOrder)
+					if (o[2] == "DevLevelUp")
+					{
+						world.IssueOrder(new Order("DevLevelUp", subject, false) { ExtraData = o.Length > 3 ? (uint)int.Parse(o[3]) : 0 });
+						continue;
+					}
+					// ---- end gaps-sim
 
 					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.
 					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" or "Repair" or "Guard" ? Target.FromActor(ActorRef(o[3]))
@@ -292,6 +301,8 @@ namespace OpenRA.WorldHarness
 				Step("frameend", 0, () => f(world));
 			}
 		}
+
+		static readonly HashSet<string> experienceTraced = []; // gaps-sim: players that were given DevPlayerExperience
 
 		static void Write(StreamWriter t, World world, int tick, Dictionary<CPos, (string Type, int Density)> resources)
 		{
@@ -479,6 +490,14 @@ namespace OpenRA.WorldHarness
 				dynamic ge = a.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "GainsExperience");
 				if (ge != null && ge.Experience > 0)
 					t.WriteLine($"E {a.ActorID} {ge.Experience} {ge.Level}");
+			}
+
+			// gaps-sim: "Y <player> <PlayerExperience.Experience>" for the players a DevPlayerExperience order was given to
+			foreach (var pl in world.Players.Where(p => experienceTraced.Contains(p.InternalName)))
+			{
+				dynamic pe = pl.PlayerActor.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "PlayerExperience");
+				if (pe != null && pe.Experience != 0)
+					t.WriteLine($"Y {pl.InternalName} {pe.Experience}");
 			}
 
 			WriteScript(t, world);

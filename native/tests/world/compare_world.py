@@ -68,7 +68,7 @@ def ticks_of(path):
                 curo[('F', p[1], int(p[2]))] = tuple(p[3:])
             elif p[0] == 'P':
                 curo[('P', p[1])] = tuple(p[2:])
-            elif p[0] in ('Q', 'R', 'C', 'E', 'M', 'N', 'X', 'W', 'O', 'U'):
+            elif p[0] in ('Q', 'R', 'C', 'E', 'M', 'N', 'X', 'W', 'O', 'U', 'Y'):
                 curo[(p[0],)] = curo.get((p[0],), ()) + (' '.join(p[1:]),)
     if t is not None:
         yield t, draws, cur, curo
@@ -125,7 +125,7 @@ def main():
         what = {'S': lambda: f'shroud of {k[1]}', 'F': lambda: f'frozen actor {k[2]} of {k[1]}',
                 'P': lambda: f'player {k[1]} (cash resources capacity power)', 'Q': lambda: 'production queues',
                 'R': lambda: 'resource cells', 'C': lambda: 'concrete cells', 'E': lambda: 'experience', 'M': lambda: 'messages', 'N': lambda: 'speech notifications',
-                'X': lambda: 'mission text', 'W': lambda: 'win states', 'O': lambda: 'objectives', 'U': lambda: 'turret facings'}[k[0]]()
+                'X': lambda: 'mission text', 'W': lambda: 'win states', 'O': lambda: 'objectives', 'U': lambda: 'turret facings', 'Y': lambda: 'player experience'}[k[0]]()
         print(f'{what} first differs at tick {t}: C# {" | ".join(e[:6]) if e else "missing"} native {" | ".join(a[:6]) if a else "missing"}')
     return 1
 
