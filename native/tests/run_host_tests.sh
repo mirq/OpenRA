@@ -630,7 +630,7 @@ fi
 step "45 Ordos campaign wins identical to OpenRA, C# says Won"
 if [ -f "$D2K_OUT/ordos-02a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""
-	for run45 in ordos-02a:9280 ordos-03a:14000 ordos-04:33480 ordos-05:40040 ordos-06a:35680; do
+	for run45 in ordos-02a:9280 ordos-03a:14000 ordos-04:33480 ordos-05:40040 ordos-06a:35680 ordos-06b:330 ordos-07:330 ordos-08:330 ordos-09a:330 ordos-09b:330; do
 		m45=${run45%%:*}; n45=${run45##*:}
 		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/$m45 \
 			native/tests/world/orders-$m45-win.txt $n45 $T/m45-cs.trace >$T/m45-cs.log 2>&1 )

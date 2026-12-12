@@ -913,7 +913,7 @@ bool SimWorld::HasPrerequisite(int player, const std::string& token) const
     for (size_t i = 0; i < actors_.size(); ++i)
     {
         const Actor& a = actors_[i];
-        if (a.ownerIndex == player && a.inWorld && !a.isDead && Has(EcoOf(a).provides, token))
+        if (a.ownerIndex == player && a.inWorld && Has(EcoOf(a).provides, token))
             return true;
     }
     return false;
@@ -978,7 +978,7 @@ int SimWorld::ProducerCount(int player, const char* type) const
 {
     int n = 0;
     for (size_t i = 0; i < actors_.size(); ++i)
-        if (actors_[i].ownerIndex == player && actors_[i].inWorld && !actors_[i].isDead && Has(EcoOf(actors_[i]).produces, type))
+        if (actors_[i].ownerIndex == player && actors_[i].inWorld && Has(EcoOf(actors_[i]).produces, type))
             ++n;
     return n;
 }
