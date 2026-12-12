@@ -2430,3 +2430,7 @@ Goal: verified wins (C# `W Atreides Won`, native identical every tick) for the A
   06a 250.1; harkonnen-01a 11.3, 01b 10.6, 02a 32.0, 02b 76.7, 03a 40.6, 03b 69.0, 04 287.8, 05 330.6, 06a 104.6,
   06b 48.3; ordos-01a 9.3, 01b 11.4, 02a 25.4, 02b 41.1, 03a 48.1, 03b 77.0, 04 176.1, 05 230.6, 06a 267.1. Board: NOT RUN.
 - Not won (no order file): atreides 06b, 07, 08, 09a, 09b; harkonnen 07, 08, 09a, 09b; ordos 06b, 07, 08, 09a, 09b.
+- Full host gates on amiga (build stamp ...-gb097641e6f, packs rebuilt with that PackBuilder): **45 PASS, 0 FAIL, 0 NOT RUN**
+  in 5427 s (machine shared with agents): incl. NUnit 509/0/2, 41 UI orders + sell, 42 Atreides wins (01b, 04, 06a),
+  43 Harkonnen wins (03a, 03b, 04, 05, 06a, 06b), 44 music decoder, 45 Ordos wins (02a, 03a, 04, 05, 06a).
+  C# baseline PASS / Linux parity PASS / WarpOS emulated PASS (28 wins, above) / board NOT RUN.
