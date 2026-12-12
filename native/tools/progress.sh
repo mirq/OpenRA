@@ -15,19 +15,19 @@ bar() { # done total width
 }
 
 declare -A MISSIONS
-MISSIONS[atreides]="atreides-01b atreides-04 atreides-06a atreides-06b atreides-07 atreides-08 atreides-09a atreides-09b"
-MISSIONS[harkonnen]="harkonnen-03a harkonnen-03b harkonnen-04 harkonnen-05 harkonnen-06a harkonnen-06b harkonnen-07 harkonnen-08 harkonnen-09a harkonnen-09b"
-MISSIONS[ordos]="ordos-02a ordos-03a ordos-04 ordos-05 ordos-06a ordos-06b ordos-07 ordos-08 ordos-09a ordos-09b"
+MISSIONS[atreides]="atreides-06b atreides-07 atreides-08 atreides-09a atreides-09b"
+MISSIONS[harkonnen]="harkonnen-07 harkonnen-08 harkonnen-09a harkonnen-09b"
+MISSIONS[ordos]="ordos-06b ordos-07 ordos-08 ordos-09a ordos-09b"
 
 wt_of() { git -C "$ROOT" worktree list --porcelain | awk -v b="refs/heads/$1" '/^worktree /{w=$2} $0=="branch "b{print w}'; }
 age() { local t=$1 n; n=$(date +%s); local m=$(( (n - t) / 60 )); [ $m -lt 60 ] && echo "${m}m ago" || echo "$((m / 60))h$((m % 60))m ago"; }
 
 echo "OpenRA WarpOS port -- progress $(date +%H:%M:%S)   load $(cut -d' ' -f1-3 /proc/loadavg)   disk free $(df -h / | awk 'NR==2{print $4}')"
 echo
-echo "Campaign wins (orders generated / committed after the C# check)"
+echo "Dev-mode campaign wins (orders generated / committed after the C# check)"
 tv=0; tt=0
 for c in atreides harkonnen ordos; do
-	w=$(wt_of "wins-$c"); set -- ${MISSIONS[$c]}; t=$#; g=0; v=0; missing=""
+	w=$(wt_of "devwins-$c"); [ -z "$w" ] && [ $c = atreides ] && w=$(wt_of devmode); set -- ${MISSIONS[$c]}; t=$#; g=0; v=0; missing=""
 	for m in "$@"; do
 		f=native/tests/world/orders-$m-win.txt
 		[ $m = atreides-04 ] && [ -n "$w" ] && ! git -C "$w" log --oneline "$BASE"..HEAD -- native/tests/world/orders-04-win.txt native/tests/world/orders-atreides-04-win.txt 2>/dev/null | grep -q . && f=none
@@ -41,7 +41,7 @@ for c in atreides harkonnen ordos; do
 	printf '  %-10s ' "$c"; bar $v $t 20; printf '  orders %2d  todo:%s\n' $g "${missing:- none}"
 	[ -n "$last" ] && printf '             last commit %s: %.70s\n' "$(age ${last%% *})" "${last#* }"
 done
-printf '  %-10s ' total; bar $tv $tt 20; printf '  (+14 won before -> %d/42 missions)\n' $((tv + 14))
+printf '  %-10s ' total; bar $tv $tt 20; printf '  (+28 won before -> %d/42 missions)\n' $((tv + 28))
 echo
 echo "Feature branches (commits since $BASE)"
 for p in devmode simgaps; do
