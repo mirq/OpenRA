@@ -49,6 +49,18 @@ struct InputState
     // board (SIGBREAKF_CTRL_C via SetSignal(0,0), manual §Input).
     bool quit;
 
+    // gaps-ui, text input: the characters typed this frame (printable ASCII 32..126, and 8 for Backspace), in order,
+    // filled by the backends (SDL: SDL_TEXTINPUT, the keyboard layout of the host; WarpOS: keymap.library MapRawKey, the
+    // user's keymap, with a US table when it is not available; key auto-repeat included). Cleared with the presses.
+    enum { kTextQueue = 24 };
+    char text[kTextQueue];
+    int textCount;
+    void PushText(char c)
+    {
+        if (textCount < kTextQueue)
+            text[textCount++] = c;
+    }
+
     bool keyDown[KEY_COUNT];
     // Set on every press, cleared by the frame that consumed it: a press and its release inside
     // one poll still count once (keyDown alone would already be false again).
@@ -88,6 +100,7 @@ struct InputState
 
     void ClearPresses()
     {
+        textCount = 0;
         for (int i = 0; i < KEY_COUNT; ++i)
             keyPressed[i] = false;
         for (int i = 0; i < MOUSE_COUNT; ++i)
@@ -97,6 +110,7 @@ struct InputState
     void Reset()
     {
         quit = false;
+        textCount = 0;
         mouseX = mouseY = 0;
         mouseSeen = false;
         ReleaseAll();

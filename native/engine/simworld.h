@@ -396,14 +396,19 @@ public:
         int kind;
         int weapon; // index of WeaponName
         WPos pos;
+        uint32_t effectMask; // gaps-sim: SOUND_IMPACT: bit k = CreateEffectWarhead effects[k] is valid at this impact (ImpactFilterOf)
     };
     const std::vector<SoundEvent>& SoundEvents() const { return soundEvents_; }
     int WeaponCount() const { return int(weapons_.size()); }
+    // gaps-sim: CreateEffectWarhead.IsValidImpact for the game's cosmetic impact sounds / explosions. The ordinal-th CreateEffect
+    // warhead of the weapon that has ImpactSounds (sounds = true; "wsnd.<weapon>"'s ordinal-th impact set) or an explosion
+    // (sounds = false; "fxw.<weapon>"'s ordinal-th explosion): its bit in an event's effectMask, -1 (unknown: counts) without a filter.
+    int ImpactFilterOf(int weapon, bool sounds, int ordinal) const;
     const char* WeaponName(int i) const { return weapons_[size_t(i)].name.c_str(); }
     // ---- package B (combat effects; cosmetic: write-only for the simulation, no random draw, no state read back) ----
     // Impacts of the last Tick (WeaponInfo.Impact: the CreateEffect warheads' explosions) with the shooter's owner,
     // and a read-only view of the projectiles in flight (Bullet kind 1, Missile 2, GravityBomb 5).
-    struct ImpactFx { int weapon, owner; WPos pos; };
+    struct ImpactFx { int weapon, owner; WPos pos; uint32_t effectMask; }; // effectMask: as SoundEvent's
     const std::vector<ImpactFx>& ImpactEvents() const { return impactFx_; }
     struct ProjectileView
     {
@@ -490,6 +495,18 @@ public:
     bool PriorityActive(const Actor& a, size_t k) const;
     bool IssueAttackGround(int index, CPos cell);
     bool CanAttackGround(const Actor& a, CPos cell) const; // the targeter: a force-fire cursor on this cell
+    // ---- gaps-sim: FrozenActors as order targets (Target.FromFrozenActor; the viewer is the subject's owner, like the UI's local player)
+    //  FrozenTargetable: the frozen actor exists, was seen (IsValid) and is shown now (Visible: its cells are fogged; Target.IsValidFor);
+    //  FrozenActorAtCell: the actor whose valid, shown frozen actor of `viewer` covers the cell (FrozenUnderFog footprint), -1 none;
+    //  CanAttackFrozen / CanCaptureFrozen: the order targeters' tests (AttackOrderTargeter.CanTargetActor, Captures' CanTargetFrozenActor);
+    //  IssueAttackFrozen / IssueCaptureFrozen: "Attack" / "ForceAttack" / "CaptureActor" with Target.FromFrozenActor(owner's frozen actor).
+    bool FrozenTargetable(int viewer, int actor) const;
+    int FrozenActorAtCell(int viewer, CPos cell) const;
+    bool CanAttackFrozen(int subject, int actor, bool forceAttack) const;
+    bool CanCaptureFrozen(int subject, int actor) const;
+    bool IssueAttackFrozen(int subject, int actor, bool forceAttack);
+    bool IssueCaptureFrozen(int subject, int actor);
+    // ---- end gaps-sim
     void TargetOwnerTypes(const SimTarget& t, int* owner, uint32_t* types) const; // Attack's lastVisibleOwner / TargetTypes
     bool PauseProduction(int player, const char* type, bool paused);
     int PlacementCellType(int player, const char* type, CPos topLeft, CPos cell, bool checkUnsafe) const;
@@ -590,6 +607,7 @@ public:
     int PlayerCount() const { return int(shroud_.size()); }
     const char* PlayerName(int player) const { return shroud_[size_t(player)].name.c_str(); }
     int PlayerIndex(const char* name) const;           // -1 if none
+    bool FogVisible(int player, CPos cell) const;      // the resolved fog state ([Shroud.GetVisibility] Visible: frozen actors, trace), also while Disabled
     bool IsVisible(int player, CPos cell) const;       // [Shroud.IsVisible]: inside the map bounds and seen now
     bool IsExplored(int player, CPos cell) const;      // [Shroud.IsExplored]: seen at some time
     void ExploreAll(int player);                       // [Shroud.ExploreAll] (RevealMapCrateAction)
@@ -598,6 +616,10 @@ public:
     // Order.ExtraData (0: the trait's default Cash), `target` the actor index for DevHeal / DevKill / DevDispose (-1: none).
     // Issued by the player actor of `player`. False for an unknown order or a missing target.
     bool DevOrder(int player, const char* order, long extra, int target);
+    // ---- gaps-sim: GainsExperience's "DevLevelUp" order (devmode.cpp), PlayerExperience.Experience (the trace's "Y" lines)
+    bool DevLevelUp(int actor, long levels);
+    int PlayerExperience(int player) const { return players_[size_t(player)].experience; }
+    // ---- end gaps-sim
     // [Actor.CanBeViewedByPlayer]: the actor itself is shown to `player` (own / allied units always;
     // enemies under fog are hidden; a building under fog is shown as its frozen image instead).
     bool CanBeViewedByPlayer(const Actor& a, int player) const;
@@ -982,6 +1004,17 @@ private:
         WVec gVelocity, gAcceleration; // GravityBomb (CMB11, projectile 5)
         std::vector<int> sFalloff, sRange;
         std::vector<Warhead> warheads;
+        // ---- gaps-sim: the CreateEffect warheads' impact filters ("impf.<weapon>"; empty: unknown, every impact counts)
+        struct EffectFilter
+        {
+            int warhead;                 // index into warheads
+            bool impactActors, affectsParent, hasSounds, hasExplosion;
+            uint32_t validTargets, invalidTargets;
+            int validRelationships, airThreshold;
+        };
+        std::vector<EffectFilter> effects;   // in warhead order: bit k of an impact's effectMask is effects[k]
+        std::vector<int> effectOfWarhead;    // warhead index -> effects index, -1
+        // ---- end gaps-sim
     };
     const Weapon& ArmWeapon(const Actor& a, int k) const; // armament k's weapon
     struct DeathWeapon // FireWarheadsOnDeath
@@ -1518,6 +1551,7 @@ private:
         std::string name;
         bool isBot;
         bool playable;                     // Player.Playable (shroud entry v6; v5: !isBot)
+        bool disabled;                     // Shroud.Disabled (DeveloperMode DevVisibility / DevAll: devmode.cpp)
         std::vector<int16_t> visibleCount; // per cell (mapW * mapH)
         std::vector<uint8_t> explored;
         std::vector<uint8_t> resolved;     // Shroud.resolvedType: 0 shroud, 1 fog, 2 visible
@@ -1637,6 +1671,7 @@ private:
 
     int mapW_, mapH_;
     int bounds_[4];
+    bool InShroudBounds(CPos cell) const; // Map.Contains(PPos) (the flat map: the bounds)
     std::vector<uint8_t> terrain_;
     int heuristicWeight_;
     int subCellCount_;
@@ -1651,15 +1686,25 @@ private:
     std::vector<CombatInfo> combat_;
     std::vector<Weapon> weapons_;
     std::vector<SoundEvent> soundEvents_; // write only; capped (kMaxSoundEvents), reserved once
+    // gaps-sim: CreateEffectWarhead.DoImpact's validity (IsValidAgainst of the actors at the impact, else the terrain), evaluated where
+    // the warhead sits in the weapon's warhead order (WeaponImpact / TickInstantHit): ImpactEffectNote at the start of each warhead,
+    // ImpactEffectPatch writes the mask into the events the impact emitted.
+    bool LoadImpactFilters(const PackFile& pack);
+    bool ImpactIsValid(const Weapon::EffectFilter& f, WPos pos, int firedBy, int owner);
+    void ImpactEffectNote(const Weapon& w, size_t warhead, WPos pos, int firedBy, uint32_t* mask);
+    void ImpactEffectPatch(const Weapon& w, size_t soundIndex, size_t fxIndex, uint32_t mask);
     void EmitSound(int kind, int weapon, WPos pos);
     std::vector<ImpactFx> impactFx_;      // package B: write only, capped (256), cleared by Tick
+    size_t impactEnd_ = 0;                // gaps-sim: impactFx_.size() at the end of the last Tick (what follows came from orders)
+    int impactPreExplosions_ = 0;         // gaps-sim: the valid explosion warheads of those (the trace's "I" line adds them)
+    int ImpactExplosionCount(size_t from) const;
     void EmitImpactFx(int weapon, WPos pos, int firedBy)
     {
         if (impactFx_.capacity() < 256)
             impactFx_.reserve(256);
         if (impactFx_.size() >= 256)
             return;
-        ImpactFx e = { weapon, SourceOwner(firedBy), pos };
+        ImpactFx e = { weapon, SourceOwner(firedBy), pos, 0xFFFFFFFFu };
         impactFx_.push_back(e);
     }
     std::vector<InstantHit> effects_;

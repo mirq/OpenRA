@@ -2608,3 +2608,104 @@ first visible symptom; the earlier "RevealOnDeath resolves one tick early" note 
 - Final-tree check before the gaps merge (85168fcaad): host gates **47/47 PASS** (5411 s); emulated WarpOS full game --fast
   of all 42 missions: 42 completed, 0 late, no crash; 38 "speech Win", ordos-07/08/09a/09b won without speech (upstream
   InitObjectives(Atreides) quirk, see above).
+
+## 2026-12-12 -- gaps-sim worktree (branch `gaps-sim`, from amiga 4ff1e593cb): DeveloperMode leftovers, outpostnopower, frozen order targets, impact validity
+
+Mid agent. Four sim gaps, each with C#-parity fixtures (csref.sh + compare_world.py), gate step **48 remaining sim gaps identical to OpenRA**.
+
+1. **DeveloperMode leftovers** (`engine/devmode.cpp`, `shroud.cpp`, `units.cpp`).
+   - `DevVisibility` / `DevAll` -> `Shroud.Disabled` = `PlayerShroud::disabled`: `IsVisible` / `IsExplored` read "inside the map bounds" while on
+     (Shroud.IsVisible / IsExplored with Disabled; FogEnabled false), `HiddenUnderFog` falls back to HiddenUnderShroud (explored = in bounds),
+     `FrozenUnderFog.IsVisibleInner` to `AnyExplored(footprint)`; the FrozenActor's own visibility keeps following the resolved fog
+     (`GetVisibility` with Disabled && fog: Visible iff resolved Visible), so frozen actors / `F` lines are unchanged: new `FogVisible`.
+     Trace "S" lines = whole map while on. The C# harness crashed on this order (ShroudRenderer has no renderer): `HeadlessWorld` now nulls
+     `World.RenderPlayerChanged` after loading (additive, marked).
+   - `DevLevelUp` (actor order "<tick> <actor> DevLevelUp [n]", GainsExperience.ResolveOrder: GiveLevels(n > 0 ? n : 1), clamps at MaxLevel, dead actor
+     ignored); `DevPlayerExperience` + GivesExperience kills (`players_[].experience`, PlayerExperienceModifier 1 % -- PackBuilder asserts it); traced as
+     `Y <player> <exp>` only for players given a DevPlayerExperience order (the harness mirrors it) because capture / RepairsUnits / RepairableBuilding
+     experience is not simulated (score only, nothing reads it: no d2k Lua script uses `.Experience`); `DevGrowResources`: only `SeedsResource` implements
+     ISeedableResource and no d2k rule has it (PackBuilder refuses it): the order is accepted and does nothing.
+   - Fixtures `orders-gaps-visibility` (atreides-02a 800: attack the far barracks / a conyard / trikes with the shroud off, off again, DevAll on both
+     players), `orders-gaps-exp` (900: levels, player experience incl. negative amount, a kill adds to it, dead actor, DevGrowResources).
+2. **outpostnopower** (atreides-02b: `-GrantConditionOnPowerState@LOWPOWER`, `GrantCondition@IDISABLE RequiresCondition: powerdown`): ECO power byte bit 2
+   (`EcoInfo::lowPowerDisables` false), `ActorDisabled` = powerDown || (lowPowerDisables && low power); D2kShroud now writes the reduced-vision pair for
+   it too. Fixture `orders-gaps-nopower` (02b, 600: Harkonnen is at low power from tick 0 and the outpost keeps its full sight; PowerDown toggles
+   power 125 -> 0 and the sight 550 -> 401 cells, owner's power changes under it). Needs `d2k-out*/02b` rebuilt with this PackBuilder.
+3. **Frozen actors as order targets** (`simgaps.cpp`, `capture.cpp`; C#: Order.cs / Target.FromFrozenActor, AttackBase.ResolveOrder, Captures.ResolveOrder,
+   CaptureManager.CanTarget(FrozenActor)). The attack / capture activities already handled FROZEN targets (AutoTarget, Lua); what was missing is the order:
+   `IssueAttackFrozen(subject, actor, force)` / `IssueCaptureFrozen(subject, actor)` (the viewer is the subject's owner, like the local player; false when the
+   owner has no frozen actor of it, as `FrozenActorLayer.FromID` null) and the read-only UI queries `FrozenTargetable(viewer, actor)` (IsValid && Visible),
+   `FrozenActorAtCell(viewer, cell)` (a valid, shown frozen actor whose FrozenUnderFog footprint covers the cell, -1 none), `CanAttackFrozen(subject, actor,
+   force)`, `CanCaptureFrozen(subject, actor)` (the targeters' tests). Order file verbs `AttackFrozen` / `ForceAttackFrozen` / `CaptureFrozen` (so the save
+   recorder of gaps-ui can write them). Not modelled: `FrozenActor.Hidden` (only a Cloak could set it). Fixtures `orders-gaps-frozen` (02a, 1000: a trike scouts
+   the barracks, the barracks is force attacked / attacked while fogged) and `-frozen-capture` (atreides-05, 4000: the Smugglers' starport seen by a trike
+   is captured by engineers that only remember it; C# and native both: owner Atreides ~tick 2900).
+4. **Impact validity** (`CreateEffectWarhead.IsValidImpact`, DoImpact: ActorTypeAtImpact + IsValidAgainstTerrain). New additive pack entry
+   `impf.<weapon>` `IMF1` (PackBuilder D2kCombat, written by D2kWorld next to "combat"; the type names "Ground" / "Air" join the combat name table):
+   per CreateEffect warhead: warhead index, flags (ImpactActors, AffectsParent, has sounds, has explosion), ValidTargets / InvalidTargets masks,
+   ValidRelationships, AirThreshold. The sim (`SimWorld::ImpactEffectNote`, at the start of each warhead of `WeaponImpact` / `TickInstantHit`, so a victim
+   killed by an earlier SpreadDamage is judged as C# does) sets bit k of `effectMask` of the sound / impact events for CreateEffect warhead k;
+   `ImpactFilterOf(weapon, sounds, ordinal)` maps wsnd's i-th impact set / fxw's i-th explosion to its bit. The game skips the invalid ones
+   (`Game::PlayCombatSounds` -> `Sounds::PlayImpact(..., skipMask)`, `render_effects.cpp`); packs without `impf.` behave as before (every impact).
+   Parity: the C# harness counts the new `SpriteEffect`s named "explosion" per tick (`I <n>` line, only for an order file with a `trace-impacts` line);
+   the native trace prints the valid explosion warheads of the tick's impacts (+ those made by the orders applied just before the tick: they are
+   cleared from the cosmetic event lists at Tick start -- a cosmetic loss for orders that kill, e.g. DevKill; not fixed). compare_world.py ignores `I` unless
+   the C# trace has any. Fixtures `orders-gaps-impact-02a` (900: DevKill of units / buildings, debris) and `-edge` (harkonnen-06b 600: the east edge's silos
+   and wind traps, debris falls outside the map); `orders-harkonnen-06b-win` with the directive (9000 ticks, 989 explosions) was identical too (one-off
+   run, not in the gate). A mutant (every impact valid) differs at tick 59 of `-edge`. In d2k invalid impacts are rare: terrain outside the map
+   (debris), nothing else in the supported rules; the filter is general.
+- Regression (this worktree, packs rebuilt with this PackBuilder into `gamedata/d2k-out-gaps-sim`; csref cache misses: engine DLLs rebuilt): gate 27
+  (orders-01a 400 / -combat 1000 / -attack 800 / -fog 800, nolua), gate 46 fixtures (cash, build, power, kill, explore, charge, charge-fremen, kill-carried),
+  orders-atreides-09b-win 600, orders-harkonnen-06b-win 9000, orders-ordos-02a-win 9280, orders-simgaps-powerdown 2000 and -stance-turret 1200, plus the
+  eight new fixtures: all identical to C#. NOT RUN: the other gates, the full run_host_tests.sh. Linux build: 0 warnings; `make -f Makefile.wos` builds, 0
+  warnings. C# baseline NOT RUN (no engine / mod code changed; harness additive); WarpOS emulated / board NOT RUN.
+- Slip: a stray `git stash` / `git stash pop` in this worktree (no effect on the result).
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-gaps-sim/` (packs: root 01a, 02a, 02b, 05, 09b, harkonnen-06b, ordos-02a, harkonnen-08-nuke,
+  atreides-08-port + palettes; revert: `rm -r`), csref cache entries in `gamedata/csref` (shared), builds in the worktree's `bin/` / `native/build/` (untracked).
+  Packs of the other worktrees must be rebuilt for the outpostnopower bit and `impf.`; old packs run with the old behaviour.
+## 2026-12-12 — UI / render gaps (branch gaps-ui, mid agent)
+
+Cosmetic only: no simulation change, the gate traces are untouched. Packs must be rebuilt with this PackBuilder (ui.pack gains 12 stance icons: an
+old ui.pack is refused with "entry N of the expected set missing", as for earlier UI additions; unit art gains the worm's idle sequences).
+1. **Power sounds.** `ToggleConditionOnOrder` EnabledSound / DisabledSound (`mods/d2k/rules/defaults.yaml` ^DisableOnLowPowerOrPowerDown ->
+   notifications.yaml "Sounds": DisablePower POWRDN1.WAV, EnablePower POWRUP1.WAV). PackBuilder `D2kSounds` writes them as `speech.DisablePower` /
+   `speech.EnablePower` (VOI1, resolved like Sound.PlayNotification with the faction); `ExecuteChromeOrder` (controls.cpp, ORDER_POWERDOWN) plays
+   DisablePower when the building is now powered down, EnablePower when back up. Log: `sound: speech DisablePower -> POWRDN1.WAV` /
+   `EnablePower -> POWRUP1.WAV` (atreides-09a outpost, X + click twice).
+2. **Stance bar** (`ingame-player.yaml` STANCE_BAR, `StanceSelectorLogic`): `Game::DrawStanceBar` / `StanceBarClick` / `StanceBarAt`
+   (game/ui_chrome.cpp): 4 buttons 29x26 with the 16x16 `stance-icons` (ui.pack `stance-<aa|df|rf|hf>[-d|-h]`: panel names are limited to 23
+   chars, hence the short names), disabled icons without a selected own AutoTarget actor, highlighted for the stances present in the selection,
+   click = ORDER_STANCE on each (SetUnitStance, recorded in saves). Shortcuts: placed at the bottom right of the map view over a plain box
+   (the command bar background is not ported), no tooltips; a press on the bar never starts a selection. ui.pack limits raised (96 entries, 80 panels).
+3. **Text input.** `InputState::text[24]` / `textCount` / `PushText` (platform/input.h): printable ASCII, 8 = Backspace, cleared with the presses.
+   SDL: `SDL_TEXTINPUT` (host layout) + Backspace from SDL_KEYDOWN incl. repeat. WarpOS: `TypedChars` in platform_wos.cpp calls keymap.library
+   `MapRawKey` (user's keymap, so a German keymap types its own layout; ctrl/alt/amiga qualifiers type nothing; dead keys are not composed:
+   ie_EventAddress NULL); fallback (no library / nothing printable) = `InputWosUsChar`, a fixed US table of the Amiga rawkeys (input_wos.cpp), shift
+   and caps lock honoured. Key auto-repeat now reaches the text path (it is still not a press for `keyPressed`). `Ui::TextField` (ui/ui.cpp):
+   edits a char buffer, caret, Return -> true. `SaveBrowser`: "New Save" opens a name dialog (sbMode_ 3: prefilled `<mission>-NN`, only SafeStem's
+   characters accepted, `SafeStem` validates, an existing name disables Save: use Overwrite). Test scripts: `--input` gained `text STRING` and
+   `key backspace`; saveload `save1.in` / `save2.in` got `key return` to accept the default name. Verified on Linux (typed "My Save_1!?x" ->
+   `saves/My Save_1x.orsave`, shot `scratchpad/s/t245.png`). WarpOS: builds; MapRawKey / the US table on the emulator or board NOT RUN.
+4. **Frozen actors as last seen.** `Game::BlitLayer` records every sprite blitted for a freezable building (FrozenState present, not ours) while it
+   is drawn (body make/damage frame, overlays, layers, fire, turret, tint) into a fixed `FrozenSnap` (14 layers, per actor, grown with the actor
+   count, no allocation per frame); `DrawFrozenActors` draws that record (owner colour = FrozenActor.Owner, low-power tint kept). Actors never
+   drawn live (a replayed save already frozen) fall back to the sprite now, as before. Log check (temporary, removed): `snapshot` path used for
+   the wind traps of atreides-07 (2 layers).
+5. **Carried unit's shadow.** `Game::DrawCargoShadow` (render_units.cpp): WithShadow clones the Carryall.Render preview and offsets it down by the
+   carrier's height like the carrier's own shadow; drawn before the preview. Screenshot: atreides-03a tick 3830, two shadow blobs
+   (`scratchpad/s/shadow.png`).
+6. **Sandworm idle lightning.** d2k `sandworm`: `WithIdleAnimation` (Interval 160, Sequences lightninga..f, `!attacking`). PackBuilder D2kUnitArt
+   writes them as roles 12 + i for non-infantry (hard error for any other interval / condition); `DrawUnitBody` plays one random sequence (hash
+   of the tick: OpenRA uses CosmeticRandom) every 160 ticks as the body, countdown only while not attacking. Shortcuts: countdown starts at the first
+   draw, additive blend drawn as a plain blit in the nearest palette slots. Verified with temporary debug code (worm forced visible, shroud off):
+   lightning crackle in frames 5163 / 5167, not in 5150 (atreides-09a).
+7. **Frozen-target hook** (controls.cpp `ModifiedUnitOrder`, marked block): `FrozenActorAt(x, y)` (the frozen actor whose recorded image is under
+   the pointer) exists; the right-click handling is disabled behind `Game::FrozenTargetQueryAvailable()` (false) until gaps-sim's frozen-target query
+   exists.
+- Builds: Linux 0 warnings; WarpOS builds (only the known libstdc++ linker note); `native/tests/saveload/run.sh` all PASS (D2K_OUT = gaps-ui packs).
+  Full run_host_tests.sh NOT RUN (as instructed). WarpOS emulated / board NOT RUN.
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-gaps-ui/` (ui.pack, packs harkonnen-01a / harkonnen-06b / atreides-07 / atreides-09a /
+  atreides-03a; revert: `rm -r`). Scratch (screenshots, scripts) in the session scratchpad. No processes left running.
+- Lead, merging gaps-sim + gaps-ui: the frozen-target hook is live -- a right click on a frozen enemy building issues
+  CaptureFrozen (engineer, CanCaptureFrozen) or AttackFrozen / ForceAttackFrozen (Ctrl) through ORDER_CAPTUREFROZEN /
+  ORDER_ATTACKFROZEN, re-checked at execution (FrozenTargetable) and recorded in save games with the OrderFile verbs.

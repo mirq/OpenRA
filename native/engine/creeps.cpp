@@ -282,6 +282,8 @@ void SimWorld::AddResource(CPos cell, int amount)
 void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector<int>* damageModifiers)
 {
     const Weapon& w = weapons_[size_t(weapon)];
+    const size_t soundIndex = soundEvents_.size(), fxIndex = impactFx_.size(); // gaps-sim
+    uint32_t effectMask = 0;
     EmitSound(SOUND_IMPACT, weapon, pos); // cosmetic: the warheads' ImpactSounds (SoundEvents)
     EmitImpactFx(weapon, pos, firedBy); // package B
     // firepower modifiers: the armament's (rank) for its projectiles, else 100% (PackBuilder)
@@ -289,6 +291,7 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
     for (size_t i = 0; i < w.warheads.size(); ++i)
     {
         const Warhead& wh = w.warheads[i];
+        ImpactEffectNote(w, i, pos, firedBy, &effectMask); // gaps-sim
         if (wh.kind == 1)
             SpreadDamage(w, wh, pos, firedBy, modifiers);
         else if (wh.kind == 7)
@@ -336,6 +339,7 @@ void SimWorld::WeaponImpact(int weapon, WPos pos, int firedBy, const std::vector
             }
         }
     }
+    ImpactEffectPatch(w, soundIndex, fxIndex, effectMask); // gaps-sim
 }
 
 // ------------------------------------------------------------------ the spice bloom's burst

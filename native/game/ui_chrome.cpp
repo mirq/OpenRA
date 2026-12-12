@@ -465,9 +465,13 @@ void Game::DrawChromeAnnotations(FrameBuffer& fb)
 
 // FrozenActorLayer: an actor the player saw and cannot see now (FrozenUnderFog: the buildings) stays on the map as
 // the image of the last time it was seen; under the fog it is drawn, darkened by DrawShroud, below every live actor.
-// shortcut: the image is the actor's sprite now (its facing / frame), not the renderables captured when it froze:
-// a building sold or destroyed out of sight stays until the player sees its place again (as OpenRA), and a
-// building captured out of sight shows its new owner's colour. Frozen actors cannot be targeted or selected.
+// gaps-ui: the image is the record of the sprites DrawActors blitted for the actor while it was visible (body frame,
+// damage-state art, overlays, fire, turret, the low-power darkening), captured every frame it is seen (FrozenSnap, a
+// fixed array per actor): the state at the moment it went under the fog. Its colour is FrozenActor.Owner's.
+// shortcut: an actor already frozen when a save is replayed (never drawn live in this run) has no record and
+// shows its sprite now (facing / frame), as before. A building sold or destroyed out of sight stays until the player
+// sees its place again (as OpenRA), and a building captured out of sight shows its new owner's colour.
+// Frozen actors cannot be targeted or selected (the hook for that: ModifiedUnitOrder, game/controls.cpp).
 void Game::DrawFrozenActors(FrameBuffer& fb)
 {
     if (localIndex_ < 0)
@@ -485,6 +489,33 @@ void Game::DrawFrozenActors(FrameBuffer& fb)
         const int image = ImageFor(i);
         if (image < 0)
             continue;
+        int bank = -1; // the colour of the owner when it was last seen (FrozenActor.Owner)
+        for (int b = 0; b < 3; ++b)
+            if (frozenOwner >= 0 && strcmp(world_->PlayerName(frozenOwner), kBankPlayers[b]) == 0)
+                bank = b;
+        uint8_t lut[256], plain[256];
+        BuildPlayerLutRange(bank, 240, 16, 128, lut);
+        if (i < frozenSnap_.size() && frozenSnap_[i].n > 0)
+        {
+            const FrozenSnap& snap = frozenSnap_[i];
+            if (snap.tintAlpha > 0)
+            {
+                EnsureBldTint(fb, snap.tintAlpha);
+                for (int k = 1; k < 256; ++k)
+                    lut[k] = bldTint_[lut[k]];
+            }
+            for (int k = 0; k < 256; ++k)
+                plain[k] = uint8_t(k);
+            for (int l = 0; l < snap.n; ++l)
+            {
+                const FrozenLayer& fl = snap.l[l];
+                const int x = snap.wx - camera_.x + fl.dx, y = snap.wy - camera_.y + fl.dy;
+                if (x >= kMapViewW || y >= kScreenH || x + fl.f->w < 0 || y + fl.f->h < 0)
+                    continue;
+                BlitSprite(fb, fl.f->pixels, fl.f->w, fl.f->h, x, y, fl.plain ? plain : lut);
+            }
+            continue;
+        }
         const std::vector<int>& facings = images_[size_t(image)];
         const int wall = world_->WallConnections(a);
         const int k = wall >= 0 ? wall : FacingIdx(a.facing, int(facings.size()));
@@ -493,14 +524,99 @@ void Game::DrawFrozenActors(FrameBuffer& fb)
         const int y = (a.pos.y - a.pos.z - world_->BoundsY() * 1024) * 32 / 1024 - camera_.y + f.oy;
         if (x >= kMapViewW || y >= kScreenH || x + f.w < 0 || y + f.h < 0)
             continue;
-        int bank = -1; // the colour of the owner when it was last seen (FrozenActor.Owner)
-        for (int b = 0; b < 3; ++b)
-            if (frozenOwner >= 0 && strcmp(world_->PlayerName(frozenOwner), kBankPlayers[b]) == 0)
-                bank = b;
-        uint8_t lut[256];
-        BuildPlayerLutRange(bank, 240, 16, 128, lut);
         BlitSprite(fb, f.pixels, f.w, f.h, x, y, lut);
     }
+}
+
+// The frozen actor whose recorded image covers the screen point (the topmost in actor order); only actors DrawFrozenActors
+// draws (under the fog, valid), by the bounding box of their recorded sprites.
+int Game::FrozenActorAt(int screenX, int screenY) const
+{
+    if (localIndex_ < 0)
+        return -1;
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    int found = -1;
+    for (size_t i = 0; i < actors.size() && i < frozenSnap_.size(); ++i)
+    {
+        const SimWorld::Actor& a = actors[i];
+        const FrozenSnap& snap = frozenSnap_[i];
+        bool visible = false, valid = false;
+        int hp = 0;
+        if (snap.n == 0 || a.eco < 0 || a.ownerIndex == localIndex_ || Seen(a) ||
+            !world_->FrozenState(localIndex_, a, &visible, &valid, &hp) || !valid || !visible)
+            continue;
+        for (int l = 0; l < snap.n; ++l)
+        {
+            const FrozenLayer& fl = snap.l[l];
+            const int x = snap.wx - camera_.x + fl.dx, y = snap.wy - camera_.y + fl.dy;
+            if (screenX >= x && screenX < x + fl.f->w && screenY >= y && screenY < y + fl.f->h)
+            {
+                found = int(i);
+                break;
+            }
+        }
+    }
+    return found;
+}
+
+// ---------------------------------------------------------------- stance bar
+
+// STANCE_BAR of ingame-player.yaml (Container 138 x 26, four Buttons 29 x 26 with the 16 x 16 stance-icons at 6, 5)
+// and StanceSelectorLogic: a button is disabled while no selected own actor has an enabled AutoTarget with stances,
+// highlighted while any of them has that stance, and a click orders SetUnitStance on every one of them (ORDER_STANCE ->
+// SimWorld::IssueSetStance, recorded in saves). Icons: ui.pack "stance-<aa|df|rf|hf>[-d|-h]" (chrome.yaml
+// stance-icons / stance-icons-highlighted). shortcuts: the bar sits at the bottom right of the map view (the command
+// bar it stands on in OpenRA is not ported), over a plain dark box; no tooltips (Alt+A/S/D/F are the hotkeys).
+static const int kStanceW = 29, kStanceH = 26, kStanceBoxX = (640 - 226) - 4 * kStanceW - 6, kStanceBoxY = kScreenH - kStanceH - 6;
+static const int kStanceOfButton[4] = { 3, 2, 1, 0 };
+static const char* const kStanceNames[4] = { "aa", "df", "rf", "hf" }; // ui.pack names: stance-<aa|df|rf|hf>[-d|-h] (panel names are short)
+
+int Game::StanceBarAt(int x, int y) const
+{
+    if (!world_ || localIndex_ < 0 || y < kStanceBoxY || y >= kStanceBoxY + kStanceH || x < kStanceBoxX ||
+        x >= kStanceBoxX + 4 * kStanceW)
+        return -1;
+    return (x - kStanceBoxX) / kStanceW;
+}
+
+void Game::DrawStanceBar(FrameBuffer& fb)
+{
+    if (localIndex_ < 0)
+        return;
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    bool any = false;
+    int have = 0; // bit per stance of the selection
+    for (size_t i = 0; i < actors.size() && i < unitSelected_.size(); ++i)
+        if (unitSelected_[i] && actors[i].inWorld && actors[i].owner == localPlayer_ && world_->HasAutoTarget(actors[i]))
+        {
+            any = true;
+            have |= 1 << actors[i].stance;
+        }
+    const uint8_t dark = Ui::NearestColour(fb, 12, 12, 12), edge = Ui::NearestColour(fb, 80, 70, 50);
+    for (int y = 0; y < kStanceH; ++y)
+        for (int x = 0; x < 4 * kStanceW; ++x)
+        {
+            const bool border = y == 0 || y == kStanceH - 1 || x == 0 || x == 4 * kStanceW - 1;
+            fb.pixels[size_t(kStanceBoxY + y) * fb.width + kStanceBoxX + x] = border ? edge : dark;
+        }
+    for (int b = 0; b < 4; ++b)
+    {
+        char name[40];
+        const bool highlighted = (have >> kStanceOfButton[b]) & 1;
+        snprintf(name, sizeof(name), "stance-%s%s", kStanceNames[b], !any ? "-d" : highlighted ? "-h" : "");
+        ui_.Image(fb, name, kStanceBoxX + b * kStanceW + 6, kStanceBoxY + 5);
+    }
+}
+
+void Game::StanceBarClick(int button)
+{
+    if (button < 0 || button > 3)
+        return;
+    const std::vector<SimWorld::Actor>& actors = world_->Actors();
+    CPos none = CPos::Make(0, 0, 0);
+    for (size_t i = 0; i < actors.size() && i < unitSelected_.size(); ++i)
+        if (unitSelected_[i] && actors[i].inWorld && actors[i].owner == localPlayer_ && world_->HasAutoTarget(actors[i]))
+            QueueOrder(ORDER_STANCE, int(i), kStanceOfButton[button], none, NULL);
 }
 
 // ---------------------------------------------------------------- placement

@@ -1,0 +1,11 @@
+# Capture of a frozen actor (Captures.ResolveOrder "CaptureActor" with Target.FromFrozenActor, atreides-05, WITH Lua, easy): the Smugglers' guards
+# are killed (DeveloperMode), a trike scouts the starport and drives back, the engineers then capture the starport they only remember.
+10 @Atreides DevKill #29
+11 @Atreides DevKill #33
+12 @Atreides DevKill #34
+13 @Atreides DevKill #40
+14 @Atreides DevKill #41
+20 #54 Move 60 24
+900 #54 Move 56 50
+1500 #96 CaptureFrozen #90
+1500 #97 CaptureFrozen #90

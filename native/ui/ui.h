@@ -63,6 +63,13 @@ public:
     bool Row(FrameBuffer& fb, const InputState& in, const char* text, int x, int y, int w, int h,
              bool selected, bool enabled = true);
 
+    // gaps-ui: a one-line text field (OpenRA's TextFieldWidget): the characters of in.text are appended to buf (printable
+    // ASCII accepted by `allowed`, or all when NULL; 8 = Backspace deletes the last one; at most cap - 1 characters) and a
+    // caret blinks at the end (caretOn: the caller's frame clock). Returns true when Return is pressed.
+    // `invalid` draws the text in red (the caller's own validation).
+    bool TextField(FrameBuffer& fb, const InputState& in, char* buf, size_t cap, int x, int y, int w, int h,
+                   bool (*allowed)(char), bool caretOn, bool invalid = false);
+
     bool Loaded() const { return loaded_; }
     // A solid palette index for the colour (after SetPalette).
     uint8_t Colour(UiColour c) const { return shades_[c][3]; }
@@ -94,7 +101,7 @@ private:
                     const uint8_t* shades) const;
 
     uint8_t* blob_; // all payloads, kept for the program's life
-    enum { kMaxPanels = 64 };
+    enum { kMaxPanels = 80 };
     PanelImage panels_[kMaxPanels];
     int panelCount_;
     Font fonts_[FONT_COUNT];

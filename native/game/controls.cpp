@@ -55,8 +55,8 @@ void Game::QueueOrder(int kind, int actor, int target, CPos cell, const char* ty
     orders_.push_back(o);
     static const char* const kNames[] = { "STOP", "GUARD", "ATTACKMOVE", "FORCEFIRE", "SELL", "REPAIRBUILDING", "CAPTURE",
                                           "CANCELPROD", "PAUSEPROD", "PRIMARY", "FORCEMOVE", "SCATTER", "POWERDOWN", "STANCE",
-                                          "FORCEFIREGROUND" };
-    LogLine("ctl: order %s actor %d target %d cell %d,%d '%s' at sim tick %ld (due %ld)", kind >= ORDER_STOP && kind <= ORDER_FORCEFIREGROUND ?
+                                          "FORCEFIREGROUND", "ATTACKFROZEN", "CAPTUREFROZEN" };
+    LogLine("ctl: order %s actor %d target %d cell %d,%d '%s' at sim tick %ld (due %ld)", kind >= ORDER_STOP && kind <= ORDER_CAPTUREFROZEN ?
             kNames[kind - ORDER_STOP] : "?", actor, target, cell.X(), cell.Y(), type ? type : "", simTick_, o.tick);
 }
 
@@ -84,6 +84,20 @@ void Game::ExecuteChromeOrder(const PendingOrder& o)
     {
         case ORDER_STOP: SaveRecordOrder(o); world_->IssueStop(o.actor); break;
         case ORDER_SCATTER: SaveRecordOrder(o); world_->IssueScatter(o.actor); break;
+        case ORDER_ATTACKFROZEN: // gaps-sim: Target.FromFrozenActor (re-checked: the frozen actor may be gone by now)
+            if (world_->FrozenTargetable(localIndex_, o.target) && world_->CanAttackFrozen(o.actor, o.target, o.type == "force"))
+            {
+                SaveRecordOrder(o);
+                world_->IssueAttackFrozen(o.actor, o.target, o.type == "force");
+            }
+            break;
+        case ORDER_CAPTUREFROZEN:
+            if (world_->FrozenTargetable(localIndex_, o.target) && world_->CanCaptureFrozen(o.actor, o.target))
+            {
+                SaveRecordOrder(o);
+                world_->IssueCaptureFrozen(o.actor, o.target);
+            }
+            break;
         case ORDER_GUARD: SaveRecordOrder(o); world_->IssueGuard(o.actor, o.target); break;
         case ORDER_ATTACKMOVE: SaveRecordOrder(o); world_->IssueAttackMoveAt(o.actor, o.cell); break;
         case ORDER_FORCEFIRE:
@@ -100,6 +114,8 @@ void Game::ExecuteChromeOrder(const PendingOrder& o)
             {
                 SaveRecordOrder(o);
                 world_->IssuePowerDown(o.actor);
+                // ToggleConditionOnOrder: EnabledSound (DisablePower) when now powered down, DisabledSound (EnablePower) when back up
+                sounds_.PlaySpeech(actors[size_t(o.actor)].powerDown ? "DisablePower" : "EnablePower");
             }
             break;
         case ORDER_STANCE:
@@ -657,6 +673,27 @@ bool Game::ModifiedUnitOrder(const InputState& in, int unit, int hover, bool ene
         sounds_.PlayVoice(a.type, a.owner, "Action");
         return true;
     }
+    // ---- gaps-ui hook (disabled): a right click on a frozen actor (OpenRA: Target.FromFrozenActor; AttackOrderTargeter /
+    // CaptureOrderTargeter accept it while FrozenActor.IsValid). Needs the sim's frozen-target query (gaps-sim); until
+    // FrozenTargetQueryAvailable() is true nothing happens. Then: attack = QueueOrder(<attack-frozen kind>, unit, frozen, ...),
+    // capture likewise, recorded in saves like ORDER_FORCEFIRE.
+    if (FrozenTargetQueryAvailable() && hover < 0)
+    {
+        const int frozen = FrozenActorAt(in.mouseX, in.mouseY);
+        if (frozen >= 0 && world_->FrozenTargetable(localIndex_, frozen))
+        {
+            const bool force = in.Active(KEY_CTRL);
+            if (!force && world_->CanCaptureFrozen(unit, frozen))
+                QueueOrder(ORDER_CAPTUREFROZEN, unit, frozen, cell, NULL); // Captures' CanTargetFrozenActor
+            else if (world_->CanAttackFrozen(unit, frozen, force))
+                QueueOrder(ORDER_ATTACKFROZEN, unit, frozen, cell, force ? "force" : NULL); // AttackOrderTargeter
+            else
+                return false;
+            sounds_.PlayVoice(a.type, a.owner, "Action");
+            return true;
+        }
+    }
+    // ---- end of the hook
     if (hover < 0 || hover == unit)
         return false;
     const SimWorld::Actor& t = actors[size_t(hover)];

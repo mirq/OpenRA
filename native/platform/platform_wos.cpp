@@ -42,6 +42,7 @@
 #include <proto/graphics.h>
 #include <proto/intuition.h>
 #include <powerup/ppcproto/cybergraphics.h>
+#include <powerup/ppcproto/keymap.h>   // MapRawKey (gaps-ui text input)
 #include <powerpc/powerpc.h>
 #include <powerpc/powerpc_protos.h>  // WaitTime, CreateTaskPPC
 #include <powerpc/tasksPPC.h>        // TASKATTR_* tags
@@ -51,6 +52,7 @@ struct IntuitionBase* IntuitionBase;
 struct GfxBase* GfxBase;
 struct Library* CyberGfxBase;
 struct Library* AslBase;
+struct Library* KeymapBase; // keymap.library: typed characters in the user's keymap (optional)
 
 #ifndef IEQUALIFIER_REPEAT
 #define IEQUALIFIER_REPEAT 0x0200
@@ -98,6 +100,44 @@ void StopWosFrameProbe()
 }
 
 namespace {
+// gaps-ui, text input: the printable ASCII characters a key press types. keymap.library's MapRawKey gives them in the
+// user's keymap (a German keyboard types its own layout); without the library, or for a key it maps to nothing printable,
+// the fixed US table of input_wos.cpp stands in. Dead keys are not composed (ie_EventAddress stays NULL). Backspace is 8.
+// The InputEvent and the buffer are static: the 68k side reads and writes them (the inline call flushes the caches).
+void TypedChars(uint16_t code, uint16_t qualifier, InputState& in)
+{
+    if (code & IECODE_UP_PREFIX)
+        return;
+    const uint8_t raw = uint8_t(code & 0x7f);
+    if (raw == 0x41) // Backspace (rawkey; MapRawKey would return 0x08 as well)
+    {
+        in.PushText(8);
+        return;
+    }
+    if (qualifier & (IEQUALIFIER_CONTROL | IEQUALIFIER_LALT | IEQUALIFIER_RALT | IEQUALIFIER_LCOMMAND | IEQUALIFIER_RCOMMAND))
+        return; // shortcuts type nothing
+    if (KeymapBase)
+    {
+        static struct InputEvent ie;
+        static char buf[12];
+        memset(&ie, 0, sizeof(ie));
+        ie.ie_Class = IECLASS_RAWKEY;
+        ie.ie_Code = code;
+        ie.ie_Qualifier = qualifier & ~IEQUALIFIER_REPEAT;
+        const WORD n = MapRawKey(&ie, buf, sizeof(buf), NULL);
+        if (n > 0)
+        {
+            for (WORD i = 0; i < n; ++i)
+                if (buf[i] >= 32 && buf[i] < 127)
+                    in.PushText(buf[i]);
+            return; // function / cursor keys map to escape sequences (CSI 0x9B ...): no text
+        }
+    }
+    const char c = InputWosUsChar(raw, (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) != 0, (qualifier & IEQUALIFIER_CAPSLOCK) != 0);
+    if (c)
+        in.PushText(c);
+}
+
 uint64_t NowUsPPC()
 {
     // The time base (OpenCMR2's wos_clock): spinning on GetSysTimePPC hung the
@@ -275,6 +315,7 @@ public:
         IntuitionBase = reinterpret_cast<struct IntuitionBase*>(OpenLibrary("intuition.library", 39));
         GfxBase = reinterpret_cast<struct GfxBase*>(OpenLibrary("graphics.library", 39));
         CyberGfxBase = OpenLibrary("cybergraphics.library", 41);
+        KeymapBase = OpenLibrary("keymap.library", 36); // optional: the fixed US table is the fallback
         if (!IntuitionBase || !GfxBase || !CyberGfxBase)
         {
             LogLine("wos: required RTG libraries unavailable");
@@ -392,6 +433,8 @@ public:
         if (blankPointer) FreeVec(blankPointer);
         blankPointer = NULL;
         if (screen) CloseScreen(screen);
+        if (KeymapBase) CloseLibrary(KeymapBase);
+        KeymapBase = NULL;
         if (CyberGfxBase) CloseLibrary(CyberGfxBase);
         if (GfxBase) CloseLibrary(reinterpret_cast<Library*>(GfxBase));
         if (IntuitionBase) CloseLibrary(reinterpret_cast<Library*>(IntuitionBase));
@@ -550,6 +593,7 @@ public:
                 MarkWosFrameProbe("ReplyMsg return");
                 if (event.Class == IDCMP_RAWKEY)
                 {
+                    TypedChars(event.Code, event.Qualifier, in); // gaps-ui: text fields (auto-repeat included)
                     if (!(event.Qualifier & IEQUALIFIER_REPEAT)) // key auto-repeat is not a press
                         InputApplyWosRawkey(event.Code & 0x7f, !(event.Code & IECODE_UP_PREFIX), in);
                 }

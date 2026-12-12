@@ -1,0 +1,15 @@
+trace-impacts
+# CreateEffectWarhead.IsValidImpact (harkonnen-06b, WITH Lua): the buildings along the east map edge are killed (DeveloperMode): their
+# explosions and debris land beside and outside the map; the "I" lines count the explosion sprite effects C# creates per tick (the
+# native world: the valid CreateEffect warheads of the tick's impacts).
+10 @Harkonnen DevKill #29
+12 @Harkonnen DevKill #33
+14 @Harkonnen DevKill #28
+16 @Harkonnen DevKill #32
+18 @Harkonnen DevKill #27
+20 @Harkonnen DevKill #31
+22 @Harkonnen DevKill #26
+24 @Harkonnen DevKill #41
+26 @Harkonnen DevKill #40
+28 @Harkonnen DevKill #25
+30 @Harkonnen DevKill #24

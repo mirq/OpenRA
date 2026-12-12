@@ -1,0 +1,17 @@
+# DeveloperMode DevVisibility / DevAll (Shroud.Disabled) on atreides-02a, WITH Lua: every cell visible and explored while on, HiddenUnderFog
+# units and FrozenUnderFog buildings visible to the player, orders on actors far out of sight (an attack on the enemy barracks), toggled
+# off again (frozen actor of the barracks takes over), the enemy player's shroud disabled too (DevAll: all toggles + cash).
+5 @Atreides DevVisibility
+10 #9 Attack #39
+10 #10 Attack #36
+10 #16 Move 30 20
+20 #12 Attack #25
+100 #7 Attack #8
+200 #11 Attack #17
+300 @Atreides DevVisibility
+301 #16 Attack #8
+400 @Harkonnen DevAll
+450 @Atreides DevAll
+500 @Atreides DevAll
+520 @Harkonnen DevVisibility
+600 @Atreides DevVisibility

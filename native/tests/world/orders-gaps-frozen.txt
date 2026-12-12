@@ -1,0 +1,7 @@
+# Frozen actors as order targets (Target.FromFrozenActor, atreides-02a, WITH Lua): a trike scouts the Harkonnen base and comes back, the
+# barracks it saw under the fog is attacked (force) and attacked without force, by trikes and infantry.
+5 #16 Move 26 36
+300 #16 Move 24 20
+600 #16 ForceAttackFrozen #39
+600 #9 ForceAttackFrozen #39
+620 #10 AttackFrozen #39

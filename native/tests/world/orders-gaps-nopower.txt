@@ -1,0 +1,9 @@
+# atreides-02b's outpostnopower (-GrantConditionOnPowerState@LOWPOWER, GrantCondition@IDISABLE RequiresCondition powerdown), WITH Lua:
+# the Harkonnen player is at low power from the start and the outpost is NOT disabled by it; the PowerDown order toggles it (power
+# 125 -> 0, the smaller RevealsShroud range), twice, and the power of the owner changes under it (a wind trap's construction yard killed).
+10 #28 PowerDown
+200 #28 PowerDown
+260 @Atreides DevKill #29
+300 #28 PowerDown
+330 @Harkonnen DevAll
+400 #28 PowerDown

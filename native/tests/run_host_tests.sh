@@ -692,5 +692,27 @@ else
 fi
 # ---- end simgaps
 
+# ---- gaps-sim (gate 48): DevVisibility / DevAll (Shroud.Disabled), DevLevelUp / DevPlayerExperience / DevGrowResources, atreides-02b's
+# outpostnopower (PowerDown only), frozen actors as order targets (attack, capture), CreateEffectWarhead.IsValidImpact for the impact
+# sounds / explosions ("impf." pack entries; the "I" trace lines), each against the C# WorldHarness (csref.sh) with Lua. The packs must
+# be built with this PackBuilder (impf., the outpostnopower power byte). <map>:<pack dir>:<orders>:<ticks>
+step "48 remaining sim gaps identical to OpenRA"
+if [ -f "$D2K_OUT/02a/mission.pack" ] && [ -f "$D2K_OUT/02b/mission.pack" ] && [ -f "$D2K_OUT/05/mission.pack" ] && [ -f "$D2K_OUT/harkonnen-06b/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for run48 in atreides-02a:02a:orders-gaps-visibility:800 atreides-02a:02a:orders-gaps-exp:900 atreides-02b:02b:orders-gaps-nopower:600 \
+		atreides-02a:02a:orders-gaps-frozen:1000 atreides-05:05:orders-gaps-frozen-capture:4000 atreides-02a:02a:orders-gaps-impact-02a:900 \
+		harkonnen-06b:harkonnen-06b:orders-gaps-impact-edge:600; do
+		IFS=: read -r map48 pk48 o48 n48 <<EOF48
+$run48
+EOF48
+		c=$(D2K_DATA="$D2K_DATA" tests/world/devmode.sh $map48 "$D2K_OUT/$pk48/mission.pack" native/tests/world/$o48.txt $n48 2>&1) \
+			&& r="$r$o48: ok; " || { r="$r$o48: $(echo "$c" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no 02a / 02b / 05 / harkonnen-06b mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+# ---- end gaps-sim
+
 echo "build stamp: $(git -C .. describe --always --dirty)"
 exit $fail

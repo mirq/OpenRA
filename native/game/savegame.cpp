@@ -246,6 +246,12 @@ bool SafeStem(const char* name)
     return true;
 }
 
+// The characters a save name may contain (SafeStem's set): the text field refuses the others.
+bool SaveNameChar(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ' ';
+}
+
 // The first 1.5 KB (the header) and the last 96 bytes (the "#! orders" / "#! end" lines) of a save,
 // joined as one text for ParseSave. The order count cannot be checked from this: the caller passes
 // the declared count as the count of lines (Header::ordersDeclared is set from the tail).
@@ -404,6 +410,14 @@ void Game::SaveRecordOrder(const PendingOrder& o)
         // package D (recorded by ExecuteChromeOrder when they apply; the OrderFile verbs make the same SimWorld calls)
         case ORDER_STOP:
             snprintf(line, sizeof(line), "%ld %s Stop\n", k, subject.c_str());
+            break;
+        case ORDER_ATTACKFROZEN:
+        case ORDER_CAPTUREFROZEN:
+            if (o.target < 0 || o.target >= n)
+                return;
+            snprintf(line, sizeof(line), "%ld %s %s %s\n", k, subject.c_str(),
+                     o.kind == ORDER_CAPTUREFROZEN ? "CaptureFrozen" : o.type == "force" ? "ForceAttackFrozen" : "AttackFrozen",
+                     ActorToken(*world_, o.target).c_str());
             break;
         case ORDER_SCATTER:
             snprintf(line, sizeof(line), "%ld %s Scatter\n", k, subject.c_str());
@@ -744,28 +758,19 @@ void Game::SaveBrowser(InputState& in, FrameBuffer& fb, bool saving)
             sbKind_ = 0;
         if (doNew)
         {
-            char name[48];
+            // gaps-ui: "New Save" asks for the name (a text field), prefilled with the first free "<mission>-NN"
             int n = 1;
             for (;; ++n)
             {
-                snprintf(name, sizeof(name), "%.*s-%02d", missions_[saveMission_].dirLen, missions_[saveMission_].dir, n);
+                snprintf(sbName_, sizeof(sbName_), "%.*s-%02d", missions_[saveMission_].dirLen, missions_[saveMission_].dir, n);
                 bool used = false;
                 for (size_t i = 0; i < saves_.size(); ++i)
-                    used = used || strcmp(saves_[i].name, name) == 0;
+                    used = used || strcmp(saves_[i].name, sbName_) == 0;
                 if (!used || n > 99)
                     break;
             }
-            char err[100];
-            if (WriteSave(name, err, sizeof(err)))
-            {
-                ScanSaves();
-                snprintf(sbMsg_, sizeof(sbMsg_), "Saved as %s", name);
-                for (size_t i = 0; i < saves_.size(); ++i)
-                    if (strcmp(saves_[i].name, name) == 0)
-                        sbSel_ = int(i);
-            }
-            else
-                Copy(sbMsg_, sizeof(sbMsg_), err);
+            sbMsg_[0] = 0;
+            sbMode_ = 3;
         }
         if (doOverwrite)
             sbMode_ = 1;
@@ -780,6 +785,42 @@ void Game::SaveBrowser(InputState& in, FrameBuffer& fb, bool saving)
                 sbKind_ = 2;
                 ScanSaves();
             }
+        }
+        return;
+    }
+
+    if (sbMode_ == 3)
+    {
+        // The name of a new save: TextField (typed characters, Backspace), Return / Save writes it, Esc / Cancel goes back.
+        const int qw = 380, qh = 170, qx = (kW - qw) / 2, qy = (kH - qh) / 2;
+        ui_.Panel(fb, "dialog", qx, qy, qw, qh);
+        ui_.Text(fb, FONT_REGULAR, "Name of the save", qx, qy + 20, COLOUR_WHITE, ALIGN_CENTER, qw);
+        const bool ret = ui_.TextField(fb, in, sbName_, 41, qx + 20, qy + 50, qw - 40, 28, SaveNameChar, ((sbCaret_++ / 25) & 1) == 0,
+                                       sbName_[0] && !SafeStem(sbName_));
+        const bool valid = SafeStem(sbName_);
+        bool exists = false;
+        for (size_t i = 0; i < saves_.size(); ++i)
+            exists = exists || strcmp(saves_[i].name, sbName_) == 0;
+        ui_.Text(fb, FONT_SMALL, exists ? "A save with that name exists (use Overwrite)" : !valid ? "Letters, digits, - _ and spaces" : "",
+                 qx, qy + 84, exists || !valid ? COLOUR_YELLOW : COLOUR_GREY, ALIGN_CENTER, qw);
+        const bool save = ui_.Button(fb, in, "Save", qx + 30, qy + qh - 50, 110, 30, valid && !exists, true);
+        const bool cancel = ui_.Button(fb, in, ui_.Str("button-back", "Back"), qx + qw - 140, qy + qh - 50, 110, 30);
+        if (cancel || in.keyPressed[KEY_ESCAPE])
+            sbMode_ = 0;
+        else if (save || (ret && valid && !exists))
+        {
+            char err[100];
+            if (WriteSave(sbName_, err, sizeof(err)))
+            {
+                ScanSaves();
+                snprintf(sbMsg_, sizeof(sbMsg_), "Saved as %s", sbName_);
+                for (size_t i = 0; i < saves_.size(); ++i)
+                    if (strcmp(saves_[i].name, sbName_) == 0)
+                        sbSel_ = int(i);
+            }
+            else
+                Copy(sbMsg_, sizeof(sbMsg_), err);
+            sbMode_ = 0;
         }
         return;
     }

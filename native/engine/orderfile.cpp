@@ -39,6 +39,13 @@ bool OrderFile::AddLine(const char* line, const SimWorld& world)
     else if (strcmp(o.verb, "PrimaryProducer") == 0 || strcmp(o.verb, "Sell") == 0 || strcmp(o.verb, "DeployTransform") == 0 ||
              strcmp(o.verb, "Stop") == 0 || strcmp(o.verb, "RepairBuilding") == 0 || strcmp(o.verb, "Scatter") == 0) // Stop / RepairBuilding / Scatter: package D
         orders_.push_back(o);
+    // ---- gaps-sim: "<tick> <actor> DevLevelUp [levels]" (GainsExperience.ResolveOrder, OrderName "DevLevelUp")
+    else if (o.name[0] != '@' && strcmp(o.verb, "DevLevelUp") == 0)
+    {
+        sscanf(line, "%ld %47s %23s %d", &o.tick, o.name, o.verb, &o.x); // optional Order.ExtraData
+        orders_.push_back(o);
+    }
+    // ---- end gaps-sim
     else if (o.name[0] == '@' && strncmp(o.verb, "Dev", 3) == 0) // DeveloperMode.Orders (devmode.cpp)
     {
         if (strcmp(o.verb, "DevKill") == 0 || strcmp(o.verb, "DevHeal") == 0 || strcmp(o.verb, "DevDispose") == 0)
@@ -59,7 +66,8 @@ bool OrderFile::AddLine(const char* line, const SimWorld& world)
         orders_.push_back(o);
     }
     else if ((strcmp(o.verb, "Attack") == 0 || strcmp(o.verb, "ForceAttack") == 0 || strcmp(o.verb, "CaptureActor") == 0 ||
-         strcmp(o.verb, "Repair") == 0 || strcmp(o.verb, "Guard") == 0) &&
+         strcmp(o.verb, "Repair") == 0 || strcmp(o.verb, "Guard") == 0 ||
+         strcmp(o.verb, "AttackFrozen") == 0 || strcmp(o.verb, "ForceAttackFrozen") == 0 || strcmp(o.verb, "CaptureFrozen") == 0) && // gaps-sim: frozen targets
              sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, targetName) == 4)
     {
         // "#<ActorID>": an actor created during the run, resolved when the order is issued
@@ -211,6 +219,14 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
         else if (strcmp(o.verb, "ForceAttackCell") == 0) // AttackBase "ForceAttack" on Target.FromCell
             ok = subject >= 0 && world.IssueAttackGround(subject, CPos::Make(o.x, o.y, 0));
         // ---- end simgaps
+        // ---- gaps-sim
+        else if (strcmp(o.verb, "AttackFrozen") == 0 || strcmp(o.verb, "ForceAttackFrozen") == 0) // Target.FromFrozenActor
+            ok = subject >= 0 && target >= 0 && world.IssueAttackFrozen(subject, target, o.verb[0] == 'F');
+        else if (strcmp(o.verb, "CaptureFrozen") == 0)
+            ok = subject >= 0 && target >= 0 && world.IssueCaptureFrozen(subject, target);
+        else if (strcmp(o.verb, "DevLevelUp") == 0)
+            ok = subject >= 0 && world.DevLevelUp(subject, o.x);
+        // ---- end gaps-sim
         else if (strcmp(o.verb, "RepairBuilding") == 0) // AllyRepair: the owner's repair toggle on that building
         {
             ok = subject >= 0;

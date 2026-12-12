@@ -146,6 +146,7 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
         const int sp = r.U8(); // bit 0 ScalePowerWithHealth, bit 1 powerdown-able (simgaps; old packs: 0 / 1)
         e.scalePower = (sp & 1) != 0;
         e.powerDownable = (sp & 2) != 0;
+        e.lowPowerDisables = (sp & 4) == 0; // gaps-sim: bit 2 = outpostnopower (no lowpower grant)
     }
     e.storage = r.S32();
 

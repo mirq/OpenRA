@@ -41,7 +41,7 @@ public:
     void PlayFire(int set, int x, int y, int z, uint32_t tick);
     // CreateEffectWarhead.DoImpact: per warhead with ImpactSounds, a random clip of its list, then the
     // ImpactSoundChance roll (LocalRandom order: clip first).
-    void PlayImpact(int set, int x, int y, int z, uint32_t tick);
+    void PlayImpact(int set, int x, int y, int z, uint32_t tick, uint32_t skipMask = 0); // skipMask bit i: impact set i is not valid here (gaps-sim)
     // DeathSounds ("dsnd.<type>") of an actor that died: the Die voice of its type and owner at its position,
     // if the killing blow's damage types (names) overlap DeathTypes (none listed: always).
     void PlayDeath(const std::string& type, const std::string& owner, const char* const* damageTypes, int damageTypeCount,

@@ -133,6 +133,35 @@ namespace OpenRA.PackBuilder
 				speechCount++;
 			}
 
+			// gaps-ui: ToggleConditionOnOrder's EnabledSound / DisabledSound (^DisableOnLowPowerOrPowerDown: DisablePower /
+			// EnablePower) are "Sounds" notifications (mods/d2k/audio/notifications.yaml). Stored as "speech.<name>" entries
+			// (same VOI1 layout, Sounds.PlaySpeech plays them), resolved like Sound.PlayNotification(.., "Sounds", name, faction).
+			var uiSounds = world.Map.Rules.Notifications["sounds"];
+			foreach (var notification in new[] { "DisablePower", "EnablePower" })
+			{
+				if (!uiSounds.Notifications.TryGetValue(notification, out var clips) || clips.Length == 0)
+					continue;
+				using var ms = new MemoryStream();
+				ms.WriteByte(1);
+				Str(ms, notification);
+				var prefix = uiSounds.DefaultPrefix;
+				var suffix = uiSounds.DefaultVariant;
+				if (uiSounds.Prefixes.TryGetValue(localFaction, out var pf) && !uiSounds.DisablePrefixes.Contains(notification))
+					prefix = pf[0];
+				if (uiSounds.Variants.TryGetValue(localFaction, out var vf) && !uiSounds.DisableVariants.Contains(notification))
+					suffix = vf[0];
+				ms.WriteByte((byte)clips.Length);
+				foreach (var clip in clips)
+				{
+					var name = prefix + clip + suffix;
+					Str(ms, name);
+					files.Add(name);
+				}
+
+				entries.Add(("speech." + notification, TypeVOI1, ms.ToArray()));
+				speechCount++;
+			}
+
 			// The combat sounds: the weapons of the native world's table.
 			var weaponSounds = 0;
 			foreach (var (wname, w) in D2kCombat.LastWeapons)

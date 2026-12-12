@@ -113,6 +113,8 @@ Game::Game()
     : mission_(NULL), world_(NULL), simTick_(0), pressX_(0), pressY_(0), rightX_(0), rightY_(0), screen_(MAIN), missionCount_(0), selected_(0), listScroll_(0), quit_(false)
 {
     cameraSeen_ = 0;
+    frozenRec_ = NULL; // gaps-ui
+    frozenRecX_ = frozenRecY_ = 0;
     radarW_ = radarH_ = 0;
     replayPath_[0] = 0;
     speechSeen_ = 0;
@@ -553,6 +555,10 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
         }
         if (in.mouseReleased[MOUSE_LEFT] && PowerButtonAt(pressX_, pressY_) >= 0 && PowerButtonAt(in.mouseX, in.mouseY) == PowerButtonAt(pressX_, pressY_))
             PowerClicked(PowerButtonAt(in.mouseX, in.mouseY)); // SupportPowersWidget
+        else if (in.mouseReleased[MOUSE_LEFT] && StanceBarAt(pressX_, pressY_) >= 0 && StanceBarAt(in.mouseX, in.mouseY) == StanceBarAt(pressX_, pressY_))
+            StanceBarClick(StanceBarAt(pressX_, pressY_)); // gaps-ui: StanceSelectorLogic
+        else if (in.mouseReleased[MOUSE_LEFT] && StanceBarAt(pressX_, pressY_) >= 0)
+            ; // a press on the stance bar never selects
         else if (!powerTarget_.empty())
         {
             // SelectGenericPowerTarget / SelectNukePowerTarget: left click on the map fires, right click gives up.
@@ -618,6 +624,8 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     DrawSidebar(in, fb);
     DrawSupportPowers(fb);
     DrawScriptUi(in, fb);
+    if (screen_ == PLAYING)
+        DrawStanceBar(fb); // gaps-ui: over the script's messages
     // The selection box being dragged.
     if (screen_ == PLAYING && in.mouseDown[MOUSE_LEFT] &&
         (abs(in.mouseX - pressX_) > 4 || abs(in.mouseY - pressY_) > 4))
@@ -1330,6 +1338,27 @@ void Game::DrawActors(FrameBuffer& fb)
             if (a.owner == kBankPlayers[b])
                 bank = b;
         uint8_t lut[256];
+        // gaps-ui: a building we may later see frozen (FrozenActorLayer): record the sprites drawn for it
+        frozenRec_ = NULL;
+        bool fzVisible = false, fzValid = false;
+        int fzHp = 0;
+        if (a.eco >= 0 && a.ownerIndex != localIndex_ && localIndex_ >= 0 &&
+            world_->FrozenState(localIndex_, a, &fzVisible, &fzValid, &fzHp)) // FrozenUnderFog actors only
+        {
+            if (frozenSnap_.size() < actors.size())
+            {
+                FrozenSnap none;
+                memset(&none, 0, sizeof(none));
+                frozenSnap_.resize(actors.size(), none);
+            }
+            frozenRec_ = &frozenSnap_[order[o]];
+            frozenRec_->n = 0;
+            frozenRec_->tintAlpha = 0;
+            frozenRec_->wx = x + camera_.x;
+            frozenRec_->wy = y + camera_.y;
+            frozenRecX_ = x;
+            frozenRecY_ = y;
+        }
         const int cargo = world_->CargoOf(a);
         if (cargo >= 0 && ImageFor(size_t(cargo)) >= 0)
         {
@@ -1343,6 +1372,7 @@ void Game::DrawActors(FrameBuffer& fb)
                 if (c.owner == kBankPlayers[b])
                     cbank = b;
             BuildPlayerLutRange(cbank, 240, 16, 128, lut);
+            DrawCargoShadow(fb, order[o], g, x - f.ox + g.ox, y - f.oy + g.oy + 128 * 32 / 1024); // WithShadow clones the preview
             BlitSprite(fb, g.pixels, g.w, g.h, x - f.ox + g.ox, y - f.oy + g.oy + 128 * 32 / 1024, lut);
         }
         BuildPlayerLutRange(bank, 240, 16, 128, lut);
@@ -1359,8 +1389,9 @@ void Game::DrawActors(FrameBuffer& fb)
             // WithSpriteTurret: the turret sprite over the body at the actor's position (body x/y minus the body offset).
             const std::vector<int>& tf = images_[size_t(turret)];
             const SpriteFrame& t = mission_->Sprites().frames[tf[size_t(FacingIndex(world_->TurretFacing(a), int(tf.size())))]];
-            BlitSprite(fb, t.pixels, t.w, t.h, x - f.ox + t.ox, y - f.oy + t.oy, lut);
+            BlitLayer(fb, t, x - f.ox + t.ox, y - f.oy + t.oy, lut);
         }
+        frozenRec_ = NULL;
         // selection box, bars and decorations: DrawChromeAnnotations (package D)
     }
 }
@@ -1654,8 +1685,8 @@ bool Game::LoadDeathArt(const PackFile& pack)
 // like OpenRA's Armament.FireBarrel (WeaponInfo.Report at the shooter) and CreateEffectWarhead.DoImpact
 // (ImpactSounds at the impact). The clips are picked with the sound engine's own PRNG (OpenRA: LocalRandom).
 // Shortcuts: no fog or visibility gating (Sound.Play has none either; only distance attenuates, see
-// Sounds::PlayAt); impact sounds play for every impact of the weapon, without CreateEffectWarhead's valid
-// actor / terrain check; a sound beyond about 70 cells is not started.
+// Sounds::PlayAt); impact sounds follow CreateEffectWarhead's valid actor / terrain check (the sim's effectMask per
+// impact, "impf.<weapon>" in the pack; older packs: every impact); a sound beyond about 70 cells is not started.
 void Game::PlayCombatSounds()
 {
     // Game.cs: Sound.SetListenerPosition(Viewport.CenterPosition), the centre of the window (as the camera's).
@@ -1669,7 +1700,19 @@ void Game::PlayCombatSounds()
         if (e.kind == SimWorld::SOUND_FIRED)
             sounds_.PlayFire(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_));
         else
-            sounds_.PlayImpact(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_));
+        {
+            // CreateEffectWarhead.IsValidImpact (gaps-sim): the sim evaluated each CreateEffect warhead at the impact
+            uint32_t skip = 0;
+            for (int n = 0; n < 32; ++n)
+            {
+                const int k = world_->ImpactFilterOf(e.weapon, true, n);
+                if (k < 0)
+                    break;
+                if (((e.effectMask >> k) & 1) == 0)
+                    skip |= uint32_t(1) << n;
+            }
+            sounds_.PlayImpact(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_), skip);
+        }
     }
     if (simTick_ % 500 == 0)
         sounds_.LogWorldStats();
@@ -1859,7 +1902,7 @@ void Game::DrawOverlays(FrameBuffer& fb, size_t index, int bodyX, int bodyY, con
         const size_t frame = paused ? 0 : size_t((simTick_ * 40 / layer.tickMs) % long(v->frames.size()));
         const SpriteFrame& f = mission_->Sprites().frames[v->frames[frame]];
         // Same anchor as the body: body top-left minus the body's offset plus the overlay's.
-        BlitSprite(fb, f.pixels, f.w, f.h, bodyX - body.ox + f.ox, bodyY - body.oy + f.oy, lut);
+        BlitLayer(fb, f, bodyX - body.ox + f.ox, bodyY - body.oy + f.oy, lut);
     }
 }
 

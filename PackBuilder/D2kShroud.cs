@@ -76,6 +76,10 @@ namespace OpenRA.PackBuilder
 					throw new InvalidDataException($"player {p.InternalName}: DeveloperMode defaults other than the modelled ones");
 			}
 
+			// gaps-sim: DevGrowResources seeds every ISeedableResource (SeedsResource): none may exist (the native order does nothing)
+			if (world.Map.Rules.Actors.Values.Any(ai => ai.TraitInfos<TraitInfo>().Any(t => t.GetType().Name == "SeedsResourceInfo")))
+				throw new InvalidDataException("SeedsResource not modelled (DevGrowResources would seed it)");
+
 			// Mobile.ResolveOrder refuses moves into shroud for these (SimWorld::IssueMove does not check).
 			foreach (var l in world.WorldActor.TraitsImplementing<object>().Where(t => t.GetType().Name == "Locomotor").Cast<dynamic>())
 				if (!(bool)l.Info.MoveIntoShroud)
@@ -115,8 +119,9 @@ namespace OpenRA.PackBuilder
 						(WDist)r0.MinRange != (WDist)r1.MinRange || (int)r0.Type != (int)r1.Type || (int)r0.ValidRelationships != (int)r1.ValidRelationships ||
 						(WDist)r0.MoveRecalculationThreshold != (WDist)r1.MoveRecalculationThreshold)
 						throw new InvalidDataException($"{a.Info.Name}: RevealsShroud pair with an unmodelled disabled condition");
-					// powerdown only (outpostnopower): never disabled, the second one never reveals.
-					alt = cond == "powerdown" ? null : affects[1];
+					// powerdown only (outpostnopower, gaps-sim): disabled by the PowerDown order alone (the native actor's
+					// EcoInfo.lowPowerDisables is false); the pair is the same
+					alt = affects[1];
 					affects.RemoveAt(1);
 				}
 
