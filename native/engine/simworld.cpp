@@ -1196,15 +1196,15 @@ bool SimWorld::IssueAttackAt(int index, int target, bool forceAttack)
     if (index < 0 || index >= int(actors_.size()))
         return false;
     Actor& a = actors_[size_t(index)];
-    if (forceAttack && ForceFireIgnoresActors(a))
-    {
-        // AttackOrderTargeter.CanTargetActor refuses it: the order would target the ground (not ported)
-        LogLine("simworld: ForceAttack on an actor by %s (ForceFireIgnoresActors: a ground attack, not ported)", a.type.c_str());
-        SimAbort();
-    }
+    // (ForceFireIgnoresActors only concerns the targeter, i.e. the UI: its Ctrl-click on such an actor issues
+    // IssueAttackGround on the actor's cell instead; a "ForceAttack" order on an actor is resolved as it is.)
+    if (target < 0 || target >= int(actors_.size()))
+        return true;
     const SimTarget t = ActorTarget(target);
-    if (a.inWorld && HasAttack(a) && target >= 0 && target < int(actors_.size()) && TargetValidFor(t, index))
-        AttackTarget(a, t, false, true, forceAttack); // AttackBase.ResolveOrder
+    // AttackBase.ResolveOrder: a valid target (an air actor no weapon fits is one: its Attack activity cancels at its
+    // first tick, which also ends the unit's previous activity -- AttackActivity::Tick)
+    if (a.inWorld && HasAttack(a) && TargetValidFor(t, index))
+        AttackTarget(a, t, false, true, forceAttack);
     return true;
 }
 
@@ -1803,12 +1803,14 @@ bool SimWorld::ArmValidFor(const Actor& a, int k, const SimTarget& t, bool force
     if (!c.hasAttack)
         return false;
     if (!forceAttack && (t.type == SimTarget::TERRAIN || !TargetValid(t)))
-        return false; // TargetTerrainWithoutForceFire false (checked by PackBuilder? default)
+        return false; // TargetTerrainWithoutForceFire is false (no d2k rule sets it)
     // Target.RequiresForceFire (husks, the spice bloom): only a force attack
     if (!forceAttack && t.type == SimTarget::ACTOR && actors_[size_t(t.actor)].eco >= 0 && UnitOf(actors_[size_t(t.actor)]).requiresForceFire)
         return false;
+    if (t.type == SimTarget::TERRAIN)
+        return WeaponValidAgainstTarget(a, ArmWeapon(a, k), t); // force-fire on terrain (owner == null: no relationship check)
     if (t.type != SimTarget::ACTOR && t.type != SimTarget::FROZEN)
-        return false; // shortcut: force-fire on terrain is not supported
+        return false;
     // owner: the frozen actor's (null while it was never seen: no relationship check)
     const int owner = t.type == SimTarget::FROZEN ? FrozenAt(t).owner : actors_[size_t(t.actor)].ownerIndex;
     const int rels = forceAttack ? (1 | 2 | 4) : c.arms[size_t(k)].targetRelationships; // ForceTargetRelationships: all
@@ -1852,7 +1854,7 @@ int SimWorld::MaxRangeVersusTarget(const Actor& a, const SimTarget& t) const
     int max = 0;
     for (int k = 0; k < ArmCount(a) && CombatOf(a).hasAttack; ++k)
         if (WeaponValidAgainstTarget(a, ArmWeapon(a, k), t) && ArmWeapon(a, k).range > max)
-            max = ArmWeapon(a, k).range; // shortcut: terrain targets (force fire) are not supported
+            max = ArmWeapon(a, k).range;
     return max;
 }
 
@@ -2552,7 +2554,7 @@ SimTarget SimWorld::ChooseTarget(Actor& a, bool allowMove, bool allowTurn)
         {
             if (c.prioPriority[k] < chosenPriority)
                 continue;
-            if (a.attackMoveTokens > 0 && c.prioAttackMoveOff[k]) // AttackMoveCondition -> ignore-creeps
+            if (!PriorityActive(a, k)) // stance-attackanything / AttackMoveCondition -> ignore-creeps (simgaps.cpp)
                 continue;
             if ((c.prioRelationships[k] & Relationship(a.ownerIndex, owner)) == 0)
                 continue;

@@ -83,6 +83,10 @@ namespace OpenRA.PackBuilder
 			("order-sell", "chrome.png", 277, 357, 34, 35),
 			("order-sell-disabled", "chrome.png", 277, 393, 34, 35),
 			("order-sell-active", "chrome.png", 277, 430, 34, 35),
+			// simgaps: the Power (power down) button (chrome.yaml order-icons power / power-disabled / power-active)
+			("order-power", "chrome.png", 398, 357, 34, 35),
+			("order-power-disabled", "chrome.png", 398, 393, 36, 35),
+			("order-power-active", "chrome.png", 398, 430, 36, 35),
 		];
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }

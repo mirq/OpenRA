@@ -1382,6 +1382,9 @@ void Game::OrderMove(const InputState& in)
             continue;
         if (actors[i].mobileType < 0)
         {
+            // A selected turret: Ctrl force fire at an actor or the ground (simgaps)
+            if (in.Active(KEY_CTRL) && world_->HasAttack(actors[i]) && ModifiedUnitOrder(in, int(i), hover, enemy, cx, cy))
+                continue;
             // A selected production building: right click sets its rally point ("SetRallyPoint").
             if (!enemy && !world_->RallyPath(actors[i]).empty())
             {
@@ -1838,7 +1841,7 @@ void Game::DrawOverlays(FrameBuffer& fb, size_t index, int bodyX, int bodyY, con
     const int state = maxHp <= 0 || hp >= maxHp ? 1 : hp * 100 < maxHp * 25 ? 16 : hp * 100 < maxHp * 50 ? 8
                                                      : hp * 100 < maxHp * 75 ? 4 : 2;
     const int owner = world_->PlayerIndex(a.owner.c_str());
-    const bool lowPower = owner >= 0 && world_->PowerProvided(owner) < world_->PowerDrained(owner);
+    const bool lowPower = owner >= 0 && world_->ActorDisabled(a); // "disabled": low power or powered down
     const OverlayArtInfo& art = overlayArt_[size_t(overlayOf_[index])];
     for (size_t l = 0; l < art.layers.size(); ++l)
     {

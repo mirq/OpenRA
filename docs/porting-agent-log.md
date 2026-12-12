@@ -2506,3 +2506,64 @@ Gate 43 loop gets 07:700 08:200 09a:200 09b:200.
   (`MobileProperties.IsMobile` = !paused; `script/mission.cpp`, also in HasProperty), needed by the 07 callback.
 - Re-run identical after the fixes: orders-ordos-02a-win 9280, 03a-win 14000 ticks; the seven gate-46 dev fixtures.
 - Outside the repo: temp files in /tmp/opencode/devwins-ordos and /tmp/opencode/o-ordos-*.txt (delete freely).
+## 2026-12-12 -- simgaps worktree (branch `simgaps`, from amiga 6ee6a2672d): PowerDown, unit stances, force fire on the ground, Attack on air
+
+Mid agent. Sim gaps closed against C#, each with a parity fixture, all in the new gate step **47 power down / stances /
+force-fire ground / air attack** (6 runs WITH Lua, via csref.sh + compare_world.py: every tick identical).
+
+- **PowerDown** (`engine/simgaps.cpp`; C#: `ToggleConditionOnOrder` + `PowerMultiplier@POWERDOWN` + `GrantCondition@IDISABLE` of
+  `^DisableOnLowPowerOrPowerDown`, `Power`/`PowerManager.UpdateActor`): `SimWorld::IssuePowerDown` toggles `Actor::powerDown`, which
+  zeroes the actor's power (`PowerUpdateActor`) and makes `ActorDisabled(a)` = lowpower || powerdown. `ActorDisabled` replaced the
+  `PowerState(owner) != 0` reads in `AttackPaused` (large_gun_turret), `PowerPaused` (palace powers), the outpost's two RevealsShroud
+  (`shroud.cpp`) and DetectCloaked (`creeps.cpp`). Pack: `ECO` power byte bit 1 = powerdown-able (bit 0 stays ScalePowerWithHealth, old
+  packs read as "no"); PackBuilder asserts the standard structure (one ToggleConditionOnOrder PowerDown, a PowerMultiplier, the
+  lowpower GrantConditionOnPowerState). Not modelled: atreides-02b's `outpostnopower` (disabled = powerdown only; the order is refused
+  natively, C# would toggle it); the "Sounds" notifications EnablePower / DisablePower (not exported: only speech is).
+  UI: key X / sidebar Power button (order-icons `power`, x 133, `order-power*` panels in ui.pack) arm `MODE_POWERDOWN` (click an own capable
+  building; stays armed, Esc / right click / second press disarms), cursors `powerdown` / `powerdown-blocked` (new `CURSOR_POWERDOWN*`, from
+  `mods/d2k/bits/nopower.shp` via upstream ShpTDLoader: PackBuilder now references OpenRA.Mods.Cnc), the building tint now follows
+  `ActorDisabled` (was low power only), the paused dish overlay too, the `poweroff.offline` decoration (chromeart image, centre of the decoration
+  bounds, +10 px while repairing; the wrench shifts -10) is drawn while powered down. Verified in a Linux SDL-dummy run (atreides-09a second base:
+  X, click the outpost: black tint, power 750 -> 825, the offline bolt, the blocked cursor elsewhere).
+- **Stances** (`AutoTarget.SetStance`, "SetUnitStance", `HasValidTargetPriority`, `INotifyStanceChanged` of AttackFollow,
+  `IActivityNotifyStanceChanged` of Attack / AttackFollow's AttackActivity): `SimWorld::SetStance` / `IssueSetStance`; a more restrictive
+  stance drops the opportunity target and non-forced attack targets that are no longer valid auto-targets (activities keep
+  lastVisibleOwner / TargetTypes, `Activity::NotifyStanceChanged` walks child, self, next as `ActivitiesImplementing`). The Lua `Stance =`
+  setter uses it too (lowering was an error before). Pack: the AutoTargetPriority list is now the union of the priorities active at
+  stance AttackAnything and at the other stances, with a flags byte (the old "off while attack-moving" byte: bit 0 as before, bit 1 gating
+  present, bits 2/3 active outside / in AttackAnything, bits 4/5 off while attack-moving in them; PackBuilder `D2kUnits.Priorities`
+  toggles the stance on the actor and restores it); `SimWorld::PriorityActive` reads it (ChooseTarget, HasValidTargetPriority); packs
+  without bit 1 behave as before. UI: Alt+A AttackAnything, Alt+S Defend, Alt+D ReturnFire, Alt+F HoldFire (mods/common hotkeys) on the
+  selected own actors with AutoTarget. No stance bar (the stance-icons chrome is not ported; the hotkeys are the UI).
+- **Force fire on the ground** (`AttackBase` "ForceAttack" with `Target.FromCell`, `AttackOrderTargeter.CanTargetLocation`):
+  `ArmValidFor` accepts a terrain target when forced (the weapon's terrain validity was already ported), `SimWorld::IssueAttackGround`
+  / `CanAttackGround`; the activities, projectiles (bullet, Missile, InstantHit) and turret facing already handled terrain targets.
+  `IssueAttackAt` no longer aborts for ForceFireIgnoresActors units (a harness "ForceAttack <actor>" is resolved as C# does; the UI
+  converts a siege tank's Ctrl-click on an actor into a ground attack at the pointer's cell, as the targeter does). UI: Ctrl + right click on
+  terrain for any selected unit or turret (new `ORDER_FORCEFIREGROUND`; Ctrl on a turret and an actor now works too), the attack cursor
+  over a cell a selected unit can hit.
+- **Attack on an air actor no weapon fits**: could NOT be reproduced. Fixture `orders-simgaps-attackair.txt` (harkonnen-04: tanks, infantry
+  and a trooper walking when told to Attack / ForceAttack the Atreides' carryall.reinforce, at several tick phases; plus ad hoc runs
+  on atreides-07's carryalls with eight unit types, AttackMove and Move beforehand, and ticks at the carryall's 128-altitude hover) is
+  identical to C# on the current tree: both keep the unit's old activity only as long as its Move finishes the current step (`Move>Attack`
+  in the chain) and then cancel. The earlier note (Harkonnen agent) may have been fixed by the sim fixes in between; I moved the actor index
+  range check of `IssueAttackAt` before `ActorTarget` (a negative id read actors_[-1]) and left the fixture in the gate.
+- Save games record the three new UI orders (`SaveRecordOrder`: PowerDown, SetUnitStance <name>, ForceAttackCell x y = the new OrderFile
+  verbs; the live game and a replay of the save apply the same SimWorld calls).
+- Fixtures (`native/tests/world/`, harness verbs `PowerDown`, `SetUnitStance <name>`, `ForceAttackCell x y` added to the C# harness and the
+  native OrderFile, in marked "simgaps" blocks): `orders-simgaps-powerdown` (harkonnen-06b, 2000: outpost and a rocket turret powered
+  down / up while two quads close in; without the port the run diverges at tick 803: a powered-down turret fired), `-stance` (06b, 1800),
+  `-stance-cancel` (06b, 1200: unforced attacks cancelled by ReturnFire / HoldFire; a mutant without `NotifyStanceChanged` diverges at
+  tick 747), `-stance-turret` (06b, 1200: two turrets lowered while engaging; a mutant diverges at 765), `-ground` (atreides-07, 1500:
+  infantry, troopers, missile tank, siege tank, trike fire at cells, one cell beside own units), `-attackair` (harkonnen-04, 400).
+- Regression (old gates 27-41 relevant ones, packs rebuilt with this PackBuilder into `gamedata/d2k-out-simgaps`, csref cache misses
+  because the engine DLLs were rebuilt in this worktree): orders-01a-attack / -combat / -fog (nolua), -base, -lua, orders-02a-ui, -sell,
+  orders-07-attack (12000), orders-06b-hard (6000) / -prod (12000), orders-harkonnen-06b-win (9000), orders-harkonnen-04-win (12000;
+  Fremen `Stance = "AttackAnything"` from the Lua): all identical to C#. NOT run: the other gates (the lead's full run).
+  Linux build 0 warnings; `make -f Makefile.wos` builds (only the known libstdc++ linker note). C# baseline NOT RUN (no C# engine code
+  changed; the harness is additive); WarpOS emulated NOT RUN; board NOT RUN.
+- Outside the repo: `/home/mirek/OpenRA/gamedata/d2k-out-simgaps/` (packs 01a (root `mission.pack`), 02a, 06b, 07, 09a, harkonnen-04,
+  harkonnen-06b, `ui.pack`, `run/` symlink dir for the SDL-dummy screenshots; revert: `rm -r` it), C# harness / PackBuilder built into the
+  worktree's `bin/` (untracked), scratch files in the session scratchpad. No installed tools, no processes left running.
+- The packs of the other worktrees / the integration must be rebuilt with this PackBuilder for stances and power down to be live
+  (old packs run the new binary: no power-down, no stance gating -- as before).

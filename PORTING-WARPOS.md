@@ -472,6 +472,11 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   Gate step 46 (7 order files on atreides-02a, harkonnen-08-nuke, atreides-08-port): native identical to OpenRA on every tick.
   WarpOS parity / board: NOT RUN.
 
+- 2026-12-12 (mid agent, worktree simgaps): **sim gaps closed, gate 47** -- the PowerDown order (power 0, "disabled" = lowpower || powerdown for
+  the outpost's vision / the turret / the palace; UI key X + sidebar Power button + cursor + offline sign + tint), unit stances (SetUnitStance, target
+  cancelling on a more restrictive stance, stance-gated AutoTarget priorities in the pack; Alt+A/S/D/F), force fire on terrain (`ForceAttack` on a cell;
+  Ctrl + right click), all recorded in save games; an Attack on an air actor no weapon fits could not be reproduced as a divergence (fixture kept).
+  Six fixtures (engine/simgaps.cpp, `orders-simgaps-*.txt`) identical to C# on Linux; WarpOS emulated / board NOT RUN.
 - 2026-12-11 (mid agent, worktree music-settings): **music + settings menu** -- `music.pack` (PackBuilder `d2kmusic`, entries
   `playlist` `MPL1` + `mus.<id>` `MUS1`, the 17 real tracks kept as IMA ADPCM: 45.7 MB, PCM would be ~179 MB) streamed from disk by
   `audio/music.*` (4 KB reads, ~1 per 18 frames, 11 KB/s; ring 32 KB; OpenRA's MusicPlaylist: shellmap "options" over the menus,

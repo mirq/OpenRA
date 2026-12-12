@@ -432,6 +432,21 @@ void Game::SaveRecordOrder(const PendingOrder& o)
         case ORDER_PRIMARY:
             snprintf(line, sizeof(line), "%ld %s PrimaryProducer\n", k, subject.c_str());
             break;
+        // simgaps (engine/orderfile.cpp verbs; recorded by ExecuteChromeOrder when they apply)
+        case ORDER_POWERDOWN:
+            snprintf(line, sizeof(line), "%ld %s PowerDown\n", k, subject.c_str());
+            break;
+        case ORDER_STANCE:
+        {
+            static const char* const kStances[4] = { "HoldFire", "ReturnFire", "Defend", "AttackAnything" };
+            if (o.target < 0 || o.target > 3)
+                return;
+            snprintf(line, sizeof(line), "%ld %s SetUnitStance %s\n", k, subject.c_str(), kStances[o.target]);
+            break;
+        }
+        case ORDER_FORCEFIREGROUND:
+            snprintf(line, sizeof(line), "%ld %s ForceAttackCell %d %d\n", k, subject.c_str(), int(o.cell.X()), int(o.cell.Y()));
+            break;
         case ORDER_PAUSEPROD:
             snprintf(line, sizeof(line), "%ld @%s PauseProduction %s %d\n", k, player, o.type.c_str(), o.target != 0 ? 1 : 0);
             break;

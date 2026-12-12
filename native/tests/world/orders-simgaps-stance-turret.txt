@@ -1,0 +1,8 @@
+# Stance changes on two turrets that engage quads (gate 47, Harkonnen 06b WITH Lua): AttackFollow drops its requested / opportunity target when lowered (ReturnFire / HoldFire), they fire again once raised.
+20 Actor150 Move 62 20
+20 Actor144 Move 56 20
+30 Actor146 Move 57 24
+760 ORocket2 SetUnitStance ReturnFire
+760 #125 SetUnitStance HoldFire
+820 ORocket2 SetUnitStance Defend
+860 #125 SetUnitStance AttackAnything

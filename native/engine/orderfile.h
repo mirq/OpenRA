@@ -6,6 +6,8 @@
 //   (an actor name "#<ActorID>" names an actor created during the run: a delivered harvester, a husk)
 //   "<tick> @<player> DevGiveCash|DevGiveCashAll|DevAll [amount]", "@<player> DevFastBuild|DevFastCharge|DevEnableTech|DevUnlimitedPower|
 //   DevBuildAnywhere|DevGiveExploration|DevResetExploration" (toggles), "@<player> DevKill|DevHeal|DevDispose <actor>": DeveloperMode
+//   "<tick> <actor> PowerDown", "<tick> <actor> SetUnitStance <HoldFire|ReturnFire|Defend|AttackAnything>",
+//   "<tick> <actor> ForceAttackCell <x> <y>" (simgaps, engine/simgaps.cpp)
 //   "lobby <option id> <value>" (no tick): a lobby option, e.g. "lobby difficulty hard" (ReadLobbyOptions)
 // An order given at <tick> takes effect at SimWorld::OrderTick(<tick>), as in the harness. Used by
 // --simworld (parity traces) and by the game's --replay (a parity order file played on screen).

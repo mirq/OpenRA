@@ -135,7 +135,8 @@ private:
     };
     enum { ORDER_UNIT, ORDER_PRODUCE, ORDER_PLACE, ORDER_RALLY, ORDER_PURCHASE, ORDER_POWER, ORDER_REPAIR, ORDER_DEPLOY,
            ORDER_STOP, ORDER_GUARD, ORDER_ATTACKMOVE, ORDER_FORCEFIRE, ORDER_SELL, ORDER_REPAIRBUILDING, ORDER_CAPTURE,
-           ORDER_CANCELPROD, ORDER_PAUSEPROD, ORDER_PRIMARY, ORDER_FORCEMOVE, ORDER_SCATTER }; // from ORDER_STOP: package D
+           ORDER_CANCELPROD, ORDER_PAUSEPROD, ORDER_PRIMARY, ORDER_FORCEMOVE, ORDER_SCATTER,
+           ORDER_POWERDOWN, ORDER_STANCE, ORDER_FORCEFIREGROUND }; // from ORDER_STOP: package D (the last three: simgaps; STANCE: target = the UnitStance)
     struct Icon { int w, h; std::vector<uint8_t> px; };
     // ---- package D: UI chrome (game/ui_chrome.cpp) and controls (game/controls.cpp) ----
     // The pack's "chromeart" entry (PackBuilder D2kChromeArt): decoration art, Selectable bounds, placement
@@ -149,14 +150,14 @@ private:
         int cgPos, cgMx, cgMy, rankPos, rankMx, rankMy, repairPos, primPos, primMx, primMy;
         int pipKind, pipPos, pipMx, pipMy, pipCount;
     };
-    enum { MODE_NONE, MODE_SELL, MODE_REPAIR, MODE_GUARD, MODE_ATTACKMOVE };
+    enum { MODE_NONE, MODE_SELL, MODE_REPAIR, MODE_GUARD, MODE_ATTACKMOVE, MODE_POWERDOWN };
     struct PackageD
     {
         std::vector<uint8_t> px;                 // all frames' pixels
         std::vector<ChromeImage> images;
         std::vector<ChromeType> types;
         std::vector<int> typeOf;                 // per world actor: types index, -2 not resolved yet, -1 none
-        int imgGroups, imgPipEmpty, imgPipGreen, imgRank[4], imgRepair, imgValid, imgInvalid, imgUnsafe;
+        int imgGroups, imgPipEmpty, imgPipGreen, imgRank[4], imgRepair, imgValid, imgInvalid, imgUnsafe, imgPowerOff;
         std::vector<int> groups[10];             // control groups: world actor indices (keys 1..9, 0)
         int mode;                                // MODE_*: an armed order (Sell / Repair buttons, Guard, Attack Move)
         long frame;                              // frames played (double taps, double clicks)
@@ -178,7 +179,7 @@ private:
     bool SelectionBounds(const SimWorld::Actor& a, bool decoration, int* x, int* y, int* w, int* h);
     void DrawChromeAnnotations(FrameBuffer& fb);                     // selection boxes, bars, decorations
     void DrawFrozenActors(FrameBuffer& fb);                          // FrozenActorLayer: buildings seen once, under fog
-    void DrawOrderButtons(InputState& in, FrameBuffer& fb, int x0); // sidebar Repair / Sell buttons
+    void DrawOrderButtons(InputState& in, FrameBuffer& fb, int x0); // sidebar Repair / Sell / Power buttons
     void ResetControls();                                            // a mission starts
     void ControlsFrame(InputState& in);                              // hotkeys of the frame
     bool CancelChromeMode();                                         // Esc: leaves an armed order mode

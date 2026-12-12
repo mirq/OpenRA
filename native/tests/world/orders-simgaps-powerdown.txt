@@ -1,0 +1,15 @@
+# PowerDown (ToggleConditionOnOrder, ^DisableOnLowPowerOrPowerDown) on Harkonnen 06b, WITH Lua (gate 47): the enemy outpost
+# powered down (its power drain goes to 0, the radar / vision range falls to the "disabled" 4c0), a rocket turret powered
+# down while two quads close in (its attack is paused: it does not fire), powered up again later (it does). ORocket2 stays on.
+5 OOutpost PowerDown
+10 ORocket1 PowerDown
+20 Actor144 Move 56 20
+20 Actor150 Move 62 20
+700 Actor144 Move 56 14
+700 Actor150 Move 62 14
+1000 ORocket1 PowerDown
+1100 OOutpost PowerDown
+1100 Actor144 Move 57 25
+1100 Actor150 Move 61 25
+1300 OOutpost PowerDown
+1400 ORocket1 PowerDown

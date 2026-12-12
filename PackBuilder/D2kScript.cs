@@ -257,7 +257,7 @@ namespace OpenRA.PackBuilder
 					s.WriteByte(1);
 					s.WriteByte((byte)(int)at.Stance);
 					s.WriteByte((byte)prios.Count);
-					foreach (var (p, off) in prios)
+					foreach (var (p, flags) in prios)
 					{
 						Be32(s, p.Priority);
 						s.WriteByte((byte)p.ValidTargets.Count());
@@ -267,7 +267,7 @@ namespace OpenRA.PackBuilder
 						foreach (var t in p.InvalidTargets)
 							Str(s, t);
 						s.WriteByte((byte)(int)p.ValidRelationships);
-						s.WriteByte((byte)(off ? 1 : 0));
+						s.WriteByte((byte)flags); // D2kUnits.Priorities: bit 0 off while attack-moving, bits 1..5 the stance gating
 					}
 				}
 			}

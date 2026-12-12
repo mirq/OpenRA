@@ -1,0 +1,17 @@
+# Stance changes that cancel targets (gate 47, Harkonnen 06b WITH Lua): three units are ordered to attack an Ordos infantryman
+# they can see but not reach, then lowered to ReturnFire / HoldFire (IActivityNotifyStanceChanged: Attack drops a non-forced
+# target that is no longer a valid auto-target); two of the base's turrets are lowered too while they engage the quads
+# (AttackFollow.AttackActivity cancels its requested target, INotifyStanceChanged its opportunity target), and raised again.
+20 Actor150 Move 62 20
+20 Actor144 Move 56 20
+30 Actor146 Move 57 24
+740 Actor144 Attack #95
+740 Actor150 Attack #95
+740 Actor146 Attack #95
+743 Actor144 SetUnitStance ReturnFire
+743 Actor150 SetUnitStance HoldFire
+743 Actor146 SetUnitStance ReturnFire
+760 ORocket2 SetUnitStance ReturnFire
+760 #125 SetUnitStance HoldFire
+820 ORocket2 SetUnitStance Defend
+860 #125 SetUnitStance AttackAnything

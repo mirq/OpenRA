@@ -664,6 +664,32 @@ EOF46
 else
 	echo "NOT RUN (no 02a / harkonnen-08-nuke / atreides-08-port mission.pack in $D2K_OUT, support dir or WorldHarness)"
 fi
+# ---- simgaps (gate 47): the PowerDown order (ToggleConditionOnOrder: power, vision, the turret's paused attack), unit stances
+# (AutoTarget SetUnitStance, the cancelling of non-forced targets by a more restrictive stance), force fire on terrain
+# (AttackBase "ForceAttack" on Target.FromCell) and an Attack order on an air actor no weapon fits, all WITH Lua, each against
+# the C# WorldHarness (csref.sh). <map>:<pack dir>:<orders>:<ticks>; the pack of atreides-N is $D2K_OUT/N/mission.pack.
+step "47 power down / stances / force-fire ground / air attack identical to OpenRA"
+if [ -f "$D2K_OUT/harkonnen-06b/mission.pack" ] && [ -f "$D2K_OUT/07/mission.pack" ] && [ -f "$D2K_OUT/harkonnen-04/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
+	r=""; c=ok
+	for run47 in harkonnen-06b:harkonnen-06b:orders-simgaps-powerdown:2000 harkonnen-06b:harkonnen-06b:orders-simgaps-stance:1800 \
+		harkonnen-06b:harkonnen-06b:orders-simgaps-stance-cancel:1200 harkonnen-06b:harkonnen-06b:orders-simgaps-stance-turret:1200 \
+		atreides-07:07:orders-simgaps-ground:1500 harkonnen-04:harkonnen-04:orders-simgaps-attackair:400; do
+		IFS=: read m47 p47 o47 n47 <<EOF47
+$run47
+EOF47
+		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/$m47 \
+			native/tests/world/$o47.txt $n47 $T/m47-cs.trace >$T/m47-cs.log 2>&1 )
+		( cd build/linux && timeout 600 ./openra_native --simworld --lua --pack "$D2K_OUT/$p47/mission.pack" \
+			--orders ../../tests/world/$o47.txt --ticks $n47 --trace $T/m47-n.trace >$T/m47-n.log 2>&1 )
+		c47=$(python3 tests/world/compare_world.py $T/m47-cs.trace $T/m47-n.trace 2>&1) \
+			&& r="$r$o47: ok; " || { r="$r$o47: $(echo "$c47" | head -3 | tr '\n' ' ')"; c=FAIL; break; }
+	done
+	rm -f $T/m47-cs.trace $T/m47-n.trace
+	[ "$c" != FAIL ] && ok "$r" || bad "$r"
+else
+	echo "NOT RUN (no harkonnen-06b / 07 / harkonnen-04 mission.pack in $D2K_OUT, support dir or WorldHarness)"
+fi
+# ---- end simgaps
 
 echo "build stamp: $(git -C .. describe --always --dirty)"
 exit $fail

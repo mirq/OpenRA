@@ -107,7 +107,7 @@ void SimWorld::SupportPowersTechUpdate(int player)
 
 bool SimWorld::PowerPaused(const Actor& a, const EcoInfo::SupportPowerDef& d) const
 {
-    return d.pausable && PowerState(a.ownerIndex) != 0; // PauseOnCondition "disabled" (low power)
+    return d.pausable && ActorDisabled(a); // PauseOnCondition "disabled" (low power or powered down)
 }
 
 // SupportPowerManager.Tick: every instance's Tick (charging; the notifications are speech and sounds only).

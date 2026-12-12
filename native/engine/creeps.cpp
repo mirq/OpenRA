@@ -713,7 +713,7 @@ bool SimWorld::CloakVisible(const Actor& a, int viewer) const
         if (!d.inWorld || d.info < 0 || d.ownerIndex < 0)
             continue;
         const CombatInfo& dc = CombatOf(d);
-        if (!dc.detects || Relationship(d.ownerIndex, viewer) != 4 || (dc.detectGated && PowerState(d.ownerIndex) != 0))
+        if (!dc.detects || Relationship(d.ownerIndex, viewer) != 4 || (dc.detectGated && ActorDisabled(d)))
             continue;
         if (WPos::Diff(a.pos, d.pos).LengthSquared() <= int64_t(dc.detectRange) * dc.detectRange)
             return true;

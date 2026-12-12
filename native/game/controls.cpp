@@ -25,7 +25,7 @@ const int kScreenW = LiveScene::kViewW;
 const int kScreenH = LiveScene::kViewH;
 
 // Sidebar buttons: ingame-player.yaml TOP_BUTTONS (container 16, 236 in the sidebar), REPAIR_BUTTON x 29, SELL_BUTTON x 54.
-const int kButtonY = 236, kRepairX = 16 + 29, kSellX = 16 + 54, kButtonW = 34, kButtonH = 35;
+const int kButtonY = 236, kRepairX = 16 + 29, kSellX = 16 + 54, kPowerX = 16 + 133, kButtonW = 34, kButtonH = 35; // POWER_BUTTON x 133 (simgaps)
 
 // 20 frames (0.4 s at 50 Hz): a second press this soon is a double tap / double click.
 const long kMultiTapFrames = 20;
@@ -54,8 +54,9 @@ void Game::QueueOrder(int kind, int actor, int target, CPos cell, const char* ty
         o.type = type;
     orders_.push_back(o);
     static const char* const kNames[] = { "STOP", "GUARD", "ATTACKMOVE", "FORCEFIRE", "SELL", "REPAIRBUILDING", "CAPTURE",
-                                          "CANCELPROD", "PAUSEPROD", "PRIMARY", "FORCEMOVE", "SCATTER" };
-    LogLine("ctl: order %s actor %d target %d cell %d,%d '%s' at sim tick %ld (due %ld)", kind >= ORDER_STOP && kind <= ORDER_SCATTER ?
+                                          "CANCELPROD", "PAUSEPROD", "PRIMARY", "FORCEMOVE", "SCATTER", "POWERDOWN", "STANCE",
+                                          "FORCEFIREGROUND" };
+    LogLine("ctl: order %s actor %d target %d cell %d,%d '%s' at sim tick %ld (due %ld)", kind >= ORDER_STOP && kind <= ORDER_FORCEFIREGROUND ?
             kNames[kind - ORDER_STOP] : "?", actor, target, cell.X(), cell.Y(), type ? type : "", simTick_, o.tick);
 }
 
@@ -93,6 +94,28 @@ void Game::ExecuteChromeOrder(const PendingOrder& o)
             }
             break;
         case ORDER_FORCEMOVE: SaveRecordOrder(o); world_->IssueMoveAt(o.actor, o.cell); break;
+        // simgaps (engine/simgaps.cpp): the PowerDown order, SetUnitStance (target = the stance), force fire at a cell
+        case ORDER_POWERDOWN:
+            if (world_->CanPowerDown(actors[size_t(o.actor)]) && actors[size_t(o.actor)].owner == localPlayer_)
+            {
+                SaveRecordOrder(o);
+                world_->IssuePowerDown(o.actor);
+            }
+            break;
+        case ORDER_STANCE:
+            if (world_->HasAutoTarget(actors[size_t(o.actor)]) && actors[size_t(o.actor)].owner == localPlayer_)
+            {
+                SaveRecordOrder(o);
+                world_->IssueSetStance(o.actor, o.target);
+            }
+            break;
+        case ORDER_FORCEFIREGROUND:
+            if (world_->HasAttack(actors[size_t(o.actor)]) && actors[size_t(o.actor)].owner == localPlayer_)
+            {
+                SaveRecordOrder(o);
+                world_->IssueAttackGround(o.actor, o.cell);
+            }
+            break;
         case ORDER_SELL:
             if (world_->SellSafe(actors[size_t(o.actor)]))
             {
@@ -433,8 +456,18 @@ void Game::ControlsFrame(InputState& in)
             if (unitSelected_[i] && actors[i].inWorld && actors[i].mobileType >= 0)
                 QueueOrder(ORDER_SCATTER, int(i), -1, none, NULL);
     }
+    if (alt && !ctrl && !shift)
+    {
+        // StanceAttackAnything Alt+A, StanceDefend Alt+S, StanceReturnFire Alt+D, StanceHoldFire Alt+F (mods/common/hotkeys/game.yaml):
+        // StanceSelectorLogic orders SetUnitStance on every selected own actor with AutoTarget
+        const int stance = in.keyPressed[Letter('a')] ? 3 : in.keyPressed[Letter('s')] ? 2 : in.keyPressed[Letter('d')] ? 1 :
+                           in.keyPressed[Letter('f')] ? 0 : -1;
+        for (size_t i = 0; stance >= 0 && i < actors.size(); ++i)
+            if (unitSelected_[i] && actors[i].inWorld && actors[i].owner == localPlayer_ && world_->HasAutoTarget(actors[i]))
+                QueueOrder(ORDER_STANCE, int(i), stance, none, NULL);
+    }
     if (ctrl || alt)
-        return; // the Alt stances are not ported
+        return;
     if (shift)
         return; // Shift only modifies clicks, and a Shift press must not trigger a letter's order
     // ---- unit orders
@@ -480,6 +513,12 @@ void Game::ControlsFrame(InputState& in)
     if (in.keyPressed[Letter('c')])
     {
         pd_.mode = pd_.mode == MODE_REPAIR ? MODE_NONE : MODE_REPAIR;
+        placing_.clear();
+    }
+    if (in.keyPressed[Letter('x')])
+    {
+        // PowerDown (X): the global button order generator
+        pd_.mode = pd_.mode == MODE_POWERDOWN ? MODE_NONE : MODE_POWERDOWN;
         placing_.clear();
     }
     // ---- selection and view
@@ -567,6 +606,11 @@ void Game::ModeClick(const InputState& in)
                 (actors[size_t(hover)].hp < world_->MaxHp(actors[size_t(hover)]) || world_->RepairActive(actors[size_t(hover)])))
                 QueueOrder(ORDER_REPAIRBUILDING, hover, -1, CPos::Make(cx, cy, 0), NULL);
             break;
+        case MODE_POWERDOWN:
+            // PowerDownOrderGenerator: stays armed; an own building with the toggle (not disabled / paused)
+            if (own && world_->CanPowerDown(actors[size_t(hover)]))
+                QueueOrder(ORDER_POWERDOWN, hover, -1, CPos::Make(cx, cy, 0), NULL);
+            break;
         case MODE_GUARD:
             if (own && world_->GuardableRange(actors[size_t(hover)]) >= 0)
             {
@@ -603,14 +647,23 @@ bool Game::ModifiedUnitOrder(const InputState& in, int unit, int hover, bool ene
         sounds_.PlayVoice(a.type, a.owner, "Action");
         return true;
     }
+    if (in.Active(KEY_CTRL) && world_->HasAttack(a) && (hover < 0 || hover == unit || world_->ForceFireIgnoresActors(a)))
+    {
+        // AttackOrderTargeter.CanTargetLocation: Ctrl on terrain is a force fire at the cell (Target.FromCell); a siege
+        // tank's force fire at an actor is one at the cell under the pointer too (ForceFireIgnoresActors)
+        if (!world_->CanAttackGround(a, cell))
+            return false;
+        QueueOrder(ORDER_FORCEFIREGROUND, unit, -1, cell, NULL);
+        sounds_.PlayVoice(a.type, a.owner, "Action");
+        return true;
+    }
     if (hover < 0 || hover == unit)
         return false;
     const SimWorld::Actor& t = actors[size_t(hover)];
     if (in.Active(KEY_CTRL))
     {
-        // ForceAttack on any actor (own, allied, neutral); a siege tank's force fire at actors becomes a ground
-        // attack in OpenRA, which the simulation does not have
-        if (!world_->HasAttack(a) || world_->ForceFireIgnoresActors(a) || !t.inWorld)
+        // ForceAttack on any actor (own, allied, neutral)
+        if (!world_->HasAttack(a) || !t.inWorld)
             return false;
         QueueOrder(ORDER_FORCEFIRE, unit, hover, cell, NULL);
         sounds_.PlayVoice(a.type, a.owner, "Action");
@@ -642,6 +695,8 @@ int Game::OrderCursor(const InputState& in)
             return own && actors[size_t(hover)].eco >= 0 && world_->EcoOf(actors[size_t(hover)]).repairable &&
                    (actors[size_t(hover)].hp < world_->MaxHp(actors[size_t(hover)]) || world_->RepairActive(actors[size_t(hover)])) ?
                 int(CURSOR_REPAIR) : int(CURSOR_REPAIR_BLOCKED);
+        case MODE_POWERDOWN:
+            return own && world_->CanPowerDown(actors[size_t(hover)]) ? int(CURSOR_POWERDOWN) : int(CURSOR_POWERDOWN_BLOCKED);
         case MODE_GUARD:
             return own && world_->GuardableRange(actors[size_t(hover)]) >= 0 ? int(CURSOR_GUARD) : int(CURSOR_GENERIC_BLOCKED);
         case MODE_ATTACKMOVE:
@@ -672,6 +727,14 @@ int Game::OrderCursor(const InputState& in)
         return CURSOR_DEFAULT;
     if (in.Active(KEY_ALT) && first >= 0)
         return CURSOR_MOVE; // force move
+    if (hover < 0 && in.Active(KEY_CTRL) && !in.Active(KEY_ALT))
+    {
+        // force fire on terrain: the attack cursor where a selected unit can hit the cell
+        const CPos gcell = CPos::Make((in.mouseX + camera_.x) / 32 + world_->BoundsX(), (in.mouseY + camera_.y) / 32 + world_->BoundsY(), 0);
+        for (size_t i = 0; i < actors.size(); ++i)
+            if (unitSelected_[i] && actors[i].inWorld && world_->CanAttackGround(actors[i], gcell))
+                return CURSOR_ATTACK;
+    }
     if (hover >= 0)
     {
         if (in.Active(KEY_CTRL))
@@ -698,13 +761,14 @@ int Game::OrderCursor(const InputState& in)
 // a second click (or Esc, or a right click on the map) disarms it; the "-active" icon while armed.
 void Game::DrawOrderButtons(InputState& in, FrameBuffer& fb, int x0)
 {
-    const struct { const char* repair; const char* sell; } kNames = { "order-repair", "order-sell" };
-    for (int b = 0; b < 2; ++b)
+    static const char* const kNames[3] = { "order-repair", "order-sell", "order-power" };
+    static const int kModes[3] = { MODE_REPAIR, MODE_SELL, MODE_POWERDOWN };
+    for (int b = 0; b < 3; ++b)
     {
-        const int bx = x0 + (b == 0 ? kRepairX : kSellX), by = kButtonY;
-        const int mode = b == 0 ? MODE_REPAIR : MODE_SELL;
+        const int bx = x0 + (b == 0 ? kRepairX : b == 1 ? kSellX : kPowerX), by = kButtonY;
+        const int mode = kModes[b];
         char name[32];
-        snprintf(name, sizeof(name), "%s%s", b == 0 ? kNames.repair : kNames.sell, pd_.mode == mode ? "-active" : "");
+        snprintf(name, sizeof(name), "%s%s", kNames[b], pd_.mode == mode ? "-active" : "");
         ui_.Image(fb, name, bx, by);
         if (in.mouseReleased[MOUSE_LEFT] && in.mouseX >= bx && in.mouseX < bx + kButtonW && in.mouseY >= by &&
             in.mouseY < by + kButtonH && pressX_ >= bx && pressX_ < bx + kButtonW && pressY_ >= by && pressY_ < by + kButtonH)

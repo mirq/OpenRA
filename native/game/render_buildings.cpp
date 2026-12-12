@@ -10,7 +10,7 @@
 //     plays while a harvester is docked. D2k WithDeliveryOverlay.cs: while a starport delivery is under way.
 //     WithRepairOverlay.cs: while a unit is repaired on the pad. WithSupportPowerActivationOverlay.cs: once on activation.
 //   WithDamageOverlay.cs: the fire; its state (delay, loop count, frames) is the simulation's (Actor::overlays).
-//   Modifiers/WithColoredOverlay.cs (^DisableOnLowPower, 000000B4 while "disabled" = lowpower): a black tint of alpha
+//   Modifiers/WithColoredOverlay.cs (^DisableOnLowPower, 000000B4 while "disabled" = lowpower || powerdown): a black tint of alpha
 //     B4 over every non-decoration renderable of the actor; here the actor's sprites go through a darkening LUT.
 //
 // shortcuts (each also in the log): animation phases of looping overlays count from the sim tick 0 (production) or from
@@ -419,8 +419,9 @@ bool Game::DrawBuildingBody(FrameBuffer& fb, size_t index, int x, int y, const S
         body = &frames[v->frames[size_t(frame)]];
     }
 
-    // ^DisableOnLowPower's WithColoredOverlay: the actor's sprites darkened while the owner's power is low.
-    if (art.colored && a.ownerIndex >= 0 && world_->PowerProvided(a.ownerIndex) < world_->PowerDrained(a.ownerIndex))
+    // ^DisableOnLowPower's WithColoredOverlay: the actor's sprites darkened while "disabled" (the owner's power is low,
+    // or the actor is powered down: ^DisableOnLowPowerOrPowerDown's GrantCondition@IDISABLE).
+    if (art.colored && a.ownerIndex >= 0 && world_->ActorDisabled(a))
     {
         if (bldTintGen_ != fb.paletteGen || bldTintAlpha_ != art.tintAlpha)
         {

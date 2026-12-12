@@ -1,0 +1,36 @@
+# Unit stances (AutoTarget "SetUnitStance", gate 47) on Harkonnen 06b WITH Lua: a quad on HoldFire walks into the Ordos
+# base without firing, one on AttackAnything hunts what it sees, the troops are told to attack an infantryman and then
+# lowered to ReturnFire / Defend (IActivityNotifyStanceChanged: the unforced attack is dropped when the target is no longer
+# a valid auto-target), a stance is raised again afterwards.
+20 Actor150 SetUnitStance HoldFire
+20 Actor144 SetUnitStance AttackAnything
+20 Actor144 Move 56 20
+20 Actor150 Move 62 20
+30 Actor146 Move 57 24
+30 Actor143 Move 58 24
+30 Actor145 Move 61 24
+30 Actor149 Move 62 24
+30 Actor152 Move 59 24
+100 Actor152 Attack #95
+100 Actor153 Attack #95
+140 Actor152 SetUnitStance ReturnFire
+140 Actor153 SetUnitStance Defend
+700 Actor144 Move 56 15
+700 Actor150 Move 62 16
+700 Actor146 Move 57 17
+700 Actor143 Move 58 17
+760 Actor143 Attack #95
+760 Actor146 Attack #95
+775 Actor143 SetUnitStance ReturnFire
+775 Actor146 SetUnitStance Defend
+900 Actor145 Move 56 16
+900 Actor149 Move 57 16
+920 Actor145 SetUnitStance AttackAnything
+920 Actor149 SetUnitStance HoldFire
+1100 Actor150 SetUnitStance Defend
+1100 Actor143 SetUnitStance AttackAnything
+1200 Actor144 SetUnitStance ReturnFire
+800 ORocket2 SetUnitStance ReturnFire
+805 #125 SetUnitStance HoldFire
+1000 ORocket2 SetUnitStance AttackAnything
+1010 #125 SetUnitStance Defend

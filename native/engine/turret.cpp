@@ -123,13 +123,13 @@ void SimWorld::TurretTick(Actor& a)
 }
 
 // AttackBase.IsTraitPaused: PauseOnCondition "build-incomplete" (WithMakeAnimation) and / or "disabled"
-// (^DisableOnLowPowerOrPowerDown: GrantConditionOnPowerState Low|Critical; PowerDown is never ordered). The
+// (^DisableOnLowPowerOrPowerDown: GrantConditionOnPowerState Low|Critical, or the PowerDown order's "powerdown"). The
 // condition follows PowerManager.UpdatePowerState at once (INotifyPowerLevelChanged), so it equals the
 // current power state.
 bool SimWorld::AttackPaused(const Actor& a) const
 {
     const CombatInfo& c = CombatOf(a);
-    return (c.pausedByMake && a.buildIncomplete) || (c.pausedByLowPower && PowerState(a.ownerIndex) != 0);
+    return (c.pausedByMake && a.buildIncomplete) || (c.pausedByLowPower && ActorDisabled(a));
 }
 
 // Turreted.FaceTarget (the Turreted itself has no conditions: PackBuilder; its AttackTurreted may be paused)
@@ -295,7 +295,7 @@ void SimWorld::AttackTarget(Actor& a, const SimTarget& t, bool queued, bool allo
 // ------------------------------------------------------------------ AttackFollow.AttackActivity
 
 AttackFollowActivity::AttackFollowActivity(SimWorld& w, SimActor& self, const SimTarget& target, bool allowMove, bool forceAttack)
-    : target_(target), lastVisibleTarget_(SimTarget::Invalid()), useLastVisibleTarget_(false),
+    : lastOwner_(-1), lastTypes_(0), target_(target), lastVisibleTarget_(SimTarget::Invalid()), useLastVisibleTarget_(false),
       lastVisibleMaximumRange_(0), lastVisibleMinimumRange_(0), move_(allowMove && self.mobileType >= 0),
       forceAttack_(forceAttack), hasTicked_(false), wasMoving_(false), hasRunCooldown_(false), cooldownTicks_(0)
 {
@@ -307,6 +307,7 @@ AttackFollowActivity::AttackFollowActivity(SimWorld& w, SimActor& self, const Si
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target));
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target);
         lastVisibleMinimumRange_ = w.MinRangeVersusTarget(self, target);
+        w.TargetOwnerTypes(target, &lastOwner_, &lastTypes_);
     }
 }
 
@@ -352,6 +353,7 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
         w.TargetPositionList(target_, &lastVisiblePositions_);
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target_);
         lastVisibleMinimumRange_ = w.ArmamentMinRange(self);
+        w.TargetOwnerTypes(target_, &lastOwner_, &lastTypes_);
 
         const SimActor& t = w.Actors()[size_t(target_.actor)];
         const int leeway = w.RangeMargin(self);
@@ -372,6 +374,7 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target_));
         w.TargetPositionList(target_, &lastVisiblePositions_);
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target_);
+        w.TargetOwnerTypes(target_, &lastOwner_, &lastTypes_);
     }
 
     int maxRange = lastVisibleMaximumRange_;
@@ -439,6 +442,16 @@ bool AttackFollowActivity::Tick(SimWorld& w, SimActor& self)
 void AttackFollowActivity::OnLastRun(SimWorld& w, SimActor& self)
 {
     w.ClearRequestedTarget(self);
+}
+
+// AttackFollow.AttackActivity.StanceChanged: cancel non-forced targets when switching to a more restrictive stance
+// if they are no longer valid for auto-targeting (lastVisibleTarget invalid: it could never be seen, drop it too).
+void AttackFollowActivity::StanceChanged(SimWorld& w, SimActor& self, int oldStance, int newStance)
+{
+    if (newStance > oldStance || forceAttack_)
+        return;
+    if (!w.TargetValidFor(lastVisibleTarget_, self.index) || !w.HasValidTargetPriority(self, lastOwner_, lastTypes_))
+        w.ClearRequestedTarget(self);
 }
 
 // ------------------------------------------------------------------ Follow.cs (the guard's move)

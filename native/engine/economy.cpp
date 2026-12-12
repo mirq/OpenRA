@@ -142,7 +142,11 @@ void ReadEcoInfo(EcoReader& r, EcoInfo& e)
             r.ok = false;
     }
     e.power = r.S32();
-    e.scalePower = r.U8() != 0;
+    {
+        const int sp = r.U8(); // bit 0 ScalePowerWithHealth, bit 1 powerdown-able (simgaps; old packs: 0 / 1)
+        e.scalePower = (sp & 1) != 0;
+        e.powerDownable = (sp & 2) != 0;
+    }
     e.storage = r.S32();
 
     e.isBuilding = r.U8() != 0;
@@ -471,6 +475,7 @@ void SimWorld::InitEcoFields(Actor& a)
     a.buildingTiles.clear();
     a.powerTracked = false;
     a.powerAmount = 0;
+    a.powerDown = false;
     a.d2kTotal = a.d2kSafe = a.d2kThreshold = a.d2kTicks = 0;
     a.ksEnabled = false;
     a.ksLifetime = 0;
@@ -836,7 +841,8 @@ void SimWorld::PowerUpdateActor(Actor& a)
         return;
     const EcoInfo& e = EcoOf(a);
     const int old = a.powerTracked ? a.powerAmount : 0;
-    const int amount = e.scalePower ? ApplyPercent(e.power, int(int64_t(100) * a.hp / CombatOf(a).maxHp)) : e.power;
+    // PowerMultiplier@POWERDOWN (Modifier 0 while "powerdown"): the actor's power is 0 (Util.ApplyPercentageModifiers)
+    const int amount = a.powerDown ? 0 : e.scalePower ? ApplyPercent(e.power, int(int64_t(100) * a.hp / CombatOf(a).maxHp)) : e.power;
     a.powerTracked = true;
     a.powerAmount = amount;
     if (amount == old || p.devUnlimitedPower)

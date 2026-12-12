@@ -45,6 +45,7 @@ struct EcoInfo
     WVec landOffset;
     int power;                          // Power.Amount (sum)
     bool scalePower;                    // ScalePowerWithHealth
+    bool powerDownable;                 // ToggleConditionOnOrder "PowerDown" + its PowerMultiplier (simgaps)
     int storage;                        // StoresPlayerResources.Capacity
 
     // Building / D2kBuilding
