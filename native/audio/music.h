@@ -4,9 +4,9 @@
 // STREAMING. A track is never loaded: the pack's ADPCM bytes are read in 4 KB blocks from the disk (one dos
 // Read each; about one block per 0.37 s, i.e. one every 18 frames at 50 Hz, none in the other frames),
 // decoded by OpenRA's IMA ADPCM step (ImaAdpcmReader.DecodeImaAdpcmSample, integer only) into a 16 K frame
-// mono ring (32 KB) that the mixer's MixStream plays at 22050 Hz. Update() runs once per frame in the main
+// mono ring (the allocation holds 64 KB for stereo) that the mixer's MixStream plays at 22050 Hz. Update() runs once per frame in the main
 // loop: no thread, no OS call in the frames that do not read, at most 2048 frames decoded per call.
-// Memory: ring 32 KB + read block 4 KB + the track directory; nothing grows.
+// Memory: ring 64 KB (32 KB used by mono tracks) + read block 4 KB + the track directory; nothing grows.
 //
 // PLAYLIST (MusicPlaylist.cs, Sound.cs): the playlist is the non-hidden tracks in music.yaml order. The
 // shellmap's BackgroundMusic ("options", hidden, AllowMuteBackgroundMusic) plays over the menus and loops;
@@ -73,15 +73,18 @@ public:
     void Update();
 
     // The music player's view.
-    int ListCount() const { return int(list_.size()); }
-    const char* ListTitle(int listIndex) const;
     bool Playing() const { return playing_; }
-    // Playlist index of the current track, -1: none or a hidden (background) one.
-    int CurrentListIndex() const;
     const char* CurrentTitle() const;
     // Seconds played of the current track.
     int PlayedSeconds() const;
     int CurrentSeconds() const;
+
+    // Host test access (tests/audio/music_test.cpp): the stream the mixer would play (ring, written, consumed) and
+    // how many frames of the track the decoder has produced / the track holds.
+    MixStream* StreamForTest() { return &stream_; }
+    uint32_t DecodedForTest() const { return decoded_; }
+    uint32_t FramesForTest() const { return frames_; }
+    int ListCountForTest() const { return int(list_.size()); }
 
 private:
     struct Track
@@ -102,7 +105,7 @@ private:
     void Play();             // the current track unless muted background
     void Refill(int maxFrames, int maxReads);
     bool ReadBlock();
-    void ApplyGain(bool rescale);
+    void ApplyGain();
     int32_t Gain() const;
     void OnEnded();
 
@@ -133,7 +136,7 @@ private:
     uint32_t random_;
 
     // Counters (log only).
-    uint32_t reads_, bytesRead_, underrunsBase_, tracksPlayed_;
+    uint32_t reads_, bytesRead_;
 };
 
 } // namespace openra_port

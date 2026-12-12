@@ -289,6 +289,9 @@ namespace OpenRA.PackBuilder
 			if (args.Length == 4 && args[0] == "d2ksupport")
 				return D2kSupport.Run(args[1], args[2], args[3]);
 
+			if (args.Length == 3 && args[0] == "d2kmusicfixture")
+				return D2kMusic.RunFixture(args[1], args[2]);
+
 			if ((args.Length == 4 || args.Length == 5) && args[0] == "d2kmusic")
 				return D2kMusic.Run(args[1], args[2], args[3], args.Length == 5 ? args[4] : "mods/d2k/audio/music.yaml");
 

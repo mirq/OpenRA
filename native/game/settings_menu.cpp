@@ -56,6 +56,20 @@ int IntSetting(const std::map<std::string, std::string>& s, const char* key, int
     return v < lo || v > hi ? fallback : v;
 }
 
+// 0/1, true/false, yes/no, on/off (any case); anything else keeps the fallback.
+bool BoolSetting(const std::map<std::string, std::string>& s, const char* key, bool fallback)
+{
+    std::map<std::string, std::string>::const_iterator it = s.find(key);
+    if (it == s.end())
+        return fallback;
+    const std::string v = AmigaSettings::Lower(it->second);
+    if (v == "1" || v == "true" || v == "yes" || v == "on")
+        return true;
+    if (v == "0" || v == "false" || v == "no" || v == "off")
+        return false;
+    return fallback;
+}
+
 // A slider percent (linear gain, OpenAL) as the mixer's attenuation in hundredths of a decibel.
 int32_t PercentToDb(int percent)
 {
@@ -77,11 +91,11 @@ void Game::AudioPrefsLoad()
         AmigaSettings::Parse(text, s);
         audio_.soundVolume = IntSetting(s, "audio.soundvolume", 0, 100, audio_.soundVolume);
         audio_.musicVolume = IntSetting(s, "audio.musicvolume", 0, 100, audio_.musicVolume);
-        audio_.mute = IntSetting(s, "audio.mute", 0, 1, audio_.mute) != 0;
-        audio_.musicOn = IntSetting(s, "audio.music", 0, 1, audio_.musicOn) != 0;
-        audio_.muteMenuMusic = IntSetting(s, "audio.mutemenumusic", 0, 1, audio_.muteMenuMusic) != 0;
-        audio_.shuffle = IntSetting(s, "audio.shuffle", 0, 1, audio_.shuffle) != 0;
-        audio_.repeat = IntSetting(s, "audio.repeat", 0, 1, audio_.repeat) != 0;
+        audio_.mute = BoolSetting(s, "audio.mute", audio_.mute);
+        audio_.musicOn = BoolSetting(s, "audio.music", audio_.musicOn);
+        audio_.muteMenuMusic = BoolSetting(s, "audio.mutemenumusic", audio_.muteMenuMusic);
+        audio_.shuffle = BoolSetting(s, "audio.shuffle", audio_.shuffle);
+        audio_.repeat = BoolSetting(s, "audio.repeat", audio_.repeat);
     }
     AudioApply();
 }

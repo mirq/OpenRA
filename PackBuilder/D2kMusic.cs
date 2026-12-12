@@ -114,7 +114,18 @@ namespace OpenRA.PackBuilder
 			return pcm;
 		}
 
-		public static int Run(string musicDir, string outPack, string supportDir, string yamlPath)
+		// A track the fixture writes itself (not from an AUD file): its MUS1 data and the PCM the engine must play.
+		public sealed class ExtraTrack
+		{
+			public string Id, Title;
+			public bool Hidden;
+			public byte[] Data;
+			public int Channels, Frames;
+			public byte[] Pcm; // 16 bit little-endian, interleaved
+		}
+
+		public static int Run(string musicDir, string outPack, string supportDir, string yamlPath,
+			string expectedPath = null, List<ExtraTrack> extras = null)
 		{
 			var modData = D2kProbe.LoadModData(supportDir);
 			var files = Directory.Exists(musicDir)
@@ -123,6 +134,7 @@ namespace OpenRA.PackBuilder
 			var entries = new List<(string Name, uint Type, byte[] Data)>();
 			var playlist = new MemoryStream();
 			var count = 0;
+			var expected = new List<(string Id, int Channels, int Frames, byte[] Pcm)>();
 			long adpcmBytes = 0, pcmBytes = 0;
 			foreach (var node in MiniYaml.FromFile(yamlPath))
 			{
@@ -189,6 +201,7 @@ namespace OpenRA.PackBuilder
 						pcmBytes += reference.Length;
 					}
 
+					expected.Add((id, format.Channels, reference.Length / (format.Channels * format.SampleBits / 8), reference));
 					entries.Add(("mus." + id, TypeMUS1, data.ToArray()));
 					Str(playlist, id);
 					Str(playlist, node.Value.Value ?? id);
@@ -197,6 +210,16 @@ namespace OpenRA.PackBuilder
 					Console.WriteLine($"  music: {id} \"{node.Value.Value}\" {format.SampleRate} Hz {format.SampleBits} bit x{format.Channels}, " +
 						$"{format.LengthInSeconds:F1} s, {(asAdpcm ? "ADPCM" : "PCM")} {entries[^1].Data.Length / 1024} KB{(hidden ? ", hidden" : "")}");
 				}
+			}
+
+			foreach (var x in extras ?? [])
+			{
+				entries.Add(("mus." + x.Id, TypeMUS1, x.Data));
+				Str(playlist, x.Id);
+				Str(playlist, x.Title);
+				playlist.WriteByte((byte)(x.Hidden ? 1 : 0));
+				expected.Add((x.Id, x.Channels, x.Frames, x.Pcm));
+				count++;
 			}
 
 			if (count == 0)
@@ -210,8 +233,106 @@ namespace OpenRA.PackBuilder
 			playlist.WriteTo(pl);
 			entries.Insert(0, ("playlist", TypeMPL1, pl.ToArray()));
 			D2kMap.WritePackPublic(outPack, entries);
+			if (expectedPath != null)
+			{
+				// "MEXP", u32 count; per track: str id, u8 channels, u32 frames, frames * channels i16 little-endian
+				using var ex = new FileStream(expectedPath, FileMode.Create, FileAccess.Write);
+				ex.Write("MEXP"u8);
+				Be32(ex, (uint)expected.Count);
+				foreach (var t in expected)
+				{
+					Str(ex, t.Id);
+					ex.WriteByte((byte)t.Channels);
+					Be32(ex, (uint)t.Frames);
+					ex.Write(t.Pcm, 0, t.Pcm.Length);
+				}
+			}
+
 			Console.WriteLine($"{outPack}: {count} tracks, {new FileInfo(outPack).Length / 1024} KB (ADPCM {adpcmBytes / 1024} KB, PCM {pcmBytes / 1024} KB)");
 			return 0;
+		}
+
+		// Synthetic IMA ADPCM .AUD: 22050 Hz 16 bit mono, the nibble stream cut into chunks of the given sizes
+		// (Westwood chunk headers), the output size one sample short when `dropLast` (the last byte then uses only
+		// its low nibble: OpenRA's decoder).
+		static byte[] SyntheticAud(int[] chunkSizes, bool dropLast, uint seed)
+		{
+			var total = chunkSizes.Sum();
+			var nibbles = new byte[total];
+			var rng = seed;
+			for (var i = 0; i < total; i++)
+			{
+				rng = rng * 1664525u + 1013904223u;
+				nibbles[i] = (byte)(rng >> 24);
+			}
+
+			// Runs that drive the step index to both clamps and the sample to both limits.
+			for (var i = 20; i < 220 && i < total; i++)
+				nibbles[i] = 0x77;
+			for (var i = 260; i < 460 && i < total; i++)
+				nibbles[i] = 0xFF;
+			var ms = new MemoryStream();
+			var dataSize = chunkSizes.Sum(c => 8 + c);
+			ms.Write([0x22, 0x56]); // 22050
+			ms.Write(BitConverter.GetBytes(dataSize));
+			ms.Write(BitConverter.GetBytes(total * 4 - (dropLast ? 2 : 0)));
+			ms.WriteByte(2);
+			ms.WriteByte(99);
+			var pos = 0;
+			foreach (var c in chunkSizes)
+			{
+				ms.Write(BitConverter.GetBytes((ushort)c));
+				ms.Write(BitConverter.GetBytes((ushort)(c * 4)));
+				ms.Write(BitConverter.GetBytes(0xdeafu));
+				ms.Write(nibbles, pos, c);
+				pos += c;
+			}
+
+			return ms.ToArray();
+		}
+
+		// FIXTURE: a small music pack from synthetic .AUDs, and the PCM OpenRA's loader decodes from them
+		// (native/tests/music): fixa (3 chunks, odd final sample), options (hidden, 2 chunks, even), fixc (PCM codec,
+		// 16 bit stereo, written here).
+		public static int RunFixture(string outDir, string supportDir)
+		{
+			var tmp = Path.Combine(Path.GetTempPath(), "d2kmusic-fixture-" + Environment.ProcessId);
+			Directory.CreateDirectory(tmp);
+			try
+			{
+				File.WriteAllBytes(Path.Combine(tmp, "FIXA.AUD"), SyntheticAud([512, 512, 301], true, 1));
+				File.WriteAllBytes(Path.Combine(tmp, "OPTIONS.AUD"), SyntheticAud([100, 50], false, 2));
+				File.WriteAllText(Path.Combine(tmp, "music.yaml"),
+					"FIXA: Fixture Alpha\n\tExtension: AUD\nOPTIONS: Fixture Options\n\tExtension: AUD\n\tHidden: true\n");
+				const int frames = 3000;
+				var pcm = new byte[frames * 4];
+				var data = new MemoryStream();
+				Be32(data, 22050);
+				data.WriteByte(2);
+				data.WriteByte(16);
+				data.WriteByte(0);
+				data.WriteByte(0);
+				Be32(data, frames);
+				for (var i = 0; i < frames; i++)
+				{
+					var l = (short)((i * 37) % 65536 - 32768);
+					var r = (short)(-(i * 11) % 30000);
+					pcm[i * 4] = (byte)l;
+					pcm[i * 4 + 1] = (byte)(l >> 8);
+					pcm[i * 4 + 2] = (byte)r;
+					pcm[i * 4 + 3] = (byte)(r >> 8);
+				}
+
+				data.Write(pcm, 0, pcm.Length);
+				Directory.CreateDirectory(outDir);
+				return Run(tmp, Path.Combine(outDir, "music.pack"), supportDir, Path.Combine(tmp, "music.yaml"),
+					Path.Combine(outDir, "expected.bin"),
+					[new ExtraTrack { Id = "fixc", Title = "Fixture Stereo", Hidden = false, Data = data.ToArray(), Channels = 2, Frames = frames, Pcm = pcm }]);
+			}
+			finally
+			{
+				Directory.Delete(tmp, true);
+			}
 		}
 	}
 }
