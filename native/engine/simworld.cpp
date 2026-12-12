@@ -1001,6 +1001,7 @@ bool SimWorld::Load(const PackFile& pack, char* err, size_t errLen)
         !LoadEconomy(pack, err, errLen) || !LoadCreeps(pack, err, errLen) || !LoadUnits(pack, err, errLen) ||
         !LoadBot(pack, err, errLen))
         return false;
+    LoadImpactFilters(pack); // gaps-sim: additive entries (old packs: every impact counts, as before)
 
     // The map actors were added to the world (World.AddToMaps) and frozen (FrozenUnderFog.Created) in
     // ActorID order; the ActorMap has not ticked yet.
@@ -2179,15 +2180,21 @@ void SimWorld::TickInstantHit(InstantHit& p)
     const Weapon& w = weapons_[size_t(p.weapon)];
     const WPos pos = p.target.pos; // terrain target (InstantHit always targets a position here)
     const std::vector<int> modifiers = p.damageModifiers; // copy: the impact may add effects
+    const size_t soundIndex = soundEvents_.size(), fxIndex = impactFx_.size(); // gaps-sim
+    uint32_t effectMask = 0;
     EmitSound(SOUND_IMPACT, p.weapon, pos); // WeaponInfo.Impact (cosmetic: the warheads' ImpactSounds)
     EmitImpactFx(p.weapon, pos, p.firedBy); // package B
     for (size_t i = 0; i < w.warheads.size(); ++i)
+    {
+        ImpactEffectNote(w, i, pos, p.firedBy, &effectMask); // gaps-sim
         if (w.warheads[i].kind == 1)
             SpreadDamage(w, w.warheads[i], pos, p.firedBy, modifiers);
         else if (w.warheads[i].kind == 8)
             CreateEffectImpact(w.warheads[i], pos, p.firedBy);
         else if (w.warheads[i].kind == 4)
             HitTile(pos, w.warheads[i].damage); // DamagesConcreteWarhead
+    }
+    ImpactEffectPatch(w, soundIndex, fxIndex, effectMask); // gaps-sim
     p.removed = true; // world.AddFrameEndTask(w => w.Remove(this))
 }
 
@@ -2898,12 +2905,14 @@ void SimWorld::EmitSound(int kind, int weapon, WPos pos)
     e.kind = kind;
     e.weapon = weapon;
     e.pos = pos;
+    e.effectMask = 0xFFFFFFFFu;
     soundEvents_.push_back(e);
 }
 
 // World.Tick
 void SimWorld::Tick()
 {
+    impactPreExplosions_ = ImpactExplosionCount(impactEnd_); // gaps-sim: the explosions the orders applied just before this tick made (trace "I")
     soundEvents_.clear();
     impactFx_.clear(); // package B
     for (size_t i = 0; i < actors_.size(); ++i) // the state at the start of this tick = what an order issued now sees
@@ -2943,6 +2952,7 @@ void SimWorld::Tick()
     effects_.clear(); // every InstantHit removes itself at the frame end of the tick it was created
     RunFrameTasks();
     pendingUnits_.clear();
+    impactEnd_ = impactFx_.size(); // gaps-sim
 }
 
 namespace {

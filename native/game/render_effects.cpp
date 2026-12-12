@@ -17,8 +17,8 @@
 // Shortcuts (written reasons): the effects' ZOffset is only used to split "shadow" from the rest (all effects
 // are drawn after the actors, as the death animations are); Additive art leaves dark pixels transparent and is
 // drawn opaque, Alpha art is stippled, Subtractive art darkens through a LUT; impact explosions are shown for
-// every impact (no ImpactActors / terrain validity check: the sim's kind-2 warheads do not carry it, as for the
-// impact sounds); a Missile's trail also spawns in its Freefall state; the contrail is a fading dotted line; a
+// every impact the sim's CreateEffectWarhead.IsValidImpact accepts (ImpactActors / terrain check: the events' effectMask,
+// "impf.<weapon>"; packs without it: every impact); a Missile's trail also spawns in its Freefall state; the contrail is a fading dotted line; a
 // projectile is drawn from the sim state of the last tick without interpolation (OpenRA does the same).
 #include "game.h"
 
@@ -679,6 +679,10 @@ void Game::FxTick()
         const FxWeapon& w = art.weapons[size_t(wi)];
         for (size_t k = 0; k < w.explosions.size(); ++k)
         {
+            // CreateEffectWarhead.IsValidImpact (gaps-sim): invalid actor / terrain at the impact: no explosion (pack "impf.")
+            const int fk = world_->ImpactFilterOf(im.weapon, false, int(k));
+            if (fk >= 0 && ((im.effectMask >> fk) & 1) == 0)
+                continue;
             const FxExplosion& x = w.explosions[k];
             FxEffect* e = NewEffect(pool);
             if (!e)

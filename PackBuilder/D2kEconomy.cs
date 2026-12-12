@@ -279,17 +279,23 @@ namespace OpenRA.PackBuilder
 			if (a.TraitsImplementing<IPowerModifier>().Any(m => m.GetType().Name != "ScalePowerWithHealth" &&
 				!(m.GetType().Name == "PowerMultiplier" && ((dynamic)m).Info.RequiresCondition?.Expression == "powerdown" && ((dynamic)m).Info.Modifier == 0)))
 				throw new InvalidDataException($"{a.Info.Name}: power modifiers other than ScalePowerWithHealth / the power-down multiplier not modelled");
-			// u8: bit 0 ScalePowerWithHealth; bit 1 the actor can be powered down (a standard ^DisableOnLowPowerOrPowerDown
+			// u8: bit 0 ScalePowerWithHealth; bit 2 (gaps-sim) lowpower does not disable it; bit 1 the actor can be powered down (a standard ^DisableOnLowPowerOrPowerDown
 			// building: ToggleConditionOnOrder OrderName PowerDown -> "powerdown", with its PowerMultiplier, and the lowpower
 			// GrantConditionOnPowerState; a variant without it (atreides-02b's outpostnopower) is not modelled)
 			var toggles = a.Info.TraitInfos<ToggleConditionOnOrderInfo>().ToList();
+			// gaps-sim: atreides-02b's outpostnopower removes the lowpower grant and makes "disabled" = "powerdown" only: bit 2
+			// (lowpower does not disable the actor); its GrantCondition@IDISABLE is checked here, the RevealsShroud pair in D2kShroud
+			var lowGrants = a.Info.TraitInfos<GrantConditionOnPowerStateInfo>().Count();
+			var noLowPower = lowGrants == 0 && toggles.Count == 1 && a.TraitsImplementing<object>().Where(t => t.GetType().Name == "GrantCondition")
+				.Select(t => t.GetType().GetField("Info").GetValue(t)).Where(i => (string)i.GetType().GetField("Condition").GetValue(i) == "disabled")
+				.Select(i => (string)((dynamic)i.GetType().GetField("RequiresCondition").GetValue(i)).Expression).SequenceEqual(["powerdown"]);
 			var powerDown = toggles.Count == 1 && toggles[0].OrderName == "PowerDown" && toggles[0].Condition == "powerdown" &&
 				toggles[0].RequiresCondition == null && toggles[0].PauseOnCondition == null &&
 				a.TraitsImplementing<IPowerModifier>().Any(m => m.GetType().Name == "PowerMultiplier") &&
-				a.Info.TraitInfos<GrantConditionOnPowerStateInfo>().Count() == 1;
+				(lowGrants == 1 || noLowPower);
 			if (toggles.Count > 0 && !(toggles.Count == 1 && toggles[0].OrderName == "PowerDown"))
 				throw new InvalidDataException($"{a.Info.Name}: ToggleConditionOnOrder other than PowerDown not modelled");
-			s.WriteByte((byte)((scale ? 1 : 0) | (powerDown ? 2 : 0)));
+			s.WriteByte((byte)((scale ? 1 : 0) | (powerDown ? 2 : 0) | (powerDown && noLowPower ? 4 : 0)));
 			Be32(s, a.Info.TraitInfos<StoresPlayerResourcesInfo>().Sum(i => i.Capacity));
 
 			var building = a.TraitOrDefault<Building>();

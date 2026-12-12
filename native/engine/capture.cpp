@@ -777,6 +777,22 @@ bool SimWorld::IssueCaptureAt(int index, int target)
     return true;
 }
 
+// ---- gaps-sim
+// Captures.ResolveOrder("CaptureActor") with a frozen target: CaptureActor(self, order.Target)
+bool SimWorld::IssueCaptureFrozen(int subject, int actor)
+{
+    if (subject < 0 || subject >= int(actors_.size()) || actor < 0 || actor >= int(actors_.size()))
+        return false;
+    Actor& a = actors_[size_t(subject)];
+    if (FrozenOf(a.ownerIndex, actor) == NULL)
+        return false;
+    if (!a.inWorld || a.isDead || a.eco < 0 || UnitOf(a).captures.empty() || a.mobileType < 0)
+        return true;
+    QueueActivity(a, false, Own(a, new CaptureActorActivity(SimTarget::FromFrozen(actor, a.ownerIndex))));
+    return true;
+}
+// ---- end gaps-sim
+
 bool SimWorld::CanCapture(const Actor& captor, const Actor& t) const
 {
     if (captor.eco < 0 || UnitOf(captor).captures.empty() || !t.inWorld || t.isDead || t.eco < 0 || UnitOf(t).captureUnsupported)

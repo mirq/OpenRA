@@ -474,11 +474,21 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   the C# WorldHarness parses the same lines (additive). Pack format: the `shroud` entry is now v6 (the per-player byte is a flags byte:
   bit 0 IsBot, bit 1 Playable; v5 packs are still read, Playable = !IsBot) and PackBuilder refuses a DeveloperMode with other defaults
   than the modelled ones (Cash 20000, no toggle on). NOT modelled (the native run aborts or refuses): `DevVisibility` / the
-  shroud part of `DevAll` (Shroud.Disabled aborts), `DevGrowResources`, `DevPlayerExperience`, `DevLevelUp`; `DevEnableTech` only
+  shroud part of `DevAll` (Shroud.Disabled aborts), `DevGrowResources`, `DevPlayerExperience`, `DevLevelUp` (all four done in the gaps-sim entry above); `DevEnableTech` only
   knows the types of the mission pack (PackBuilder exports what is reachable by prerequisites; ordering another type is refused).
   Gate step 46 (7 order files on atreides-02a, harkonnen-08-nuke, atreides-08-port): native identical to OpenRA on every tick.
   WarpOS parity / board: NOT RUN.
 
+- 2026-12-12 (mid agent, worktree gaps-sim): **remaining sim gaps, gate 48** -- DeveloperMode's Shroud.Disabled (`DevVisibility` / `DevAll`: every
+  cell visible + explored for the player, HiddenUnderFog / FrozenUnderFog actors visible, AutoTarget / orders reach them), `DevLevelUp` (actor order),
+  `DevPlayerExperience` (PlayerExperience, kills add to it; traced as "Y" lines only for players given the order; capture / repair / resupply experience
+  is score only, not simulated), `DevGrowResources` (no ISeedableResource exists in d2k: the order changes nothing, PackBuilder refuses SeedsResource);
+  atreides-02b's `outpostnopower` (disabled = powerdown only: ECO power byte bit 2); **frozen actors as order targets** (`IssueAttackFrozen` /
+  `IssueCaptureFrozen`, order file verbs `AttackFrozen` / `ForceAttackFrozen` / `CaptureFrozen`, UI queries `FrozenTargetable`, `FrozenActorAtCell`,
+  `CanAttackFrozen`, `CanCaptureFrozen`); **impact validity** -- pack entries `impf.<weapon>` (IMF1, additive) carry each CreateEffect warhead's
+  filter, the sim evaluates `CreateEffectWarhead.IsValidImpact` at the warhead's place in the impact and puts a per-warhead bit mask into the
+  cosmetic sound / explosion events; the game skips the invalid ones (impact sounds, explosions). Eight fixtures identical to C# on Linux
+  (`orders-gaps-*.txt`); WarpOS builds 0 warnings, emulated / board NOT RUN.
 - 2026-12-12 (mid agent, worktree simgaps): **sim gaps closed, gate 47** -- the PowerDown order (power 0, "disabled" = lowpower || powerdown for
   the outpost's vision / the turret / the palace; UI key X + sidebar Power button + cursor + offline sign + tint), unit stances (SetUnitStance, target
   cancelling on a more restrictive stance, stance-gated AutoTarget priorities in the pack; Alt+A/S/D/F), force fire on terrain (`ForceAttack` on a cell;

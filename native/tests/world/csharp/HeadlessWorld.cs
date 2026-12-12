@@ -264,6 +264,10 @@ namespace OpenRA.WorldHarness
 			}
 
 			InstallMissionTextStandIn(Game.ModData);
+
+			// gaps-sim: World.RenderPlayer (DeveloperMode's DevVisibility / DevAll set it) only redraws the shroud: the skipped
+			// ShroudRenderer.WorldLoaded left its handler unusable, and nothing else listens (no renderer here).
+			typeof(World).GetField("RenderPlayerChanged", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(world, null);
 		}
 
 	}

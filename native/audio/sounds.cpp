@@ -359,13 +359,15 @@ void Sounds::PlayFire(int set, int x, int y, int z, uint32_t tick)
     PlayAt(clips[NextRandom() % clips.size()], x, y, z, 100, tick);
 }
 
-void Sounds::PlayImpact(int set, int x, int y, int z, uint32_t tick)
+void Sounds::PlayImpact(int set, int x, int y, int z, uint32_t tick, uint32_t skipMask)
 {
     if (!ready_ || set < 0)
         return;
     const std::vector<ImpactSet>& impacts = weaponSets_[size_t(set)].impacts;
     for (size_t i = 0; i < impacts.size(); ++i)
     {
+        if (i < 32 && ((skipMask >> i) & 1) != 0)
+            continue; // CreateEffectWarhead.DoImpact returned before the sound (invalid actor / terrain): no draw either
         // ImpactSounds.RandomOrDefault(LocalRandom), then LocalRandom.Next(0, 100) < ImpactSoundChance
         const int clip = impacts[i].clips[NextRandom() % impacts[i].clips.size()];
         if (int(NextRandom() % 100) >= impacts[i].chance)

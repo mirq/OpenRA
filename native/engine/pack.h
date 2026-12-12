@@ -52,6 +52,7 @@ namespace openra_port {
 #define PACK_TYPE_RDR1 0x52445231u // 'RDR1' (radar colours, PackBuilder D2kMap RadarArt)
 #define PACK_TYPE_VOI1 0x564F4931u // 'VOI1' (a unit's voice clips, PackBuilder D2kSounds)
 #define PACK_TYPE_SND1 0x534E4431u // 'SND1' (decoded PCM sound)
+#define PACK_TYPE_IMF1 0x494D4631u // 'IMF1' (a weapon's CreateEffect impact filters, "impf.<weapon>", PackBuilder D2kCombat; gaps-sim)
 #define PACK_TYPE_WSN1 0x57534E31u // 'WSN1' (a weapon's Report / impact sounds, "wsnd.<weapon>", PackBuilder D2kSounds)
 #define PACK_TYPE_DSN1 0x44534E31u // 'DSN1' (a type's DeathSounds, "dsnd.<type>", PackBuilder D2kSounds)
 #define PACK_TYPE_WLD2 0x574C4432u // 'WLD2' (initial world state + in-world flags, PackBuilder D2kWorld)

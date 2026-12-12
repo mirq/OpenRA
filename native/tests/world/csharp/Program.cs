@@ -87,7 +87,8 @@ namespace OpenRA.WorldHarness
 
 			// "lobby <option id> <value>": a lobby option (e.g. "lobby difficulty hard"), set before the world exists.
 			var lobby = lines.Where(o => o[0] == "lobby").ToDictionary(o => o[1], o => o[2]);
-			var orders = lines.Where(o => o[0] != "lobby").ToList();
+			traceImpacts = lines.Any(o => o[0] == "trace-impacts"); // gaps-sim: the "I" lines (explosion sprite effects created per tick)
+			var orders = lines.Where(o => o[0] != "lobby" && o[0] != "trace-impacts").ToList();
 
 			var modData = HeadlessWorld.LoadModData(supportDir);
 			var world = HeadlessWorld.Create(modData, mapDir, noLua, out var om, lobby);
@@ -143,6 +144,8 @@ namespace OpenRA.WorldHarness
 								: new Order(o[3], player, false));
 						else if (o[2].StartsWith("Dev", StringComparison.Ordinal)) // DeveloperMode.Orders (the campaign rules enable the trait)
 						{
+							if (o[2] == "DevPlayerExperience") // gaps-sim: the trace then has a "Y" line for the player
+								experienceTraced.Add(o[1][1..]);
 							// "@<player> DevKill|DevHeal|DevDispose <actor>": a target actor; the others: an optional ExtraData (cash)
 							var devTarget = o[2] is "DevKill" or "DevHeal" or "DevDispose";
 							var devActor = devTarget ? (o[3].StartsWith('#') ? world.GetActorById(uint.Parse(o[3][1..])) : mapActors[o[3]]) : null;
@@ -201,6 +204,23 @@ namespace OpenRA.WorldHarness
 						continue;
 					}
 					// ---- end simgaps
+					// ---- gaps-sim: "<actor> DevLevelUp [levels]" (GainsExperience.ResolveOrder)
+					if (o[2] == "DevLevelUp")
+					{
+						world.IssueOrder(new Order("DevLevelUp", subject, false) { ExtraData = o.Length > 3 ? (uint)int.Parse(o[3]) : 0 });
+						continue;
+					}
+					// "<actor> AttackFrozen|ForceAttackFrozen|CaptureFrozen <target>": the order's target is the subject owner's
+					// FrozenActor of the target actor (Target.FromFrozenActor; Order.FromID is null without one: the harness stops)
+					if (o[2] is "AttackFrozen" or "ForceAttackFrozen" or "CaptureFrozen")
+					{
+						var frozen = subject.Owner.FrozenActorLayer.FromID(ActorRef(o[3]).ActorID)
+							?? throw new InvalidDataException("no frozen actor of " + o[3] + " for " + subject.Owner.InternalName);
+						world.IssueOrder(new Order(o[2] == "CaptureFrozen" ? "CaptureActor" : o[2] == "AttackFrozen" ? "Attack" : "ForceAttack",
+							subject, Target.FromFrozenActor(frozen), false));
+						continue;
+					}
+					// ---- end gaps-sim
 
 					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.
 					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" or "Repair" or "Guard" ? Target.FromActor(ActorRef(o[3]))
@@ -292,6 +312,10 @@ namespace OpenRA.WorldHarness
 				Step("frameend", 0, () => f(world));
 			}
 		}
+
+		static bool traceImpacts; // gaps-sim
+		static HashSet<object> knownSpriteEffects = [];
+		static readonly HashSet<string> experienceTraced = []; // gaps-sim: players that were given DevPlayerExperience
 
 		static void Write(StreamWriter t, World world, int tick, Dictionary<CPos, (string Type, int Density)> resources)
 		{
@@ -479,6 +503,34 @@ namespace OpenRA.WorldHarness
 				dynamic ge = a.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "GainsExperience");
 				if (ge != null && ge.Experience > 0)
 					t.WriteLine($"E {a.ActorID} {ge.Experience} {ge.Level}");
+			}
+
+			// gaps-sim: "I <n>": the SpriteEffects (CreateEffectWarhead's explosions; level-up sprites left out) added by this tick, when the
+			// order file has a "trace-impacts" line -- compared with the native world's count of the impact events' valid explosion
+			// warheads (CreateEffectWarhead.IsValidImpact)
+			if (traceImpacts)
+			{
+				var now = new HashSet<object>(ReferenceEqualityComparer.Instance);
+				var added = 0;
+				foreach (var e in world.Effects)
+					if (e.GetType().Name == "SpriteEffect")
+					{
+						now.Add(e);
+						if (!knownSpriteEffects.Contains(e) && (string)((dynamic)e.GetType().GetField("anim", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(e)).Name == "explosion")
+							added++;
+					}
+
+				knownSpriteEffects = now;
+				if (added > 0)
+					t.WriteLine($"I {added}");
+			}
+
+			// gaps-sim: "Y <player> <PlayerExperience.Experience>" for the players a DevPlayerExperience order was given to
+			foreach (var pl in world.Players.Where(p => experienceTraced.Contains(p.InternalName)))
+			{
+				dynamic pe = pl.PlayerActor.TraitsImplementing<ISync>().FirstOrDefault(x => x.GetType().Name == "PlayerExperience");
+				if (pe != null && pe.Experience != 0)
+					t.WriteLine($"Y {pl.InternalName} {pe.Experience}");
 			}
 
 			WriteScript(t, world);

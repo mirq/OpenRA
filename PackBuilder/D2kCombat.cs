@@ -83,6 +83,14 @@ namespace OpenRA.PackBuilder
 		public const uint TypeCMB10 = 0x434D4241;
 		// The weapons of the last Export, in the native world's index order (D2kSounds' "wsnd.*" entries).
 		public static List<(string Name, WeaponInfo Weapon)> LastWeapons = [];
+
+		// gaps-sim: "impf.<weapon>" IMF1 (additive; the native world computes CreateEffectWarhead.IsValidImpact per impact and the
+		// game filters the cosmetic impact sounds / explosions with it): u8 n CreateEffect warheads of the weapon (all, in warhead
+		// order); per: u8 warhead index, u8 flags (1 ImpactActors, 2 AffectsParent, 4 has ImpactSounds (files that exist), 8 has
+		// an explosion (Image + Explosions)), i32 ValidTargets, i32 InvalidTargets (combat type name masks), u8 ValidRelationships,
+		// i32 AirThreshold. Only weapons with a sound or an explosion. Written by D2kWorld next to "combat".
+		public const uint TypeIMF1 = 0x494D4631;
+		public static List<(string Weapon, byte[] Data)> LastImpactFilters = [];
 		public const uint TypeCMB12 = 0x434D4243; // CMB12: FallsToEarth, CreateEffect Inaccuracy; CMB11: AttackBomber, GravityBomb, AirstrikePower
 
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
@@ -1136,6 +1144,41 @@ namespace OpenRA.PackBuilder
 			weaponStream.WriteByte((byte)weapons.Count);
 			for (var i = 0; i < weapons.Count; i++)
 				WriteWeapon(weaponStream, weaponNames[i], weapons[i], names, x => weapons.IndexOf(x));
+
+			// gaps-sim: the CreateEffect warheads' impact filters (type names join the table; it is written below)
+			names.Index("Ground");
+			names.Index("Air");
+			LastImpactFilters = [];
+			for (var i = 0; i < weapons.Count; i++)
+			{
+				using var fs = new MemoryStream();
+				var n = 0;
+				var any = false;
+				for (var wi = 0; wi < weapons[i].Warheads.Length; wi++)
+				{
+					if (weapons[i].Warheads[wi].GetType().Name != "CreateEffectWarhead")
+						continue;
+					dynamic d = weapons[i].Warheads[wi];
+					var sounds = ((IEnumerable<string>)d.ImpactSounds).Any(s => world.Map.Exists(s));
+					var explosion = d.Image != null && ((IEnumerable)d.Explosions).Cast<object>().Any();
+					any |= sounds || explosion;
+					fs.WriteByte((byte)wi);
+					fs.WriteByte((byte)(((bool)d.ImpactActors ? 1 : 0) | ((bool)d.AffectsParent ? 2 : 0) | (sounds ? 4 : 0) | (explosion ? 8 : 0)));
+					Be32(fs, names.Mask((IEnumerable)d.ValidTargets));
+					Be32(fs, names.Mask((IEnumerable)d.InvalidTargets));
+					fs.WriteByte((byte)(int)d.ValidRelationships);
+					Be32(fs, ((WDist)d.AirThreshold).Length);
+					n++;
+				}
+
+				if (any)
+				{
+					var data = new byte[1 + fs.Length];
+					data[0] = (byte)n;
+					fs.ToArray().CopyTo(data, 1);
+					LastImpactFilters.Add((weaponNames[i], data));
+				}
+			}
 
 			ms.WriteByte((byte)names.List.Count);
 			foreach (var n in names.List)

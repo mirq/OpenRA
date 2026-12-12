@@ -68,7 +68,7 @@ def ticks_of(path):
                 curo[('F', p[1], int(p[2]))] = tuple(p[3:])
             elif p[0] == 'P':
                 curo[('P', p[1])] = tuple(p[2:])
-            elif p[0] in ('Q', 'R', 'C', 'E', 'M', 'N', 'X', 'W', 'O', 'U'):
+            elif p[0] in ('Q', 'R', 'C', 'E', 'M', 'N', 'X', 'W', 'O', 'U', 'Y', 'I'):
                 curo[(p[0],)] = curo.get((p[0],), ()) + (' '.join(p[1:]),)
     if t is not None:
         yield t, draws, cur, curo
@@ -79,6 +79,7 @@ def main():
     first_o = {}
     first_draw = None
     n_exp = n_act = 0
+    expected_has_impacts = False
     exp_it, act_it = ticks_of(sys.argv[1]), ticks_of(sys.argv[2])
     for e_tick in exp_it:
         n_exp += 1
@@ -102,10 +103,14 @@ def main():
         for aid, a in a_actors.items():
             if aid not in e_actors:
                 first.setdefault(aid, (t, a[0], 'extra', None, a))
+        if ('I',) in e_other:
+            expected_has_impacts = True
         for k in set(e_other) | set(a_other):
             e, a = e_other.get(k), a_other.get(k)
             if e != a:
                 first_o.setdefault(k, (t, e, a))
+    if not expected_has_impacts:
+        first_o.pop(('I',), None)  # the C# harness emits "I" lines only for a "trace-impacts" order file
     n_exp += sum(1 for _ in exp_it)
     n_act += sum(1 for _ in act_it)
     if not n_exp or n_exp != n_act:
@@ -125,7 +130,7 @@ def main():
         what = {'S': lambda: f'shroud of {k[1]}', 'F': lambda: f'frozen actor {k[2]} of {k[1]}',
                 'P': lambda: f'player {k[1]} (cash resources capacity power)', 'Q': lambda: 'production queues',
                 'R': lambda: 'resource cells', 'C': lambda: 'concrete cells', 'E': lambda: 'experience', 'M': lambda: 'messages', 'N': lambda: 'speech notifications',
-                'X': lambda: 'mission text', 'W': lambda: 'win states', 'O': lambda: 'objectives', 'U': lambda: 'turret facings'}[k[0]]()
+                'X': lambda: 'mission text', 'W': lambda: 'win states', 'O': lambda: 'objectives', 'U': lambda: 'turret facings', 'Y': lambda: 'player experience', 'I': lambda: 'impact explosions'}[k[0]]()
         print(f'{what} first differs at tick {t}: C# {" | ".join(e[:6]) if e else "missing"} native {" | ".join(a[:6]) if a else "missing"}')
     return 1
 

@@ -1654,8 +1654,8 @@ bool Game::LoadDeathArt(const PackFile& pack)
 // like OpenRA's Armament.FireBarrel (WeaponInfo.Report at the shooter) and CreateEffectWarhead.DoImpact
 // (ImpactSounds at the impact). The clips are picked with the sound engine's own PRNG (OpenRA: LocalRandom).
 // Shortcuts: no fog or visibility gating (Sound.Play has none either; only distance attenuates, see
-// Sounds::PlayAt); impact sounds play for every impact of the weapon, without CreateEffectWarhead's valid
-// actor / terrain check; a sound beyond about 70 cells is not started.
+// Sounds::PlayAt); impact sounds follow CreateEffectWarhead's valid actor / terrain check (the sim's effectMask per
+// impact, "impf.<weapon>" in the pack; older packs: every impact); a sound beyond about 70 cells is not started.
 void Game::PlayCombatSounds()
 {
     // Game.cs: Sound.SetListenerPosition(Viewport.CenterPosition), the centre of the window (as the camera's).
@@ -1669,7 +1669,19 @@ void Game::PlayCombatSounds()
         if (e.kind == SimWorld::SOUND_FIRED)
             sounds_.PlayFire(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_));
         else
-            sounds_.PlayImpact(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_));
+        {
+            // CreateEffectWarhead.IsValidImpact (gaps-sim): the sim evaluated each CreateEffect warhead at the impact
+            uint32_t skip = 0;
+            for (int n = 0; n < 32; ++n)
+            {
+                const int k = world_->ImpactFilterOf(e.weapon, true, n);
+                if (k < 0)
+                    break;
+                if (((e.effectMask >> k) & 1) == 0)
+                    skip |= uint32_t(1) << n;
+            }
+            sounds_.PlayImpact(set, e.pos.x, e.pos.y, e.pos.z, uint32_t(simTick_), skip);
+        }
     }
     if (simTick_ % 500 == 0)
         sounds_.LogWorldStats();
