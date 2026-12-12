@@ -494,6 +494,7 @@ void SimWorld::InitEcoFields(Actor& a)
     a.bloomTicks = a.bloomGrowTicks = 0;
     a.rallyPath.clear();
     a.isPrimary = false;
+    a.preventDock = false;
     a.repairers.clear();
     a.repairTicks = 0;
     a.repairActive = false;

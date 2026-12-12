@@ -828,6 +828,7 @@ void SimWorld::Sell(int index)
     if (a.current != NULL)
         a.current->Cancel(*this, a); // self.CancelActivity()
     // INotifySold.Selling: Building (smudges), ScriptTriggers / ProductionQueue (nothing until Sold)
+    a.preventDock = true; // INotifySold.Selling: DockHost (HostEnabled: a docked / queued harvester sees the host gone)
     if (!e.skipMakeOnSell && e.makeBuilding)
     {
         // WithMakeAnimation.Reverse: GrantCondition, PlayCustomAnimationBackwards (the frame end task: SellReversed)
@@ -1136,5 +1137,122 @@ void SimWorld::SpawnSoldTask(int tmpl, int owner, CPos loc)
     const int idx = CreateActor(tmpl, owner, loc, false, WPos::Make(0, 0, 0), -1, true); // World.CreateActor(addToWorld)
     AddToWorld(idx);
 }
+
+// ------------------------------------------------------------------ UI orders (package D)
+// The orders of the UI's hotkeys and production palette, the placement preview's per-cell state and the sale guard
+// (declared in simworld.h next to IssueRepairAt).
+
+// "Stop": Mobile.ResolveOrder / AttackBase.OnStopOrder -> self.CancelActivity().
+bool SimWorld::IssueStop(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    if (!a.inWorld || a.isDead || a.disposing)
+        return false;
+    if (a.current != NULL)
+        a.current->Cancel(*this, a);
+    a.current = Activity::SkipDoneActivities(a.current);
+    return true;
+}
+
+// Mobile.ResolveOrder "Scatter": self.QueueActivity(order.Queued, new Nudge(self)) (not queued here).
+bool SimWorld::IssueScatter(int index)
+{
+    Actor& a = actors_[size_t(index)];
+    if (!a.inWorld || a.isDead || a.disposing || a.mobileType < 0)
+        return false;
+    QueueActivity(a, false, Own(a, new NudgeActivity(index)));
+    return true;
+}
+
+// Guard.GuardTarget: a Guardable target; AttackMoveActivity(MoveFollow(target, 0, range)), not queued.
+bool SimWorld::IssueGuard(int index, int target)
+{
+    Actor& a = actors_[size_t(index)];
+    if (!a.inWorld || a.isDead || a.disposing || !HasGuard(a) || index == target)
+        return false;
+    const int range = GuardableRange(actors_[size_t(target)]);
+    const SimTarget t = ActorTarget(target);
+    if (range < 0 || !TargetValid(t))
+        return false;
+    QueueActivity(a, false, Own(a, new AttackMoveActivity(*this, a, t, range)));
+    return true;
+}
+
+// ProductionQueue.PauseProduction: Queue.FirstOrDefault(a => a.Item == itemName)?.Pause(paused).
+bool SimWorld::PauseProduction(int player, const char* type, bool paused)
+{
+    const int tmpl = TemplateIndex(type);
+    bool any = false;
+    for (int q = 0; q < QueueCount(player) && tmpl >= 0; ++q)
+    {
+        EcoQueue& p = players_[size_t(player)].queues[size_t(q)];
+        for (size_t i = 0; i < p.queue.size(); ++i)
+            if (p.queue[i].tmpl == tmpl)
+            {
+                p.queue[i].paused = paused;
+                any = true;
+                break;
+            }
+    }
+    return any;
+}
+
+// PlaceBuildingOrderGenerator: a footprint cell is valid when the building is close enough to the base and the
+// cell is buildable; D2kActorPreviewPlaceBuildingPreview adds the "unsafe" Rock cells (no concrete yet) while the
+// player lacks the global-auto-concrete prerequisite.
+bool SimWorld::PlacementChecksUnsafe(int player) const
+{
+    static const std::string kToken("global-auto-concrete");
+    return !HasPrerequisite(player, kToken);
+}
+
+int SimWorld::PlacementCellType(int player, const char* type, CPos topLeft, CPos cell, bool checkUnsafe) const
+{
+    const int tmpl = TemplateIndex(type);
+    if (player < 0 || player >= int(players_.size()) || tmpl < 0 || !ecoInfo_[size_t(templateEcoBase_ + tmpl)].isBuilding)
+        return 1;
+    const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
+    if (!(e.allowInvalidPlacement || (IsCloseEnoughToBase(player, tmpl, topLeft) && IsCellBuildable(tmpl, cell, -1))))
+        return 1;
+    if (checkUnsafe && !HasConcrete(cell))
+    {
+        const char* terrain = TerrainTypeAt(cell);
+        if (terrain && strcmp(terrain, "Rock") == 0)
+            return 2;
+    }
+    return 0;
+}
+
+// Sellable.Sell is safe to offer when the native sale reaches no unported path: every INotifySold of d2k is modelled
+// (Building, DockHost, ProductionQueue, ScriptTriggers, SpawnActorsOnSell); the guard only catches an INotifySold a
+// future rules change adds (sellUnsupported) and a pack without its SpawnActorsOnSell types (an old pack).
+bool SimWorld::SellSafe(const Actor& a) const
+{
+    if (!CanSell(a))
+        return false;
+    const EcoInfo& e = EcoOf(a);
+    if (e.sellUnsupported)
+        return false;
+    if (e.sellSpawns)
+    {
+        for (size_t k = 0; k < e.sellGuaranteed.size(); ++k)
+            if (e.sellGuaranteed[k].first == 255)
+                return false;
+        for (size_t k = 0; k < e.sellTypes.size(); ++k)
+            if (e.sellTypes[k].first == 255)
+                return false;
+    }
+    return true;
+}
+
+bool SimWorld::PlacementPos(const char* type, CPos topLeft, WPos* pos) const
+{
+    const int tmpl = TemplateIndex(type);
+    if (tmpl < 0 || !ecoInfo_[size_t(templateEcoBase_ + tmpl)].isBuilding)
+        return false;
+    *pos = WPos::Add(CenterOfCell(topLeft), ecoInfo_[size_t(templateEcoBase_ + tmpl)].centerOffset);
+    return true;
+}
+
 
 } // namespace openra_port

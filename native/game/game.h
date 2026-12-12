@@ -151,6 +151,7 @@ private:
         int lastGroup;
         long lastGroupFrame, lastClickFrame;
         int lastClickActor, baseCycle, harvesterCycle;
+        std::vector<int8_t> groupOf;             // per world actor: its control group, -1 none (once per frame)
         std::vector<uint8_t> wanted;             // scratch of SelectUnitsOnScreen
         std::vector<CVec> tiles;                 // scratch of DrawPlacement
         std::string powerKey;                    // scratch for SupportPowerAt (no allocation per frame)

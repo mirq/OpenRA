@@ -1,0 +1,19 @@
+# Atreides 02a, selling (package D review fix M1, gate 41): a refinery while its harvester is docked and unloading
+# (tick 2900: DockHost INotifySold.Selling = preventDock, Sold = UnreserveAll; the harvester finds another dock or idles)
+# and the construction yard (SpawnActorsOnSell: the conyard's GuaranteedActorTypes light_inf + engineer, ActorTypes).
+10 @Atreides StartProduction wind_trap 1
+300 @Atreides PlaceBuilding wind_trap 24 7
+301 @Atreides StartProduction barracks 1
+700 @Atreides PlaceBuilding barracks 28 6
+720 @Atreides StartProduction light_inf 3
+721 @Atreides StartProduction barracks 1
+1100 @Atreides PlaceBuilding barracks 31 6
+1101 @Atreides StartProduction light_inf 2
+1200 #59 SetRallyPoint 27 15
+1300 #53 PrimaryProducer
+1301 @Atreides StartProduction light_inf 3
+1302 @Atreides StartProduction refinery 1
+2200 @Atreides PlaceBuilding refinery 28 10
+2300 @Atreides StartProduction wind_trap 1
+2900 #70 Sell
+3300 #40 Sell

@@ -190,7 +190,8 @@ public:
                     break;
                 case SDL_KEYDOWN:
                 case SDL_KEYUP:
-                    InputApplySDLKey(ev.key.keysym.scancode,
+                    if (!ev.key.repeat) // key auto-repeat is not a press
+                        InputApplySDLKey(ev.key.keysym.scancode,
                                      ev.type == SDL_KEYDOWN, in);
                     break;
                 default:

@@ -281,6 +281,7 @@ struct SimActor
     // ---- production (production.cpp): RallyPoint.Path (cells), PrimaryBuilding.IsPrimary
     std::vector<CPos> rallyPath;
     bool isPrimary;
+    bool preventDock;  // DockHost.preventDock (INotifySold.Selling): no new dock reservations while the sale plays
     // RepairableBuilding: Repairers (player indices), remainingTicks, RepairActive
     std::vector<int> repairers;
     int repairTicks;
@@ -547,7 +548,7 @@ public:
     // The frozen image of actor `a` for `player` (FrozenActorLayer.FromID): false if it has none.
     // *visible: FrozenActor.Visible (the image is what the player sees: the actor is under fog);
     // *valid: seen at least once (IsValid); *hp: health when last seen.
-    bool FrozenState(int player, const Actor& a, bool* visible, bool* valid, int* hp) const;
+    bool FrozenState(int player, const Actor& a, bool* visible, bool* valid, int* hp, int* owner = NULL) const; // owner: the player index when last seen
     // Cells whose resolved state (shroud / fog / visible) changed for `player` in the last Tick() --
     // what a renderer redraws (Shroud.OnShroudChanged). Before the first Tick: empty (all shroud).
     const std::vector<CPos>& ShroudChanges(int player) const { return shroud_[size_t(player)].changes; }

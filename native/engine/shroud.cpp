@@ -704,7 +704,7 @@ const SimWorld::Frozen* SimWorld::FrozenOf(int player, int actor) const
     return f.removed ? NULL : &f;
 }
 
-bool SimWorld::FrozenState(int player, const Actor& a, bool* visible, bool* valid, int* hp) const
+bool SimWorld::FrozenState(int player, const Actor& a, bool* visible, bool* valid, int* hp, int* owner) const
 {
     const Frozen* f = FrozenOf(player, a.index);
     if (!f)
@@ -712,6 +712,8 @@ bool SimWorld::FrozenState(int player, const Actor& a, bool* visible, bool* vali
     *visible = f->visible;
     *valid = f->owner >= 0;
     *hp = f->owner >= 0 ? f->hp : -1;
+    if (owner)
+        *owner = f->owner;
     return true;
 }
 
