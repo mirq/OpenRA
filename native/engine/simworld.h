@@ -490,6 +490,18 @@ public:
     bool PriorityActive(const Actor& a, size_t k) const;
     bool IssueAttackGround(int index, CPos cell);
     bool CanAttackGround(const Actor& a, CPos cell) const; // the targeter: a force-fire cursor on this cell
+    // ---- gaps-sim: FrozenActors as order targets (Target.FromFrozenActor; the viewer is the subject's owner, like the UI's local player)
+    //  FrozenTargetable: the frozen actor exists, was seen (IsValid) and is shown now (Visible: its cells are fogged; Target.IsValidFor);
+    //  FrozenActorAtCell: the actor whose valid, shown frozen actor of `viewer` covers the cell (FrozenUnderFog footprint), -1 none;
+    //  CanAttackFrozen / CanCaptureFrozen: the order targeters' tests (AttackOrderTargeter.CanTargetActor, Captures' CanTargetFrozenActor);
+    //  IssueAttackFrozen / IssueCaptureFrozen: "Attack" / "ForceAttack" / "CaptureActor" with Target.FromFrozenActor(owner's frozen actor).
+    bool FrozenTargetable(int viewer, int actor) const;
+    int FrozenActorAtCell(int viewer, CPos cell) const;
+    bool CanAttackFrozen(int subject, int actor, bool forceAttack) const;
+    bool CanCaptureFrozen(int subject, int actor) const;
+    bool IssueAttackFrozen(int subject, int actor, bool forceAttack);
+    bool IssueCaptureFrozen(int subject, int actor);
+    // ---- end gaps-sim
     void TargetOwnerTypes(const SimTarget& t, int* owner, uint32_t* types) const; // Attack's lastVisibleOwner / TargetTypes
     bool PauseProduction(int player, const char* type, bool paused);
     int PlacementCellType(int player, const char* type, CPos topLeft, CPos cell, bool checkUnsafe) const;

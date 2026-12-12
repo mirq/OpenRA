@@ -45,6 +45,7 @@ struct EcoInfo
     WVec landOffset;
     int power;                          // Power.Amount (sum)
     bool scalePower;                    // ScalePowerWithHealth
+    bool lowPowerDisables;              // gaps-sim: "disabled" includes low power (false: atreides-02b's outpostnopower, powerdown only)
     bool powerDownable;                 // ToggleConditionOnOrder "PowerDown" + its PowerMultiplier (simgaps)
     int storage;                        // StoresPlayerResources.Capacity
 

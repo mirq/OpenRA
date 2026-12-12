@@ -209,6 +209,16 @@ namespace OpenRA.WorldHarness
 						world.IssueOrder(new Order("DevLevelUp", subject, false) { ExtraData = o.Length > 3 ? (uint)int.Parse(o[3]) : 0 });
 						continue;
 					}
+					// "<actor> AttackFrozen|ForceAttackFrozen|CaptureFrozen <target>": the order's target is the subject owner's
+					// FrozenActor of the target actor (Target.FromFrozenActor; Order.FromID is null without one: the harness stops)
+					if (o[2] is "AttackFrozen" or "ForceAttackFrozen" or "CaptureFrozen")
+					{
+						var frozen = subject.Owner.FrozenActorLayer.FromID(ActorRef(o[3]).ActorID)
+							?? throw new InvalidDataException("no frozen actor of " + o[3] + " for " + subject.Owner.InternalName);
+						world.IssueOrder(new Order(o[2] == "CaptureFrozen" ? "CaptureActor" : o[2] == "AttackFrozen" ? "Attack" : "ForceAttack",
+							subject, Target.FromFrozenActor(frozen), false));
+						continue;
+					}
 					// ---- end gaps-sim
 
 					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.

@@ -38,7 +38,9 @@ bool SimWorld::IssuePowerDown(int index)
 // GrantCondition@IDISABLE: "disabled" while the owner's power is low or the actor is powered down.
 bool SimWorld::ActorDisabled(const Actor& a) const
 {
-    return a.powerDown || (a.ownerIndex >= 0 && PowerState(a.ownerIndex) != 0);
+    // outpostnopower (atreides-02b: -GrantConditionOnPowerState@LOWPOWER, GrantCondition@IDISABLE RequiresCondition powerdown):
+    // low power does not disable it
+    return a.powerDown || (a.ownerIndex >= 0 && (a.eco < 0 || EcoOf(a).lowPowerDisables) && PowerState(a.ownerIndex) != 0);
 }
 
 // ------------------------------------------------------------------ stances
@@ -174,6 +176,73 @@ bool SimWorld::IssueAttackGround(int index, CPos cell)
     if (!a.inWorld || a.isDead || a.disposing || !HasAttack(a) || CombatOf(a).swallow)
         return false;
     AttackTarget(a, SimTarget::FromPos(CenterOfCell(cell)), false, true, true);
+    return true;
+}
+
+// ------------------------------------------------------------------ frozen actors as order targets (gaps-sim)
+
+// Target.FromFrozenActor(...).IsValidFor: FrozenActor.IsValid && Visible (&& !Hidden: only a cloaked actor hides, none here).
+bool SimWorld::FrozenTargetable(int viewer, int actor) const
+{
+    if (viewer < 0 || viewer >= int(shroud_.size()) || actor < 0 || actor >= int(actors_.size()))
+        return false;
+    const Frozen* f = FrozenOf(viewer, actor);
+    return f != NULL && f->owner >= 0 && f->visible;
+}
+
+// FrozenActorLayer.FrozenActorsAt / the screen map pick: the shown frozen actor whose footprint (FrozenUnderFog tiles) covers the cell.
+int SimWorld::FrozenActorAtCell(int viewer, CPos cell) const
+{
+    for (size_t i = 0; i < actors_.size(); ++i)
+    {
+        if (!FrozenTargetable(viewer, int(i)))
+            continue;
+        const std::vector<CPos>& fp = reveal_[i].footprint;
+        for (size_t k = 0; k < fp.size(); ++k)
+            if (fp[k].X() == cell.X() && fp[k].Y() == cell.Y())
+                return int(i);
+    }
+    return -1;
+}
+
+// AttackOrderTargeter.CanTargetActor on a FrozenActor: an armament valid against it (owner: the frozen actor's)
+bool SimWorld::CanAttackFrozen(int subject, int actor, bool forceAttack) const
+{
+    if (subject < 0 || subject >= int(actors_.size()))
+        return false;
+    const Actor& a = actors_[size_t(subject)];
+    if (!a.inWorld || a.isDead || !HasAttack(a) || !FrozenTargetable(a.ownerIndex, actor))
+        return false;
+    return ArmamentValidFor(a, SimTarget::FromFrozen(actor, a.ownerIndex), forceAttack);
+}
+
+// Captures.CaptureOrderTargeter.CanTargetFrozenActor: CaptureManager.CanTarget(FrozenActor) (the type's CaptureManager, its
+// Capturable types, the owner when last seen)
+bool SimWorld::CanCaptureFrozen(int subject, int actor) const
+{
+    if (subject < 0 || subject >= int(actors_.size()))
+        return false;
+    const Actor& a = actors_[size_t(subject)];
+    if (!a.inWorld || a.isDead || a.eco < 0 || UnitOf(a).captures.empty() || a.mobileType < 0 || !FrozenTargetable(a.ownerIndex, actor))
+        return false;
+    const Actor& t = actors_[size_t(actor)];
+    if (t.eco < 0 || !UnitOf(t).captureManager)
+        return false;
+    return CaptureCanTargetOwner(a, FrozenOf(a.ownerIndex, actor)->owner, CapturableTypes(t));
+}
+
+// AttackBase.ResolveOrder with order.Target = Target.FromFrozenActor(owner.FrozenActorLayer.FromID(id)): FromID is null for an actor
+// without a frozen actor of that player (the order is then not created at all: false).
+bool SimWorld::IssueAttackFrozen(int subject, int actor, bool forceAttack)
+{
+    if (subject < 0 || subject >= int(actors_.size()) || actor < 0 || actor >= int(actors_.size()))
+        return false;
+    Actor& a = actors_[size_t(subject)];
+    if (FrozenOf(a.ownerIndex, actor) == NULL)
+        return false;
+    const SimTarget t = SimTarget::FromFrozen(actor, a.ownerIndex);
+    if (a.inWorld && HasAttack(a) && TargetValidFor(t, subject))
+        AttackTarget(a, t, false, true, forceAttack);
     return true;
 }
 
