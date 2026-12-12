@@ -298,13 +298,11 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
     const std::string startClass = v ? *v : sk_.defaultClass;
     skShortGame_ = BoolOption(setup, "shortgame", sk_.shortGame);
     const bool explored = BoolOption(setup, "explored", sk_.explored);
-    (void)explored;
     const bool fog = BoolOption(setup, "fog", sk_.fog);
     const bool crates = BoolOption(setup, "crates", true);
     const bool creeps = BoolOption(setup, "creeps", sk_.creeps);
     const bool separate = BoolOption(setup, "separateteamspawns", sk_.separateTeamSpawns);
     (void)crates;
-    (void)fog;
 
     // ---- CreateMapPlayers / Player: factions and spawn points from the isolated player random
     MersenneTwister playerRandom(setup.seed);
@@ -585,6 +583,14 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
             if (mt < 0 && EcoOf(actors_[size_t(idx)]).aircraft) // Aircraft.GetCreationActivity: SpawnedByMapInit
                 QueueActivity(actors_[size_t(idx)], true, Own(actors_[size_t(idx)], new AircraftCreationActivity()));
         }
+    }
+
+    // ---- Shroud.Created: the explored map option (ExploreAll) and the fog option
+    for (int p = 0; p < n; ++p)
+    {
+        if (explored)
+            ExploreAll(p);
+        shroud_[size_t(p)].fogOff = !fog;
     }
 
     // ---- MapStartingLocations.WorldLoaded: explore InitialExploreRange around each home location, for the player and its allies

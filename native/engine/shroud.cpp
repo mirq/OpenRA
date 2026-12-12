@@ -106,6 +106,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
         PlayerShroud& s = shroud_[p];
         const int flags = r.U8();
         s.isBot = (flags & 1) != 0;
+        s.fogOff = false;
         s.playable = version >= 6 ? (flags & 2) != 0 : !s.isBot; // v5: no Playable byte
         s.visibleCount.assign(cells, 0);
         s.explored.assign(cells, 0);
@@ -639,6 +640,8 @@ bool SimWorld::InShroudBounds(CPos cell) const
 // Shroud.GetVisibility(puv) & Visible: the resolved state, with Shroud.Disabled too (FrozenActor.UpdateVisibility).
 bool SimWorld::FogVisible(int player, CPos cell) const
 {
+    if (shroud_[size_t(player)].fogOff) // Shroud.GetVisibility without fog: every cell of the map is Visible
+        return InShroudBounds(cell);
     if (cell.X() < 0 || cell.Y() < 0 || cell.X() >= mapW_ || cell.Y() >= mapH_)
         return false;
     return shroud_[size_t(player)].resolved[size_t(cell.Y()) * mapW_ + cell.X()] == CELL_VISIBLE;
@@ -647,7 +650,7 @@ bool SimWorld::FogVisible(int player, CPos cell) const
 // Shroud.IsVisible(PPos): FogEnabled is false while Disabled (DevVisibility): every cell of the map bounds is visible.
 bool SimWorld::IsVisible(int player, CPos cell) const
 {
-    if (shroud_[size_t(player)].disabled)
+    if (NoFog(player)) // !FogEnabled: Disabled, or the fog option off
         return InShroudBounds(cell);
     return FogVisible(player, cell);
 }
@@ -684,7 +687,7 @@ bool SimWorld::HiddenUnderFogVisible(const Actor& a, int player) const
 {
     const Reveal& v = reveal_[size_t(a.index)];
     // !Shroud.FogEnabled (Disabled): HiddenUnderShroud.IsVisibleInner, IsVisible / IsExplored both read "in the bounds"
-    const bool fog = !shroud_[size_t(player)].disabled;
+    const bool fog = !NoFog(player);
     if (v.visType == VIS_FOOTPRINT)
     {
         for (size_t c = 0; c < a.occupied.size(); ++c)
@@ -724,7 +727,7 @@ bool SimWorld::CanBeViewedByPlayer(const Actor& a, int player) const
         const WPos pos = v.visType == VIS_GROUND ? WPos::Make(a.pos.x, a.pos.y, 0) : a.pos;
         return IsExplored(player, CellContaining(Projected(pos)));
     }
-    if (shroud_[size_t(player)].disabled)
+    if (NoFog(player))
     {
         // FrozenUnderFog.IsVisibleInner with !FogEnabled: Shroud.AnyExplored(footprint)
         for (size_t k = 0; k < v.footprint.size(); ++k)

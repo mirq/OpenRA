@@ -1586,6 +1586,7 @@ private:
     int SkResolveFaction(const std::string& name, bool requireSelectable, MersenneTwister& rng) const;
     int SkTypeFlags(const Actor& a) const;
     void SkirmishVictoryTick(int player);
+    bool NoFog(int player) const { return shroud_[size_t(player)].disabled || shroud_[size_t(player)].fogOff; } // !Shroud.FogEnabled
     void SkirmishOwnerLost(int player);
     void SkMarkFailed(int player);
     void SkMarkCompleted(int player);
@@ -1611,6 +1612,7 @@ private:
         bool isBot;
         bool playable;                     // Player.Playable (shroud entry v6; v5: !isBot)
         bool disabled;                     // Shroud.Disabled (DeveloperMode DevVisibility / DevAll: devmode.cpp)
+        bool fogOff;                       // the lobby's fog option off: !Shroud.FogEnabled without Disabled (skirmishworld.cpp)
         std::vector<int16_t> visibleCount; // per cell (mapW * mapH)
         std::vector<uint8_t> explored;
         std::vector<uint8_t> resolved;     // Shroud.resolvedType: 0 shroud, 1 fog, 2 visible
