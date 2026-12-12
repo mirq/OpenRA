@@ -6,7 +6,7 @@ CFG = dict(
     pre=[(5, 'Actor16 Move 90 14'), (600, 'Actor16 DeployTransform')],
     build_start=620, cy_wait=700,
     builds=['wind_trap', 'refinery', 'wind_trap', 'barracks', 'light_factory', 'wind_trap', 'heavy_factory', 'wind_trap', 'refinery',
-            'wind_trap', 'wind_trap'],
-    units=[(2500, 'trooper', 10), (4300, 'upgrade.heavy', 1), (4310, 'combat_tank_a', 80)],
-    policy=True, stage_off=(3, 4), attack_size=50, attack_from=26000, defend_radius=14, direct=7, attack_every=400, max_ticks=80000,
+            'wind_trap', 'wind_trap', 'refinery', 'wind_trap', 'refinery', 'wind_trap'],
+    units=[(2500, 'trooper', 10), (4300, 'upgrade.heavy', 1), (4310, 'combat_tank_a', 60)],
+    policy=True, stage_off=(3, 4), attack_size=40, attack_from=30000, defend_radius=14, direct=7, attack_every=400, max_ticks=80000,
 )

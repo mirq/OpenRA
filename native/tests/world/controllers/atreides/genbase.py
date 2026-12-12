@@ -87,14 +87,16 @@ class Gen:
                 if horizon > t + 6000:
                     raise SystemExit('build %s never done' % btype)
             ok = False
-            for (x, y) in hint + spiral(cell[0] + 1, cell[1] + 1, c.get('radius', 9)):
+            s0, _ = self.run(done + 1)
+            base_n = len(s0.of(p, (btype,)))
+            for (x, y) in hint + spiral(cell[0] + 1, cell[1] + 1, c.get('radius', 14)):
                 trial = [(done + 1, '@%s PlaceBuilding %s %d %d' % (p, btype, x, y))]
                 s, tr = self.run(done + 14, extra=trial, tfrom=done)
                 ids = {i for i, a in s.of(p, (btype,)).items()}
                 if btype.startswith('concrete'):
                     good = self.count_c(tr) > 0
                 else:
-                    good = len(ids) > sum(1 for q in placed if q == btype)
+                    good = len(ids) > base_n
                 if good:
                     self.lines.append(trial[0])
                     placed.append(btype)
@@ -103,10 +105,12 @@ class Gen:
                     ok = True
                     break
             if not ok:
-                raise SystemExit('no cell for %s' % btype)
+                print('no cell for %s: the base stops growing here' % btype)
+                return
             t = done + 10
 
     cbase = 0
+    cyc = {}
     resume = 0
     final = None
     last_place = 0
@@ -135,7 +139,7 @@ class Gen:
     def army(self):
         c = self.c
         p = self.player
-        t = max(c['attack_from'], self.last_place + 5)
+        t = max(c['attack_from'], self.last_place + 5, self.sim.tick if hasattr(self, 'sim') else 0)
         every = c.get('attack_every', 200)
         enemies = set(c['enemies'])
         skip = set(c.get('skip_types', ()))
@@ -160,6 +164,21 @@ class Gen:
             t += every
         return won
 
+    def topup_step(self, s, t):
+        """Keep `keep` items of each configured queue (topup specs) so production never idles."""
+        p = self.player
+        for spec in self.c.get('topup', []):
+            if t < spec.get('start', 0):
+                continue
+            n_q = sum(1 for q in s.queue if q[0] == p and q[1] == spec['queue'])
+            for _ in range(spec['keep'] - n_q):
+                k = self.cyc.get(spec['queue'], 0)
+                self.cyc[spec['queue']] = k + 1
+                ty = spec['cycle'][k % len(spec['cycle'])]
+                if t < spec.get('from_tick', {}).get(ty, 0):
+                    ty = spec['cycle'][-1]
+                self.lines.append((t, '@%s StartProduction %s 1' % (p, ty)))
+
     def policy(self):
         pass_ = 0
         """Defend / stage / attack: units within `defend_radius` of the construction yard's cell go for threats, otherwise
@@ -169,19 +188,23 @@ class Gen:
         p = self.player
         enemies = set(c['enemies'])
         every = c.get('attack_every', 200)
-        t = max(c['attack_from_min'] if 'attack_from_min' in c else 0, self.last_place + 5)
+        t = max(c['attack_from_min'] if 'attack_from_min' in c else 0, self.last_place + 5, self.sim.tick if hasattr(self, 'sim') else 0)
         won = None
         attacking = False
+        sent = set()
         if self.resume:
             t = self.resume
             attacking = True
         combat_skip = set(c.get('non_combat', ('harvester', 'mcv', 'carryall', 'construction_yard')))
         while t <= c['max_ticks']:
+            if hasattr(self, 'sim'):
+                t = max(t, self.sim.tick)
             s, tr = self.run(t)
             if s.win.get(p) == 'Won':
                 won = s.tick
                 break
             mine = {i: a for i, a in s.of(p).items() if a[0] in self.UNITS and a[0] not in combat_skip}
+            self.topup_step(s, t)
             if not mine:
                 print('army dead at', t)
                 break
@@ -200,20 +223,37 @@ class Gen:
             cells = [s.cell(a) for a in mine.values()]
             cx = sum(q[0] for q in cells) // len(cells)
             cy = sum(q[1] for q in cells) // len(cells)
+            wave = c.get('wave')
+            staged = [i for i in mine if i not in sent]
+            launch = bool(wave) and attacking and not threats and len(staged) >= wave
+            if (t // every) % 10 == 0:
+                print('t', t, 'units', len(mine), 'staged', len(staged), 'threats', len(threats), 'attacking', attacking, 'sent', len(sent))
+            if launch:
+                print('launch wave at', t, len(staged))
+                sent.update(staged)
+                scells = [s.cell(mine[i]) for i in staged]
+                sx = sum(q[0] for q in scells) // len(scells)
+                sy = sum(q[1] for q in scells) // len(scells)
             for i, a in mine.items():
                 m = s.cell(a)
+                if wave and attacking and not threats and i not in sent:
+                    if (m[0] - stage[0]) ** 2 + (m[1] - stage[1]) ** 2 > 36 and not a[6]:
+                        self.lines.append((t, '#%d Move %d %d' % (i, stage[0], stage[1])))
+                    continue
+                if wave and attacking and not threats and i in sent and a[6] and i not in staged:
+                    continue  # busy: leave it
                 if threats:
                     tgt = min(threats, key=lambda q: (q[0] - m[0]) ** 2 + (q[1] - m[1]) ** 2)
                     self.lines.append((t, '#%d AttackMove %d %d' % (i, tgt[0], tgt[1])))
                 elif attacking:
-                    tid, tgt = min(foes, key=lambda q: (q[1][0] - cx) ** 2 + (q[1][1] - cy) ** 2)
+                    tid, tgt = min(foes, key=lambda q: (q[1][0] - (sx if launch and i in staged else cx)) ** 2 + (q[1][1] - (sy if launch and i in staged else cy)) ** 2)
                     if c.get('direct') and (tgt[0] - m[0]) ** 2 + (tgt[1] - m[1]) ** 2 <= c['direct'] ** 2:
                         self.lines.append((t, '#%d Attack #%d' % (i, tid)))
                     else:
                         self.lines.append((t, '#%d AttackMove %d %d' % (i, tgt[0], tgt[1])))
                 elif (m[0] - stage[0]) ** 2 + (m[1] - stage[1]) ** 2 > 36 and not a[6]:
                     self.lines.append((t, '#%d Move %d %d' % (i, stage[0], stage[1])))
-            t += every
+            t += c.get('idle_every', every) if (not attacking and not threats) else every
         return won
 
     UNITS = ('light_inf', 'trooper', 'engineer', 'fremen', 'sardaukar', 'trike', 'quad', 'combat_tank_a',

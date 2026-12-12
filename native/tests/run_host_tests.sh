@@ -572,7 +572,7 @@ step "44 music MUS1 / MPL1 + ADPCM stream decoder == OpenRA's AUD loader"
 g++ -std=c++11 -O1 -Wall -I. audio/music.cpp audio/mixer.cpp engine/pack.cpp engine/log.cpp tests/audio/music_test.cpp -o $T/musictest >/dev/null 2>&1 \
 	&& r=$($T/musictest tests/music $T 2>&1) && ok "$r" || bad "$r"
 
-# Atreides campaign wins (controllers/genbase.py + controllers/a<map>.py generate the orders; easy difficulty, the lobby
+# Atreides campaign wins (controllers/atreides/genbase.py + a<map>.py generate the orders; easy difficulty, the lobby
 # line is in each file): the C# WorldHarness and the native world are identical to the tick shown and C# records
 # "W Atreides Won". <mission>:<ticks>; the pack of mission M is $D2K_OUT/M/mission.pack.
 step "42 Atreides campaign wins identical to OpenRA, C# says Won"
