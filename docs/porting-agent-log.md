@@ -2887,3 +2887,50 @@ real skirmish setups, then the botsquad / botsupport hook files.
   rings per call (host-cheap, unmeasured on PPC); the pre-merge workaround path cannot build Atreides packs (combat entry inconsistent) -- the skirmish
   route can.
 - Outside the repo: only scratchpad files (skirmish packs, traces); no processes left. Revert: nothing installed.
+
+## 2026-12-12 -- skirmish game: art, colours, StartSkirmish, saves (worktree skirmish-game, branch `skirmish-game` from amiga 389b5ce8b7, merged amiga 01ed030157; mid agent)
+
+Task: make the skirmish playable end to end (lobby -> game -> result, saves). Linux verified; WarpOS / m68k build only (0 warnings); emulator and board NOT RUN.
+- **PackBuilder `d2kskirmish`** (D2kSkirmish.cs `AddArt`): after the simulation entries the pack gets everything a mission pack has: palette, terrain tiles
+  (`t<N>`, `map`), sprites (`s<N>`), an empty `layout`, cursors, and the art exporters (D2kImages / BuildingArt / UnitArt / death / bib / overlays /
+  icons, shroud, spice, chrome, effects, concrete, radar, clock) run ONCE PER FACTION (`D2kSkirmish.ArtFaction`, one shared sprite table
+  `SharedSpriteOf`, `D2kImages.Add` skips the playable players' starting units). Entries that differ between the passes are named `<name>#<faction>`
+  (typeimg, icon.*, bld.*, death.*, bib.*, ovl.*, uart.*, speech.*), identical ones are written once under their own name (img.*, sprites, ...);
+  the pack writer stores identical payloads once (two directory entries may share an offset). Sounds (D2kSounds): voices `voice.<type>.<faction>`
+  for the playable slots (non-playable owners keep their player name), speech `speech.<n>#<faction>` for all three factions, weapon / death sounds
+  once. `playerramp` (RMP1: the 16 RGB entries 240..255 of PALETTE.BIN) lets the game build player colours. The palette is `<outdir>/skirmish.palette`
+  (+ `.map`, from PackBuilder/palette; the campaign's mission.palette copies work) -- without it the pack stays simulation-only (gate 49 / AI
+  runners). `.oramap` maps (the-duell) are unzipped for the terrain reader. Sizes: pasty-mesa 21.8 MB (6382 entries), mount-idaho 21.9, the-duell 22.6,
+  worm-graveyard 23.2 MB (6988 entries; tiles differ per map). Of it: 15.6 MB PCM sounds (identical in every map pack -- a shared sounds pack would save
+  ~15 MB per map: open), 4.1 MB unique sprites (4998 sprites; 8.9 MB of pixels in memory), 0.35 MB tiles. Resident after start (Linux): 8.8 MB PCM
+  (only the factions in the game: `Sounds::SetSkirmish`), ~9 MB sprites. `PackFile::Load` / `LiveScene::Load` entry limit 8192 -> 16384.
+- **Player colours** (`engine/render.cpp PlayerColourBank`): OpenRA's PlayerColorRemap (hue / saturation of the chosen colour in linear light, value of
+  each original ramp entry x the colour's value) -> 16 RGB per slot, set in palette banks 128 + 16 * slot (`Game::SkirmishBanks`); the palette has 8
+  banks, 4 slots are used (Neutral / Creeps need none: their art has no remap, or the sandworm is unowned art). `PlayerBankOf(name)` (game.cpp) replaces
+  the three hard-coded house names in the renderers (missions set Atreides / Harkonnen / Ordos, a skirmish its slot players' names). Checked against the
+  C# D2kPalette tool with the same four colours: all 64 entries within 1 level.
+- **Per-owner art**: `Game::ArtSuffix(actor)` = "#<faction>" of a slot player's actor; every art loader skips entries of factions not in the game
+  (`ArtWanted`) and looks an actor up by `type#faction` first, then `type`; typeimg is loaded per faction (`typeimg#F` -> keys `type#F`; the local
+  faction's list also plain, for unowned actors); icons are the local faction's. Voices: `Sounds::SetOwnerKeys` maps a slot player's name to its faction
+  (PlayVoice / PlayDeath unchanged at the ~12 call sites); speech = the local faction's; effect art `fxf` faction groups are replaced per slot
+  (`FxSetFactions`).
+- **`Game::StartSkirmish`** (skirmish_flow.cpp; `LoadGameArt` = the part of StartMission both share): loads the map pack with entry suffix "@<players>",
+  `SkirmishStart`, `StartScript`, banks, art, sounds, camera on the local MCV, `--replay` support; `SkirmishResult` = `SkirmishWinState(local)`;
+  `StartSkirmishByFile` + `--skirmish FILE` (test aid: the order file's `skirmish ...` lines start a game without the lobby); `SimPeriodUs` (the lobby's
+  gamespeed picks the sim clock period 80 / 50 / 40 / 35 / 30 / 20 ms; the order latency stays 3); `LeaveSkirmish` restores the shellmap's palette.
+- **Lobby**: option Starting Units (none / carryall / light / heavy; 8 options now), `allybuild False` added when two slots share a team, and
+  `botoff SquadManager+SupportPower+BuildingRepair` added whenever a bot slot exists: the AI of package A (economy, base building; merged from
+  ai-economy) plays, the combat / support modules (packages B / C) abort the world when they run, so the game path switches them off exactly like the
+  AI fixtures do. Remove a module from the string in `SkBuildSetup` when it is ported. Result panel: map title / opponents from the played setup.
+- **Saves**: header `#! skirmish 1` + the FormatSkirmish lines; `ParseSave` ignores `skirmish ...` lines in the order count; load = `StartSkirmish(setup)`
+  with the save as replay + the hash check; the save browser accepts skirmish saves when the map pack exists; pause menu Save Game enabled.
+- **Tests**: `native/tests/skirmish_game/run.sh` (gate 51 in run_host_tests.sh; needs the game packs, NOT RUN otherwise): both maps start, conquest
+  victory, save at tick 100 / load / hash ok / trace identical (7 checks PASS). `tests/saveload/run.sh` all PASS (campaign unchanged). Gate 49:
+  28 / 28 fixtures identical with the new packs (`D2K_SKIRMISH_OUT=gamedata/d2k-out-skirmish-game`). Full run_host_tests.sh NOT RUN (as told).
+- Screenshots (Linux, SDL dummy, `--skirmish` / `--input` / `--shot`): `/home/mirek/OpenRA/gamedata/d2k-out-skirmish-game/shots/` -- lobby 2p / 4p teams,
+  start in worm-graveyard as atreides red / harkonnen blue / ordos green / atreides yellow (`start-*.png`, `colours-all.png`), a built atreides base
+  (`base-atreides-red.png`), 4-player team start (`start-4p-teams.png`), conquest `victory.png`.
+- Not done / open: shared sounds pack (size), WarpOS emulator and board runs (memory: ~9 MB sprites + ~9 MB PCM + the 22 MB pack file cached by the OS),
+  `gamespeed` order latency, AI squads / support (packages B / C), the thumper crate and ally build radius (sim deviations of the world agent).
+- Outside the repo: `gamedata/d2k-out-skirmish-game/` (4 skirmish game packs, ui.pack rebuilt with the skirmish map list, a copy of music.pack,
+  skirmish.palette(+.map), shots/; revert: rm -r), scratchpad files. No processes left running.

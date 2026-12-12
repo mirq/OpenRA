@@ -1573,6 +1573,9 @@ int main(int argc, char** argv)
         for (int i = 1; i + 1 < argc; ++i)
             if (strcmp(argv[i], "--mission") == 0)
                 game.StartMissionByDir(argv[i + 1], fb);
+        for (int i = 1; i + 1 < argc; ++i)
+            if (strcmp(argv[i], "--skirmish") == 0)
+                game.StartSkirmishByFile(argv[i + 1], fb);
         for (int i = 1; i + 1 < argc; ++i) // --load NAME: a save of the saves directory (or a path), test aid
             if (strcmp(argv[i], "--load") == 0)
                 game.LoadSaveByName(argv[i + 1], fb);
@@ -1673,6 +1676,7 @@ int main(int argc, char** argv)
         // --- sim: run ticks due since the last frame, never more than 2 ---
         const uint64_t now = platform->NowUs();
         inputUs += now - frameStart;
+        const uint64_t simPeriodUs = gameOn ? game.SimPeriodUs() : kSimTickPeriodUs; // skirmish: the lobby's game speed
         int run = 0;
         if (fastTicks)
             nextSimUs = now; // every iteration is due
@@ -1685,9 +1689,9 @@ int main(int argc, char** argv)
                 SimTick();  // the M1 RNG placeholder of the test modes
             ++simTicks;
             ++run;
-            nextSimUs += kSimTickPeriodUs;
+            nextSimUs += simPeriodUs;
         }
-        if (!fastTicks && now >= nextSimUs + kSimTickPeriodUs)
+        if (!fastTicks && now >= nextSimUs + simPeriodUs)
         {
             // More than a whole tick behind (a long stall): resync and count
             // the drop, never spiral into catch-up (plan §3).

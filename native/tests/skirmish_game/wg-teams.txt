@@ -1,0 +1,10 @@
+# 4 players in 2 teams (allybuild False, as the lobby sends with teams), four colours, three factions
+skirmish map worm-graveyard
+skirmish seed 7
+skirmish option crates False
+skirmish option startingunits light
+skirmish option allybuild False
+skirmish slot 0 0 human atreides F21818 1
+skirmish slot 1 0 human harkonnen 184FF2 2
+skirmish slot 2 0 human ordos 44F218 1
+skirmish slot 3 0 human atreides FFAE00 2

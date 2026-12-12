@@ -29,6 +29,9 @@ namespace OpenRA.PackBuilder
 	static class D2kSkirmish
 	{
 		public static bool Active;
+		// the art passes: the faction the images / art are resolved for (null: the first playable player's), and the sprite table shared by the passes
+		public static string ArtFaction;
+		public static Dictionary<OpenRA.Graphics.Sprite, int> SharedSpriteOf;
 		public static bool IncludeCrates = Environment.GetEnvironmentVariable("SKIRMISH_NOCRATES") == null;
 		public static readonly string[] Factions = ["atreides", "harkonnen", "ordos"];
 		public const uint TypeSKM1 = 0x534B4D31;
@@ -186,9 +189,172 @@ namespace OpenRA.PackBuilder
 				entries.Add(("skirmish", TypeSKM1, Info(world, map, playable, perP)));
 			}
 
-			D2kMap.WritePackPublic(outPack, entries);
+			if (Environment.GetEnvironmentVariable("SKIRMISH_NOART") == null)
+				AddArt(modData, mapDir, contentDir, outPack, playable.Count, colours, entries);
+			WritePackDedup(outPack, entries);
 			Console.WriteLine($"d2kskirmish: {outPack}: {entries.Count} entries, {new FileInfo(outPack).Length} bytes");
 			return 0;
+		}
+
+		// The game art: the exporters of the campaign packs (D2kMap.RunBanks "mission"), run once per faction where the art depends on it.
+		// Entries that differ between the factions are written "<name>#<faction>" (images "as their owner faction gets them": typeimg, death.*,
+		// bib.*, ovl.*, uart.*, bld.*, speech.*); identical ones once (sprites, img.*, icons, ... are shared). The palette is
+		// <outdir>/skirmish.palette (+ .map; PackBuilder/palette), whose player banks the game replaces with the lobby colours.
+		static void AddArt(ModData modData, string mapDir, string contentDir, string outPack, int playableCount, List<string> colours,
+			List<(string Name, uint Type, byte[] Data)> entries)
+		{
+			var dir = Path.GetDirectoryName(Path.GetFullPath(outPack));
+			var palFile = Path.Combine(dir, "skirmish.palette");
+			if (!File.Exists(palFile) || !File.Exists(palFile + ".map"))
+			{
+				Console.WriteLine($"  art: {palFile} (+ .map; PackBuilder/palette) not found: a simulation-only pack");
+				return;
+			}
+
+			var palette = File.ReadAllBytes(palFile);
+			var indexMap = File.ReadAllBytes(palFile + ".map");
+			// a .oramap is a zip: its map.yaml / map.bin unpacked for the terrain reader
+			var terrainDir = mapDir;
+			if (mapDir.EndsWith(".oramap", StringComparison.OrdinalIgnoreCase))
+			{
+				terrainDir = Path.Combine(Path.GetTempPath(), "d2kskirmish-" + Guid.NewGuid().ToString("N"));
+				System.IO.Compression.ZipFile.ExtractToDirectory(mapDir, terrainDir);
+			}
+
+			var (tiles, cells, bw, bh) = D2kMap.LoadTerrain(terrainDir, contentDir);
+			if (terrainDir != mapDir)
+				Directory.Delete(terrainDir, true);
+			for (var t = 0; t < tiles.Length; t++)
+				for (var i = 0; i < tiles[t].Length; i++)
+					tiles[t][i] = indexMap[tiles[t][i]];
+
+			// the world first, then freshly loaded sequences (OpenRA reuses sheet buffers once the world loaded its art)
+			var world = HeadlessWorld.CreateSkirmish(modData, mapDir, ReferenceLobby(Path.GetFileName(mapDir.TrimEnd('/')), 2, colours), out _);
+			var spriteMap = D2kProbe.LoadMap(modData, mapDir);
+			spriteMap.Sequences.LoadSprites();
+			var sprites = new List<byte[]>();
+			var spriteDims = new List<(int W, int H)>();
+			var spriteOffsets = new List<(int X, int Y)>();
+			var art = new List<(string Name, uint Type, byte[] Data)>();
+			SharedSpriteOf = new Dictionary<OpenRA.Graphics.Sprite, int>();
+			var passes = new List<(string Name, uint Type, byte[] Data)>[Factions.Length];
+			for (var f = 0; f < Factions.Length; f++)
+			{
+				ArtFaction = Factions[f];
+				passes[f] = [];
+				Console.WriteLine($"  art pass: {ArtFaction}");
+				D2kImages.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, passes[f]);
+			}
+
+			ArtFaction = null;
+			SharedSpriteOf = null;
+			var names = new List<string>();
+			foreach (var pass in passes)
+				foreach (var e in pass)
+					if (!names.Contains(e.Name))
+						names.Add(e.Name);
+			var split = 0;
+			foreach (var name in names)
+			{
+				var found = passes.Select(p => p.FirstOrDefault(e => e.Name == name)).ToList();
+				var present = found.Where(e => e.Name != null).ToList();
+				var first = present[0];
+				// in one pass only, or equal in all that have it: once under its own name (the faction's images "img.conyard.harkonnen" ...)
+				if (present.All(e => e.Data.AsSpan().SequenceEqual(first.Data)))
+					art.Add(first);
+				else
+				{
+					split++;
+					for (var f = 0; f < Factions.Length; f++)
+						if (found[f].Name != null)
+							art.Add((name + "#" + Factions[f], found[f].Type, found[f].Data));
+				}
+			}
+
+			Console.WriteLine($"  art: {names.Count} entries from the faction passes, {split} differ by faction");
+			D2kShroudArt.Add(world, spriteMap, D2kMap.LoadPaletteRgb(contentDir), art);
+			D2kImages.AddSpice(world, spriteMap, indexMap, palette, art);
+			D2kChromeArt.Add(world, spriteMap, indexMap, palette, art);
+			D2kEffectArt.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, art);
+			art.Add(("concreteart", 0x434F4E31, D2kMap.ConcreteArt(world, contentDir, indexMap)));
+			art.Add(("radar", 0x52445231, D2kMap.RadarArt(world, palette)));
+			D2kCursors.Add(art, contentDir, palette);
+			D2kSounds.Add(modData, world, art);
+
+			// the original player colour ramp (PALETTE.BIN 240..255, RGB): the game builds each slot's PlayerColorRemap bank from it
+			var rgb = D2kMap.LoadPaletteRgb(contentDir);
+			art.Add(("playerramp", 0x524D5031, rgb.Skip(3 * 240).Take(48).ToArray()));
+			entries.Add(("palette", 0x50414C38, palette));
+			for (var i = 0; i < tiles.Length; i++)
+			{
+				using var ms = new MemoryStream();
+				Be16(ms, 32); Be16(ms, 32);
+				ms.Write(tiles[i], 0, tiles[i].Length);
+				entries.Add(("t" + i, 0x54494C38, ms.ToArray()));
+			}
+
+			for (var i = 0; i < sprites.Count; i++)
+			{
+				using var ms = new MemoryStream();
+				Be16(ms, spriteDims[i].W); Be16(ms, spriteDims[i].H); Be16(ms, spriteOffsets[i].X); Be16(ms, spriteOffsets[i].Y);
+				ms.Write(sprites[i], 0, sprites[i].Length);
+				entries.Add(("s" + i, 0x53505238, ms.ToArray()));
+			}
+
+			using (var ms = new MemoryStream())
+			{
+				Be16(ms, 0); // no static layout: the actors are the simulation's
+				entries.Add(("layout", 0x534C4132, ms.ToArray()));
+			}
+
+			using (var ms = new MemoryStream())
+			{
+				Be16(ms, bw); Be16(ms, bh); Be16(ms, 32); Be16(ms, 32); Be16(ms, tiles.Length);
+				foreach (var c in cells)
+					Be16(ms, c);
+				entries.Add(("map", 0x44324B4D, ms.ToArray()));
+			}
+
+			entries.AddRange(art);
+			Console.WriteLine($"  art: {tiles.Length} tiles, {sprites.Count} sprites ({sprites.Sum(x => (long)x.Length) / 1024} KB), {art.Count} art entries");
+		}
+
+		// OPAK writer that stores identical payloads once (two directory entries may share an offset).
+		static void WritePackDedup(string outPack, List<(string Name, uint Type, byte[] Data)> entries)
+		{
+			var offsets = new Dictionary<string, ulong>();
+			var cursor = 12UL + (ulong)entries.Sum(e => 4 + e.Name.Length + 4 + 8 + 8);
+			var placed = new List<(ulong Offset, byte[] Data)>();
+			var table = new List<ulong>();
+			foreach (var e in entries)
+			{
+				var key = e.Data.Length + ":" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(e.Data));
+				if (!offsets.TryGetValue(key, out var off))
+				{
+					off = cursor;
+					offsets[key] = off;
+					placed.Add((off, e.Data));
+					cursor += (ulong)e.Data.Length;
+				}
+
+				table.Add(off);
+			}
+
+			using var o = new FileStream(outPack, FileMode.Create, FileAccess.Write);
+			o.Write("OPAK"u8);
+			Be32(o, 1);
+			Be32(o, entries.Count);
+			for (var i = 0; i < entries.Count; i++)
+			{
+				Be32(o, entries[i].Name.Length);
+				o.Write(Encoding.ASCII.GetBytes(entries[i].Name));
+				Be32(o, (int)entries[i].Type);
+				Be32(o, (int)(table[i] >> 32)); Be32(o, (int)table[i]);
+				Be32(o, 0); Be32(o, entries[i].Data.Length);
+			}
+
+			foreach (var (_, d) in placed)
+				o.Write(d, 0, d.Length);
 		}
 
 		static byte[] Info(World world, Map map, List<string> playable, List<(int P, int MapLoadDraws, uint FirstFreeId, uint LastMapId)> perP)

@@ -142,7 +142,7 @@ namespace OpenRA.PackBuilder
 		}
 
 		// PALETTE.BIN through upstream's palette loading (6-bit VGA values, high bits replicated).
-		static byte[] LoadPaletteRgb(string contentDir)
+		public static byte[] LoadPaletteRgb(string contentDir)
 		{
 			var rgb = new byte[768];
 			using (var s = File.OpenRead(Path.Combine(contentDir, "PALETTE.BIN")))
@@ -162,7 +162,7 @@ namespace OpenRA.PackBuilder
 
 		// map.yaml + map.bin + tileset templates + unique 32x32 tiles over the Bounds area
 		// (identical for both variants; tiles keep ORIGINAL palette indices here).
-		static (byte[][] Tiles, int[] Cells, int BW, int BH) LoadTerrain(string mapDir, string contentDir)
+		public static (byte[][] Tiles, int[] Cells, int BW, int BH) LoadTerrain(string mapDir, string contentDir)
 		{
 			var map = MiniYaml.FromStream(new MemoryStream(File.ReadAllBytes(Path.Combine(mapDir, "map.yaml"))), "map.yaml").ToList();
 			string Value(string key) => map.First(n => n.Key == key).Value.Value;
@@ -251,7 +251,7 @@ namespace OpenRA.PackBuilder
 
 		// "concreteart" CON1: u8 count, count * 32x32 palette indices -- the tiles of the D2kBuilding
 		// concrete template (ConcreteTemplate, PickAny variants), as LoadTerrain reads terrain tiles.
-		static byte[] ConcreteArt(World world, string contentDir, byte[] indexMap)
+		public static byte[] ConcreteArt(World world, string contentDir, byte[] indexMap)
 		{
 			var ids = world.Map.Rules.Actors.Values
 				.SelectMany(a => a.TraitInfos<OpenRA.Traits.TraitInfo>().Where(t => t.GetType().Name == "D2kBuildingInfo"))
@@ -285,7 +285,7 @@ namespace OpenRA.PackBuilder
 		//   TryGetTerrainColorPair: the resource terrain type's colour), u8 left, u8 right for
 		//   concrete (BuildableTerrainLayer: the concrete tile's colour), u8 count + count * str: the
 		//   actor types with ProvidesRadar. Colours are the nearest base palette slots.
-		static byte[] RadarArt(World world, byte[] palette)
+		public static byte[] RadarArt(World world, byte[] palette)
 		{
 			byte Near(Color c)
 			{

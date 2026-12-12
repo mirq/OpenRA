@@ -42,6 +42,11 @@ static const int kPlayerBankFirst = 32; // bank p starts at slot 32 + 16 * p
 void BuildPlayerLut(int player, uint8_t lut[256]);
 void BuildPlayerLutRange(int player, int first, int count, int bankBase, uint8_t lut[256]);
 
+// OpenRA's PlayerColorRemap (OpenRA.Game/Graphics/PlayerColorRemap.cs) for the d2k ramp: the colour `rrggbb` chosen in the lobby applied to
+// the 16 original palette entries 240..255 (`ramp`: 16 * RGB). Hue and saturation of the colour (in linear light), the brightness of
+// each original entry; out: 16 * RGB (the player's palette bank).
+void PlayerColourBank(unsigned rrggbb, const uint8_t ramp[48], uint8_t out[48]);
+
 // Opaque copy of the visible part of a tile map scrolled by (scrollX, scrollY) pixels (may be
 // negative / past the edge; uncovered pixels keep the destination). map = cols*rows tile indices.
 void DrawTileMap(FrameBuffer& fb, const uint8_t* const* tiles, int tileW, int tileH,

@@ -102,6 +102,8 @@ bool Game::LoadUnitArt(const PackFile& pack)
             return false;
         UnitArtInfo art;
         art.type = pack.EntryName(int(e)) + 5; // after "uart."
+        if (!ArtWanted(art.type))
+            continue;
         for (int r = 0; r < R_COUNT; ++r)
             art.role[r] = -1;
         art.flags = b[0];
@@ -156,8 +158,9 @@ void Game::EnsureShadowLut(FrameBuffer& fb)
 void Game::DrawCargoShadow(FrameBuffer& fb, size_t carrier, const SpriteFrame& g, int x, int y)
 {
     const SimWorld::Actor& a = world_->Actors()[carrier];
+    const std::string cargoKey = a.type + ArtSuffix(a);
     for (size_t t = 0; t < unitArt_.size(); ++t)
-        if (unitArt_[t].type == a.type)
+        if (unitArt_[t].type == a.type || unitArt_[t].type == cargoKey)
         {
             if (!(unitArt_[t].flags & F_SHADOW))
                 return;
@@ -196,8 +199,9 @@ void Game::DrawUnitBody(FrameBuffer& fb, size_t index, const SpriteFrame& stand,
     if (v.art == -2)
     {
         v.art = -1;
+        const std::string key = a.type + ArtSuffix(a);
         for (size_t t = 0; t < unitArt_.size(); ++t)
-            if (unitArt_[t].type == a.type)
+            if (unitArt_[t].type == a.type || unitArt_[t].type == key)
                 v.art = int(t);
     }
     if (v.art < 0)

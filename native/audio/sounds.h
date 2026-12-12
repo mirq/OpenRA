@@ -22,6 +22,12 @@ public:
     void SetOutputRate(uint32_t rate);
     // Replaces the loaded sounds by a mission pack's. Stops what plays.
     bool Load(const PackFile& pack);
+    // Skirmish packs (PackBuilder d2kskirmish): the voices of a playable player are keyed by its FACTION ("voice.<type>.<faction>")
+    // and the speech by faction ("speech.<notification>#<faction>"). Before Load: the factions in the game (voices of the others are
+    // not loaded) and the local player's (its speech is the one loaded). An empty list = a mission pack (nothing filtered).
+    void SetSkirmish(const std::vector<std::string>& factions, const std::string& localFaction);
+    // After Load: the owner (player name) whose voices are keyed by `key` (its faction) instead of its own name.
+    void SetOwnerKeys(const std::vector<std::pair<std::string, std::string> >& keys) { ownerKeys_ = keys; }
     // A random clip of a voice definition ("Select", "Action", ...) for an actor type and owner.
     // Cosmetic: OpenRA picks voice clips with a random pool outside the simulation.
     void PlayVoice(const std::string& type, const std::string& owner, const char* definition);
@@ -110,6 +116,10 @@ private:
     std::vector<Voice> voices_;
     std::vector<WeaponSet> weaponSets_;
     std::vector<DeathSound> deathSounds_;
+    std::vector<std::string> skFactions_;
+    std::string skLocal_;
+    std::vector<std::pair<std::string, std::string> > ownerKeys_;
+    const std::string& OwnerKey(const std::string& owner) const;
     uint32_t rate_;
     uint32_t random_;
     uint32_t order_;

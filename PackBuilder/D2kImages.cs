@@ -46,7 +46,7 @@ namespace OpenRA.PackBuilder
 		public static void Add(World world, Map spriteMap, byte[] indexMap, byte[] palette, List<byte[]> sprites,
 			List<(int W, int H)> spriteDims, List<(int X, int Y)> spriteOffsets, List<(string Name, uint Type, byte[] Data)> entries)
 		{
-			var spriteOf = new Dictionary<Sprite, int>();
+			var spriteOf = D2kSkirmish.SharedSpriteOf ?? new Dictionary<Sprite, int>(); // skirmish: one set of sprites for all faction passes
 			var images = new Dictionary<string, byte[]>();
 
 			// IMG1 for an image's body sequence: its sprites by facing (new ones appended to the pack).
@@ -101,7 +101,7 @@ namespace OpenRA.PackBuilder
 			}
 
 			using var actorImages = new MemoryStream();
-			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null).OrderBy(a => a.ActorID).ToList();
+			var actors = world.Actors.Where(a => a.IsInWorld && a.OccupiesSpace != null && !D2kSkirmish.Excluded(a)).OrderBy(a => a.ActorID).ToList();
 			var count = 0;
 			using var list = new MemoryStream();
 			foreach (var a in actors)
@@ -127,7 +127,7 @@ namespace OpenRA.PackBuilder
 			// RenderSpritesInfo.GetImage(info, owner faction) resolves it, and for buildable ones the
 			// production icon (Buildable.Icon of that image, ProductionPaletteWidget).
 			var player = world.Players.First(p => p.PlayerReference.Playable);
-			var faction = player.Faction.InternalName;
+			var faction = D2kSkirmish.ArtFaction ?? player.Faction.InternalName;
 			using var typeImages = new MemoryStream();
 			var typeCount = 0;
 			var icons = 0;

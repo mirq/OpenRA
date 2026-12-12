@@ -769,5 +769,17 @@ else
 fi
 # ---- end ai-economy
 
+# ---- skirmish game (gate 51): the playable skirmish on Linux: art / colours / conquest result / save + load round trip
+# (native/tests/skirmish_game/run.sh). Needs the game packs of PackBuilder d2kskirmish with skirmish.palette beside them
+# ($D2K_SKIRMISH_GAME_OUT, default $D2K_DATA/d2k-out-skirmish-game: pasty-mesa, worm-graveyard, ui.pack, music.pack).
+step "51 skirmish game (art, colours, result, save / load)"
+SKG="${D2K_SKIRMISH_GAME_OUT:-$D2K_DATA/d2k-out-skirmish-game}"
+if [ -f "$SKG/pasty-mesa.pack" ] && [ -f "$SKG/worm-graveyard.pack" ] && [ -f "$SKG/ui.pack" ] && [ -f build/linux/openra_native ]; then
+	c=$(D2K_DATA="$D2K_DATA" D2K_SKIRMISH_GAME_OUT="$SKG" D2K_OUT="${D2K_OUT:-$D2K_DATA/d2k-out}" tests/skirmish_game/run.sh 2>&1) && ok "$(echo "$c" | tail -1)" || bad "$(echo "$c" | grep FAIL | tr '\n' ' ')"
+else
+	echo "NOT RUN (no skirmish game packs in $SKG)"
+fi
+# ---- end skirmish game
+
 echo "build stamp: $(git -C .. describe --always --dirty)"
 exit $fail

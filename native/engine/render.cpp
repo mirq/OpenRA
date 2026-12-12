@@ -1,6 +1,8 @@
 // engine/render.cpp -- M3 indexed renderer primitives; see render.h.
 #include "render.h"
 
+#include <math.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -142,6 +144,67 @@ void BuildPlayerLutRange(int player, int first, int count, int bankBase, uint8_t
         return;
     for (int i = 0; i < count; ++i)
         lut[first + i] = uint8_t(bankBase + count * player + i);
+}
+
+namespace {
+
+float SrgbToLinear(float c)
+{
+    return c <= 0.04045f ? c / 12.92f : float(pow((double(c) + 0.055) / 1.055, 2.4));
+}
+
+float LinearToSrgb(float c)
+{
+    return c <= 0.0031308f ? c * 12.92f : float(1.055 * pow(double(c), 1.0 / 2.4) - 0.055);
+}
+
+float Clamp01(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+} // namespace
+
+void PlayerColourBank(unsigned rrggbb, const uint8_t ramp[48], uint8_t out[48])
+{
+    // Color.RgbToHsv of the colour's linear RGB
+    const float r = SrgbToLinear(float((rrggbb >> 16) & 255) / 255.0f), g = SrgbToLinear(float((rrggbb >> 8) & 255) / 255.0f),
+                b = SrgbToLinear(float(rrggbb & 255) / 255.0f);
+    const float mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    const float delta = mx - mn;
+    float hue = 0, sat = 0;
+    const float colourValue = mx;
+    if (delta != 0.0f)
+    {
+        float h;
+        if (r == mx)
+            h = (g - b) / (6 * delta);
+        else if (g == mx)
+            h = (b - r) / (6 * delta) + 1 / 3.0f;
+        else
+            h = (r - g) / (6 * delta) + 2 / 3.0f;
+        hue = h - float(int(h));
+        if (hue < 0)
+            hue += 1;
+        sat = delta / mx;
+    }
+    for (int i = 0; i < 16; ++i)
+    {
+        // the original entry's brightness (linear), then Color.HsvToRgb(hue, saturation, value * colourValue)
+        const float orR = SrgbToLinear(float(ramp[3 * i]) / 255.0f), orG = SrgbToLinear(float(ramp[3 * i + 1]) / 255.0f),
+                    orB = SrgbToLinear(float(ramp[3 * i + 2]) / 255.0f);
+        const float ov = orR > orG ? (orR > orB ? orR : orB) : (orG > orB ? orG : orB);
+        const float v = ov * colourValue;
+        const float px = fabsf(hue * 6.0f - 3.0f);
+        const float py = fabsf(float(fmod(double(hue) + 2.0 / 3.0, 1.0)) * 6.0f - 3.0f);
+        const float pz = fabsf(float(fmod(double(hue) + 1.0 / 3.0, 1.0)) * 6.0f - 3.0f);
+        const float lr = v * (1.0f + (Clamp01(px - 1.0f) - 1.0f) * sat);
+        const float lg = v * (1.0f + (Clamp01(py - 1.0f) - 1.0f) * sat);
+        const float lb = v * (1.0f + (Clamp01(pz - 1.0f) - 1.0f) * sat);
+        const float cs[3] = { lr, lg, lb };
+        for (int k = 0; k < 3; ++k)
+        {
+            const float sv = LinearToSrgb(cs[k]) * 255.0f + 0.5f;
+            out[3 * i + k] = uint8_t(sv < 0 ? 0 : (sv > 255 ? 255 : int(sv)));
+        }
+    }
 }
 
 void BuildPlayerLut(int player, uint8_t lut[256])
