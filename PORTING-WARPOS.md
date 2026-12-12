@@ -261,7 +261,7 @@ Emulator only: no flip cost, refresh, or tear-free claim; board run pending.)*
 Exit test: identical map renders identically (pixel-compare script) on Linux SDL and WarpOS;
 scrolling the full map at 50 Hz on the board with frame breakdown in the log.
 
-### M4 — Simulation slice vs C# reference `[ ]`
+### M4 — Simulation slice vs C# reference `[~]` *(2026-12-12: Linux + emulated WarpOS parity on all campaign maps; board sign-off open)*
 Reference files: `OpenRA.Game/World.cs`, `Actor.cs`, `TraitDictionary.cs`,
 `OpenRA.Game/Activities/`, `OpenRA.Mods.Common/Activities/Move.cs`,
 `OpenRA.Mods.Common/Pathfinder/`, `OpenRA.Game/Orders/`.
@@ -338,13 +338,13 @@ Reference files: `OpenRA.Game/World.cs`, `Actor.cs`, `TraitDictionary.cs`,
       activity incl. its blocked branches exist as parity-verified pieces with fixtures; they are
       NOT yet assembled into one ticking world with a real order stream. Order-stream consumption
       not started.)*
-- [ ] C# reference harness: a small utility command that loads the same packed map, issues the
+- [x] C# reference harness: a small utility command that loads the same packed map, issues the
       same scripted order file, and dumps per-tick traces (positions, activity names, RNG).
-- [ ] Trace comparator in `native/tests/traces/` (tolerance: exact integers only).
+- [x] Trace comparator in `native/tests/traces/` (tolerance: exact integers only). *(`native/tests/world/compare_world.py`; the C# runs are cached by `native/tests/world/csref.sh`)*
 Exit test: the same order file on a route with two equally-good choices produces identical
 tick-by-tick traces in C#, Linux C++, and headless WarpOS C++ (binary copied to the board).
 
-### M5 — Playable D2k slice `[ ]`
+### M5 — Playable D2k slice `[~]` *(2026-12-12: every listed feature and more is in -- see §10; the exit test needs the real board, NOT RUN)*
 In: selection (single+drag), right-click orders, camera edge/keys, one weapon + warhead +
 health/death, shroud/fog reveal, harvest → refinery → credits → production → placement
 (`Harvester`/`StoresResources` in `OpenRA.Mods.Common/Traits`, `D2kResourceRenderer.cs`,
@@ -355,8 +355,8 @@ Exit test: on the real board, build 2 unit types, harvest spice, fight one AI-co
 scripted opponent squad for 10 minutes at 25 ticks/s with 50 Hz display; `OPENRA_AUTO` mode
 runs the same scenario unattended; log shows budget breakdown and zero late sim ticks.
 
-### M6 — Expansion + 68k feasibility gate `[ ]`
-- [ ] Add one gameplay system at a time, each with a trace/regression scenario before the next:
+### M6 — Expansion + 68k feasibility gate `[~]`
+- [~] Add one gameplay system at a time, each with a trace/regression scenario before the next: *(done: sandworms, aircraft + carryalls, starport, superweapons, the campaign bot; open: the skirmish AI)*
       sandworms (`OpenRA.Mods.D2k/Traits/Sandworm.cs`, `AttractsWorms.cs`, `AttackSwallow.cs`,
       `SpiceBloom.cs`), aircraft + carryalls (`OpenRA.Mods.Common/Traits/CarryableHarvester.cs`),
       starport delivery, superweapons, then the skirmish AI (port the minimal trait subset of
@@ -455,6 +455,13 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 - (M6) Whether the user actually wants multiplayer after the single-player loop works.
 
 ## 10. Current status
+
+- 2026-12-12 (lead): **campaign complete in parity** -- all 42 D2k campaign missions have win orders that are tick-identical
+  in the C# reference and the native sim (gates 42/43/45; the 14 late ones use DeveloperMode orders, which campaign-rules.yaml
+  enables). Emulated WarpOS full game replays them (`--fast`). Scope additions recorded here: DeveloperMode orders (gate 46),
+  music streaming + settings menu, replay-based save games, power down / stances / force-fire ground (gate 47), packages A-D
+  (building / effect / unit rendering, UI chrome + controls). Board (A4000) validation of all of this: NOT RUN (user's call).
+  Still out: skirmish + its AI, multiplayer, movies; 68k gate in progress.
 
 - 2026-12-12 (mid agent, worktree devmode): **DeveloperMode orders (scope addition)** -- OpenRA's developer mode is enabled by the
   campaign rules (`campaign-rules.yaml`: `DeveloperMode: CheckboxEnabled: true`; the single-player host has one non-bot client, so
