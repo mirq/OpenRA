@@ -1,0 +1,26 @@
+# DeveloperMode power (atreides-02a, WITH Lua): DevUnlimitedPower resets the totals to 0 / 0 (PowerManager.Tick), buildings
+# added meanwhile do not change them; toggled off the sum of the actors' power returns (a low power state slows production),
+# toggled on again with a building sold in between (PowerManager.RemoveActor).
+10 @Atreides DevGiveCash 30000
+20 @Atreides DevFastBuild
+30 @Atreides StartProduction wind_trap 1
+50 @Atreides PlaceBuilding wind_trap 24 7
+51 @Atreides StartProduction barracks 1
+60 @Atreides DevUnlimitedPower
+70 @Atreides PlaceBuilding barracks 28 6
+71 @Atreides StartProduction refinery 1
+90 @Atreides PlaceBuilding refinery 28 10
+91 @Atreides StartProduction light_factory 1
+110 @Atreides PlaceBuilding light_factory 31 9
+111 @Atreides StartProduction light_inf 6
+112 @Atreides StartProduction trike 3
+500 @Atreides DevFastBuild
+501 @Atreides DevUnlimitedPower
+520 @Atreides StartProduction light_inf 6
+521 @Atreides StartProduction trike 3
+522 @Atreides StartProduction wind_trap 1
+1400 @Atreides PlaceBuilding wind_trap 26 10
+1401 @Atreides DevUnlimitedPower
+1450 #51 Sell
+1500 @Atreides DevUnlimitedPower
+1600 @Atreides StartProduction light_inf 3

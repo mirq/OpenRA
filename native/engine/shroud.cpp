@@ -93,7 +93,7 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     }
     ShroudReader r = { &buf[0], &buf[0] + buf.size(), true };
     const int version = r.U8();
-    if (version != 5)
+    if (version != 5 && version != 6)
     {
         snprintf(err, errLen, "shroud entry version %d unknown (rebuild the mission pack)", version);
         return false;
@@ -104,7 +104,9 @@ bool SimWorld::LoadShroud(const PackFile& pack, char* err, size_t errLen)
     for (size_t p = 0; p < shroud_.size(); ++p)
     {
         PlayerShroud& s = shroud_[p];
-        s.isBot = r.U8() != 0;
+        const int flags = r.U8();
+        s.isBot = (flags & 1) != 0;
+        s.playable = version >= 6 ? (flags & 2) != 0 : !s.isBot; // v5: no Playable byte
         s.visibleCount.assign(cells, 0);
         s.explored.assign(cells, 0);
         s.resolved.assign(cells, CELL_SHROUD);
@@ -643,6 +645,15 @@ void SimWorld::ExploreAll(int player)
     for (int y = bounds_[1]; y < bounds_[1] + bounds_[3]; ++y)
         for (int x = bounds_[0]; x < bounds_[0] + bounds_[2]; ++x)
             s.explored[size_t(y) * mapW_ + x] = 1;
+}
+
+// Shroud.ResetExploration: explored = a source sees the cell now (resolved at the next Shroud.Tick).
+void SimWorld::ResetExploration(int player)
+{
+    PlayerShroud& s = shroud_[size_t(player)];
+    for (int y = bounds_[1]; y < bounds_[1] + bounds_[3]; ++y)
+        for (int x = bounds_[0]; x < bounds_[0] + bounds_[2]; ++x)
+            s.explored[size_t(y) * mapW_ + x] = s.visibleCount[size_t(y) * mapW_ + x] > 0 ? 1 : 0;
 }
 
 bool SimWorld::IsExplored(int player, CPos cell) const

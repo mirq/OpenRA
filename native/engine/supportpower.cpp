@@ -22,7 +22,8 @@ const EcoInfo::SupportPowerDef& SimWorld::PowerDef(const EcoPlayer::PowerInstanc
 // SupportPowerInstance.Disabled (instancesEnabled as of the last Tick; OneShot / AllowMultiple: PackBuilder refuses them)
 bool SimWorld::PowerDisabled(int player, const EcoPlayer::PowerInstance& p) const
 {
-    return (script_ && script_->WinState(player) == MissionScript::WIN_LOST) || !p.prereqsAvailable || !p.instancesEnabled;
+    return (script_ && script_->WinState(player) == MissionScript::WIN_LOST) ||
+           (!p.prereqsAvailable && !players_[size_t(player)].devAllTech) || !p.instancesEnabled;
 }
 
 // SupportPowerManager.ActorAdded: the actor's powers join their key's instance (created on first sight; with
@@ -129,6 +130,8 @@ void SimWorld::SupportPowersTick(int player)
         p.active = !PowerDisabled(player, p) && anyUnpaused;
         if (!p.active)
             continue;
+        if (pl.devFastCharge && p.remainingSub > 2500)
+            p.remainingSub = 2500; // FastCharge
         if (p.remainingSub > 0)
             p.remainingSub = std::max(0, std::min(p.remainingSub - 100, d.chargeInterval * 100));
     }

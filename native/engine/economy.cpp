@@ -839,7 +839,7 @@ void SimWorld::PowerUpdateActor(Actor& a)
     const int amount = e.scalePower ? ApplyPercent(e.power, int(int64_t(100) * a.hp / CombatOf(a).maxHp)) : e.power;
     a.powerTracked = true;
     a.powerAmount = amount;
-    if (amount == old)
+    if (amount == old || p.devUnlimitedPower)
         return;
     if (old > 0)
         p.powerProvided -= old;
@@ -860,11 +860,16 @@ void SimWorld::PowerRemoveActor(Actor& a)
         return;
     EcoPlayer& p = players_[size_t(a.ownerIndex)];
     a.powerTracked = false;
-    if (a.powerAmount > 0)
-        p.powerProvided -= a.powerAmount;
-    else if (a.powerAmount < 0)
-        p.powerDrained += a.powerAmount;
+    if (!p.devUnlimitedPower)
+    {
+        if (a.powerAmount > 0)
+            p.powerProvided -= a.powerAmount;
+        else if (a.powerAmount < 0)
+            p.powerDrained += a.powerAmount;
+    }
     a.powerAmount = 0;
+    if (p.devUnlimitedPower)
+        return; // PowerManager.RemoveActor: the totals are not touched
     p.wasLowPower = p.powerProvided - p.powerDrained < 0;
 }
 
@@ -939,6 +944,8 @@ bool SimWorld::PlayerHasPrerequisites(int player, const std::vector<std::string>
 // removed -- the same answer at every point the queue asks.
 bool SimWorld::ItemBuildable(int player, const EcoQueueItemInfo& item) const
 {
+    if (players_[size_t(player)].devAllTech)
+        return true; // DeveloperMode.AllTech: Producible.Keys
     for (size_t i = 0; i < item.prerequisites.size(); ++i)
     {
         std::string t = item.prerequisites[i];
@@ -980,6 +987,8 @@ int SimWorld::ProducerCount(int player, const char* type) const
 int SimWorld::BuildTime(int player, int queue, const EcoQueueItemInfo& item) const
 {
     const EcoQueue& p = players_[size_t(player)].queues[size_t(queue)];
+    if (players_[size_t(player)].devFastBuild)
+        return 0; // GetBuildTime: DeveloperMode.FastBuild
     int time = item.time;
     if (p.speedUp && !p.speedReduction.empty())
     {
@@ -1116,6 +1125,7 @@ void SimWorld::PlayerTicks()
         for (size_t q = 0; q < players_[p].queues.size(); ++q)
             QueueTick(int(p), int(q));
         SupportPowersTick(int(p)); // SupportPowerManager (after the production queues in the player's trait order)
+        DevPowerTick(int(p));      // PowerManager (after the SupportPowerManager): DeveloperMode.UnlimitedPower
     }
 }
 
@@ -1156,11 +1166,12 @@ void SimWorld::StartProductionIn(int player, int queue, int tmpl, int count)
     for (size_t i = 0; i < p.queue.size(); ++i)
         if (p.queue[i].tmpl == tmpl)
             ++inQueue;
-    if (p.queueLimit > 0)
+    const bool allTech = players_[size_t(player)].devAllTech; // no limits with AllTech
+    if (!allTech && p.queueLimit > 0)
         fromLimit = p.queueLimit - int(p.queue.size());
-    if (p.itemLimit > 0 && p.itemLimit - inQueue < fromLimit)
+    if (!allTech && p.itemLimit > 0 && p.itemLimit - inQueue < fromLimit)
         fromLimit = p.itemLimit - inQueue;
-    if (info->buildLimit > 0)
+    if (!allTech && info->buildLimit > 0)
     {
         int owned = 0;
         for (size_t i = 0; i < actors_.size(); ++i)
@@ -1332,8 +1343,8 @@ bool SimWorld::IsCellBuildable(int tmpl, CPos c, int toIgnore) const
 bool SimWorld::IsCloseEnoughToBase(int player, int tmpl, CPos topLeft) const
 {
     const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
-    if (!e.requiresArea)
-        return true;
+    if (!e.requiresArea || players_[size_t(player)].devBuildAnywhere)
+        return true; // RequiresBuildableArea absent, or DeveloperMode.BuildAnywhere
     const int adj = e.adjacent;
     // Map.Clamp: into [Bounds.Left, Bounds.Right - 1] x [Bounds.Top, Bounds.Bottom - 1]
     const int minX = bounds_[0], maxX = bounds_[0] + bounds_[2] - 1, minY = bounds_[1], maxY = bounds_[1] + bounds_[3] - 1;

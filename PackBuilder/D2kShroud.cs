@@ -3,8 +3,8 @@
 // the native sim does not model is a hard error, so a pack never silently describes another game.
 //
 // "shroud" SHR2 (SHR2: reveal pairing 3 = gated by an ExternalCondition, + its name), big-endian:
-//   u8 version (5)
-//   u8 playerCount (= the "world" entry's, World.Players order); per player: u8 IsBot
+//   u8 version (6; 5 = the player byte is IsBot only, Playable then = !IsBot)
+//   u8 playerCount (= the "world" entry's, World.Players order); per player: u8 flags (bit 0 IsBot, bit 1 Playable (v6))
 //   u16 actorCount (= the "world" entry's actors, same order); per actor:
 //     u8 RevealsShroud (0/1); if 1: i32 Range, MinRange, MoveRecalculationThreshold;
 //       u8 Type (0 Footprint, 1 CenterPosition, 2 GroundPosition); u8 ValidRelationships;
@@ -56,7 +56,7 @@ namespace OpenRA.PackBuilder
 		public static byte[] Export(World world, List<Actor> actors, List<Actor> templates)
 		{
 			using var ms = new MemoryStream();
-			ms.WriteByte(5);
+			ms.WriteByte(6);
 
 			ms.WriteByte((byte)world.Players.Length);
 			foreach (var p in world.Players)
@@ -64,7 +64,16 @@ namespace OpenRA.PackBuilder
 				var s = p.Shroud;
 				if (s.Disabled || !s.FogEnabled || s.ExploreMapEnabled || p.FrozenActorLayer == null)
 					throw new InvalidDataException($"player {p.InternalName}: only shroud + fog without an explored map is modelled");
-				ms.WriteByte((byte)(p.IsBot ? 1 : 0));
+				ms.WriteByte((byte)((p.IsBot ? 1 : 0) | (p.Playable ? 2 : 0)));
+			}
+
+			// DeveloperMode (SimWorld::DevOrder): the native sim hard-codes the trait's defaults (cash 20000, no default toggle on).
+			// The cheats lobby option is not read: the harness and the single-player host have one non-bot client, so Enabled.
+			foreach (var p in world.Players)
+			{
+				var dm = p.PlayerActor.Info.TraitInfoOrDefault<OpenRA.Mods.Common.Traits.DeveloperModeInfo>();
+				if (dm != null && (dm.Cash != 20000 || dm.FastBuild || dm.FastCharge || dm.DisableShroud || dm.UnlimitedPower || dm.BuildAnywhere))
+					throw new InvalidDataException($"player {p.InternalName}: DeveloperMode defaults other than the modelled ones");
 			}
 
 			// Mobile.ResolveOrder refuses moves into shroud for these (SimWorld::IssueMove does not check).

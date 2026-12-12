@@ -1,0 +1,9 @@
+# DeveloperMode DevFastCharge (harkonnen-08-nuke fixture map, hard, WITH Lua): the Death Hand charges in ~25 ticks instead of
+# 7500, fires, recharges in 25 again (SupportPowerInstance.Tick clamps remainingSubTicks), toggled off it needs the full time.
+lobby difficulty hard
+10 @Harkonnen DevFastCharge
+20 @Harkonnen SupportPower NukePowerInfoOrder 54 39
+60 @Harkonnen SupportPower NukePowerInfoOrder 54 39
+200 @Harkonnen SupportPower NukePowerInfoOrder 50 40
+300 @Harkonnen DevFastCharge
+400 @Harkonnen SupportPower NukePowerInfoOrder 54 39

@@ -209,6 +209,10 @@ struct EcoPlayer
     int actorOwner;
     // PlayerResources
     int cash, resources, capacity;
+    // DeveloperMode (devmode.cpp): the toggles of the player actor's DeveloperMode trait. Enabled is always true here (the
+    // single-player host: NonBotPlayers.Count() == 1, the campaign rules' CheckboxEnabled).
+    bool devFastCharge, devAllTech, devFastBuild, devDisableShroud, devUnlimitedPower, devBuildAnywhere, devEnableAll;
+    bool devWasHack; // PowerManager.wasHackEnabled
     // PowerManager
     bool hasPower;
     int powerProvided, powerDrained;

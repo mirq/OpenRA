@@ -1,0 +1,9 @@
+# DeveloperMode cash orders (atreides-02a, WITH Lua): DevGiveCash (default 20000, an amount, a negative amount that
+# takes, one that is clamped at all funds), DevGiveCashAll (the playable players), then production paid from the cash.
+10 @Atreides DevGiveCash
+20 @Atreides DevGiveCash 500
+30 @Atreides DevGiveCash -3000
+40 @Atreides DevGiveCashAll 1000
+60 @Atreides StartProduction wind_trap 1
+300 @Atreides DevGiveCash -99999999
+301 @Atreides StartProduction wind_trap 1
