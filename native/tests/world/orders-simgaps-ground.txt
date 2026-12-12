@@ -1,0 +1,17 @@
+# Force-fire on the ground (AttackBase "ForceAttack" on Target.FromCell: the Ctrl-click on terrain, gate 47) on Atreides 07 WITH Lua:
+# infantry bullets, trooper rockets, the missile tank's Missile, the siege tank's shell and a trike's gun fire at cells (one a few
+# cells away so the unit moves into range first, one next to our own units: the splash is friendly fire too).
+20 Actor194 ForceAttackCell 14 68
+20 Actor195 ForceAttackCell 16 67
+20 Actor200 ForceAttackCell 20 69
+20 Actor201 ForceAttackCell 24 69
+20 Actor213 ForceAttackCell 19 70
+20 Actor214 ForceAttackCell 22 72
+20 Actor203 ForceAttackCell 17 60
+200 Actor202 ForceAttackCell 26 62
+220 Actor206 ForceAttackCell 24 74
+300 Actor213 ForceAttackCell 19 55
+300 Actor214 ForceAttackCell 24 66
+500 Actor204 ForceAttackCell 21 66
+600 Actor200 Move 20 66
+610 Actor200 ForceAttackCell 20 64

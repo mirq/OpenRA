@@ -38,7 +38,9 @@ enum CursorId
     CURSOR_SELL_BLOCKED = 29,
     CURSOR_REPAIR = 30,
     CURSOR_REPAIR_BLOCKED = 31,
-    CURSOR_COUNT = 32
+    CURSOR_POWERDOWN = 32,         // simgaps: nopower.shp (cursors.yaml powerdown / powerdown-blocked)
+    CURSOR_POWERDOWN_BLOCKED = 33,
+    CURSOR_COUNT = 34
 };
 
 class CursorSet

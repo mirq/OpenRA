@@ -68,6 +68,26 @@ bool OrderFile::AddLine(const char* line, const SimWorld& world)
     else if (strcmp(o.verb, "PlaceBuilding") == 0 &&
              sscanf(line, "%ld %47s %23s %47s %d %d", &o.tick, o.name, o.verb, o.type, &o.x, &o.y) == 6)
         orders_.push_back(o);
+    // ---- simgaps: PowerDown, SetUnitStance <HoldFire|ReturnFire|Defend|AttackAnything>, ForceAttackCell <x> <y>
+    else if (strcmp(o.verb, "PowerDown") == 0)
+        orders_.push_back(o);
+    else if (strcmp(o.verb, "SetUnitStance") == 0 && sscanf(line, "%ld %47s %23s %47s", &o.tick, o.name, o.verb, o.type) == 4)
+    {
+        static const char* const kStances[4] = { "HoldFire", "ReturnFire", "Defend", "AttackAnything" };
+        o.x = -1;
+        for (int i = 0; i < 4; ++i)
+            if (strcmp(o.type, kStances[i]) == 0)
+                o.x = i;
+        if (o.x < 0)
+        {
+            fprintf(stderr, "orders: unknown stance: %s", line);
+            return false;
+        }
+        orders_.push_back(o);
+    }
+    else if (strcmp(o.verb, "ForceAttackCell") == 0 && sscanf(line, "%ld %47s %23s %d %d", &o.tick, o.name, o.verb, &o.x, &o.y) == 5)
+        orders_.push_back(o);
+    // ---- end simgaps
     else
     {
         fprintf(stderr, "orders: unknown order line: %s", line);
@@ -152,6 +172,14 @@ void OrderFile::ApplyIssued(SimWorld& world, long k) const
             ok = subject >= 0 && world.IssueScatter(subject);
         else if (strcmp(o.verb, "Guard") == 0)
             ok = subject >= 0 && target >= 0 && world.IssueGuard(subject, target);
+        // ---- simgaps
+        else if (strcmp(o.verb, "PowerDown") == 0) // ToggleConditionOnOrder "PowerDown"
+            ok = subject >= 0 && world.IssuePowerDown(subject);
+        else if (strcmp(o.verb, "SetUnitStance") == 0) // AutoTarget "SetUnitStance" (o.x: the UnitStance)
+            ok = subject >= 0 && world.IssueSetStance(subject, o.x);
+        else if (strcmp(o.verb, "ForceAttackCell") == 0) // AttackBase "ForceAttack" on Target.FromCell
+            ok = subject >= 0 && world.IssueAttackGround(subject, CPos::Make(o.x, o.y, 0));
+        // ---- end simgaps
         else if (strcmp(o.verb, "RepairBuilding") == 0) // AllyRepair: the owner's repair toggle on that building
         {
             ok = subject >= 0;

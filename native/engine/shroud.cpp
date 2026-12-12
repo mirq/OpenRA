@@ -360,7 +360,7 @@ void SimWorld::ShroudAddedToWorld(Actor& a)
     else if (v.extGated)
         v.altActive = v.extPermanent + int(v.extExpiries.size()) == 0;
     else if (v.altRange >= 0)
-        v.altActive = PowerState(a.ownerIndex) != 0; // CachedTraitDisabled: "disabled" = lowpower
+        v.altActive = ActorDisabled(a); // CachedTraitDisabled: "disabled" = lowpower || powerdown
     AddShroudSources(a);
 }
 
@@ -451,7 +451,7 @@ void SimWorld::ShroudRevealTick(Actor& a)
         v.extExpiries.erase(v.extExpiries.begin(), v.extExpiries.begin() + long(expired));
     }
     const bool disabled = v.extGated ? v.extPermanent + int(v.extExpiries.size()) == 0
-                                     : v.altRange >= 0 ? PowerState(a.ownerIndex) != 0 : v.altActive;
+                                     : v.altRange >= 0 ? ActorDisabled(a) : v.altActive;
     if (v.rangeCached && disabled == v.altActive)
         return;
     v.rangeCached = true;

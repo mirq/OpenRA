@@ -39,7 +39,7 @@
 //     u8 AutoTarget; if 1: u8 Stance, u8 allowMovement, u8 AllowTurning, u8 ScanOnIdle,
 //       i32 ScanRadius, i32 MinimumScanTimeInterval, MaximumScanTimeInterval;
 //       u8 n; per active AutoTargetPriority (priority order): i32 Priority, mask ValidTargets,
-//       mask InvalidTargets, u8 ValidRelationships, u8 off while attack-moving (AttackMoveCondition)
+//       mask InvalidTargets, u8 ValidRelationships, u8 flags (bit 0 off while attack-moving (AttackMoveCondition); simgaps: bit 1 stance gating present, bit 2 active outside AttackAnything, bit 3 active in AttackAnything, bits 4 / 5 off while attack-moving in those; the list holds both states' priorities)
 //     u8 attack (0 none, 1 AttackFrontal, 2 AttackSwallow, 3 AttackTurreted, 4 AttackBomber); if not 0: i16 FacingTolerance; (CMB7) u8 flags
 //       (bit 0 TargetFrozenActors, bit 1 ForceFireIgnoresActors);
 //       (3: u8 OpportunityFire, PersistentTargeting; i32 RangeMargin; u8 pause: bit 0 build-incomplete, bit 1 low power (CMB7))
@@ -560,12 +560,12 @@ namespace OpenRA.PackBuilder
 					Be32(body, (int)info.MinimumScanTimeInterval); Be32(body, (int)info.MaximumScanTimeInterval);
 					var prios = D2kUnits.Priorities(a);
 					body.WriteByte((byte)prios.Count);
-					foreach (var (p, off) in prios)
+					foreach (var (p, flags) in prios)
 					{
 						Be32(body, p.Priority);
 						Be32(body, names.Mask(p.ValidTargets)); Be32(body, names.Mask(p.InvalidTargets));
 						body.WriteByte((byte)(int)p.ValidRelationships);
-						body.WriteByte((byte)(off ? 1 : 0));
+						body.WriteByte((byte)flags); // bit 0 off while attack-moving; bits 1..5 the stance gating (D2kUnits.Priorities)
 					}
 
 					if (Implementing(a, "IOverrideAutoTarget").Any(t => t.GetType().Name != "AttackTurreted"))

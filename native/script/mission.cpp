@@ -366,9 +366,7 @@ int ActorNewIndex(lua_State* L)
     if (strcmp(k, "Stance") == 0 && idx >= 0)
     {
         // GeneralProperties.Stance setter: AutoTarget.SetStance(self, value) (UnitStance, parsed case-insensitively);
-        // nothing for an actor without AutoTarget. The native sim only reads the stance number, and the
-        // INotifyStanceChanged / IActivityNotifyStanceChanged handlers (AttackFollow, Attack) act only when the new
-        // stance is MORE restrictive, so only raising it is ported.
+        // nothing for an actor without AutoTarget (SimWorld::SetStance: INotifyStanceChanged and the activities').
         const char* v = luaL_checkstring(L, 3);
         const int stance = StanceIndex(v);
         if (stance < 0)
@@ -376,9 +374,7 @@ int ActorNewIndex(lua_State* L)
         SimActor& a = m->world_.ActorAt(idx);
         if (!m->world_.HasAutoTarget(a) || a.stance == stance)
             return 0;
-        if (stance < a.stance)
-            return luaL_error(L, "Stance: lowering a stance is not ported (INotifyStanceChanged cancels targets)");
-        a.stance = stance;
+        m->world_.SetStance(a, stance);
         return 0;
     }
     return luaL_error(L, "Actor does not define a writable property '%s'", k);

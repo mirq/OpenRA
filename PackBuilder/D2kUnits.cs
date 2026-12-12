@@ -155,21 +155,64 @@ namespace OpenRA.PackBuilder
 		// AutoTarget's active priorities, each with whether AttackMoveActivity's AttackMoveCondition turns
 		// it off (GrantCondition@IGNORECREEPS for bot owners: AutoTargetPriority@CREEPS), found by granting
 		// the condition on the actor and revoking it again. Shared with D2kCombat and D2kScript.
-		public static List<(AutoTargetPriorityInfo Priority, bool AttackMoveOff)> Priorities(Actor a)
+		// Stance gating (simgaps): the list holds every AutoTargetPriority that is active in the unit's CURRENT stance or
+		// in the opposite "attack anything" state (the d2k rules' AutoTargetPriority conditions only read
+		// stance-attackanything), each with a flags byte: bit 0 off while attack-moving (as before, at the current
+		// stance), bit 1 gating present, bit 2 active outside AttackAnything, bit 3 active in AttackAnything,
+		// bit 4 / 5 the same off-while-attack-moving for the two states. Old packs (bit 1 clear) mean "always in the list".
+		public static List<(AutoTargetPriorityInfo Priority, int Flags)> Priorities(Actor a)
 		{
-			static List<AutoTargetPriorityInfo> Active(Actor x) =>
+			var autoTarget = a.Trait<AutoTarget>();
+			static List<AutoTargetPriorityInfo> Active(AutoTarget x) =>
 				((IEnumerable<AutoTargetPriorityInfo>)typeof(AutoTarget).GetField("activeTargetPriorities",
-					BindingFlags.Instance | BindingFlags.NonPublic).GetValue(x.Trait<AutoTarget>())).ToList();
-			var now = Active(a);
+					BindingFlags.Instance | BindingFlags.NonPublic).GetValue(x)).ToList();
 			var cond = a.Info.TraitInfoOrDefault<AttackMoveInfo>()?.AttackMoveCondition;
-			if (cond == null)
-				return now.Select(p => (p, false)).ToList();
-			var token = a.GrantCondition(cond);
-			var moving = Active(a);
-			a.RevokeCondition(token);
-			if (moving.Any(p => !now.Contains(p)))
-				throw new InvalidDataException($"{a.Info.Name}: AutoTargetPriority enabled by attack-move not modelled");
-			return now.Select(p => (p, !moving.Contains(p))).ToList();
+
+			// (active, active while attack-moving) of the actor in its current stance
+			(List<AutoTargetPriorityInfo> Now, List<AutoTargetPriorityInfo> Moving) State()
+			{
+				var now = Active(autoTarget);
+				if (cond == null)
+					return (now, now);
+				var token = a.GrantCondition(cond);
+				var moving = Active(autoTarget);
+				a.RevokeCondition(token);
+				if (moving.Any(p => !now.Contains(p)))
+					throw new InvalidDataException($"{a.Info.Name}: AutoTargetPriority enabled by attack-move not modelled");
+				return (now, moving);
+			}
+
+			var initial = autoTarget.Stance;
+			var cur = State();
+			if (!a.Info.HasTraitInfo<AutoTargetInfo>() || !a.Info.TraitInfo<AutoTargetInfo>().EnableStances ||
+				!a.Info.TraitInfo<AutoTargetInfo>().ConditionByStance.Any())
+				return cur.Now.Select(p => (p, cur.Moving.Contains(p) ? 0 : 1)).ToList();
+
+			// d2k: only the AttackAnything stance has a condition; the other three share one priority set.
+			var otherStance = initial == UnitStance.AttackAnything ? UnitStance.Defend : UnitStance.AttackAnything;
+			if (a.Info.TraitInfo<AutoTargetInfo>().ConditionByStance.Keys.Any(k => k != UnitStance.AttackAnything))
+				throw new InvalidDataException($"{a.Info.Name}: stance conditions other than AttackAnything not modelled");
+			autoTarget.SetStance(a, otherStance);
+			var other = State();
+			autoTarget.SetStance(a, initial);
+			var aa = initial == UnitStance.AttackAnything ? cur : other;
+			var non = initial == UnitStance.AttackAnything ? other : cur;
+
+			var all = a.TraitsImplementing<AutoTargetPriority>().OrderByDescending(t => t.Info.Priority).Select(t => t.Info).ToList();
+			var result = new List<(AutoTargetPriorityInfo, int)>();
+			foreach (var p in all)
+			{
+				var inNon = non.Now.Contains(p);
+				var inAA = aa.Now.Contains(p);
+				if (!inNon && !inAA)
+					continue;
+				var cs = initial == UnitStance.AttackAnything ? aa : non;
+				var flags = (cs.Moving.Contains(p) ? 0 : 1) | 2 | (inNon ? 4 : 0) | (inAA ? 8 : 0) |
+					(inNon && !non.Moving.Contains(p) ? 16 : 0) | (inAA && !aa.Moving.Contains(p) ? 32 : 0);
+				result.Add((p, flags));
+			}
+
+			return result;
 		}
 
 		public static byte[] Export(World world, List<Actor> actors, List<string> templateNames, List<Actor> templates)

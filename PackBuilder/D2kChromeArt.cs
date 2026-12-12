@@ -123,6 +123,8 @@ namespace OpenRA.PackBuilder
 				("rank.rank-veteran-1", "rank", "rank-veteran-1"), ("rank.rank-veteran-2", "rank", "rank-veteran-2"),
 				("rank.rank-veteran-3", "rank", "rank-veteran-3"), ("rank.rank-elite", "rank", "rank-elite"),
 				("allyrepair.repair", "allyrepair", "repair"),
+				("poweroff.offline", "poweroff", "offline"), // simgaps: WithDecoration@POWERDOWN
+
 				("overlay.build-valid", "overlay", "build-valid"), ("overlay.build-invalid", "overlay", "build-invalid"),
 				("overlay.build-unsafe", "overlay", "build-unsafe"),
 			};

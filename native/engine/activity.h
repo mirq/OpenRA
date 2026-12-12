@@ -64,6 +64,9 @@ public:
 
     // Activity.SkipDoneActivities (Actor.CurrentActivity skips done activities when it is read)
     static Activity* SkipDoneActivities(Activity* first) { return SkipDone(first); }
+    // IActivityNotifyStanceChanged over this activity and its children / next activities (simgaps, engine/simgaps.cpp):
+    // Activity.ActivitiesImplementing<T> order -- children first, then this activity, then the next one.
+    void NotifyStanceChanged(SimWorld& w, SimActor& self, int oldStance, int newStance);
     Activity* ChildActivity() const { return SkipDone(child_); }
     Activity* NextActivity() const { return SkipDone(next_); }
 
@@ -76,6 +79,7 @@ protected:
     virtual bool Tick(SimWorld& w, SimActor& self) { (void)w; (void)self; return true; }
     virtual void OnFirstRun(SimWorld& w, SimActor& self) { (void)w; (void)self; }
     virtual void OnLastRun(SimWorld& w, SimActor& self) { (void)w; (void)self; }
+    virtual void StanceChanged(SimWorld& w, SimActor& self, int oldStance, int newStance) { (void)w; (void)self; (void)oldStance; (void)newStance; }
     bool TickChild(SimWorld& w, SimActor& self);
     void SetNextNull() { next_ = NULL; }
 
@@ -219,6 +223,7 @@ public:
 protected:
     bool Tick(SimWorld& w, SimActor& self);
     void OnLastRun(SimWorld& w, SimActor& self);
+    void StanceChanged(SimWorld& w, SimActor& self, int oldStance, int newStance); // Attack.StanceChanged
 
 private:
     enum { UNABLE = 0, NEEDS_TURN = 1, NEEDS_MOVE = 2, ATTACKING = 3 };
@@ -227,6 +232,8 @@ private:
 
     SimTarget target_;
     SimTarget lastVisibleTarget_;
+    int lastOwner_;           // lastVisibleOwner (-1 none) / lastVisibleTargetTypes (stance changes)
+    uint32_t lastTypes_;
     int lastVisibleMaximumRange_;
     bool useLastVisibleTarget_;
     bool allowMove_;
@@ -250,8 +257,11 @@ public:
 protected:
     bool Tick(SimWorld& w, SimActor& self);
     void OnLastRun(SimWorld& w, SimActor& self);
+    void StanceChanged(SimWorld& w, SimActor& self, int oldStance, int newStance); // AttackFollow.AttackActivity.StanceChanged
 
 private:
+    int lastOwner_;                          // lastVisibleOwner (-1 none) / lastVisibleTargetTypes (stance changes)
+    uint32_t lastTypes_;
     SimTarget target_;
     SimTarget lastVisibleTarget_;            // Target.FromPos / FromTargetPositions (+ positions below)
     std::vector<WPos> lastVisiblePositions_; // empty: lastVisibleTarget_'s own position

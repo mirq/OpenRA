@@ -659,7 +659,7 @@ bool MoveWithinRangeActivity::Tick(SimWorld& w, SimActor& self)
 // ---------------------------------------------------------------- Attack.cs
 
 AttackActivity::AttackActivity(SimWorld& w, SimActor& self, const SimTarget& target, bool allowMovement, bool forceAttack)
-    : target_(target), lastVisibleTarget_(SimTarget::Invalid()), lastVisibleMaximumRange_(0), useLastVisibleTarget_(false),
+    : target_(target), lastVisibleTarget_(SimTarget::Invalid()), lastOwner_(-1), lastTypes_(0), lastVisibleMaximumRange_(0), useLastVisibleTarget_(false),
       allowMove_(allowMovement && self.mobileType >= 0), forceAttack_(forceAttack), minRange_(0), maxRange_(0),
       attackStatus_(UNABLE), swallow_(w.IsSwallowAttack(self)), wasMoving_(false), hasRunCooldown_(false), cooldownTicks_(0)
 {
@@ -670,6 +670,7 @@ AttackActivity::AttackActivity(SimWorld& w, SimActor& self, const SimTarget& tar
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target));
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target);
+        w.TargetOwnerTypes(target, &lastOwner_, &lastTypes_);
     }
 }
 
@@ -740,6 +741,7 @@ bool AttackActivity::Tick(SimWorld& w, SimActor& self)
     {
         lastVisibleTarget_ = SimTarget::FromPos(w.TargetCenter(target_));
         lastVisibleMaximumRange_ = w.MaxRangeVersusTarget(self, target_);
+        w.TargetOwnerTypes(target_, &lastOwner_, &lastTypes_);
     }
 
     useLastVisibleTarget_ = targetIsHiddenActor || !w.TargetValidFor(target_, self.index);
@@ -777,6 +779,16 @@ bool AttackActivity::Tick(SimWorld& w, SimActor& self)
 void AttackActivity::OnLastRun(SimWorld& w, SimActor& self)
 {
     w.SetAiming(self, false);
+}
+
+// Attack.StanceChanged: cancel non-forced targets when switching to a more restrictive stance if they are no longer
+// valid for auto-targeting (lastVisibleTarget invalid: it could never be seen, drop it too).
+void AttackActivity::StanceChanged(SimWorld& w, SimActor& self, int oldStance, int newStance)
+{
+    if (newStance > oldStance || forceAttack_)
+        return;
+    if (!w.TargetValidFor(lastVisibleTarget_, self.index) || !w.HasValidTargetPriority(self, lastOwner_, lastTypes_))
+        target_ = SimTarget::Invalid();
 }
 
 int AttackActivity::TickAttack(SimWorld& w, SimActor& self)

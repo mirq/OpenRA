@@ -14,6 +14,8 @@
 //   "<tick> <map actor name> Move <cell x> <cell y>"
 //   "<tick> <map actor name> Attack <target map actor name>" (also ForceAttack: force fire; CaptureActor: Captures; Repair: Repairable)
 //   "<tick> <actor> Sell" (SellOrderGenerator), "<tick> <actor> PrimaryProducer"
+//   "<tick> <actor> PowerDown", "<tick> <actor> SetUnitStance HoldFire|ReturnFire|Defend|AttackAnything",
+//   "<tick> <actor> ForceAttackCell <x> <y>" (simgaps: PowerdownOrderButtonLogic, StanceSelectorLogic, Ctrl-click on terrain)
 //   (an actor name "#<ActorID>" names an actor created during the run)
 //   "<tick> @<player> StartProduction <actor type> <count>"  (Order.StartProduction on the player
 //     actor, queued, as ProductionPaletteWidget does)
@@ -168,6 +170,29 @@ namespace OpenRA.WorldHarness
 						world.IssueOrder(new Order(o[2], subject, false));
 						continue;
 					}
+
+					// ---- simgaps: PowerDown (PowerdownOrderButtonLogic's order: ToggleConditionOnOrder), SetUnitStance <name>
+					// (StanceSelectorLogic: ExtraData = the UnitStance), ForceAttackCell <x> <y> (AttackOrderTargeter.CanTargetLocation
+					// with Ctrl: "ForceAttack" on Target.FromCell)
+					if (o[2] == "PowerDown")
+					{
+						world.IssueOrder(new Order("PowerDown", subject, false));
+						continue;
+					}
+
+					if (o[2] == "SetUnitStance")
+					{
+						var stances = new[] { "HoldFire", "ReturnFire", "Defend", "AttackAnything" };
+						world.IssueOrder(new Order("SetUnitStance", subject, false) { ExtraData = (uint)Array.IndexOf(stances, o[3]) });
+						continue;
+					}
+
+					if (o[2] == "ForceAttackCell")
+					{
+						world.IssueOrder(new Order("ForceAttack", subject, Target.FromCell(world, new CPos(int.Parse(o[3]), int.Parse(o[4]))), false));
+						continue;
+					}
+					// ---- end simgaps
 
 					// "SetRallyPoint <x> <y>" (RallyPoint, not force-set) goes through the cell-target branch.
 					var target = o[2] is "Attack" or "ForceAttack" or "CaptureActor" or "Repair" or "Guard" ? Target.FromActor(ActorRef(o[3]))

@@ -67,7 +67,7 @@ const uint8_t kBayer[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 
 } // namespace
 
 Game::PackageD::PackageD()
-    : imgGroups(-1), imgPipEmpty(-1), imgPipGreen(-1), imgRepair(-1), imgValid(-1), imgInvalid(-1), imgUnsafe(-1),
+    : imgGroups(-1), imgPipEmpty(-1), imgPipGreen(-1), imgRepair(-1), imgValid(-1), imgInvalid(-1), imgUnsafe(-1), imgPowerOff(-1),
       mode(MODE_NONE), frame(0), lastGroup(-1), lastGroupFrame(-1000), lastClickFrame(-1000), lastClickActor(-1),
       baseCycle(0), harvesterCycle(0)
 {
@@ -95,7 +95,7 @@ bool Game::LoadChromeArt(const PackFile& pack)
             d.types.clear();
             d.px.clear();
             d.typeOf.clear();
-            d.imgGroups = d.imgPipEmpty = d.imgPipGreen = d.imgRepair = d.imgValid = d.imgInvalid = d.imgUnsafe = -1;
+            d.imgGroups = d.imgPipEmpty = d.imgPipGreen = d.imgRepair = d.imgValid = d.imgInvalid = d.imgUnsafe = d.imgPowerOff = -1;
             for (int i = 0; i < 4; ++i)
                 d.imgRank[i] = -1;
         }
@@ -204,6 +204,7 @@ bool Game::LoadChromeArt(const PackFile& pack)
     pd_.imgRank[2] = ChromeImageIndex("rank.rank-veteran-3");
     pd_.imgRank[3] = ChromeImageIndex("rank.rank-elite");
     pd_.imgRepair = ChromeImageIndex("allyrepair.repair");
+    pd_.imgPowerOff = ChromeImageIndex("poweroff.offline"); // simgaps
     pd_.imgValid = ChromeImageIndex("overlay.build-valid");
     pd_.imgInvalid = ChromeImageIndex("overlay.build-invalid");
     pd_.imgUnsafe = ChromeImageIndex("overlay.build-unsafe");
@@ -394,7 +395,20 @@ void Game::DrawChromeAnnotations(FrameBuffer& fb)
             const int frame = world_->RepairActive(a) ? (tick * 40 / 300) & 1 : 0; // Tick: 300 ms, 40 ms per tick
             const ChromeFrame& f = pd_.images[size_t(pd_.imgRepair)].frames[size_t(frame)];
             DecorationOrigin(ct.repairPos, 0, 0, bx, by, bw, bh, &ox, &oy);
+            if (world_->PoweredDown(a))
+                ox -= 10; // WithBuildingRepairDecoration Offsets: powerdown: -10, 0
             BlitChrome(fb, pd_.imgRepair, frame, ox - f.w / 2 + f.ox, oy - f.h / 2 + f.oy, kMapViewW);
+        }
+        // WithDecoration@POWERDOWN (^DisableOnLowPowerOrPowerDown): the "offline" sign at the centre of the decoration
+        // bounds while powered down (Tick 160 ms; repairing shifts it by 10, 0)
+        if (world_->PoweredDown(a) && pd_.imgPowerOff >= 0 && !pd_.images[size_t(pd_.imgPowerOff)].frames.empty())
+        {
+            const ChromeImage& im = pd_.images[size_t(pd_.imgPowerOff)];
+            const int frame = int((tick * 40 / 160) % long(im.frames.size()));
+            const ChromeFrame& f = im.frames[size_t(frame)];
+            ox = bx + bw / 2 + (a.repairers.empty() ? 0 : 10);
+            oy = by + bh / 2;
+            BlitChrome(fb, pd_.imgPowerOff, frame, ox - f.w / 2 + f.ox, oy - f.h / 2 + f.oy, kMapViewW);
         }
         if (!selected)
             continue; // the rest RequiresSelection

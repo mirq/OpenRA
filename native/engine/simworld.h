@@ -91,10 +91,9 @@
 //     blocked non-queued deploy would issue ClearBlockersOrders in OpenRA: not ported (SimAbort) -- only send the order
 //     when CanDeployTransform is true. The construction yard replaces the mcv at the frame end (a new actor).
 //   * ForceFireIgnoresActors(a) (siege tank): OpenRA's AttackOrderTargeter refuses a force-fire on an actor (the
-//     order becomes a ground attack). There is no ground-attack order here yet: do not send IssueAttackAt(.., true)
-//     for such an actor (a plain attack is fine).
+//     order becomes a ground attack): the UI sends IssueAttackGround on the actor's cell for such an actor.
 //   * AttackPaused(a): the turret's attack is paused (low power or its make animation): draw it idle.
-//   * not ported: the PowerDown order (^DisableOnLowPowerOrPowerDown's "powerdown" is never granted), aircraft
+//   * the PowerDown order, SetUnitStance and force-fire on terrain are ported (engine/simgaps.cpp); not ported: aircraft
 //     production (ProductionFromMapEdge: carryalls are unexported, StartProduction of one aborts).
 //
 // Parity reference: native/tests/world/csharp (OpenRA.WorldHarness) -- same order file, same trace
@@ -213,6 +212,7 @@ struct SimActor
     std::vector<CPos> buildingTiles; // BuildingInfluence cells (BuildingInfo.Tiles)
     bool powerTracked;        // in PowerManager.powerDrain
     int powerAmount;
+    bool powerDown;           // ToggleConditionOnOrder "PowerDown": the "powerdown" condition (simgaps)
     int d2kTotal, d2kSafe, d2kThreshold, d2kTicks; // D2kBuilding
     bool ksEnabled;           // KillsSelf
     int ksLifetime;
@@ -470,6 +470,26 @@ public:
     bool IssueStop(int index);
     bool IssueScatter(int index);  // Mobile "Scatter": QueueActivity(false, new Nudge(self)) -- a step to an adjacent cell
     bool IssueGuard(int index, int target);
+    // ---- simgaps (engine/simgaps.cpp): the PowerDown order, unit stances, force-fire on the ground
+    //  IssuePowerDown: ToggleConditionOnOrder "PowerDown" (the pack marks the buildings: CanPowerDown); the "powerdown"
+    //  condition zeroes the actor's power (PowerMultiplier) and, with low power, is "disabled" (ActorDisabled: the
+    //  outpost's radar / vision, the turret's attack, the palace's support powers, the tint).
+    //  IssueSetStance / SetStance: AutoTarget's "SetUnitStance" (0 HoldFire, 1 ReturnFire, 2 Defend, 3 AttackAnything);
+    //  a more restrictive stance drops targets no longer valid for auto-targeting (INotifyStanceChanged,
+    //  IActivityNotifyStanceChanged). PriorityActive: AutoTargetPriority k of the actor's combat record is enabled
+    //  (the stance-attackanything condition and the attack-move condition).
+    //  IssueAttackGround: AttackBase "ForceAttack" with Target.FromCell (Ctrl-click on terrain, not queued).
+    bool CanPowerDown(const Actor& a) const;
+    bool IssuePowerDown(int index);
+    bool ActorDisabled(const Actor& a) const;
+    bool PoweredDown(const Actor& a) const { return a.powerDown; }
+    bool IssueSetStance(int index, int stance);
+    bool SetStance(Actor& a, int stance);
+    bool HasValidTargetPriority(const Actor& a, int owner, uint32_t targetTypes) const;
+    bool PriorityActive(const Actor& a, size_t k) const;
+    bool IssueAttackGround(int index, CPos cell);
+    bool CanAttackGround(const Actor& a, CPos cell) const; // the targeter: a force-fire cursor on this cell
+    void TargetOwnerTypes(const SimTarget& t, int* owner, uint32_t* types) const; // Attack's lastVisibleOwner / TargetTypes
     bool PauseProduction(int player, const char* type, bool paused);
     int PlacementCellType(int player, const char* type, CPos topLeft, CPos cell, bool checkUnsafe) const;
     bool PlacementChecksUnsafe(int player) const; // the player lacks global-auto-concrete (evaluate once per frame)

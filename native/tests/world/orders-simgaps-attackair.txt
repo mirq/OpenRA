@@ -1,0 +1,15 @@
+# Attack / ForceAttack on an air actor the attacker's weapons cannot hit (AttackBase.ResolveOrder: the order is accepted, the new
+# Attack activity cancels at its first tick when no armament fits, so the unit's previous activity is gone; gate 47),
+# Harkonnen 04 WITH Lua: tanks, infantry and a trooper are walking when they are told to attack the Atreides' carryall.reinforce.
+10 #35 Move 60 52
+10 #37 Move 78 52
+10 #36 Move 60 56
+10 #38 Move 72 56
+10 #40 Move 62 58
+10 #41 Move 66 58
+60 #35 Attack #71
+60 #37 ForceAttack #71
+60 #36 Attack #71
+60 #38 ForceAttack #71
+60 #40 Attack #71
+200 #41 Attack #71

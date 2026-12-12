@@ -30,6 +30,10 @@ namespace OpenRA.PackBuilder
 			"enter", "enter-blocked", "guard", "capture", "deploy", "deploy-blocked", "sell", "sell-blocked", "repair", "repair-blocked"
 		];
 
+		// simgaps: cursors of the d2k mod's own SHP-TD (mods/d2k/bits/nopower.shp, cursors.yaml "nopower.shp: d2k": indexed
+		// frames through PALETTE.BIN; index 1 is the cursor palette's ShadowIndex, drawn dithered like the half-transparent pixels)
+		static readonly string[] ShpNames = ["powerdown", "powerdown-blocked"];
+
 		static void Be16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
 
 		static byte Nearest(byte[] palette, int r, int g, int b)
@@ -69,11 +73,71 @@ namespace OpenRA.PackBuilder
 				}
 		}
 
+		static void AddNoPower(List<(string Name, uint Type, byte[] Data)> entries, string contentDir, byte[] palette, MiniYamlNode mod)
+		{
+			var shp = mod.Value.Nodes.First(n => n.Key == "nopower.shp").Value;
+			ISpriteFrame[] frames;
+			using (var s = File.OpenRead(Path.Combine("mods", "d2k", "bits", "nopower.shp")))
+				if (!new OpenRA.Mods.Cnc.SpriteLoaders.ShpTDLoader().TryParseSprite(s, "nopower.shp", out frames, out _))
+					throw new InvalidDataException("nopower.shp: not a SHP-TD file");
+			var pal = new byte[768];
+			using (var s = File.OpenRead(Path.Combine(contentDir, "PALETTE.BIN")))
+			{
+				var ip = new ImmutablePalette(s, [], []);
+				for (var i = 0; i < 256; i++)
+				{
+					var c = ip[i];
+					pal[3 * i] = (byte)(c >> 16);
+					pal[3 * i + 1] = (byte)(c >> 8);
+					pal[3 * i + 2] = (byte)c;
+				}
+			}
+
+			foreach (var name in ShpNames)
+			{
+				var node = shp.Nodes.First(n => n.Key == name).Value;
+				int Value(string key, int fallback)
+				{
+					var v = node.Nodes.FirstOrDefault(c => c.Key == key)?.Value.Value;
+					return v != null ? int.Parse(v) : fallback;
+				}
+
+				int start = Value("Start", 0), length = Value("Length", 1), hotX = Value("X", 0), hotY = Value("Y", 0);
+				using var ms = new MemoryStream();
+				Be16(ms, length);
+				for (var i = 0; i < length; i++)
+				{
+					var f = frames[start + i];
+					if (f.Type != SpriteFrameType.Indexed8)
+						throw new InvalidDataException("nopower.shp: expected indexed frames");
+					int w = f.Size.Width, h = f.Size.Height;
+					Be16(ms, (int)f.Offset.X - hotX - w / 2);
+					Be16(ms, (int)f.Offset.Y - hotY - h / 2);
+					Be16(ms, w);
+					Be16(ms, h);
+					for (var y = 0; y < h; y++)
+						for (var x = 0; x < w; x++)
+						{
+							var idx = f.Data[y * w + x];
+							if (idx == 0 || (idx == 1 && ((x + y) & 1) == 0))
+								ms.WriteByte(0);
+							else if (idx == 1)
+								ms.WriteByte(Nearest(palette, 0, 0, 0));
+							else
+								ms.WriteByte(Nearest(palette, pal[3 * idx], pal[3 * idx + 1], pal[3 * idx + 2]));
+						}
+				}
+
+				entries.Add(("cur." + name, TypeCUR8, ms.ToArray()));
+			}
+		}
+
 		public static void Add(List<(string Name, uint Type, byte[] Data)> entries, string contentDir, byte[] palette)
 		{
 			var yaml = MiniYaml.FromStream(
 				new MemoryStream(File.ReadAllBytes(Path.Combine("mods", "d2k", "cursors.yaml"))), "cursors.yaml").ToList();
 			var mouse = yaml.First(n => n.Key == "Cursors").Value.Nodes.First(n => n.Key == "MOUSE.R16").Value;
+			AddNoPower(entries, contentDir, palette, yaml.First(n => n.Key == "Cursors"));
 			ISpriteFrame[] frames;
 			using (var s = File.OpenRead(Path.Combine(contentDir, "MOUSE.R16")))
 				if (!new R8Loader().TryParseSprite(s, "MOUSE.R16", out frames, out _))
