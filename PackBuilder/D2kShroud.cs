@@ -86,7 +86,7 @@ namespace OpenRA.PackBuilder
 					throw new InvalidDataException($"locomotor {l.Info.Name}: MoveIntoShroud false not modelled");
 
 			// Shroud sources outside the exported actors (cameras, ...) are not modelled.
-			foreach (var a in world.Actors.Where(a => !actors.Contains(a)))
+			foreach (var a in world.Actors.Where(a => !actors.Contains(a) && !D2kSkirmish.Excluded(a)))
 				if (Implementing(a, "INotifyAddedToWorld").Any(t => t.GetType().Name is "RevealsShroud" or "CreatesShroud" || t.GetType().BaseType?.Name == "AffectsShroud"))
 					throw new InvalidDataException($"{a.Info.Name} {a.ActorID}: shroud source on an actor the native world does not have");
 

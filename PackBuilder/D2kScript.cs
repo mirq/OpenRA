@@ -157,6 +157,8 @@ namespace OpenRA.PackBuilder
 				f |= 2;
 			if (ai.HasTraitInfo<MustBeDestroyedInfo>())
 				f |= 4;
+			if (ai.TraitInfoOrDefault<MustBeDestroyedInfo>()?.RequiredForShortGame == true)
+				f |= 2048; // skirmish: MustBeDestroyed.RequiredForShortGame
 			if (ai.HasTraitInfo<AttackBaseInfo>() && ai.HasTraitInfo<IMoveInfo>())
 				f |= 8;
 			if (ai.HasTraitInfo<AutoTargetInfo>())
@@ -179,7 +181,7 @@ namespace OpenRA.PackBuilder
 
 		public static byte[] Export(ModData modData, string mapDir, World world, List<Actor> actors, List<Actor> templates)
 		{
-			if (world.WorldActor.Trait<MapOptions>().ShortGame)
+			if (world.WorldActor.Trait<MapOptions>().ShortGame && !D2kSkirmish.Active) // skirmish: the native world reads the lobby option itself (flag 2048)
 				throw new InvalidDataException("short game: HasNoRequiredUnits would count RequiredForShortGame only");
 			using var s = new MemoryStream();
 			s.WriteByte(1);

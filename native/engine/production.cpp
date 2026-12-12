@@ -336,7 +336,7 @@ int SimWorld::FreeSubCell(CPos cell, int preferred, int self) const
             return false;
         }
     };
-    const uint32_t slot = actors_[size_t(self)].mapSlot;
+    const uint32_t slot = self >= 0 ? actors_[size_t(self)].mapSlot : 0; // self < 0: no actor excluded
     if (preferred != SUBCELL_ANY && !Any::At(ids, subs, preferred, slot))
         return preferred;
     if (ids.empty())

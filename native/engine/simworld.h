@@ -115,6 +115,7 @@
 #include "moveact.h"
 #include "pack.h"
 #include "random.h"
+#include "skirmish.h"
 #include "wmath.h"
 
 namespace openra_port {
@@ -176,7 +177,9 @@ struct SimActor
     int nextScanTime;
 
     // Armament, one per armament of the combat record in trait order (Armament@PRIMARY, @SECONDARY)
-    struct ArmState { int fireDelay, burst, ticksSinceLastShot, currentBarrel, recoil; };
+    // Armament.delayedActions (Info.FireDelay > 0): the projectile of a shot is created `ticks` Armament.Ticks later from the state of the shot
+    struct DelayedFire { int ticks; SimTarget t; WPos source, passive; };
+    struct ArmState { int fireDelay, burst, ticksSinceLastShot, currentBarrel, recoil; std::vector<DelayedFire> delayed; };
     std::vector<ArmState> arms;
 
     // Turreted (Atreides 04): LocalOrientation yaw (-1: no turret), desiredDirection, realign state
@@ -543,6 +546,19 @@ public:
     // the map's default): call before StartScript. Map.LobbyOption / LobbyOptionOrDefault return it.
     void SetLobbyOption(const char* id, const char* value) { lobbyOverrides_.push_back(std::make_pair(std::string(id), std::string(value))); }
     std::vector<std::pair<std::string, std::string> > lobbyOverrides_;
+    // ---- skirmish (engine/skirmishworld.cpp; PORTING-WARPOS.md §1, engine/skirmish.h): a pack from PackBuilder d2kskirmish holds
+    // the simulation entries per lobby player count ("@2", "@3", ...): set pack.SetEntrySuffix("@<setup.slots.size()>") before
+    // Load(), then SkirmishStart(pack, setup) right after it. It does what OpenRA's lobby start does: the players' factions and
+    // spawn points (the player random), teams, the lobby options, SpawnStartingUnits, MapStartingLocations' exploration, and from
+    // then on Tick() runs ConquestVictoryConditions. Phase 1: every slot is driven by orders (a bot slot is a human one).
+    bool SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, char* err, size_t errLen);
+    bool SkirmishActive() const { return skActive_; }
+    // Player.WinState (0 undefined, 1 won, 2 lost) and the end of the game (MissionObjectives.CheckIfGameIsOver).
+    int SkirmishWinState(int player) const { return skActive_ ? skWin_[size_t(player)] : 0; }
+    bool SkirmishGameOver() const { return skGameOver_; }
+    int SkirmishFaction(int player) const { return skActive_ ? skFaction_[size_t(player)] : -1; } // index into SkirmishFactionName
+    const char* SkirmishFactionName(int faction) const { return faction >= 0 ? sk_.factions[size_t(faction)].name.c_str() : ""; }
+    int SkirmishSpawn(int player) const { return skActive_ ? skSpawn_[size_t(player)] : 0; }    // 1-based spawn point, 0: none
     // NULL while no script runs. The UI reads messages, mission text, objectives, win states and
     // speech notifications there (script/mission.h).
     const MissionScript* Script() const { return script_; }
@@ -1086,6 +1102,7 @@ private:
             int targetRelationships;
             int turret;                  // 0 none, 1 the TakeCover turret, 2 Turreted
             int recoil, recoilRecovery;
+            int fireDelay;               // ArmamentInfo.FireDelay (the projectile follows that many ticks after the shot)
         };
         std::vector<Arm> arms;
         int weapon;              // the first armament's weapon (-1: no armament)
@@ -1202,6 +1219,7 @@ private:
     void WriteTurretTrace(FILE* f) const;
 
     // Combat
+    void FireProjectile(Actor& a, int k, const SimTarget& t, const WPos& source, const WPos& passiveTarget);
     void FireBarrel(Actor& a, int k, const SimTarget& t, const WVec& barrel);
     void CheckFireArm(Actor& a, int k, const SimTarget& t);              // [Armament.CheckFire]
     bool ArmCanFire(const Actor& a, int k, const SimTarget& t) const;    // [Armament.CanFire]
@@ -1532,6 +1550,46 @@ private:
     std::vector<EcoPlayer> players_;
     std::vector<std::string> playerNames_;
     uint32_t nextActorId_;
+    // ---- skirmish (skirmishworld.cpp)
+    struct SkFaction { std::string name; bool selectable; std::vector<std::string> random; };
+    struct SkStartClass
+    {
+        std::string cls, base;
+        std::vector<std::string> factions, support;
+        int offX, offY, baseFacing, supportFacing, inner, outer;
+    };
+    struct SkTypeRule { std::string name; int flags, lostAction; std::vector<std::string> deathTypes; std::string owner; };
+    struct SkInfo
+    {
+        std::vector<std::string> playable;
+        std::vector<std::pair<std::string, std::string> > nonPlayable;
+        std::vector<SkFaction> factions;
+        std::vector<CPos> spawns;
+        bool separateTeamSpawns, shortGame, explored, fog, creeps, cheats;
+        int exploreRange, defaultCash;
+        std::string defaultClass, techLevel;
+        std::vector<SkStartClass> classes;
+        std::vector<std::pair<std::string, std::vector<std::string> > > playerPrereq, techLevels;
+        std::vector<SkTypeRule> typeRules;
+        int draws;
+        uint32_t firstFreeId;
+        std::vector<std::pair<int, std::string> > variants;
+    };
+    SkInfo sk_;
+    bool skActive_ = false, skGameOver_ = false, skShortGame_ = false, skAnySpectating_ = false;
+    std::vector<int> skFaction_, skSpawn_, skWin_, skObjective_, skTeam_;
+    std::vector<uint8_t> skHasObjective_, skSpectating_, skCombatant_, skOthersKnown_;
+    std::vector<std::vector<int> > skOthers_;
+    std::vector<std::vector<int> > skVariant_; // per template: its variant per faction (-1)
+    bool LoadSkirmishInfo(const PackFile& pack, char* err, size_t errLen);
+    int SkResolveFaction(const std::string& name, bool requireSelectable, MersenneTwister& rng) const;
+    int SkTypeFlags(const Actor& a) const;
+    void SkirmishVictoryTick(int player);
+    void SkirmishOwnerLost(int player);
+    void SkMarkFailed(int player);
+    void SkMarkCompleted(int player);
+    void WriteSkirmishTrace(FILE* f) const;
+    int ResolveVariant(int tmpl, int owner) const;
     std::vector<std::string> combatNames_;
     std::vector<std::string> terrainNames_;
     std::vector<uint8_t> baseTerrain_, customTerrain_; // 255: no custom terrain

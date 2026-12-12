@@ -1136,6 +1136,8 @@ void SimWorld::PlayerTicks()
             QueueTick(int(p), int(q));
         SupportPowersTick(int(p)); // SupportPowerManager (after the production queues in the player's trait order)
         DevPowerTick(int(p));      // PowerManager (after the SupportPowerManager): DeveloperMode.UnlimitedPower
+        if (skActive_)
+            SkirmishVictoryTick(int(p)); // ConquestVictoryConditions (skirmishworld.cpp)
     }
 }
 
@@ -1552,6 +1554,7 @@ int SimWorld::WallConnections(const Actor& a) const
 int SimWorld::CreateActor(int tmpl, int owner, CPos location, bool hasCenter, WPos center, int facing,
                           bool mobileLocation)
 {
+    tmpl = ResolveVariant(tmpl, owner); // skirmish: the faction's variant of a faction-dependent type
     const EcoInfo& e = ecoInfo_[size_t(templateEcoBase_ + tmpl)];
     Actor a;
     a.id = nextActorId_++;

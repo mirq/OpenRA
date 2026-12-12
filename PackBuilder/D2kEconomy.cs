@@ -802,7 +802,9 @@ namespace OpenRA.PackBuilder
 			var reached = new List<string>();
 			foreach (var player in world.Players.OrderBy(p => p.PlayerReference.Playable ? 0 : 1))
 				if (player.PlayerActor.TraitsImplementing<ProductionQueue>().Any(q => q is ClassicProductionQueue || q is BulkProductionQueue))
-					foreach (var r in Reachable(world, player, items).Where(r => { if (Environment.GetEnvironmentVariable("PACKBUILDER_REACH") != null) Console.WriteLine($"  reach {player.InternalName} {player.Faction.InternalName} {r}"); return true; }))
+					foreach (var r in (D2kSkirmish.Active && player.PlayerReference.Playable
+						? D2kSkirmish.Factions.SelectMany(f => Reachable(world, player, items, f)).Distinct().ToList()
+						: Reachable(world, player, items)).Where(r => { if (Environment.GetEnvironmentVariable("PACKBUILDER_REACH") != null) Console.WriteLine($"  reach {player.InternalName} {player.Faction.InternalName} {r}"); return true; }))
 						if (!reached.Contains(r))
 							reached.Add(r);
 
@@ -815,12 +817,21 @@ namespace OpenRA.PackBuilder
 			reached.RemoveAll(Skip);
 			var all = reached.Where(n => world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))
 				.Concat(reached.Where(n => !world.Map.Rules.Actors[n].TraitInfo<BuildableInfo>().Queue.Contains("Building"))).ToList();
-			return MoreTemplates(world, all);
+			return D2kSkirmish.Active ? D2kSkirmish.ExtraTemplates(world, MoreTemplates(world, all)) : MoreTemplates(world, all);
 		}
 
-		static List<string> Reachable(World world, Player player, List<ActorInfo> items)
+		static List<string> Reachable(World world, Player player, List<ActorInfo> items, string factionOverride = null)
 		{
+			var faction = factionOverride ?? player.Faction.InternalName;
 			var provided = player.PlayerActor.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).ToHashSet();
+			if (factionOverride != null) // skirmish: the player prerequisites of another faction (player.<faction>)
+			{
+				provided.RemoveWhere(x => x != null && x.StartsWith("player.", StringComparison.Ordinal));
+				foreach (var ppi in player.PlayerActor.Info.TraitInfos<ProvidesPrerequisiteInfo>())
+					if (ppi.Factions.Count == 0 || ppi.Factions.Contains(faction))
+						provided.Add(ppi.Prerequisite ?? "player");
+			}
+
 			foreach (var a in world.Actors.Where(a => a.Owner == player))
 				foreach (var t in a.TraitsImplementing<ITechTreePrerequisite>())
 					provided.UnionWith(t.ProvidesPrerequisites.Where(p => p != null));
@@ -829,7 +840,7 @@ namespace OpenRA.PackBuilder
 				.Select(t => world.Map.Rules.Actors[t.IntoActor]).ToList();
 			foreach (var ai in deployed)
 				foreach (var ppi in ai.TraitInfos<ProvidesPrerequisiteInfo>())
-					if (ppi.Factions.Count == 0 || ppi.Factions.Contains(player.Faction.InternalName))
+					if (ppi.Factions.Count == 0 || ppi.Factions.Contains(faction))
 						provided.Add(ppi.Prerequisite ?? ai.Name);
 			var reachable = new List<string>();
 			// A queue needs a producer: an owned actor or a reachable item with Production of its type (fixed point:
@@ -853,7 +864,7 @@ namespace OpenRA.PackBuilder
 					reachable.Add(ai.Name);
 					provided.Add(ai.Name);
 					foreach (var ppi in ai.TraitInfos<ProvidesPrerequisiteInfo>())
-						if (ppi.Factions.Count == 0 || ppi.Factions.Contains(player.Faction.InternalName))
+						if (ppi.Factions.Count == 0 || ppi.Factions.Contains(faction))
 							provided.Add(ppi.Prerequisite ?? ai.Name);
 					changed = true;
 				}
@@ -972,7 +983,7 @@ namespace OpenRA.PackBuilder
 		}
 
 		// Template actors, created outside the world (cell 0,0, the playable player) after every other export.
-		public static List<Actor> CreateTemplates(World world, List<string> names)
+		public static List<Actor> CreateTemplates(World world, List<string> names, string faction = null)
 		{
 			var player = world.Players.First(p => p.PlayerReference.Playable);
 			// RequiresSpecificOwners: the first valid owner (Neutral for the bloom, Creeps for the worm).
@@ -986,7 +997,7 @@ namespace OpenRA.PackBuilder
 			[
 				new LocationInit(new CPos(0, 0)),
 				new OwnerInit(Owner(n)),
-				new FactionInit(player.Faction.InternalName),
+				new FactionInit(faction ?? player.Faction.InternalName),
 			])).ToList();
 		}
 

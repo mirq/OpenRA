@@ -47,7 +47,7 @@ WPos MinimumPointLineProjection(WPos lineStart, WPos lineEnd, WPos point)
 void SimWorld::InitArms(Actor& a)
 {
     const CombatInfo& c = CombatOf(a);
-    SimActor::ArmState s = { 0, 0, 0, 0, 0 };
+    SimActor::ArmState s = { 0, 0, 0, 0, 0, std::vector<SimActor::DelayedFire>() };
     a.arms.assign(c.arms.size(), s);
     for (size_t k = 0; k < a.arms.size(); ++k)
         a.arms[k].burst = ArmWeapon(a, int(k)).burst;
