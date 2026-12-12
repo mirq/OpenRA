@@ -974,11 +974,14 @@ bool SimWorld::ItemBuildable(int player, const EcoQueueItemInfo& item) const
 }
 
 // Production traits (enabled, not paused) of `player` producing `type`.
+// World.ActorsWithTrait<Production> keeps a killed actor until its Dispose frame-end task has run, so an actor killed by an
+// order or a script before the player actor ticks (DevKill, Lua Kill) still counts in that tick (OpenRA.Mods.Common/Traits/
+// Player/ClassicProductionQueue.cs Tick): the queue is cleared (refunded) one tick later. harkonnen-09a: 4 credits.
 int SimWorld::ProducerCount(int player, const char* type) const
 {
     int n = 0;
     for (size_t i = 0; i < actors_.size(); ++i)
-        if (actors_[i].ownerIndex == player && actors_[i].inWorld && !actors_[i].isDead && Has(EcoOf(actors_[i]).produces, type))
+        if (actors_[i].ownerIndex == player && actors_[i].inWorld && Has(EcoOf(actors_[i]).produces, type))
             ++n;
     return n;
 }

@@ -600,7 +600,7 @@ fi
 step "43 Harkonnen campaign wins identical to OpenRA, C# says Won"
 if [ -f "$D2K_OUT/harkonnen-03a/mission.pack" ] && [ -d "$D2K_DATA/d2k-support" ] && [ -f ../bin/OpenRA.WorldHarness.dll ] && command -v dotnet >/dev/null; then
 	r=""; c=ok
-	for runH in 03a:10900 03b:16000 06b:9000 06a:18100 04:48800 05:44000 07:700 08:200; do
+	for runH in 03a:10900 03b:16000 06b:9000 06a:18100 04:48800 05:44000 07:700 08:200 09a:200 09b:200; do
 		mH=${runH%%:*}; nH=${runH##*:}
 		( cd .. && native/tests/world/csref.sh "$D2K_DATA/d2k-support" mods/d2k/maps/harkonnen-$mH \
 			native/tests/world/orders-harkonnen-$mH-win.txt $nH $T/harkonnen-cs.trace >$T/harkonnen-cs.log 2>&1 )
