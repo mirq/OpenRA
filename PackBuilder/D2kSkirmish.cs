@@ -29,7 +29,7 @@ namespace OpenRA.PackBuilder
 	static class D2kSkirmish
 	{
 		public static bool Active;
-		public static bool IncludeCrates = Environment.GetEnvironmentVariable("SKIRMISH_CRATES") != null; // step 2
+		public static bool IncludeCrates = Environment.GetEnvironmentVariable("SKIRMISH_NOCRATES") == null;
 		public static readonly string[] Factions = ["atreides", "harkonnen", "ordos"];
 		public const uint TypeSKM1 = 0x534B4D31;
 
@@ -98,6 +98,8 @@ namespace OpenRA.PackBuilder
 		// Types whose rules read the owner's faction: exported once per faction.
 		static bool FactionDependent(ActorInfo info)
 		{
+			if (info.HasTraitInfo<CrateInfo>()) // a crate's ValidFactions concern its collector, not the crate itself
+				return false;
 			foreach (var t in info.TraitInfos<TraitInfo>())
 			{
 				if (t.GetType().Name == "GrantConditionOnFactionInfo")
@@ -205,6 +207,7 @@ namespace OpenRA.PackBuilder
 			{
 				Str(s, kv.Value.Name);
 				Str(s, kv.Value.Faction);
+				s.WriteByte((byte)(kv.Value.OwnsWorld ? 1 : 0)); // the world's owner: the crates' owner
 			}
 
 			var factions = world.WorldActor.Info.TraitInfos<FactionInfo>().ToList();
@@ -277,6 +280,27 @@ namespace OpenRA.PackBuilder
 			{
 				Str(s, t.Id);
 				Strs(s, t.Prerequisites);
+			}
+
+			// CrateSpawner: i32 Minimum, Maximum, SpawnInterval, InitialSpawnDelay, WaterChance; strs ValidGround; u8 n + (str actor, i32 share);
+			// i32 the crate actor's Crate.Duration (the first crate actor's); u8 CheckboxEnabled
+			var cs = world.WorldActor.Info.TraitInfos<CrateSpawnerInfo>().ToList();
+			s.WriteByte((byte)cs.Count);
+			foreach (var c in cs)
+			{
+				if (c.DeliveryAircraft != null)
+					throw new InvalidDataException("CrateSpawner.DeliveryAircraft not modelled");
+				Be32(s, c.Minimum); Be32(s, c.Maximum); Be32(s, c.SpawnInterval); Be32(s, c.InitialSpawnDelay); Be32(s, c.WaterChance);
+				Strs(s, c.ValidGround);
+				s.WriteByte((byte)c.CrateActors.Length);
+				for (var i = 0; i < c.CrateActors.Length; i++)
+				{
+					Str(s, c.CrateActors[i]);
+					Be32(s, c.CrateActorShares[i]);
+				}
+
+				Be32(s, world.Map.Rules.Actors[c.CrateActors[0]].TraitInfo<CrateInfo>().Duration);
+				s.WriteByte((byte)(c.CheckboxEnabled ? 1 : 0));
 			}
 
 			// LobbyPrerequisiteCheckbox (autoconcrete): a lobby checkbox that grants prerequisites

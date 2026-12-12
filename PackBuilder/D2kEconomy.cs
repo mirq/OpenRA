@@ -194,7 +194,7 @@ namespace OpenRA.PackBuilder
 		{
 			var map = world.Map;
 			var crate = a.Info.TraitInfoOrDefault<CrateInfo>();
-			if (crate != null && crate.Duration != 0)
+			if (crate != null && crate.Duration != 0 && !D2kSkirmish.Active) // skirmish: the "skirmish" entry carries it (SimWorld crate Duration)
 				throw new InvalidDataException($"{a.Info.Name}: Crate.Duration (timed removal) not modelled");
 			var prereqs = a.TraitsImplementing<ITechTreePrerequisite>().SelectMany(p => p.ProvidesPrerequisites).Where(p => p != null).ToList();
 			Strs(s, prereqs);

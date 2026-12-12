@@ -122,7 +122,7 @@ namespace OpenRA.PackBuilder
 		{
 			var vars = new Dictionary<string, List<string>>();
 			var files = Directory.GetFiles("mods", "*.ftl", SearchOption.AllDirectories)
-				.Concat(Directory.GetFiles(mapDir, "*.ftl"));
+				.Concat(Directory.Exists(mapDir) ? Directory.GetFiles(mapDir, "*.ftl") : []); // an .oramap (zip) has none
 			foreach (var file in files)
 			{
 				string key = null;

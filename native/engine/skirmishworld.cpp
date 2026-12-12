@@ -116,12 +116,17 @@ bool SimWorld::LoadSkirmishInfo(const PackFile& pack, char* err, size_t errLen)
     SkInfo& k = sk_;
     k = SkInfo();
     r.Str(); // the map title
+    k.worldOwner = 0;
+    k.hasCrates = false;
     r.Strs(&k.playable);
     const int np = r.U8();
     for (int i = 0; i < np; ++i)
     {
         const std::string name = r.Str();
-        k.nonPlayable.push_back(std::make_pair(name, r.Str()));
+        const std::string faction = r.Str();
+        if (r.U8() != 0)
+            k.worldOwner = i;
+        k.nonPlayable.push_back(std::make_pair(name, faction));
     }
     const int nf = r.U8();
     for (int i = 0; i < nf; ++i)
@@ -179,6 +184,25 @@ bool SimWorld::LoadSkirmishInfo(const PackFile& pack, char* err, size_t errLen)
         e.first = r.Str();
         r.Strs(&e.second);
         k.techLevels.push_back(e);
+    }
+    const int ncs = r.U8();
+    for (int i = 0; i < ncs; ++i)
+    {
+        k.hasCrates = true;
+        k.crateMin = r.S32();
+        k.crateMax = r.S32();
+        k.crateInterval = r.S32();
+        k.crateInitialDelay = r.S32();
+        k.crateWaterChance = r.S32();
+        r.Strs(&k.crateValidGround);
+        const int na = r.U8();
+        for (int j = 0; j < na; ++j)
+        {
+            k.crateActors.push_back(r.Str());
+            k.crateShares.push_back(r.S32());
+        }
+        k.crateDuration = r.S32();
+        k.cratesDefault = r.U8() != 0;
     }
     const int nbox = r.U8();
     for (int i = 0; i < nbox; ++i)
@@ -479,6 +503,29 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
     }
     nextActorId_ = sk_.firstFreeId;
 
+    // ---- CrateSpawner (the lobby's crates option) and the crate actions' faction masks (bit = faction -> bit = player)
+    skExplored_ = explored;
+    skCratesEnabled_ = sk_.hasCrates && crates;
+    skCrateTicks_ = sk_.crateInitialDelay;
+    skCrates_ = 0;
+    skCrateGround_ = 0;
+    for (size_t i = 0; i < sk_.crateValidGround.size(); ++i)
+        for (size_t t = 0; t < terrainNames_.size(); ++t)
+            if (terrainNames_[t] == sk_.crateValidGround[i])
+                skCrateGround_ |= uint64_t(1) << t;
+    for (size_t i = 0; i < combat_.size(); ++i)
+        for (size_t a = 0; a < combat_[i].crateActions.size(); ++a)
+        {
+            CrateAction& ca = combat_[i].crateActions[a];
+            if (ca.kind != 4 && ca.kind != 5)
+                continue;
+            const uint32_t byFaction = ca.factionPlayers;
+            ca.factionPlayers = 0;
+            for (int p = 0; p < n; ++p)
+                if (skFaction_[size_t(p)] >= 0 && (byFaction >> skFaction_[size_t(p)] & 1) != 0)
+                    ca.factionPlayers |= uint32_t(1) << p;
+        }
+
     // ---- ActorSpawnManager (MapCreeps): the lobby's worms option
     spawnManager_.enabled = spawnManager_.present && creeps;
 
@@ -615,6 +662,71 @@ bool SimWorld::SkirmishStart(const PackFile& pack, const SkirmishSetup& setup, c
     skAnySpectating_ = true;
     skActive_ = true;
     return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------- crates
+
+// CrateSpawner.Tick (after the ActorSpawnManager among the world actor's traits).
+void SimWorld::SkCrateSpawnerTick()
+{
+    if (!skActive_ || !skCratesEnabled_)
+        return;
+    if (--skCrateTicks_ <= 0)
+    {
+        skCrateTicks_ = sk_.crateInterval;
+        const int toSpawn = std::max(0, sk_.crateMin - skCrates_) + (skCrates_ < sk_.crateMax && sk_.crateMax > sk_.crateMin ? 1 : 0);
+        for (int i = 0; i < toSpawn; ++i)
+            SkCrateSpawn();
+    }
+}
+
+// CrateSpawner.SpawnCrate: the water draw, ChooseDropCell (100 tries of Map.ChooseRandomCell), the crate actor's share draw; the
+// crate is created at the frame end.
+void SimWorld::SkCrateSpawn()
+{
+    const bool inWater = sharedRandom_.Next(100) < sk_.crateWaterChance;
+    if (inWater)
+    {
+        LogLine("skirmish: water crates are not ported");
+        SimAbort();
+    }
+    int cx = -1, cy = -1;
+    for (int n = 0; n < 100; ++n)
+    {
+        const int x = sharedRandom_.Next(bounds_[0], bounds_[0] + bounds_[2]);
+        const int y = sharedRandom_.Next(bounds_[1], bounds_[1] + bounds_[3]);
+        if ((skCrateGround_ & (uint64_t(1) << terrain_[size_t(y) * mapW_ + x])) == 0)
+            continue;
+        std::vector<uint32_t> ids;
+        map_.GetActorsAt(CPos::Make(x, y, 0), &ids);
+        if (!ids.empty())
+            continue;
+        cx = x;
+        cy = y;
+        break;
+    }
+    if (cx < 0)
+        return; // pp == null
+    int total = 0;
+    for (size_t i = 0; i < sk_.crateShares.size(); ++i)
+        total += sk_.crateShares[i];
+    const int pick = sharedRandom_.Next(total);
+    int cumulative = 0, chosen = -1;
+    for (size_t i = 0; i < sk_.crateShares.size() && chosen < 0; ++i)
+    {
+        cumulative += sk_.crateShares[i];
+        if (pick <= cumulative)
+            chosen = int(i);
+    }
+    if (chosen < 0)
+        return;
+    const int tmpl = TemplateIndex(sk_.crateActors[size_t(chosen)].c_str());
+    if (tmpl < 0)
+    {
+        LogLine("skirmish: the crate actor %s is not a template", sk_.crateActors[size_t(chosen)].c_str());
+        SimAbort();
+    }
+    QueueFrameTask(FT_CRATE_SPAWN, tmpl, cx * 65536 + cy);
 }
 
 // ---------------------------------------------------------------------------------------------------------- conquest

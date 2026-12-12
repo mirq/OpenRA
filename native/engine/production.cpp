@@ -608,6 +608,8 @@ bool SimWorld::CrateCanGiveTo(const Actor& crate, const CrateAction& c, const Ac
 {
     if (script_ && script_->players_[size_t(collector.ownerIndex)].nonCombatant)
         return false;
+    if (skActive_ && !skCombatant_[size_t(collector.ownerIndex)]) // GiveUnitCrateAction.CanGiveTo: NonCombatant owners
+        return false;
     if (!(c.factionPlayers & (uint32_t(1) << collector.ownerIndex)))
         return false;
     std::vector<CPos> cells;
@@ -637,6 +639,8 @@ int SimWorld::CrateShares(const Actor& crate, const CrateAction& c, const Actor&
         const EcoPlayer& p = players_[size_t(collector.ownerIndex)];
         return c.amount < 0 && p.cash + p.resources == 0 ? 0 : c.shares;
     }
+    case 7: // HideMapCrateAction.GetSelectionShares: none while the explored map option is on
+        return skActive_ && skExplored_ ? 0 : c.shares;
     case 3: // LevelUp: GainsExperience.CanGainLevel
         return collector.eco >= 0 && collector.level < int(UnitOf(collector).required.size()) ? c.shares : 0;
     case 4:
@@ -685,6 +689,13 @@ void SimWorld::CrateCrush(Actor& crate, Actor& collector)
             QueueFrameTask(FT_CRATE_CASH, collector.ownerIndex, c.amount);
         else if (c.kind == 2)
             WeaponImpact(c.weapon, collector.pos, collector.index); // ExplodeCrateAction
+        else if (c.kind == 7)
+        {
+            // HideMapCrateAction.Activate: Shroud.ResetExploration of the collector's owner (or its allies) at once
+            for (size_t p = 0; p < shroud_.size(); ++p)
+                if (c.includeAllies ? (Relationship(collector.ownerIndex, int(p)) & 4) != 0 : int(p) == collector.ownerIndex)
+                    ResetExploration(int(p));
+        }
         else if (c.kind == 6)
         {
             // RevealMapCrateAction.Activate: Shroud.ExploreAll of the collector's owner (or its allies) at once
@@ -740,7 +751,9 @@ void SimWorld::CrateGiveUnits(int collector, int pending)
         if (c.units[u] == 255) // shortcut: e.g. GiveBaseBuilder's mcv (only chosen without a base): add a template then
         {
             LogLine("simworld: a crate gives a unit type that is not exported (not modelled)");
-            SimAbort();
+            if (!skActive_)
+                SimAbort();
+            continue; // skirmish: the thumper crate (its deploy is not ported) gives nothing instead of ending the game -- a deviation from OpenRA
         }
         const CPos location = cells[size_t(sharedRandom_.Next(int(cells.size())))]; // RandomOrDefault
         const int idx = CreateActor(c.units[u], actors_[size_t(collector)].ownerIndex, location, false, WPos::Make(0, 0, 0), -1, true);

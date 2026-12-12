@@ -689,8 +689,8 @@ bool SimWorld::LoadCombat(const PackFile& pack, char* err, size_t errLen)
             ca.includeAllies = false;
             if (ca.kind == 1)
                 ca.amount = r.S32();
-            else if (ca.kind == 6)
-                ca.includeAllies = r.U8() != 0; // RevealMapCrateAction (CMB7)
+            else if (ca.kind == 6 || ca.kind == 7)
+                ca.includeAllies = r.U8() != 0; // RevealMapCrateAction (CMB7), HideMapCrateAction (skirmish)
             else if (ca.kind == 2)
             {
                 ca.weapon = r.U8();
@@ -2772,6 +2772,9 @@ void SimWorld::TraitTicks(Actor& a)
     const CombatInfo& c = CombatOf(a);
     const EcoInfo& e = EcoOf(a);
 
+    // Crate.Tick: Duration (skirmish: from the "skirmish" entry): removed after that many ticks in the world
+    if (skActive_ && c.crate && sk_.crateDuration != 0 && a.inWorld && ++a.crateTicks >= sk_.crateDuration)
+        DisposeActor(a);
     if (e.harvester || e.makePause || e.makeBuilding)
         BodyAnimTick(a); // RenderSprites
     if (!a.overlays.empty())
@@ -2971,6 +2974,7 @@ void SimWorld::Tick()
     // (plan P9), then LuaScript (plan P7).
     ActorMapTick();
     SpawnManagerTick();
+    SkCrateSpawnerTick(); // CrateSpawner follows the ActorSpawnManager (the world's trait order)
     if (script_)
         script_->Tick();
     ShroudTick();
@@ -3285,6 +3289,14 @@ void SimWorld::RunFrameTask(FrameTask t)
         const SpawnManager& m = spawnManager_;
         const int tmpl = m.actors[size_t(m.actors.size() > 1 ? sharedRandom_.Next(int(m.actors.size())) : 0)];
         const int idx = CreateActor(tmpl, m.owner, actors_[size_t(t.actor)].cell, false, WPos::Make(0, 0, 0), -1, true);
+        AddToWorld(idx);
+        break;
+    }
+    case FT_CRATE_SPAWN:
+    {
+        // CrateSpawner's AddFrameEndTask: w.CreateActor(crate, Owner = the world's owner, LocationInit)
+        const CPos cell = CPos::Make(t.arg / 65536, t.arg % 65536, 0);
+        const int idx = CreateActor(t.actor, sk_.worldOwner, cell, false, WPos::Make(0, 0, 0), -1, true);
         AddToWorld(idx);
         break;
     }

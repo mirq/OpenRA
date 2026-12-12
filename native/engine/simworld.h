@@ -295,6 +295,7 @@ struct SimActor
     int transport;
     bool cargoInitialised;
     bool crateCollected; // Crate.collected
+    int crateTicks;      // Crate.ticks (Duration)
     bool mobilePaused;   // Mobile.IsTraitPaused (PauseOnCondition granted by WithMakeAnimation: sandworm.script)
     // ---- capturing (engine/capture.cpp)
     int generation;      // Actor.Generation: ChangeOwnerSync increments it (targets taken before become invalid)
@@ -929,6 +930,7 @@ public:
         FT_DEMOLISH = 38,         // Demolish.OnEnterComplete's task (actor = saboteur, arg = target)
         FT_BULK_DELIVER = 39,     // ProductionBulkAirdrop.DeliverOrder's task (actor = producer, arg = queue, owner = player)
         FT_BULK_UNLOAD = 40,      // DeliverBulkOrder's DoProduction (actor = producer, arg = queue, owner = player, facing = exit, speed = owner)
+        FT_CRATE_SPAWN = 42,   // CrateSpawner.SpawnCrate's task (actor = the crate template, arg = x * 65536 + y)
         FT_PLAYER_ACTOR_OWNER = 41 // a player actor's Actor.ChangeOwner task (actor = its player, arg = new owner)
     };
     void SpawnActorsOnSell(Actor& self);                                              // [SpawnActorsOnSell.Emit]
@@ -1062,7 +1064,7 @@ private:
     };
     struct CrateAction // Crates/*CrateAction.cs
     {
-        int kind; // 1 GiveCash, 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder, 6 RevealMap (CMB7)
+        int kind; // 1 GiveCash, 2 Explode, 3 LevelUp, 4 GiveUnit, 5 GiveBaseBuilder, 6 RevealMap (CMB7), 7 HideMap (skirmish)
         bool includeAllies; // RevealMap
         bool enabled;
         int shares, timeDelay;
@@ -1565,6 +1567,12 @@ private:
     {
         std::vector<std::string> playable;
         std::vector<std::pair<std::string, std::string> > nonPlayable;
+        int worldOwner;                    // index into nonPlayable (OwnsWorld)
+        // CrateSpawner
+        bool hasCrates, cratesDefault;
+        int crateMin, crateMax, crateInterval, crateInitialDelay, crateWaterChance, crateDuration;
+        std::vector<std::string> crateValidGround, crateActors;
+        std::vector<int> crateShares;
         std::vector<SkFaction> factions;
         std::vector<CPos> spawns;
         bool separateTeamSpawns, shortGame, explored, fog, creeps, cheats;
@@ -1579,7 +1587,11 @@ private:
         std::vector<std::pair<int, std::string> > variants;
     };
     SkInfo sk_;
-    bool skActive_ = false, skGameOver_ = false, skShortGame_ = false, skAnySpectating_ = false;
+    bool skActive_ = false, skGameOver_ = false, skShortGame_ = false, skAnySpectating_ = false, skExplored_ = false, skCratesEnabled_ = false;
+    int skCrateTicks_ = 0, skCrates_ = 0;
+    uint64_t skCrateGround_ = 0;
+    void SkCrateSpawnerTick();
+    void SkCrateSpawn();
     std::vector<int> skFaction_, skSpawn_, skWin_, skObjective_, skTeam_;
     std::vector<uint8_t> skHasObjective_, skSpectating_, skCombatant_, skOthersKnown_;
     std::vector<std::vector<int> > skOthers_;
