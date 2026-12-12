@@ -76,6 +76,15 @@ public:
     CellInfo Get(CPos node) const { return infos_[Index(node)]; }
     void Set(CPos node, const CellInfo& info) { infos_[Index(node)] = info; }
 
+    // MovementCostToEnterCell(actor, dest, check, null, ignoreSelf: true): the mover's own cell is not blocked by itself.
+    int16_t MovementCostToEnterCellIgnoreSelf(CPos dest) const
+    {
+        const int16_t cost = map_.CostForCell(dest);
+        if (cost == kUnreachableCellCost || !MoveCanEnterIgnoreSelf(world_, dest, check_))
+            return kUnreachableCellCost;
+        return cost;
+    }
+
     // Locomotor.MovementCostToEnterCell(actor, dest, check, null): cost, or 0x7FFF when blocked.
     int16_t MovementCostToEnterCell(CPos dest) const
     {
@@ -187,8 +196,8 @@ struct LocalSearch
     }
 
     // PathSearch.AddInitialCells. A reversed search's source is really a target and must be
-    // enterable; C# asks with ignoreSelf = true, which only differs in the mover's own cell, and the
-    // reversed sources here are targets that never are that cell (the adjacent shortcut handles it).
+    // enterable; C# asks with ignoreSelf = true, which only differs in the mover's own cell (a harvester bot's resource
+    // search has its own cell among the reversed sources).
     void AddInitialCells(const PathMapInfo& map, const std::vector<CPos>& froms, bool inReverse,
                          PathCellCallback* custom = NULL)
     {
@@ -197,7 +206,7 @@ struct LocalSearch
             // CellAllowsMovement (Map.Contains, the custom cost not invalid)
             const int32_t cost = custom && map.Contains(froms[i]) ? custom->CustomCost(froms[i]) : 0;
             if (map.Contains(froms[i]) && cost != kPathCostForInvalidPath &&
-                (!inReverse || graph.MovementCostToEnterCell(froms[i]) != kUnreachableCellCost))
+                (!inReverse || graph.MovementCostToEnterCellIgnoreSelf(froms[i]) != kUnreachableCellCost))
                 search.AddInitialCell(froms[i], cost);
         }
     }

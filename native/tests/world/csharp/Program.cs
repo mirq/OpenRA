@@ -237,6 +237,26 @@ namespace OpenRA.WorldHarness
 				}
 
 				issuedFor = tick;
+				// Debug aid (ai-economy): WORLDHARNESS_BUILDABLE=TICK lists every production queue's BuildableItems() in that tick (stderr).
+				if (Environment.GetEnvironmentVariable("WORLDHARNESS_BUILDABLE") is string bt && int.Parse(bt) == tick)
+					foreach (var pl in world.Players)
+						foreach (dynamic q in pl.PlayerActor.TraitsImplementing<ITick>().Where(x => x.GetType().Name.EndsWith("ProductionQueue", StringComparison.Ordinal)))
+							Console.Error.WriteLine($"BUILDABLE {tick} {pl.InternalName} {q.Info.Type}: {string.Join(' ', ((IEnumerable<ActorInfo>)q.BuildableItems()).Select(a => a.Name))}");
+				// Debug aid (ai-economy): WORLDHARNESS_BINS=TICK:PLAYER lists HarvesterBotModule's avoidance bins (10-cell radius) as it sees them.
+				if (Environment.GetEnvironmentVariable("WORLDHARNESS_BINS") is string bb && bb.Split(':') is var bp && int.Parse(bp[0]) == tick)
+				{
+					var who = world.Players.First(p => p.InternalName == bp[1]);
+					for (var by = 0; by < 6; by++)
+						for (var bx = 0; bx < 6; bx++)
+						{
+							var r = WDist.FromCells(10);
+							var vec = new WVec(r, r, WDist.Zero);
+							var origin = world.Map.CenterOfCell(new CPos(bx * 10 + 5, by * 10 + 5));
+							var threats = world.ActorMap.ActorsInBox(origin - vec, origin + vec).Where(u => !u.IsDead && who.RelationshipWith(u.Owner) == PlayerRelationship.Enemy).Select(u => u.ActorID + ":" + u.Info.Name).ToList();
+							if (threats.Count > 0)
+								Console.Error.WriteLine($"BIN {tick} {bx} {by} {threats.Count} {string.Join(',', threats)}");
+						}
+				}
 				om.TickImmediate();
 				if (!om.TryTick())
 					continue;
@@ -637,12 +657,30 @@ namespace OpenRA.WorldHarness
 					if (field.GetValue(bot) is not Array modules)
 						continue; // not activated
 					var type = modules.GetType().GetElementType();
+					var off = HeadlessWorld.BotOff ?? []; // ai-economy: lobby "botoff" removes modules (a bot package's test aid)
+					var kept = new List<object>();
 					for (var i = 0; i < modules.Length; i++)
 					{
+						if (HeadlessWorld.IsBotOff(modules.GetValue(i).GetType().Name))
+							continue;
 						var proxy = (BotTickSwap)Create(type, typeof(BotTickSwap));
 						proxy.inner = modules.GetValue(i);
 						proxy.self = p.PlayerActor;
-						modules.SetValue(proxy, i);
+						kept.Add(proxy);
+					}
+
+					var filtered = Array.CreateInstance(type, kept.Count);
+					for (var i = 0; i < kept.Count; i++)
+						filtered.SetValue(kept[i], i);
+					field.SetValue(bot, filtered);
+					var responseField = bot.GetType().GetField("attackResponseModules", BindingFlags.Instance | BindingFlags.NonPublic);
+					if (responseField.GetValue(bot) is Array responders)
+					{
+						var responderKept = responders.Cast<object>().Where(r => !HeadlessWorld.IsBotOff(r.GetType().Name)).ToList();
+						var responderArray = Array.CreateInstance(responders.GetType().GetElementType(), responderKept.Count);
+						for (var i = 0; i < responderKept.Count; i++)
+							responderArray.SetValue(responderKept[i], i);
+						responseField.SetValue(bot, responderArray);
 					}
 				}
 		}

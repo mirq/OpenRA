@@ -479,7 +479,11 @@ namespace OpenRA.PackBuilder
 					D2kMission.Layout(modData, mapDir, indexMap, sprites, spriteDims, layout);
 					while (spriteOffsets.Count < sprites.Count)
 						spriteOffsets.Add((0, 0));
-					world = WorldHarness.HeadlessWorld.Create(modData, mapDir, noLua: true, out _);
+					// ai-economy: PACKBUILDER_LOBBY="bot:Multi1=omnius,seed=5" gives the world the lobby the order file's
+					// "lobby bot:Multi1 omnius" lines give the C# harness (same keys, "key=value" pairs separated by commas).
+					var lobbyEnv = Environment.GetEnvironmentVariable("PACKBUILDER_LOBBY");
+					var lobbyOptions = lobbyEnv?.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Split('=')).ToDictionary(s => s[0], s => s[1]);
+					world = WorldHarness.HeadlessWorld.Create(modData, mapDir, noLua: true, out _, lobbyOptions);
 					var spriteMap = D2kProbe.LoadMap(modData, mapDir);
 					spriteMap.Sequences.LoadSprites();
 					D2kImages.Add(world, spriteMap, indexMap, palette, sprites, spriteDims, spriteOffsets, imageEntries);

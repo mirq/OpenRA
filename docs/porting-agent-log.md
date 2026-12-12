@@ -2841,3 +2841,49 @@ UI only; no simulation or engine change. Builds against `native/engine/skirmish.
 - Open for the renderer / world agent: the chosen colour is an RRGGBB; the mission packs only carry 8 fixed player banks (D2kMap player colours), so the
   world must build the 4 banks of the chosen colours at runtime (PlayerColorRemap, see PackBuilder/palette) -- the UI does not check what is drawable.
 - Outside the repo: only the session scratchpad (test data dir with empty `<map>.pack` placeholders and a symlink to a campaign pack). No processes left.
+
+## 2026-12-12 (mid agent, worktree ai-economy, branch ai-economy) -- skirmish AI package A: infrastructure + economy modules
+Target: the d2k skirmish AIs (Omnius, Vidious, Gladius) in the native sim, tick-identical to OpenRA's ModularBot. Package A = the shared bot
+infrastructure and the economy / base modules; B (SquadManager, BuildingRepair, fuzzy) and C (SupportPower) build on it
+(`docs/porting-ai-infrastructure.md`). Commits: `041771acbd` infra, `5e32c08e38` modules A, merge of amiga (skirmish world `389b5ce8b7`), bots in
+real skirmish setups, then the botsquad / botsupport hook files.
+1. **PackBuilder `D2kBot3.cs`** (pack entry `bot3`, BOT3): every IBot* trait of the player actor in trait (= tick) order -- type name, RequiresCondition
+   expression, the lobby test option `botoff`, an interface mask, the enabled-at-tick-0 bit per player, and ALL public fields of the module's Info by
+   reflection as a self-describing value tree (`engine/botval.*`: N/B/I/S/L/D/O) so B / C read their parts without a new encoder; the
+   GrantConditionOnBotOwner table, the conditional ProvidesPrerequisite of the player actor (global-auto-concrete), the rules actor-type table (flags,
+   power, cost), per player the ProductionQueues' Producible keys (ModularBot shuffles BuildableItems(), which also holds the types the economy entry does
+   not export: thumper, carryall). Campaign packs keep `bot` BOT2 (converted into the same registry at load: campaign bot behaviour unchanged, gates
+   32 / 35 / 36 / 43 / 45 runs re-run with `native/tests/world/campaignbots.sh`).
+2. **Native registry** (`engine/bot.cpp`, `bot_members.inc` included in SimWorld, `botkit.h`): per player the modules in trait order with condition gating
+   (`BotCondition`: identifiers, !, &&, ||; checked against the real world's IsTraitDisabled at load), the harness proxy's rule (a disabled module resets
+   `was`; the first tick after it is enabled redoes TraitEnabled's draws), ModularBot.Tick's ceil(n / 5) order issue, the IBotRespondToAttack dispatch
+   from `InflictDamage` (after the victim's own INotifyDamage), IBotPositionsUpdated / IBotNotifyIdleBaseUnits / IBotRequestUnitProduction /
+   IBotRequestPauseUnitProduction, new order kinds (Move, DeployTransform, Harvest, Dock, grouped AttackMove, Stop, Attack, RepairBuilding, SupportPower).
+   LINQ kit: lazy Fisher-Yates `BotShuffle`, `BotRandomIndex`, first-wins MinBy / MaxBy, `BotDivAway`, `DotNetSet` / `DotNetDict` (.NET free-list order),
+   `BotStableOrder`. One bot random stream `botRandom_` = MersenneTwister(0), exactly as the harness' BotTickSwap.
+3. **Modules**: `botmods.cpp` UnitBuilder, McvManager, ResourceMap (index grid; d2k values "spice" but the layer's type is "Spice", so no cell counts: the
+   grid is inert but ported), Harvester (FindNextResource through `FindPathToTargetCells` with the avoidance bins, idle scan / pop-one-more quirk,
+   Harvest / Dock orders, RespondToAttack); BaseBuilder skirmish gaps in `bot.cpp` (BuildingDelays, defense placement with PlaceDefenseTowardsEnemyChance
+   / TryMaintainDefenseRange, `upgrade.*` placement = no BuildingInfo -> the builder gets stuck after 3 failed placements exactly like C#, GetDefenseBaseCenter,
+   PauseUnitProduction). Engine fixes found by the parity runs: `FindAndDeliverResources(orderLocation)`, `MoveToDock(host)`, `Harvester.OnDockCompleted`
+   for ordered docks, the hierarchical search's reversed initial cells ignore the mover itself (a harvester standing on spice), `CanDockAt(forceEnter)`.
+4. **Skirmish integration** (merged skirmish world): `bot3@P` per player count; `SimWorld::SkirmishBots` (called by SkirmishStart before the starting
+   units) marks the bot slots (Player.IsBot, bot type, GrantConditionOnBotOwner conditions, global-auto-concrete); SCR5 tail (skirmish packs): the AutoTarget
+   owners table again as a bot slot sees it (PackBuilder flips Player.IsBot while creating the variants) -> InitialStanceAI and the bot priorities.
+   `HeadlessWorld.CreateSkirmish`: bot slots are real bots (`BotSlotsAreHuman = false`), a lobby of bots has an observer host client, `skirmish option
+   botoff Squad+Support` removes modules from the bots (harness and native; prefixes of the trait type names).
+5. **Tests** (all against the C# WorldHarness through csref.sh): `native/tests/world/skirmish_ai_runner.sh <orders> <ticks>` (builds the map's skirmish pack
+   into a scratch cache), fixtures `orders-skirmish-ai-*.txt` (Omnius / Vidious / Gladius vs an idle human, Omnius vs Vidious, worms on, the-duell,
+   mount-idaho, worm-graveyard with four AIs), gate **50 "skirmish AI economy identical to OpenRA"** in `run_host_tests.sh`; the pre-merge workaround
+   (`lobby bot:<slot> <type>` + PACKBUILDER_LOBBY, `skirmish_ai.sh`, `orders-skirm-pm-*.txt`, `compare_bot.sh`) is kept, harmless. Debug aids: harness
+   WORLDHARNESS_BOTLOG / WORLDHARNESS_BUILDABLE=tick / WORLDHARNESS_BINS=tick:player, native `--botlog` + SIMWORLD_LOG (same "bot: tick T draws N queued ..."
+   lines: the first differing line names the module and tick).
+- Results (host, native == OpenRA every tick of every actor / resource / cash / power / queue / shroud): omnius-idle, vidious-idle, gladius-idle,
+  omnius-vidious 30000 ticks; omnius-worms 30000; the-duell, mount-idaho, worm-graveyard (4 AIs, random factions) 12000. Campaign bot runs unchanged
+  (atreides 03a / 03b / 05 / 06a / 06b, harkonnen-03a, ordos-05). Linux / WarpOS / 68k builds: 0 warnings. WarpOS emulator / board: NOT RUN; no timing
+  taken on the PPC (host: 4 AIs, 12000 ticks, 5.9 s). Full run_host_tests.sh NOT RUN (as told).
+- Known gaps (see docs/porting-ai-infrastructure.md): modules B / C abort when enabled (botoff in the fixtures); a bulk (starport) queue's unexported items
+  use an approximate PayUpFront test; the single-target avoidance-cost search (one resource cell left) ignores the cost; FindTilesInAnnulus rebuilds the
+  rings per call (host-cheap, unmeasured on PPC); the pre-merge workaround path cannot build Atreides packs (combat entry inconsistent) -- the skirmish
+  route can.
+- Outside the repo: only scratchpad files (skirmish packs, traces); no processes left. Revert: nothing installed.

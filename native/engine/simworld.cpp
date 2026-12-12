@@ -1173,7 +1173,7 @@ bool SimWorld::IssueMove(const char* mapName, CPos cell)
     return false;
 }
 
-bool SimWorld::IssueMoveAt(int index, CPos cell)
+bool SimWorld::IssueMoveAt(int index, CPos cell, bool queued)
 {
     if (index < 0 || index >= int(actors_.size()))
         return false;
@@ -1183,7 +1183,7 @@ bool SimWorld::IssueMoveAt(int index, CPos cell)
     // Mobile.ResolveOrder "Move": Map.Clamp(cell), new Move(self, cell, WDist.FromCells(8), null, true).
     // shortcut: Map.Clamp is not modelled (orders target the map). MoveIntoShroud is true for
     // every locomotor (PackBuilder D2kShroud refuses others), so moves into shroud are accepted.
-    QueueActivity(a, false, Own(a, new MoveActivity2(cell, 8, true)));
+    QueueActivity(a, queued, Own(a, new MoveActivity2(cell, 8, true)));
     return true;
 }
 
@@ -2407,6 +2407,7 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
     if (victim.hp <= 0)
         return; // IsDead: overkill
 
+    const int oldDamageState = DamageStateOf(victim);
     const CombatInfo& vc = CombatOf(victim);
     if (damage > 0 && !ignoreModifiers)
     {
@@ -2501,6 +2502,10 @@ void SimWorld::InflictDamage(Actor& victim, int attacker, int damage, uint32_t d
             AutoTargetAttack(victim, ActorTarget(aggressor), AllowMove(victim));
         }
     }
+
+    // the owner's player actor's INotifyDamage (Health.InflictDamage: after the victim's own): ModularBot -> IBotRespondToAttack
+    if (!botMods_.empty())
+        BotRespondToAttack(victim, attacker, damage, oldDamageState, DamageStateOf(victim));
 
     if (victim.hp == 0 && victim.eco >= 0 && EcoOf(victim).bloom)
     {

@@ -1,0 +1,9 @@
+# ai-economy: Gladius (random faction) vs an idle human, economy modules only
+skirmish map pasty-mesa
+skirmish seed 23
+skirmish option crates False
+skirmish option creeps False
+skirmish option allybuild False
+skirmish option botoff SquadManager+SupportPower+BuildingRepair
+skirmish slot 0 0 human ordos F21818 0
+skirmish slot 1 0 gladius random 184FF2 0

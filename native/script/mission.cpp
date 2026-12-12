@@ -2239,7 +2239,8 @@ bool MissionScript::ApplyOwnerAutoTarget(int idx)
     const int tmpl = a.tmpl >= 0 ? a.tmpl : w.TemplateIndex(a.type.c_str());
     if (tmpl < 0 || size_t(tmpl) >= templates_.size())
         return false;
-    const OwnerAutoTarget& at = templates_[size_t(tmpl)].owners[size_t(a.ownerIndex)];
+    const ActorFlags& tf = templates_[size_t(tmpl)];
+    const OwnerAutoTarget& at = w.IsBot(a.ownerIndex) && !tf.botOwners.empty() ? tf.botOwners[size_t(a.ownerIndex)] : tf.owners[size_t(a.ownerIndex)];
     if (!at.present)
         return true;
     a.stance = at.stance;
@@ -2295,6 +2296,8 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     }
     ticksPerSecond_ = r.S32();
     localPlayer_ = r.U8();
+    if (localPlayer_ == 255)
+        localPlayer_ = -1; // an observer host (AI vs AI): World.LocalPlayer is null
     players_.resize(size_t(r.U8()));
     if (int(players_.size()) != world_.PlayerCount())
         r.ok = false;
@@ -2332,6 +2335,36 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
     for (size_t i = 0; i < mapActors_.size(); ++i)
         mapActors_[i].flags = r.U16();
     templates_.resize(size_t(r.U8()));
+    // one OwnerAutoTarget record (PackBuilder D2kScript.OwnerRecord)
+    auto readOwner = [&](OwnerAutoTarget& at)
+    {
+        at.present = r.U8() != 0;
+        if (!at.present)
+            return;
+        at.stance = r.U8();
+        const int n = r.U8();
+        for (int k = 0; k < n && r.ok; ++k)
+        {
+            at.prioPriority.push_back(r.S32());
+            uint32_t masks[2] = { 0, 0 };
+            for (int v = 0; v < 2; ++v)
+            {
+                const int names = r.U8();
+                for (int q = 0; q < names; ++q)
+                {
+                    const std::string name = r.Str();
+                    for (size_t b = 0; b < world_.combatNames_.size() && b < 32; ++b)
+                        if (world_.combatNames_[b] == name)
+                            masks[v] |= uint32_t(1) << b; // a name no exported actor has matches nothing
+                }
+            }
+            at.prioValid.push_back(masks[0]);
+            at.prioInvalid.push_back(masks[1]);
+            at.prioRelationships.push_back(r.U8());
+            at.prioAttackMoveOff.push_back(uint8_t(r.U8()));
+        }
+
+    };
     for (size_t i = 0; i < templates_.size() && r.ok; ++i)
     {
         ActorFlags& t = templates_[i];
@@ -2340,34 +2373,7 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
         if (t.owners.size() != players_.size())
             r.ok = false;
         for (size_t o = 0; o < t.owners.size() && r.ok; ++o)
-        {
-            OwnerAutoTarget& at = t.owners[o];
-            at.present = r.U8() != 0;
-            if (!at.present)
-                continue;
-            at.stance = r.U8();
-            const int n = r.U8();
-            for (int k = 0; k < n && r.ok; ++k)
-            {
-                at.prioPriority.push_back(r.S32());
-                uint32_t masks[2] = { 0, 0 };
-                for (int v = 0; v < 2; ++v)
-                {
-                    const int names = r.U8();
-                    for (int q = 0; q < names; ++q)
-                    {
-                        const std::string name = r.Str();
-                        for (size_t b = 0; b < world_.combatNames_.size() && b < 32; ++b)
-                            if (world_.combatNames_[b] == name)
-                                masks[v] |= uint32_t(1) << b; // a name no exported actor has matches nothing
-                    }
-                }
-                at.prioValid.push_back(masks[0]);
-                at.prioInvalid.push_back(masks[1]);
-                at.prioRelationships.push_back(r.U8());
-                at.prioAttackMoveOff.push_back(uint8_t(r.U8()));
-            }
-        }
+            readOwner(t.owners[o]);
     }
     const int costs = r.U16(); // SCR4: ActorGlobal.Cost
     for (int i = 0; i < costs && r.ok; ++i)
@@ -2381,6 +2387,13 @@ bool MissionScript::Load(const PackFile& pack, char* err, size_t errLen)
         const std::string type = r.Str();
         inertConditions_.push_back(type + ":" + r.Str());
     }
+    if (r.ok && r.p != r.end && r.U8() == 1) // the skirmish tail: the owners table as a bot slot sees it
+        for (size_t i = 0; i < templates_.size() && r.ok; ++i)
+        {
+            templates_[i].botOwners.resize(templates_[i].owners.size());
+            for (size_t o = 0; o < templates_[i].botOwners.size() && r.ok; ++o)
+                readOwner(templates_[i].botOwners[o]);
+        }
     if (!r.ok || r.p != r.end || mapActors_.size() > world_.Actors().size() ||
         int(templates_.size()) != int(world_.templateNames_.size()) || localPlayer_ >= int(players_.size()))
     {

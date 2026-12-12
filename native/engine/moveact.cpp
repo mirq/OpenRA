@@ -371,6 +371,18 @@ bool MoveCanEnter(const MoveWorldCtx& ctx, CPos cell, BlockedByActor check)
     return !IsBlockedForEntry(*ctx.world, *ctx.actors, cache, cell, ctx.actors->Get(ctx.moverId), check, 0);
 }
 
+// MoveCanEnter with ignoreSelf = true (Locomotor.MovementCostToEnterCell(self, cell, check, ignoreActor, true)): a reversed
+// search's sources are really targets and the mover's own cell is one of them (the harvester bot's resource search).
+bool MoveCanEnterIgnoreSelf(const MoveWorldCtx& ctx, CPos cell, BlockedByActor check)
+{
+    if (cell.X() < 0 || cell.Y() < 0 || cell.X() >= ctx.cols || cell.Y() >= ctx.rows)
+        return false;
+    if (ctx.costs[size_t(cell.Y()) * ctx.cols + cell.X()] == kUnreachableCellCost)
+        return false;
+    const CellCache cache = UpdateCellBlocking(*ctx.world, *ctx.actors, cell, ctx.sharesCell, ctx.subCellCount);
+    return !IsBlockedForEntrySub(*ctx.world, *ctx.actors, cache, cell, ctx.actors->Get(ctx.moverId), check, 0, 0, true);
+}
+
 namespace {
 
 // World-graph edges: DensePathGraph.GetPathCostToNode + CalculateCellPathCost with laneBias false

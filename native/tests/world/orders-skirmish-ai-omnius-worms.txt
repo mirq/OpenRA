@@ -1,0 +1,10 @@
+# ai-economy (phase 2): skirmish pasty-mesa, slot 0 a human that does nothing, slot 1 the Omnius AI with its economy modules only
+# (SquadManager / SupportPower / BuildingRepair removed from the bots: packages B / C; the test option botoff, harness and native).
+skirmish map pasty-mesa
+skirmish seed 31
+skirmish option crates False
+skirmish option creeps True
+skirmish option allybuild False
+skirmish option botoff SquadManager+SupportPower+BuildingRepair
+skirmish slot 0 0 human atreides F21818 0
+skirmish slot 1 0 omnius harkonnen 184FF2 0
