@@ -33,6 +33,7 @@ Required reading before any work in this repository's port effort:
 | Endianness | Pack files and any shared binary format are BIG-ENDIAN, read/written through explicit helpers. Never cast bytes to structs | Amiga targets are big-endian; dev hosts are little-endian |
 | Multiplayer | Deferred (§7). Replays (order streams) are in scope early, as the validation tool | no threads; determinism is the foundation either way |
 | Mod compatibility | Only the trait/asset subset shipped in the pack. Unknown required trait or asset = pack-builder error, never a runtime guess | scope control |
+| Skirmish (2026-12-12) | In scope: d2k skirmish vs the three ModularBot AIs (Omnius, Vidius, Gladius), up to 4 players, small 2-player maps first (then all ~45), lobby options faction / colour / team / spawn, starting cash, tech level, crates, worms, explored map / fog, game speed. Tick-identical to C# like the campaign (harness builds the same LobbyInfo from `native/engine/skirmish.h`) | user decision |
 
 ## 2. Repository layout (all new; C# tree stays buildable and untouched)
 
@@ -470,6 +471,11 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 - (M6) Whether the user actually wants multiplayer after the single-player loop works.
 
 ## 10. Current status
+
+- 2026-12-12 (lead): **skirmish started** (scope in §1). Phase 1: skirmish world + harness (map packs, slots, spawns,
+  starting units / cash, options, ConquestVictoryConditions) and the lobby UI / game flow, in parallel on the shared
+  `native/engine/skirmish.h`. Phase 2: the ModularBot modules (economy / base, combat / squads, the rest), parity-tested in
+  bot-vs-bot games. Board: NOT RUN.
 
 - 2026-12-12 (lead): **campaign complete in parity** -- all 42 D2k campaign missions have win orders that are tick-identical
   in the C# reference and the native sim (gates 42/43/45; the 14 late ones use DeveloperMode orders, which campaign-rules.yaml
