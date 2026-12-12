@@ -75,7 +75,7 @@ class ICtl(_c.Ctl):
             ref = [l.rstrip('\n') for l in f.readlines() if l.startswith('orders:')]
             self.errpos = f.tell()
         for t, txt in self.pending:
-            p = txt.split()
+            p = (txt.split() + ['', '', ''])[:3]
             pat = 'orders: %s %s %s refused' % (p[0], p[1], p[2])
             if pat in ref:
                 ref.remove(pat)
