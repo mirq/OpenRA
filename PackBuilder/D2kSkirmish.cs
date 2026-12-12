@@ -205,6 +205,12 @@ namespace OpenRA.PackBuilder
 		{
 			var dir = Path.GetDirectoryName(Path.GetFullPath(outPack));
 			var palFile = Path.Combine(dir, "skirmish.palette");
+			if (!File.Exists(palFile) || !File.Exists(palFile + ".map"))
+			{
+				Console.WriteLine($"  art: {palFile} (+ .map; PackBuilder/palette) not found: a simulation-only pack");
+				return;
+			}
+
 			var palette = File.ReadAllBytes(palFile);
 			var indexMap = File.ReadAllBytes(palFile + ".map");
 			// a .oramap is a zip: its map.yaml / map.bin unpacked for the terrain reader

@@ -489,6 +489,14 @@ void Game::SkBuildSetup(SkirmishSetup* setup) const
     }
     for (int i = 0; i < kSkOpts; ++i)
         setup->options.push_back(std::make_pair(std::string(kOptions[i].id), std::string(kOptions[i].values[skOpt_[i]])));
+    // The AI's combat / support modules (packages B and C of the skirmish AI) are not ported yet and abort the world when they run:
+    // until they land the bots play without them (economy and base building only). Remove a module from this list when it is ported
+    // (docs/porting-ai-infrastructure.md: `botoff`, the same option the AI fixtures use).
+    bool bots = false;
+    for (size_t i = 0; i < setup->slots.size(); ++i)
+        bots = bots || !setup->slots[i].bot.empty();
+    if (bots)
+        setup->options.push_back(std::make_pair(std::string("botoff"), std::string("SquadManager+SupportPower+BuildingRepair")));
     // The simulation does not model building next to an ally's buildings (ally build radius): a game with teams needs allybuild off.
     bool teams = false;
     for (size_t i = 0; i < setup->slots.size(); ++i)
@@ -966,6 +974,7 @@ void Game::SkirmishGameOver(InputState& in, FrameBuffer& fb)
     if (resultTick_ < 0)
     {
         resultTick_ = simTick_;
+        LogLine("skirmish: %s at tick %ld", result == 1 ? "Victory" : "Defeat", simTick_);
         music_.GameOver();
     }
     if (skOverHidden_ || simTick_ - resultTick_ < 38)

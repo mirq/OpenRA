@@ -222,6 +222,20 @@ bool Game::StartSkirmishByFile(const char* path, FrameBuffer& fb)
     return true;
 }
 
+uint32_t Game::SimPeriodUs() const
+{
+    static const char* const kIds[6] = { "slowest", "slower", "default", "fast", "faster", "fastest" };
+    static const uint32_t kMs[6] = { 80, 50, 40, 35, 30, 20 };
+    if (!skirmishGame_ || screen_ == SK_LOBBY)
+        return 40000;
+    for (size_t i = 0; i < skSetup_.options.size(); ++i)
+        if (skSetup_.options[i].first == "gamespeed")
+            for (int k = 0; k < 6; ++k)
+                if (skSetup_.options[i].second == kIds[k])
+                    return kMs[k] * 1000u;
+    return 40000;
+}
+
 // 0 undecided, 1 the local player won, 2 lost (conquest: ConquestVictoryConditions via the player's WinState).
 int Game::SkirmishResult() const
 {

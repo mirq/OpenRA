@@ -1676,6 +1676,7 @@ int main(int argc, char** argv)
         // --- sim: run ticks due since the last frame, never more than 2 ---
         const uint64_t now = platform->NowUs();
         inputUs += now - frameStart;
+        const uint64_t simPeriodUs = gameOn ? game.SimPeriodUs() : kSimTickPeriodUs; // skirmish: the lobby's game speed
         int run = 0;
         if (fastTicks)
             nextSimUs = now; // every iteration is due
@@ -1688,9 +1689,9 @@ int main(int argc, char** argv)
                 SimTick();  // the M1 RNG placeholder of the test modes
             ++simTicks;
             ++run;
-            nextSimUs += kSimTickPeriodUs;
+            nextSimUs += simPeriodUs;
         }
-        if (!fastTicks && now >= nextSimUs + kSimTickPeriodUs)
+        if (!fastTicks && now >= nextSimUs + simPeriodUs)
         {
             // More than a whole tick behind (a long stall): resync and count
             // the drop, never spiral into catch-up (plan §3).

@@ -270,6 +270,11 @@ bool Sounds::Load(const PackFile& pack)
     for (size_t i = 0; i < samples_.size(); ++i)
         samples_[i].mix.bytes = samples_[i].pcm.empty() ? NULL : &samples_[i].pcm[0];
     ready_ = true;
+    size_t pcm = 0;
+    for (size_t i = 0; i < samples_.size(); ++i)
+        pcm += samples_[i].pcm.size();
+    LogLine("sound: %u samples (%u KB PCM), %u voices, %u weapon sets", (unsigned)samples_.size(), (unsigned)(pcm / 1024),
+            (unsigned)voices_.size(), (unsigned)weaponSets_.size());
     return true;
 }
 

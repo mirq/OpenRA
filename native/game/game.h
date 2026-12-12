@@ -100,6 +100,10 @@ public:
 
     // One simulation tick (the main loop's 25 Hz clock); only while a mission is being played.
     void SimTick();
+    // The pacing of the simulation in microseconds per tick: 40000 (OpenRA's "default" speed) except in a skirmish, whose lobby
+    // option gamespeed picks the Timestep of mods/d2k/mod.yaml GameSpeeds (slowest 80, slower 50, default 40, fast 35, faster 30,
+    // fastest 20 ms). Only the pace changes; the order latency stays 3 ticks.
+    uint32_t SimPeriodUs() const;
 
 private:
     enum Screen { MAIN, SINGLEPLAYER, MISSIONS, SETTINGS, PLAYING, PAUSE, SK_MAPS, SK_LOBBY };

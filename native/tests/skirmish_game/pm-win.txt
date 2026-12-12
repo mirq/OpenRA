@@ -1,0 +1,10 @@
+# conquest: killing the enemy MCV (RequiredForShortGame) is a win after the game-over delay
+skirmish map pasty-mesa
+skirmish seed 3
+skirmish option crates False
+skirmish option startingunits light
+skirmish option cheats True
+skirmish slot 0 0 human atreides F21818 0
+skirmish slot 1 0 human ordos 184FF2 0
+5 #19 DeployTransform
+60 @Multi0 DevKill #28

@@ -1,0 +1,17 @@
+# skirmish game flow test: pasty-mesa, atreides (you) vs ordos, light support; deploy, cheats for a quick base. All orders <= tick 100
+# (the save is written at tick 100: orders after it are not part of a save's history).
+skirmish map pasty-mesa
+skirmish seed 3
+skirmish option crates False
+skirmish option startingunits light
+skirmish option cheats True
+skirmish slot 0 0 human atreides F21818 0
+skirmish slot 1 0 human ordos 184FF2 0
+5 #19 DeployTransform
+10 @Multi0 DevFastBuild
+10 @Multi0 DevEnableTech
+10 @Multi0 DevBuildAnywhere
+20 @Multi0 StartProduction wind_trap 1
+60 @Multi0 PlaceBuilding wind_trap 49 12
+61 @Multi0 StartProduction barracks 1
+100 @Multi0 PlaceBuilding barracks 40 14
