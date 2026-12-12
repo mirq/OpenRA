@@ -293,6 +293,10 @@ bool Game::StartMission(int index, FrameBuffer& fb)
     if (!LoadChromeArt(pack))
         LogLine("game: chrome art missing; no decorations, sprite-rectangle selection bounds, tinted placement");
     ResetControls();
+    if (!FxLoad(pack)) // package B
+    {
+        LogLine("game: effect art unreadable; no projectiles, impacts or smoke are drawn");
+    }
     clock_.clear();
     {
         const int ce = pack.FindEntry("clockart");
@@ -603,8 +607,10 @@ void Game::Playing(InputState& in, FrameBuffer& fb, uint32_t frame)
     DrawSpice(fb);
     DrawBibs(fb);
     DrawFrozenActors(fb); // package D
+    FxDraw(fb, false); // package B: shadows
     DrawActors(fb);
     DrawEffects(fb);
+    FxDraw(fb, true);  // package B
     DrawShroud(fb);
     DrawChromeAnnotations(fb); // package D: selection boxes, bars, decorations
     if (!placing_.empty() && in.mouseX < kMapViewW)
@@ -735,6 +741,7 @@ void Game::SimTick()
     BuildingsTick(); // package A
     PlayCombatSounds(); // before SpawnDeaths: it sets the listener the death voices use
     SpawnDeaths();
+    FxTick(); // package B
     // Media.PlaySpeechNotification: the script's speech for the local player (or everyone).
     if (const MissionScript* script = world_->Script())
         for (; speechSeen_ < script->Speech().size(); ++speechSeen_)
@@ -1696,6 +1703,8 @@ void Game::SpawnDeaths()
                 art = &deathArt_[k];
         if (!art || art->seqs.empty())
             continue;
+        if (art->kind == 2 && fx_.Active())
+            continue; // package B: FireWarheadsOnDeath's weapon impact explosions are drawn by FxTick (all warheads)
         const CPos cell = CPos::Make(a.pos.x / 1024, a.pos.y / 1024, 0);
         if (localIndex_ >= 0 && !world_->IsVisible(localIndex_, cell))
             continue;

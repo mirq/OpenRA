@@ -496,6 +496,13 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
   1800 ticks, Stop / Scatter / Guard / RepairBuilding / PauseProduction / CancelProduction) identical to OpenRA, all 41 host gates
   PASS (Linux; WarpOS parity NOT RUN, board NOT RUN). Not done: PowerDown (not in the sim), stances, upgrade star, F-key
   production slots, ground force fire; see the 2026-12-11 package D log entry. **Every mission pack and ui.pack must be rebuilt.**
+- 2026-12-11 (mid agent, package B): **combat effects** -- projectiles in flight (Bullet / Missile / GravityBomb image, shadow,
+  trail, contrail), impact explosions (CreateEffectWarhead, all warheads), FloatingSpriteEmitter smoke (units, buildings, husks),
+  WithDamageOverlay fire, husk fire (decoration conditions), the sandworm's sand trail. New pack entries `fxw.<weapon>`
+  (`FXW1`), `fxa.<type>` (`FXA1`), `fxf` (`FXF1`) (PackBuilder `D2kEffectArt.cs`); drawn by `game/render_effects.cpp` from
+  read-only sim views (`SimWorld::ProjectileViews / ImpactEvents`, no draw, trace unchanged). **Every mission pack must be
+  rebuilt** (old packs load and show no new effects). d2k has no WithMuzzleOverlay; WithAttackOverlay (worm) left out. Board /
+  WarpOS run NOT RUN.
 
 - 2026-12-11 (lead): **building bibs + idle overlays** -- `bib.<type>` (`BIB1`) and `ovl.<type>` (`OVL1`) pack entries
   (PackBuilder D2kImages), drawn by Game::DrawBibs / DrawOverlays (WithBuildingBib.cs, WithIdleOverlay.cs): the refinery /
