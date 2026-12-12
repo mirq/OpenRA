@@ -1749,9 +1749,9 @@ Goal: verified wins (C# `W Atreides Won`, native identical every tick) for the A
     cell (`canplace`), the army dies to the first waves.
   Ideas not tried: turret / repair-pad defence, selling to refill cash, sonic / missile tanks with `Attack #turret` from range,
   engineers capturing, per-target siege with retreat.
-- Operations: the game data moved to `/home/mirek/OpenRA/gamedata` (own pack dir `d2k-out-atreides`, own support dir copy
-  `d2k-support-atreides` with the symlinks retargeted while the shared one was dangling, `fakehome-atreides` = a HOME with
-  `d2k-support`, `d2k-content`, `.dotnet10`, `.nuget` symlinks for running `run_host_tests.sh`; delete them with the rest of
-  `gamedata/*atreides*`). A temporary `/tmp/opencode/atreides-bin/openra_native*` copy of the binary was used by the
+- Operations: the game data moved to `/home/mirek/OpenRA/gamedata` (own pack dir `d2k-out-atreides`; a private support dir copy
+  and a fake HOME used while the shared support dir was dangling were deleted again; the full gate list 1-38 ran identical /
+  PASS with them: `gates 1-19, 26-38 PASS; 39 / 40 / the new step / 20 not completed (suite killed by the lead)`; the three
+  wins were re-verified afterwards with controllers/atreides/verify.sh against the shared d2k-support). A temporary `/tmp/opencode/atreides-bin/openra_native*` copy of the binary was used by the
   generators (gate runs relink `build/linux/openra_native`). The temporary C# debug prints used for the turret finding were
   reverted and `OpenRA.Mods.Common` rebuilt (`git checkout` of the three files).
