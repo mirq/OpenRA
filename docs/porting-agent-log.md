@@ -2762,7 +2762,7 @@ old ui.pack is refused with "entry N of the expected set missing", as for earlie
 ## 2026-12-12 -- skirmish world phase 1 (worktree skirmish-world, branch `skirmish-world` from amiga 4cbbe6558c; mid agent)
 
 Task: a skirmish world tick-identical to C#, without the AI (bots = phase 2). Result: gate 49 "skirmish world identical to OpenRA",
-27 fixtures, all identical (Linux native vs the C# WorldHarness through csref.sh); the full run_host_tests.sh was NOT run (instruction).
+28 fixtures, all identical (Linux native vs the C# WorldHarness through csref.sh); the full run_host_tests.sh was NOT run (instruction).
 - **C# side (additive, native/tests/world/csharp):** `HeadlessWorld.CreateSkirmish` (HeadlessWorld.cs) builds OpenRA's lobby from the
   `skirmish map|seed|option|slot` lines: Session.Slots = the map's playable PlayerReferences (slot i of the setup = the i-th), one Client
   per setup slot (first slot = the local client, IsAdmin), `LobbyOptions` (booleans "True" / "False"), `RandomSeed`; the world is OpenRA's

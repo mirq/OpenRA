@@ -734,7 +734,7 @@ if [ -d "$D2K_DATA/d2k-support" ] && [ -d "$D2K_DATA/d2k-content/base" ] && [ -f
 	for run49 in 2p-eco:2400 random-1:600 random-2:600 random-3:600 light-atreides-ordos:1500 heavy-atreides-harkonnen:1500 \
 		carryall-harkonnen-ordos:1500 light-harkonnen-random:1500 explored-nofog:1500 nofog:1500 explored:1500 tech-low-2500:1500 \
 		tech-medium-20000:1500 tech-nopowers-5000:1500 worms-off:1500 worms:11000 mount-idaho:1500 the-duell:1500 worm-graveyard-2p:1500 \
-		worm-graveyard-3p:1500 worm-graveyard-4p-teams:1500 crates-collect:5000 crates-5:7000 crates-8:7000 win-short:400 \
+		worm-graveyard-3p:1500 worm-graveyard-4p-teams:1500 worm-graveyard-4p-orders:1500 crates-collect:5000 crates-5:7000 crates-8:7000 win-short:400 \
 		win-conquest:500 war:4000; do
 		IFS=: read -r o49 n49 <<EOF49
 $run49

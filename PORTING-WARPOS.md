@@ -473,7 +473,7 @@ acceptance test before any socket is opened. Lua/campaign scripting (`mods/d2k/s
 ## 10. Current status
 
 - 2026-12-12 (mid agent, worktree skirmish-world, branch `skirmish-world`): **skirmish world, phase 1 (no AI), tick-identical to
-  C#** -- gate 49 (27 fixtures, 400-11000 ticks) is identical in the C# WorldHarness and the native sim. `HeadlessWorld.CreateSkirmish`
+  C#** -- gate 49 (28 fixtures, 400-11000 ticks) is identical in the C# WorldHarness and the native sim. `HeadlessWorld.CreateSkirmish`
   builds OpenRA's own lobby (Slots = the map's playable players, Clients from the `skirmish ...` order-file lines, LobbyOptions, seed;
   orders are delivered per owning client by `SplitConnection`), so CreateMapPlayers / the player random (faction + spawn draws) /
   SpawnStartingUnits (classes none, carryall, light, heavy) / CrateSpawner / ActorSpawnManager / ConquestVictoryConditions are
