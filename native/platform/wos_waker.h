@@ -6,7 +6,7 @@
 #ifndef OPENRA_WOS_WAKER_H
 #define OPENRA_WOS_WAKER_H
 
-#if defined(OPENRA_PORTABLE_BUILD) && !defined(OPENRA_SDL_BUILD)
+#if defined(OPENRA_PORTABLE_BUILD) && !defined(OPENRA_SDL_BUILD) && !defined(OPENRA_M68K_BUILD)
 namespace openra_port {
 void StartWaker();
 void StopWaker();

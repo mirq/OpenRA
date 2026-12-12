@@ -62,11 +62,32 @@ int32_t MersenneTwister::Next(int32_t low, int32_t high)
     return low + Next() % diff;
 }
 
+// uint32 -> binary32, round to nearest even, done in integers. The 68k FPU's integer-to-single
+// conversion (fsmove.l, in Amiberry's 68060 at least) came out one ulp low for some values, and its
+// extended-precision registers make a plain (float) cast depend on the FPU control word; the C#
+// reference rounds to nearest even. Found by the M6 68k gate, 2026-12-12.
+static float U32ToFloat(uint32_t v)
+{
+    if (v < (1u << 24))
+        return (float)v; // exact in binary32 on every FPU
+    int top = 31;
+    while (!(v >> top))
+        --top;
+    const int shift = top - 23;                // the dropped low bits
+    uint32_t mant = v >> shift;                // 24 significant bits
+    const uint32_t rem = v & ((1u << shift) - 1u);
+    const uint32_t half = 1u << (shift - 1);
+    if (rem > half || (rem == half && (mant & 1u)))
+        ++mant;                                 // may reach 2^24: still exact below
+    return (float)mant * (float)(1u << shift); // both exact, the product is a power-of-two scaling
+}
+
 float MersenneTwister::NextFloat()
 {
-    // C#: Math.Abs(Next() / (float)0x7fffffff). Both sides IEEE binary32.
-    const float v = (float)Next() / 2147483647.0f;
-    return v < 0.0f ? -v : v;
+    // C#: Math.Abs(Next() / (float)0x7fffffff). Both sides IEEE binary32 ((float)0x7fffffff is 2^31).
+    const int32_t n = Next();
+    const uint32_t mag = n < 0 ? 0u - (uint32_t)n : (uint32_t)n;
+    return U32ToFloat(mag) / 2147483647.0f; // the divisor is exactly 2^31: the division is exact
 }
 
 void MersenneTwister::Generate()

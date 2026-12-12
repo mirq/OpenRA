@@ -3,7 +3,7 @@
 
 namespace openra_port {
 
-#if defined(OPENRA_PORTABLE_BUILD) && !defined(OPENRA_SDL_BUILD)
+#if defined(OPENRA_PORTABLE_BUILD) && !defined(OPENRA_SDL_BUILD) && !defined(OPENRA_M68K_BUILD)
 // Emulator diagnostics only. Unset OPENRA_FRAME_PROBE for normal runs:
 // each marker otherwise makes an extra DOS write.
 void StartWosFrameProbe();

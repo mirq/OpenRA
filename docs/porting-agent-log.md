@@ -2605,3 +2605,37 @@ first visible symptom; the earlier "RevealOnDeath resolves one tick early" note 
   Linux full game). The emulated batch check uses the speech line, so these four are checked by trace on Linux.
 - Emulated WarpOS, the 14 dev-mode wins (exe 44cea5d68c): atreides 06b/07/08/09a/09b, harkonnen 07/08/09a/09b, ordos-06b:
   "speech Win", 0 late; ordos 07/08/09a/09b: completed (330 and 700 ticks), 0 late, no crash, no speech (quirk above).
+
+
+### 2026-12-12 — M6 68k gate: headless 68060 build, correctness on the emulated 68060 (branch `m68k-gate`)
+
+- **Build:** `native/Makefile.m68k` (new). bebbo m68k-amigaos-gcc 6.5, libnix `-noixemul`, `-m68060 -mhard-float -O2
+  -fno-peephole2 -fbbb=- -fomit-frame-pointer -fno-exceptions -fno-rtti -fno-strict-aliasing -std=c++11`, Lua `-std=gnu99 -w`.
+  Defines `OPENRA_PORTABLE_BUILD` + new `OPENRA_M68K_BUILD` (never SDL). The portable source list is read from `Makefile.linux`
+  (one list). New files: `platform/platform_m68k.cpp` (headless Platform: timer.device `GetSysTime` clock, no screen; `M68kAvailMem`),
+  `platform/m68k_stack.c` (`__stack` = 1 MB; libnix `-u ___stkswap`), `files_wos.cpp` is reused as is (dos.library). Guards: `OPENRA_M68K_BUILD`
+  added to `wos_waker.h` / `wos_frame_probe.h` (no-ops there) and in `main.cpp` (no `wos_ahi`, `CreatePlatformM68k`). 0 compiler warnings.
+  `main.cpp`: `--simworld --timing` (additive test aid, all targets): Orders+Tick time per 1000 ticks and, on the 68k build, exec free
+  memory, into the log (`PROGDIR:openra.log`); does not touch the sim.
+- **Portability fix (the only one needed):** `engine/random.cpp` `NextFloat`. On the emulated 68060 `(float)int` (`fsmove.l`) came out one ulp
+  low for some values (M1 trace diverged at call 5, field a: expected 1045040502, actual 1045040501; the first compile, without any fix, was
+  the same). Replaced by an integer round-to-nearest-even conversion (`U32ToFloat`); the result is exactly C#'s `(float)Next()/(float)0x7fffffff`
+  (the divisor is 2^31 as a float). Linux gate 4 and the WarpOS build unchanged (gate 4 PASS, 0 warnings). Nothing else needed changing:
+  no struct casts over buffers, no 4-byte-alignment assumptions surfaced (68020+ would tolerate them anyway), `int` is 32 bit, the 64-bit math
+  (libgcc) is fine, stack 1 MB is enough for every run below.
+- **Emulated runs** (rig `emu.sh`, drawer `Dev:ora-m68k`, AmigaDOS scripts + done.flag; Amiberry A4000 68060 JIT): M1 RNG fixture
+  byte-identical to `tests/traces/expected/mt_seed42_1000.bin`; `--simworld --lua` traces byte-identical (cmp) to the Linux native traces:
+  atreides-01a orders-01a-win 4990 ticks (10.3 MB), harkonnen-02a win 10700 (47.2 MB), atreides-08-port hard 2600 with `--trace-from 1600`
+  (48.8 MB), ordos-08 easy 20000 with `--trace-from 19000` (61.3 MB). (The Linux native traces are themselves compared to C# by gates 29-47; the
+  C# WorldHarness is not in this worktree, so no new C# reference was made.) Results: csharp (earlier gates) · linux PASS · 68k-emulated PASS · board NOT RUN.
+- **EMULATED timings** (Orders+Tick per 1000 ticks, JIT on a modern PC: NOT a gate decision, AGENTS.md): a01 458-540 ms; harkonnen-02a 830 ms
+  (tick 0) rising to 3098 ms (ticks 7000-7999), 111 actors; atreides-08-port 7371 / 9155 ms (ticks 0-1999, 317 actors); ordos-08 7075 ms (tick 0)
+  to 35727 ms (ticks 19000-19999, 560 actors). Linux for comparison: about 18-20 ms per 1000 ticks (h02a, 3000 ticks).
+  Memory (exec `AvailMem` deltas, heap only; libnix does not return memory so the minimum is the peak): 1.1 MB / 2.3 MB / 7.9 MB / 14.4 MB for the four
+  runs above, plus the exe's hunks (text 1143460 + data 2280 + bss 1373884 = 2.5 MB; file 1.21 MB stripped) and the 1 MB stack.
+- Outside the repo: new drawer `/home/mirek/Amiberry/share/Dev/ora-m68k` (exes on_1..on_3, packs a01/h02a/a08p/o08, ~280 MB of traces; delete it
+  to revert). The rig (Xephyr :7 / openra-wos.uae) was used after the lead's `ora-fast` batch finished and is still running (not stopped); an old
+  AmigaShell window was reused (a Directory Opus Output window sits on top of it). Nothing else changed.
+- Next: copy `build/m68k/openra_native` plus a mission pack to a real 68060 (A4000 TF4060: the A314 shell as in test-environment §9, data in `RAM:`) and run
+  `openra_native --simworld --lua --timing --pack RAM:p --orders RAM:o --ticks 2000 --trace RAM:t`; read `PROGDIR:openra.log`. Note the board has no JIT: expect
+  the real 060 to be far slower than the emulation for the heavy missions.

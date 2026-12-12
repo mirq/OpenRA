@@ -81,6 +81,7 @@ public:
 // One backend per file. The makefile picks exactly one.
 Platform* CreatePlatformSDL();  // platform_sdl.cpp   (OPENRA_SDL_BUILD)
 Platform* CreatePlatformWos();  // platform_wos.cpp   (WarpOS; screen in M2)
+Platform* CreatePlatformM68k(); // platform_m68k.cpp  (OPENRA_M68K_BUILD: headless 68k, M6 gate)
 
 } // namespace openra_port
 
